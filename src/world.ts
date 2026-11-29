@@ -1905,8 +1905,9 @@ function populateYardLife(scene: THREE.Scene, collision: CollisionWorld) {
     spot("coop", 0.13, fromLocal(COOP, 0.9, 2.1), COOP.x, COOP.z),
   ]));
   const { x: ex, z: ez } = housewife;
+  // Tunniste on sama kuin puhuteltavan, jotta puhuttaessa hahmo löytyy kääntymään (`turnVillagerToward`).
   jobs.push(spawnVillager(scene, {
-    url: villagersFUrl, character: "emanta", x: ex, y: groundHeight(ex, ez), z: ez, yaw: housewife.yaw, scale: 0.95,
+    id: housewifeId, url: villagersFUrl, character: "emanta", x: ex, y: groundHeight(ex, ez), z: ez, yaw: housewife.yaw, scale: 0.95,
     armL: { upper: [0.1, -1, 0.1], fore: [-0.25, -0.75, 0.6] }, armR: { upper: [0.1, -1, 0.1], fore: [-0.25, -0.75, 0.6] },
   }));
   solid(housewifeId, ex, ez, 0.35);
@@ -2046,7 +2047,7 @@ function populateLakeLife(scene: THREE.Scene, collision: CollisionWorld) {
   ]));
   lakeDebug.people.sage = sage.key;
   jobs.push(spawnVillager(scene, {
-    url: villagersUrl, character: "tietaja", x: sage.x, y: groundHeight(sage.x, sage.z), z: sage.z, yaw: sage.yaw,
+    id: "tietaja", url: villagersUrl, character: "tietaja", x: sage.x, y: groundHeight(sage.x, sage.z), z: sage.z, yaw: sage.yaw,
     armR: { upper: [0.2, -1, 0.3], fore: [0.05, -0.1, 1] },
     prop: { name: "sauva", hand: "R", kind: "staff", grip: GRIP_MALE_R },
   }));

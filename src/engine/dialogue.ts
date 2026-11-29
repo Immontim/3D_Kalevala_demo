@@ -1,6 +1,7 @@
 // Dialogi 3D:ssä: DOM-paneeli maailmamoottorin dialogin päällä. Dialogilogiikka on puhtaassa
 // `src/world/dialogue.ts`:ssä; tämä moduuli vain piirtää ja välittää valinnat tilanomistajalle.
 // Dialogin aikana maailma on pysäytetty (ei taistelua, ei aikaa), ja hiiren lukitus vapautetaan.
+import { turnVillagerToward } from "../folk";
 import { t, type TextKey } from "../i18n";
 import { ARENA } from "../world";
 import type { ActiveDialogue, WorldRuntime } from "../world/runtime";
@@ -82,6 +83,8 @@ function failureText(reason: string): TextKey {
  * dialogi, avaa sen. Palauttaa true, jos dialogi avautui (muuten kutsuja näyttää vanhan nimiviestin).
  */
 export function talkTo(npcId: string, name: string, runtime: WorldRuntime = worldRuntime()): boolean {
+  // Selän takaa puhuteltu kyläläinen kääntyy puhujaan; dialogin aikana kyläläiset elävät reaaliajassa.
+  if (g.player) turnVillagerToward(npcId, g.player.pos.x, g.player.pos.z);
   const posted = runtime.post({ type: "npc.talked", npcId, sceneId: ARENA });
   const start = runtime.startDialogue(ARENA, npcId);
   if (!start) {
