@@ -3,6 +3,7 @@
 // yhden jo arvotun löydön ja tallentaa sen kampanjan normaalia esineenottopolku pitkin.
 import bronzeLootAtlasUrl from "../../assets/map/bronze-loot-atlas.png?url";
 import inventoryAtlasUrl from "../../assets/map/inventory-atlas.png?url";
+import weaponLootAtlasUrl from "../../assets/map/weapon-loot-atlas.png?url";
 import { t } from "../i18n";
 import { ITEMS, tryTakeSceneItem, type SceneItemDefinition, type TakeSceneItemResult } from "../map/campaign";
 import { sceneLoadout } from "../world";
@@ -143,6 +144,7 @@ export function initLoot() {
   const root = $("loot");
   root.style.setProperty("--inventory-atlas", `url(${JSON.stringify(inventoryAtlasUrl)})`);
   root.style.setProperty("--bronze-loot-atlas", `url(${JSON.stringify(bronzeLootAtlasUrl)})`);
+  root.style.setProperty("--weapon-loot-atlas", `url(${JSON.stringify(weaponLootAtlasUrl)})`);
   inventoryView = mountInventoryView($("lootInventory"), {
     getState: () => campaignStore().get(),
     editable: heroAtPeace,

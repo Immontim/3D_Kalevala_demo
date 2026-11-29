@@ -2,7 +2,15 @@
 // kohtauksen ajaksi. Pako polunsuusta (exit.ts); kuolema vie ruoat ja palauttaa kartalle viiveellä.
 // Joukko, tulopaikat ja säännöt ovat puhtaassa moduulissa src/ambush.ts.
 import * as THREE from "three";
-import { ambushExitDir, ambushLoot, ambushRoster, ambushSpawns, parseAmbushSite, warriorNameKey } from "../ambush";
+import {
+  ambushExitDir,
+  ambushLoot,
+  ambushRoster,
+  ambushSpawns,
+  ambushWeaponKind,
+  parseAmbushSite,
+  warriorNameKey,
+} from "../ambush";
 import { withoutFood } from "../map/campaign";
 import type { MapDir, SceneExit } from "../sceneLayout";
 import { t } from "../i18n";
@@ -111,7 +119,8 @@ function spawnRoster() {
     const { x, z } = world.collision.depenetrateDisc(spots[i].x, spots[i].z, 0.6);
     // Perusarvot kuten leirin ensimmäisessä aallossa: taso 0, tekoälyn taito 0.
     const actor = addEnemy({ name: t(warriorNameKey(look)), look, level: 0, aiLevel: 0 }, new THREE.Vector3(x, groundHeight(x, z), z));
-    corpses.set(actor, { actor, spawnIndex: i, loot: ambushLoot(ambushState.seed, i), fallen: false, resolved: false });
+    const loot = ambushLoot(ambushState.seed, i, ambushWeaponKind(look));
+    corpses.set(actor, { actor, spawnIndex: i, loot, fallen: false, resolved: false });
   });
   return roster.length;
 }

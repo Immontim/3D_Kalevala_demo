@@ -369,6 +369,16 @@ body.mode-scene > #mapRoot { display: none !important; }
 .inventory-item-icon.item-bronze_spiral_clasp { background-position: -48px 0; }
 .inventory-item-icon.item-broken_bronze_ring_half { background-position: 0 -48px; }
 .inventory-item-icon.item-broken_bronze_ring_quarter { background-position: -48px -48px; }
+.inventory-item-icon.item-axe,
+.inventory-item-icon.item-broken_sword,
+.inventory-item-icon.item-broken_axe,
+.inventory-item-icon.item-broken_spear {
+  background-image: var(--weapon-loot-atlas); background-size: 96px 96px; image-rendering: pixelated;
+}
+.inventory-item-icon.item-axe { background-position: 0 0; }
+.inventory-item-icon.item-broken_sword { background-position: -48px 0; }
+.inventory-item-icon.item-broken_axe { background-position: 0 -48px; }
+.inventory-item-icon.item-broken_spear { background-position: -48px -48px; }
 .inventory-view > h3 { margin-top: 10px; }
 .inventory-storage { display: grid; grid-template-columns: auto auto; justify-content: center; align-items: start; gap: 8px; }
 .inventory-base-grid, .inventory-extra-grid { display: grid; gap: 5px; }
