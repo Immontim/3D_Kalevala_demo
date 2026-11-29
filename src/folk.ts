@@ -7,6 +7,7 @@ import * as THREE from "three";
 import { GLTF, GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
 import * as SkeletonUtils from "three/examples/jsm/utils/SkeletonUtils.js";
 import { bellowsMotion, hammerMotion } from "./smithyMotion";
+import { newTurnState, requestTurn, stepLift, updateTurn, type TurnState } from "./npcTurn";
 
 const loader = new GLTFLoader();
 const cache = new Map<string, Promise<GLTF>>();
@@ -90,6 +91,9 @@ const HAMMER_DOWN: SmithPose = [
   ["spine", 0.32], ["chest", 0.12], ["upper_arm_R", -0.75], ["forearm_R", -0.35],
   ["upper_arm_L", -0.7], ["forearm_L", -0.9], ["thigh_L", -0.3], ["shin_L", 0.25],
 ];
+/** Kääntymisen pikkuaskel: reisi eteen ja polvi koukkuun, jotta jalkaterä irtoaa maasta (`npcTurn.ts`). */
+const STEP_L: SmithPose = [["thigh_L", -0.55], ["shin_L", 1.0]];
+const STEP_R: SmithPose = [["thigh_R", -0.55], ["shin_R", 1.0]];
 const BELLOWS: SmithPose = [
   ["spine", 0.28], ["upper_arm_L", -0.78], ["forearm_L", -0.48],
   ["upper_arm_R", -0.72], ["forearm_R", -0.52], ["thigh_L", -0.25],
@@ -154,6 +158,23 @@ export function vanishVillager(id: string, instant = false): boolean {
   return true;
 }
 
+/**
+ * Hahmolle puhutaan kohdasta (x, z): jos puhuja on selän takana tai sivulla pään kääntöalueen
+ * ulkopuolella, hahmo kääntyy häntä kohti pikkuaskelin ja palaa myöhemmin alkuperäiseen suuntaansa.
+ * Vain levossa seisova hahmo kääntyy; työssä oleva seppä tai laulava Louhi ei. Palauttaa true,
+ * jos käännös alkoi.
+ */
+export function turnVillagerToward(id: string, x: number, z: number): boolean {
+  const villager = villagers.get(id);
+  return villager ? villager.turnToward(x, z) : false;
+}
+
+/** Kääntymisen tila savutestiä ja debuggausta varten. */
+export function villagerTurnState(id: string): Readonly<TurnState> | null {
+  const villager = villagers.get(id);
+  return villager ? villager.turnState : null;
+}
+
 /** Päivittää kaikki kyläläiset ja eläimet. focus = kulkija, jota kyläläiset katsovat. */
 export function updateFolk(dt: number, focus: THREE.Vector3 | null) {
   for (const l of living) l.update(dt, focus);
@@ -181,6 +202,8 @@ class Villager implements Living {
   private hammerUp = new Map<WorkBone, THREE.Quaternion>();
   private hammerDown = new Map<WorkBone, THREE.Quaternion>();
   private bellows = new Map<WorkBone, THREE.Quaternion>();
+  private stepPose = { L: new Map<WorkBone, THREE.Quaternion>(), R: new Map<WorkBone, THREE.Quaternion>() };
+  private turn: TurnState;
   private bellowsArms = new Map<"L" | "R", {
     upper: THREE.Object3D; fore: THREE.Object3D; hand: THREE.Object3D;
     upperLen: number; foreLen: number; gripP: THREE.Vector3; gripD: THREE.Vector3;
@@ -194,6 +217,12 @@ class Villager implements Living {
   onGone: (() => void) | null = null;
 
   get currentAction(): VillagerAction { return this.action; }
+  get turnState(): Readonly<TurnState> { return this.turn; }
+
+  turnToward(x: number, z: number): boolean {
+    if (this.def.lying || this.vanishing || this.action !== "idle" || this.returningFromWork) return false;
+    return requestTurn(this.turn, this.root.position.x, this.root.position.z, x, z);
+  }
 
   workState() {
     return {
@@ -370,6 +399,7 @@ class Villager implements Living {
     this.root.position.set(def.x, def.y, def.z);
     this.root.rotation.y = def.yaw;
     this.root.scale.setScalar(def.scale ?? 1);
+    this.turn = newTurnState(def.yaw);
   }
 
   /**
@@ -423,6 +453,15 @@ class Villager implements Living {
     captureSmith(this.hammerUp, HAMMER_UP);
     captureSmith(this.hammerDown, HAMMER_DOWN);
     captureSmith(this.bellows, BELLOWS);
+    // Askelasennoista otetaan vain nostetun jalan luut; muut luut jäävät oman toimintansa haltuun.
+    for (const [side, pose] of [["L", STEP_L], ["R", STEP_R]] as const) {
+      const all = new Map<WorkBone, THREE.Quaternion>();
+      captureSmith(all, pose);
+      for (const [name] of pose) {
+        const q = all.get(name);
+        if (q) this.stepPose[side].set(name, q);
+      }
+    }
   }
 
   private updateWork(dt: number) {
@@ -526,6 +565,7 @@ class Villager implements Living {
       }
       if (this.actionTime > 0.7) this.returningFromWork = false;
     }
+    this.updateBodyTurn(dt, focus);
 
     if (this.action === "idle") {
       // Katse seuraa kulkijaa vain levossa. Laulaessa Louhi pitää pään ylhäällä eikä seuraa pelaajaa.
@@ -563,6 +603,27 @@ class Villager implements Living {
       const target = q2.copy(this.headRest).multiply(q1);
       if (this.action === "hit") target.multiply(q1.setFromAxisAngle(v1.set(0, 0, 1), 0.18));
       this.head.quaternion.slerp(target, blend);
+    }
+  }
+
+  /**
+   * Vartalon käännös puhujaa kohti (`npcTurn.ts`): juuri kiertyy ja jalat nousevat vuorotellen
+   * pikkuaskeliksi. Pää seuraa kulkijaa omalla katseellaan, joten katse johtaa ja vartalo seuraa.
+   */
+  private updateBodyTurn(dt: number, focus: THREE.Vector3 | null) {
+    const distance = focus ? Math.hypot(focus.x - this.root.position.x, focus.z - this.root.position.z) : null;
+    updateTurn(this.turn, dt, distance, this.action === "idle");
+    this.root.rotation.y = this.turn.yaw;
+    if (this.returningFromWork) return;        // jalat palaavat vielä työasennosta
+    const lift = stepLift(this.turn);
+    const blend = 1 - Math.exp(-22 * dt);
+    for (const side of ["L", "R"] as const) {
+      for (const [name, lifted] of this.stepPose[side]) {
+        const rest = this.idleWork.get(name);
+        const bone = this.workBones.get(name);
+        if (!rest || !bone) continue;
+        bone.quaternion.slerp(q1.copy(rest).slerp(lifted, lift[side]), blend);
+      }
     }
   }
 
