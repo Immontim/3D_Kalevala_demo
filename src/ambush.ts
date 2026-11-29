@@ -4,6 +4,7 @@
 // 3D-sivun uudelleenlataus tuo samat soturit. Väijytys on kertakäyttöinen: siihen ei voi palata.
 import type { FighterLook, PohjaBuild, AxeModel } from "./fighter";
 import type { TextKey } from "./i18n";
+import type { TreasureItemId } from "./map/campaign";
 import type { MapDir } from "./sceneLayout";
 
 /** Todennäköisyys, että karttasiirto 3D-paikattomaan ruutuun päättyy väijytykseen (kokeiluarvo). */
@@ -64,6 +65,47 @@ export function seededRandom(seed: number): () => number {
     t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
     return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
   };
+}
+
+export interface AmbushLoot {
+  itemId: TreasureItemId | "dried_fish";
+  quantity: 1 | 2;
+}
+
+/**
+ * Väijytyksen yhden ruumiin saalis kahdesta yksikkövälille 0..1 kuuluvasta arvosta.
+ * Ensimmäinen arvo valitsee täsmälleen 10/10/10/20/50-prosenttisen pääluokan. Toinen jakaa
+ * kokonaisen pronssiesineen rengas/solki- ja kalan 1/2-kappaleen vaihtoehdot tasan.
+ */
+export function ambushLootFromRolls(primaryRoll: number, detailRoll: number): AmbushLoot | null {
+  if (primaryRoll < 0.1) {
+    return {
+      itemId: detailRoll < 0.5 ? "bronze_ring" : "bronze_spiral_clasp",
+      quantity: 1,
+    };
+  }
+  if (primaryRoll < 0.2) return { itemId: "broken_bronze_ring_half", quantity: 1 };
+  if (primaryRoll < 0.3) return { itemId: "broken_bronze_ring_quarter", quantity: 1 };
+  if (primaryRoll < 0.5) return { itemId: "dried_fish", quantity: detailRoll < 0.5 ? 1 : 2 };
+  return null;
+}
+
+/** Erottaa saaliin arvontakanavan joukon ja syntypaikkojen arvonnasta. */
+function ambushLootSeed(seed: number, spawnIndex: number): number {
+  let value = (seed ^ Math.imul(spawnIndex + 1, 0x9e3779b9) ^ 0xa511e9b3) >>> 0;
+  value = Math.imul(value ^ (value >>> 16), 0x7feb352d) >>> 0;
+  value = Math.imul(value ^ (value >>> 15), 0x846ca68b) >>> 0;
+  return (value ^ (value >>> 16)) >>> 0;
+}
+
+/**
+ * Deterministinen saalis syntyjärjestyksen indeksille. Sama väijytyssiemen ja indeksi antavat aina
+ * saman tuloksen riippumatta kaatojärjestyksestä tai rosteriarvonnan kuluttamien lukujen määrästä.
+ */
+export function ambushLoot(seed: number, spawnIndex: number): AmbushLoot | null {
+  if (!Number.isSafeInteger(spawnIndex) || spawnIndex < 0) throw new RangeError("spawnIndex must be a non-negative integer");
+  const random = seededRandom(ambushLootSeed(seed >>> 0, spawnIndex));
+  return ambushLootFromRolls(random(), random());
 }
 
 export function ambushSize(roll: number): number {
