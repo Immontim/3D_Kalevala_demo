@@ -1,6 +1,10 @@
 import { describe, expect, it } from "vitest";
+import { counterValue, createEngineState, parseEngineState, withCounterAdded } from "./world/state";
 import {
   AMBUSH_CHANCE,
+  AMBUSH_COOLDOWN_COUNTER,
+  AMBUSH_COOLDOWN_STEPS,
+  ambushCooldownStep,
   ambushLoot,
   ambushLootFromRolls,
   ambushCanHappen,
@@ -9,6 +13,7 @@ import {
   ambushSiteId,
   ambushSize,
   ambushSpawns,
+  ambushWeaponKind,
   oppositeDir,
   parseAmbushSite,
   rollsAmbush,
@@ -29,6 +34,27 @@ describe("väijytyksen arvonta kartalla", () => {
     expect(AMBUSH_CHANCE).toBe(0.05);
     expect(rollsAmbush(0.049)).toBe(true);
     expect(rollsAmbush(0.05)).toBe(false);
+  });
+  it("väijytyksen jälkeen neljä arvontakelpoista askelta ovat suojassa, viides arvotaan", () => {
+    expect(AMBUSH_COOLDOWN_STEPS).toBe(4);
+    let cooldown = AMBUSH_COOLDOWN_STEPS;
+    const rolls: boolean[] = [];
+    for (let step = 0; step < 5; step++) {
+      const next = ambushCooldownStep(true, cooldown);
+      rolls.push(next.mayRoll);
+      cooldown = next.cooldown;
+    }
+    expect(rolls).toEqual([false, false, false, false, true]);
+    expect(cooldown).toBe(0);
+  });
+  it("3D-paikkaan päättyvä askel tai paluuaskel ei kuluta taukoa", () => {
+    expect(ambushCooldownStep(false, 3)).toEqual({ mayRoll: false, cooldown: 3 });
+    expect(ambushCooldownStep(false, 0)).toEqual({ mayRoll: false, cooldown: 0 });
+  });
+  it("taukolaskuri säilyy tallennuksen moottoriosiossa", () => {
+    const engine = withCounterAdded(createEngineState(), AMBUSH_COOLDOWN_COUNTER, AMBUSH_COOLDOWN_STEPS, AMBUSH_COOLDOWN_STEPS);
+    const parsed = parseEngineState(JSON.parse(JSON.stringify(engine)));
+    expect(counterValue(parsed, AMBUSH_COOLDOWN_COUNTER)).toBe(4);
   });
 });
 
@@ -52,43 +78,60 @@ describe("väijytyksen tunniste", () => {
 });
 
 describe("väijytyksen voittosaalis", () => {
-  it("jakaa pääarvonnan täsmälleen rajoilla 10/10/10/20/50", () => {
-    expect(ambushLootFromRolls(0, 0)).toEqual({ itemId: "bronze_ring", quantity: 1 });
-    expect(ambushLootFromRolls(0.099999, 0.5)).toEqual({ itemId: "bronze_spiral_clasp", quantity: 1 });
-    expect(ambushLootFromRolls(0.1, 0)).toEqual({ itemId: "broken_bronze_ring_half", quantity: 1 });
-    expect(ambushLootFromRolls(0.199999, 1)).toEqual({ itemId: "broken_bronze_ring_half", quantity: 1 });
-    expect(ambushLootFromRolls(0.2, 0)).toEqual({ itemId: "broken_bronze_ring_quarter", quantity: 1 });
-    expect(ambushLootFromRolls(0.299999, 1)).toEqual({ itemId: "broken_bronze_ring_quarter", quantity: 1 });
-    expect(ambushLootFromRolls(0.3, 0)).toEqual({ itemId: "dried_fish", quantity: 1 });
-    expect(ambushLootFromRolls(0.499999, 0.5)).toEqual({ itemId: "dried_fish", quantity: 2 });
-    expect(ambushLootFromRolls(0.5, 0)).toBeNull();
-    expect(ambushLootFromRolls(0.999999, 1)).toBeNull();
+  it("jakaa pääarvonnan täsmälleen rajoilla 10/10/10/20/10/40", () => {
+    expect(ambushLootFromRolls(0, 0, "sword")).toEqual({ itemId: "bronze_ring", quantity: 1 });
+    expect(ambushLootFromRolls(0.099999, 0.5, "sword")).toEqual({ itemId: "bronze_spiral_clasp", quantity: 1 });
+    expect(ambushLootFromRolls(0.1, 0, "sword")).toEqual({ itemId: "broken_bronze_ring_half", quantity: 1 });
+    expect(ambushLootFromRolls(0.199999, 1, "sword")).toEqual({ itemId: "broken_bronze_ring_half", quantity: 1 });
+    expect(ambushLootFromRolls(0.2, 0, "sword")).toEqual({ itemId: "broken_bronze_ring_quarter", quantity: 1 });
+    expect(ambushLootFromRolls(0.299999, 1, "sword")).toEqual({ itemId: "broken_bronze_ring_quarter", quantity: 1 });
+    expect(ambushLootFromRolls(0.3, 0, "sword")).toEqual({ itemId: "dried_fish", quantity: 1 });
+    expect(ambushLootFromRolls(0.499999, 0.5, "sword")).toEqual({ itemId: "dried_fish", quantity: 2 });
+    expect(ambushLootFromRolls(0.5, 0.5, "sword")).toEqual({ itemId: "sword", quantity: 1 });
+    expect(ambushLootFromRolls(0.599999, 0.5, "sword")).toEqual({ itemId: "sword", quantity: 1 });
+    expect(ambushLootFromRolls(0.6, 0, "sword")).toBeNull();
+    expect(ambushLootFromRolls(0.999999, 1, "sword")).toBeNull();
   });
 
   it("jakaa kokonaisen esineen ja kalamäärän toisen arvon puolivälissä", () => {
-    expect(ambushLootFromRolls(0.05, 0.499999)?.itemId).toBe("bronze_ring");
-    expect(ambushLootFromRolls(0.05, 0.5)?.itemId).toBe("bronze_spiral_clasp");
-    expect(ambushLootFromRolls(0.4, 0.499999)?.quantity).toBe(1);
-    expect(ambushLootFromRolls(0.4, 0.5)?.quantity).toBe(2);
+    expect(ambushLootFromRolls(0.05, 0.499999, "sword")?.itemId).toBe("bronze_ring");
+    expect(ambushLootFromRolls(0.05, 0.5, "sword")?.itemId).toBe("bronze_spiral_clasp");
+    expect(ambushLootFromRolls(0.4, 0.499999, "sword")?.quantity).toBe(1);
+    expect(ambushLootFromRolls(0.4, 0.5, "sword")?.quantity).toBe(2);
+  });
+
+  it("ase on kaatuneen soturin oma, ja kolmannes nostetuista aseista on rikki", () => {
+    expect(ambushLootFromRolls(0.55, 0, "sword")?.itemId).toBe("broken_sword");
+    expect(ambushLootFromRolls(0.55, 0.333, "axe")?.itemId).toBe("broken_axe");
+    expect(ambushLootFromRolls(0.55, 0.2, "spear")?.itemId).toBe("broken_spear");
+    expect(ambushLootFromRolls(0.55, 1 / 3, "sword")?.itemId).toBe("sword");
+    expect(ambushLootFromRolls(0.55, 0.9, "axe")?.itemId).toBe("axe");
+    expect(ambushLootFromRolls(0.55, 0.9, "spear")?.itemId).toBe("spear");
+    expect(ambushWeaponKind({ loadout: "spear" })).toBe("spear");
+    expect(ambushWeaponKind({ loadout: "sword_shield", axe: "parta" })).toBe("axe");
+    expect(ambushWeaponKind({ loadout: "sword", axe: "karjala" })).toBe("axe");
+    expect(ambushWeaponKind({ loadout: "sword_shield" })).toBe("sword");
   });
 
   it("antaa samalla siemenellä ja syntyindeksillä saman saaliin eikä riipu kutsujärjestyksestä", () => {
-    const first = [0, 1, 2].map((index) => ambushLoot(123456789, index));
-    expect([2, 0, 1].map((index) => ambushLoot(123456789, index))).toEqual([first[2], first[0], first[1]]);
-    expect([0, 1, 2].map((index) => ambushLoot(123456789, index))).toEqual(first);
-    expect(() => ambushLoot(1, -1)).toThrow(RangeError);
-    expect(() => ambushLoot(1, 0.5)).toThrow(RangeError);
+    const first = [0, 1, 2].map((index) => ambushLoot(123456789, index, "axe"));
+    expect([2, 0, 1].map((index) => ambushLoot(123456789, index, "axe"))).toEqual([first[2], first[0], first[1]]);
+    expect([0, 1, 2].map((index) => ambushLoot(123456789, index, "axe"))).toEqual(first);
+    expect(() => ambushLoot(1, -1, "sword")).toThrow(RangeError);
+    expect(() => ambushLoot(1, 0.5, "sword")).toThrow(RangeError);
   });
 
   it("noudattaa suuressa siemenotoksessa pääluokkien ja alavalintojen osuuksia", () => {
-    const counts = { ring: 0, clasp: 0, half: 0, quarter: 0, fishOne: 0, fishTwo: 0, empty: 0 };
+    const counts = { ring: 0, clasp: 0, half: 0, quarter: 0, fishOne: 0, fishTwo: 0, weapon: 0, broken: 0, empty: 0 };
     for (let seed = 0; seed < 20_000; seed++) {
-      const loot = ambushLoot(seed, seed % 3);
+      const loot = ambushLoot(seed, seed % 3, "spear");
       if (!loot) counts.empty++;
       else if (loot.itemId === "bronze_ring") counts.ring++;
       else if (loot.itemId === "bronze_spiral_clasp") counts.clasp++;
       else if (loot.itemId === "broken_bronze_ring_half") counts.half++;
       else if (loot.itemId === "broken_bronze_ring_quarter") counts.quarter++;
+      else if (loot.itemId === "spear") counts.weapon++;
+      else if (loot.itemId === "broken_spear") { counts.weapon++; counts.broken++; }
       else if (loot.quantity === 1) counts.fishOne++;
       else counts.fishTwo++;
     }
@@ -97,7 +140,9 @@ describe("väijytyksen voittosaalis", () => {
     expect(counts.half / total).toBeCloseTo(0.1, 1);
     expect(counts.quarter / total).toBeCloseTo(0.1, 1);
     expect((counts.fishOne + counts.fishTwo) / total).toBeCloseTo(0.2, 1);
-    expect(counts.empty / total).toBeCloseTo(0.5, 1);
+    expect(counts.weapon / total).toBeCloseTo(0.1, 1);
+    expect(counts.empty / total).toBeCloseTo(0.4, 1);
+    expect(counts.broken / counts.weapon).toBeCloseTo(1 / 3, 1);
     expect(counts.ring / (counts.ring + counts.clasp)).toBeCloseTo(0.5, 1);
     expect(counts.fishOne / (counts.fishOne + counts.fishTwo)).toBeCloseTo(0.5, 1);
   });

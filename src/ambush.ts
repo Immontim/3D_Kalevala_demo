@@ -4,7 +4,7 @@
 // 3D-sivun uudelleenlataus tuo samat soturit. Väijytys on kertakäyttöinen: siihen ei voi palata.
 import type { FighterLook, PohjaBuild, AxeModel } from "./fighter";
 import type { TextKey } from "./i18n";
-import type { TreasureItemId } from "./map/campaign";
+import type { SalvageItemId, TreasureItemId } from "./map/campaign";
 import type { MapDir } from "./sceneLayout";
 
 /** Todennäköisyys, että karttasiirto 3D-paikattomaan ruutuun päättyy väijytykseen (kokeiluarvo). */
@@ -25,6 +25,21 @@ export function ambushCanHappen(targetSiteId: string | undefined, returnStep: bo
 
 export function rollsAmbush(roll: number, chance = AMBUSH_CHANCE): boolean {
   return roll < chance;
+}
+
+/** Väijytyksen jälkeen näin monta seuraavaa arvontakelpoista askelta on suojassa (omistaja 2026-11-29). */
+export const AMBUSH_COOLDOWN_STEPS = 4;
+/** Moottorin laskuri, joka kertoo jäljellä olevat suojatut askeleet (rekisteröity `world/registry.ts`:ssä). */
+export const AMBUSH_COOLDOWN_COUNTER = "ambush.cooldown";
+
+/**
+ * Yhden karttasiirron tauko: vain arvontakelpoinen askel (3D-paikaton ruutu, ei paluuaskel) kuluttaa taukoa.
+ * Tauon aikana ei arvota; viimeisen suojatun askeleen jälkeen seuraava askel arvotaan taas normaalisti.
+ */
+export function ambushCooldownStep(eligible: boolean, cooldown: number): { mayRoll: boolean; cooldown: number } {
+  if (!eligible) return { mayRoll: false, cooldown };
+  if (cooldown > 0) return { mayRoll: false, cooldown: cooldown - 1 };
+  return { mayRoll: true, cooldown: 0 };
 }
 
 export function ambushSiteId(seed: number, travel: MapDir): string {
@@ -67,17 +82,36 @@ export function seededRandom(seed: number): () => number {
   };
 }
 
+/** Kaatuneen soturin aseen laji saalista varten (kirveen kaksi mallia ovat sama esine). */
+export type AmbushWeaponKind = "sword" | "axe" | "spear";
+
+export function ambushWeaponKind(look: Pick<FighterLook, "loadout" | "axe">): AmbushWeaponKind {
+  if (look.loadout === "spear") return "spear";
+  return look.axe ? "axe" : "sword";
+}
+
+/** Ehjä ase: miekka ja keihäs ovat sankarin tavallisia aseita, kirves vielä pelkkä esine (omistaja 2026-11-29). */
+const INTACT_WEAPON: Record<AmbushWeaponKind, AmbushLoot["itemId"]> = { sword: "sword", axe: "axe", spear: "spear" };
+const BROKEN_WEAPON: Record<AmbushWeaponKind, SalvageItemId> = {
+  sword: "broken_sword",
+  axe: "broken_axe",
+  spear: "broken_spear",
+};
+/** Osuus nostetuista aseista, jotka ovat rikki. */
+export const AMBUSH_BROKEN_WEAPON_CHANCE = 1 / 3;
+
 export interface AmbushLoot {
-  itemId: TreasureItemId | "dried_fish";
+  itemId: TreasureItemId | SalvageItemId | "dried_fish" | "sword" | "spear";
   quantity: 1 | 2;
 }
 
 /**
  * Väijytyksen yhden ruumiin saalis kahdesta yksikkövälille 0..1 kuuluvasta arvosta.
- * Ensimmäinen arvo valitsee täsmälleen 10/10/10/20/50-prosenttisen pääluokan. Toinen jakaa
- * kokonaisen pronssiesineen rengas/solki- ja kalan 1/2-kappaleen vaihtoehdot tasan.
+ * Ensimmäinen arvo valitsee täsmälleen 10/10/10/20/10/40-prosenttisen pääluokan (kokonainen pronssiesine,
+ * puolikas, neljännes, kala, soturin oma ase, tyhjä). Toinen jakaa kokonaisen pronssiesineen rengas/solki-
+ * ja kalan 1/2-kappaleen vaihtoehdot tasan, ja aseesta kolmannes on rikki.
  */
-export function ambushLootFromRolls(primaryRoll: number, detailRoll: number): AmbushLoot | null {
+export function ambushLootFromRolls(primaryRoll: number, detailRoll: number, weapon: AmbushWeaponKind): AmbushLoot | null {
   if (primaryRoll < 0.1) {
     return {
       itemId: detailRoll < 0.5 ? "bronze_ring" : "bronze_spiral_clasp",
@@ -87,6 +121,10 @@ export function ambushLootFromRolls(primaryRoll: number, detailRoll: number): Am
   if (primaryRoll < 0.2) return { itemId: "broken_bronze_ring_half", quantity: 1 };
   if (primaryRoll < 0.3) return { itemId: "broken_bronze_ring_quarter", quantity: 1 };
   if (primaryRoll < 0.5) return { itemId: "dried_fish", quantity: detailRoll < 0.5 ? 1 : 2 };
+  if (primaryRoll < 0.6) {
+    const broken = detailRoll < AMBUSH_BROKEN_WEAPON_CHANCE;
+    return { itemId: (broken ? BROKEN_WEAPON : INTACT_WEAPON)[weapon], quantity: 1 };
+  }
   return null;
 }
 
@@ -102,10 +140,10 @@ function ambushLootSeed(seed: number, spawnIndex: number): number {
  * Deterministinen saalis syntyjärjestyksen indeksille. Sama väijytyssiemen ja indeksi antavat aina
  * saman tuloksen riippumatta kaatojärjestyksestä tai rosteriarvonnan kuluttamien lukujen määrästä.
  */
-export function ambushLoot(seed: number, spawnIndex: number): AmbushLoot | null {
+export function ambushLoot(seed: number, spawnIndex: number, weapon: AmbushWeaponKind): AmbushLoot | null {
   if (!Number.isSafeInteger(spawnIndex) || spawnIndex < 0) throw new RangeError("spawnIndex must be a non-negative integer");
   const random = seededRandom(ambushLootSeed(seed >>> 0, spawnIndex));
-  return ambushLootFromRolls(random(), random());
+  return ambushLootFromRolls(random(), random(), weapon);
 }
 
 export function ambushSize(roll: number): number {

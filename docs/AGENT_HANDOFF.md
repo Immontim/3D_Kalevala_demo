@@ -6,27 +6,26 @@ Säännöt: `AGENTS.md`, kohta "Handoff: kontekstiin mahtuva, ei hautausmaa".
 
 ## Nykytila
 
-Päivitetty: 2026-11-29 (Codex, Windows; pohja `origin/main` `431d7e2`)
+Päivitetty: 2026-11-29 (Claude, matkaläppäri Windows; pohja `origin/main` `1a43220`)
 
-- **Koodiversio v08.09.00** branchissa `codex/ambush-victory-loot` (tarkista merge `git merge-base`illa).
-  Koodi valmis, ei deployattu. Codex testasi @Browserissa kartan kuusi peruspaikkaa sekä voittosaalisikkunan
-  grafiikan ja atomisen noston; ruumiin oikeaa katsekohdistusta ei saatu käsin läpi (testitaistelu päättyi
-  tappioon). Omistaja ei ole testannut. Ajetut: `bun run test` (44 tiedostoa / 568 testiä),
-  `bunx tsc --noEmit`, `bun run lint`, `bun run build` — kaikki läpi. 3D-piirtokuorma ei muutu.
-- **Väijytyksen voittosaalis (v08.09).** Jokaiselle väijyjälle arvotaan spawnissa siemenestä ja indeksistä
-  vakaa saalis: 10 % kokonainen pronssiesine (rengas/kierresolki 5/5), 10 % puolirengas, 10 % neljännes,
-  20 % kuivattua kalaa (1/2 kpl tasan), 50 % tyhjä. Voiton jälkeen ruumis on 2,8 m:n katse-/käytä-kohde;
-  saalisikkuna pysäyttää pelin. Otto käyttää `tryTakeSceneItem`iä synteettisellä instanssitunnisteella,
-  joten esine ja claimed-ID tallentuvat atomisesti, täysi inventaario ei hukkaa saalista ja reload ei monista
-  otettua. Nostamaton runtime-saalis katoaa poistuttaessa; `transition.rewards` jäi tarkoituksella käyttämättä.
-  Pronssiesineet ovat pinoutumattomia, kala käyttää vanhaa pinoa, eikä mitään synnytetä 3D-maahan.
-  Gauntletissa hylättiin osittainen kalapinojen nosto: normaali esineenotto ottaa koko arvotun pinon kerralla.
+- **Koodiversio v08.10.00** branchissa `claude/ambush-spacing-weapon-loot` (tarkista merge `git merge-base`illa).
+  Koodi valmis, ei deployattu, omistaja ei ole testannut. In-app-selain: 100 %:n arvonnalla neljä askelta
+  ilman väijytystä, viides laukaisi; uudet ikonit näkyivät inventaariossa. Saalisikkunaa ei saatu auki
+  debug-kutsuilla (ruumiin katsekohdistus). `bun run test` 572/572 (`birds.test.ts` vaatii läppärillä
+  `--testTimeout 30000`), `bunx tsc --noEmit`, `bun run build` läpi.
+- **Väijytyksen tauko (v08.10).** `ambushCooldownStep` + moottorilaskuri `ambush.cooldown` (max 4). Kartta
+  asettaa sen 4:ään ennen `openScene("ambush")`ia; vain `ambushCanHappen`-askel vähentää. `__map.ambushCooldown`.
+- **Väijytyksen voittosaalis (v08.09–v08.10).** Ruumiskohtainen, siemenestä ja spawn-indeksistä; jakauma
+  päätöksissä. Ase `ambushWeaponKind(look)`; `axe` ja `broken_*` ovat `SalvageItemId`-esineitä ilman
+  varustepaikkaa. Ikonit `weapon-loot-atlas.png` ← `tools/weapon-loot-icons.mjs` (+ `tools/png.mjs`). Ruumis on
+  2,8 m:n katse-/käytä-kohde; otto `tryTakeSceneItem`illä synteettisellä tunnisteella (atominen). Nostamaton
+  saalis katoaa poistuttaessa; `transition.rewards` jäi käyttämättä. Mitään ei synnytetä 3D-maahan.
 - **Väijytyksen korjaukset (v08.08.01).** Väijytyksellä on `world.ts`:n kohtausketjussa oma haara;
   jokainen uusi kohtaus tarvitsee omansa, muuten pihan näkymätön aita tulee mukaan. Aukio on 22 × 34 m:n
   superellipsi. Kirveen valmiusasento ja asennoittainen kierto ovat `fighter.ts`:n `AXE_ARM`/`AXE_ROLL`issa.
 - **Väijytys (v08.08; puhdas `ambush.ts`, `engine/ambush.ts`, `map/app.ts` `move`).** Kartta: onnistunut
   siirto ilman `siteIdAt`-paikkaa ja ei paluuaskel (`move(dir, true)`) → `rollsAmbush` (5 %) → `openScene
-  ("ambush", "ambush-<siemen>-<n|e|s|w>")`; mitään ei tallenneta kartalle. `__map.setAmbushChance(1)` testeihin.
+  ("ambush", "ambush-<siemen>-<n|e|s|w>")`; kartalle tallentuu vain taukolaskuri. `__map.setAmbushChance(1)` testeihin.
   3D: `configureAmbush(route.site)` + `setExitMapDir(ambushExitMapDir)` (`exit.ts`): polunsuu `back` → vastakkainen
   suunta (kartta astuu lähtöruutuun), `forward` → null (jää). `ambushRoster(seed)` (mulberry32) ja
   `ambushSpawns`; soturit kerralla tasolla 0 / taito 0. `Encounter`-koukut: `keepCorpses` (ruumis `removeAt`
@@ -246,9 +245,10 @@ Päivitetty: 2026-11-29 (Codex, Windows; pohja `origin/main` `431d7e2`)
 
 ## Seuraava tehtävä
 
-Omistajan pelitesti (v08.09.00): voita 1–3 soturin metsäpolkuväijytys, tutki jokainen ruumis, kokeile
-tyhjää löytöä ja esinesaalista sekä täyden inventaarion tuhoamisvahvistusta. Samalla arvioi aiemmin avoimet
-polun ilme, 5 %:n tiheys, ryhmän vaikeus, uudet soturit liikkeessä sekä v08.06.03:n seppä ja selkäkilpi.
+Omistajan pelitesti (v08.10.00): tarkista, että väijytysten tauko poistaa peräkkäiset väijytykset, ja katso
+uudet aseikonit sekä ehjän miekan/keihään käyttöönotto saaliista. Kerro, kelpaavatko koodilla johdetut ikonit,
+vai pitääkö ne teettää ImageGenillä kuten pronssiatlas. Arvioi samalla edelleen ryhmän vaikeus, uudet soturit
+liikkeessä sekä v08.06.03:n seppä ja selkäkilpi.
 
 ## Ei vielä aloiteta
 
@@ -289,7 +289,7 @@ polun ilme, 5 %:n tiheys, ryhmän vaikeus, uudet soturit liikkeessä sekä v08.0
 - Ulkopuoliset assetit CC0 tai CC-BY (ei NC/ND/SA). CC-BY merkitään
   `assets/CREDITS.md`:hen ja pelin tekijäluetteloon.
 - Moottori: Three.js selaimessa; hostaus aluksi GitHub Pagesissa.
-- `bun.lock` vaatii Bun 1.4 tai uudemman. Kotikoneella Bun 1.4.4.
+- `bun.lock` vaatii Bun 1.4 tai uudemman. Kotikoneella Bun 1.4.4, matkaläppärillä 1.4.5 (ei Blenderiä).
 - Laulun säkeet otetaan Kalevalasta (1849, vapaa käyttää).
 - 3D-kohtauksen kuljettava alue on enintään 200 × 200 m; maisema jatkuu rajan yli. Kohtauksesta poistutaan
   polunsuista (ei koko reunalta); sankari (myöhemmin vihollisetkin) saa paeta kesken taistelun, ja
@@ -321,12 +321,14 @@ polun ilme, 5 %:n tiheys, ryhmän vaikeus, uudet soturit liikkeessä sekä v08.0
   Saalis poimitaan kaadetusta eläimestä lihana, joka on toistaiseksi syötävää (2026-11-21).
 - Vertailukone on vanha peliläppäri (i5, 8 Gt, GTX 16 -sarja), mutta se on vain referenssi: omistaja
   pelaa ja kehittää tehokkaammalla koneella (2026-11-21).
-- Väijytys (2026-11-26, saalis 2026-11-29): 5 % jokaisella karttasiirrolla, joka ei pääty 3D-paikkaan; aluksi aina metsäpolku
+- Väijytys (2026-11-26, saalis ja tauko 2026-11-29): 5 % jokaisella karttasiirrolla, joka ei pääty 3D-paikkaan,
+  paitsi neljällä tällaisella siirrolla edellisen väijytyksen jälkeen; aluksi aina metsäpolku
   (myöhemmin ranta vesialueen laidalla). 1–3 Pohjan soturia (45/35/20 %) kerralla, ei aaltoja; vartalot vanha,
   tanakka ja hoikka, aseet miekka, kaksi kirvestä ja keihäs; ryhmässä enintään yksi kilpi ja yksi keihäs.
   Pako kumpaa tahansa polkua: eteenpäin jää kohderuutuun, taaksepäin palaa lähtöruutuun (aika kuluu, ei
   uutta arvontaa); väijytykseen ei voi palata. Kuolema palauttaa kartalle ja vie kaikki ruoat (lihat, kalat,
   rieskat). Kaatuneet pysyvät vain kohtauksen ajan; poistuessa nostamaton saalis katoaa. Ruumiskohtainen
   saalis on vakaa siemenestä ja spawn-indeksistä (10 % kokonainen pronssiesine, 10 % puoli, 10 % neljännes,
-  20 % 1–2 kalaa, 50 % tyhjä); jo otettu instanssi ei monistu reloadilla.
+  20 % 1–2 kalaa, 10 % soturin ase, josta 1/3 rikki, 40 % tyhjä); jo otettu instanssi ei monistu reloadilla.
+  Ehjä kirves on esine, jota ei voi ottaa käteen, kunnes pelaajan kirves tehdään.
 - Kirves (2026-11-26): miekkaa lyhyempi, hitaampi ja raskaampi, ei pistoa, kuluttaa kilpeä enemmän.

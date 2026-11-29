@@ -204,6 +204,12 @@ Pronssirenkaan, kierresoljen sekä puoli- ja neljännesrenkaan 2D-inventaarioiko
 OpenAI ImageGenillä omistajan toimittamien arkeologisten referenssikuvien pohjalta; kuva ei kopioi
 referenssien sommittelua. Ei ulkopuolisia peliassetteja.
 
+## `map/weapon-loot-atlas.png`
+
+Väijyjiltä nostettavien aseiden 2D-inventaarioikonit: kirves, murtunut miekka, murtunut kirves ja katkennut
+keihäs. Claude johti ne koodilla (`tools/weapon-loot-icons.mjs`) `inventory-atlas.png`:n miekasta ja keihäästä
+ja piirsi kirveen terän samalla paletilla. Ei ulkopuolisia lähteitä.
+
 ## `household.glb`
 
 | Pelin malli | Lähde (Poly Haven -tunniste, CC0) | Käyttö |

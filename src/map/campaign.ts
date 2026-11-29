@@ -22,6 +22,8 @@ export type TreasureItemId =
   | "bronze_spiral_clasp"
   | "broken_bronze_ring_half"
   | "broken_bronze_ring_quarter";
+/** Väijyjiltä nostetut aseet, joita sankari ei (vielä) voi käyttää: ehjä kirves ja rikkinäiset aseet. */
+export type SalvageItemId = "axe" | "broken_sword" | "broken_axe" | "broken_spear";
 export type EquipmentSlot = "head" | "torso" | "hands" | "legs" | "feet" | "mainHand" | "offHand";
 export type EquipmentItemId =
   | "iron_helmet"
@@ -33,7 +35,7 @@ export type EquipmentItemId =
   | "sky_iron_sword"
   | "spear"
   | "round_shield";
-export type ItemId = FoodId | TreasureItemId | EquipmentItemId | "birch_bark_pack";
+export type ItemId = FoodId | TreasureItemId | SalvageItemId | EquipmentItemId | "birch_bark_pack";
 /**
  * Esineen tyyppi tehtäviä varten: esim. uhriksi kelpaa mikä tahansa liha. Uudet lihalajit (hirvi,
  * vasa) saavat saman tyypin, jolloin uhri ja muut tyyppiä kysyvät ehdot toimivat niillä suoraan.
@@ -106,6 +108,11 @@ export const ITEMS: Record<ItemId, ItemDefinition> = {
     nameKey: "map.item.brokenBronzeRingQuarter",
     stackMax: 1,
   },
+  // Väijyjien aseet: pinoutumattomia, eikä niitä voi ottaa käteen (pelaajan kirves on myöhempi työ).
+  axe: { id: "axe", nameKey: "map.item.axe", stackMax: 1 },
+  broken_sword: { id: "broken_sword", nameKey: "map.item.brokenSword", stackMax: 1 },
+  broken_axe: { id: "broken_axe", nameKey: "map.item.brokenAxe", stackMax: 1 },
+  broken_spear: { id: "broken_spear", nameKey: "map.item.brokenSpear", stackMax: 1 },
   iron_helmet: { id: "iron_helmet", nameKey: "map.item.ironHelmet", stackMax: 1, equipmentSlot: "head" },
   ring_mail: { id: "ring_mail", nameKey: "map.item.ringMail", stackMax: 1, equipmentSlot: "torso" },
   leather_gloves: { id: "leather_gloves", nameKey: "map.item.leatherGloves", stackMax: 1, equipmentSlot: "hands" },

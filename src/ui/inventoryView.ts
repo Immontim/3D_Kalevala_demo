@@ -2,6 +2,7 @@ import femalePaperDollUrl from "../../assets/map/paper-doll-hero.png?url";
 import malePaperDollUrl from "../../assets/map/paper-doll-hero-male.png?url";
 import inventoryAtlasUrl from "../../assets/map/inventory-atlas.png?url";
 import bronzeLootAtlasUrl from "../../assets/map/bronze-loot-atlas.png?url";
+import weaponLootAtlasUrl from "../../assets/map/weapon-loot-atlas.png?url";
 import ukkoBlessingUrl from "../../assets/map/effect-ukko-blessing.png?url";
 import { t } from "../i18n";
 import {
@@ -118,6 +119,7 @@ export function mountInventoryView(root: HTMLElement, options: InventoryViewOpti
   root.classList.add("inventory-view");
   root.style.setProperty("--inventory-atlas", `url(${JSON.stringify(inventoryAtlasUrl)})`);
   root.style.setProperty("--bronze-loot-atlas", `url(${JSON.stringify(bronzeLootAtlasUrl)})`);
+  root.style.setProperty("--weapon-loot-atlas", `url(${JSON.stringify(weaponLootAtlasUrl)})`);
   const editable = () => typeof options.editable === "function" ? options.editable() : options.editable;
   const allowDiscard = () => typeof options.allowDiscard === "function" ? options.allowDiscard() : options.allowDiscard === true;
 
