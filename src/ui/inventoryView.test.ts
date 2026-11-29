@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { createCampaign, tryAddItem, tryEquipItem } from "../map/campaign";
-import { inventoryViewModel } from "./inventoryView";
+import { discardCampaignInventoryStack, inventoryViewModel } from "./inventoryView";
 
 describe("inventoryViewModel", () => {
   it("antaa seitsemän varustepaikkaa, reppupaikan ja kuusi peruspaikkaa ilman DOM-riippuvuutta", () => {
@@ -34,5 +34,26 @@ describe("inventoryViewModel", () => {
     expect(model.equipment.find((entry) => entry.slot === "offHand")?.itemId).toBeNull();
     expect([...model.baseStacks, ...model.extraStacks]).toContainEqual({ itemId: "sword", quantity: 1 });
     expect([...model.baseStacks, ...model.extraStacks]).toContainEqual({ itemId: "round_shield", quantity: 1 });
+  });
+
+  it("tuhoaa täsmälleen valitun tavararuudun koko pinon muuttamatta lähtötilaa", () => {
+    const state = createCampaign();
+    state.player.inventory.stacks = [
+      { itemId: "barley_flatbread", quantity: 3 },
+      { itemId: "dried_fish", quantity: 2 },
+      { itemId: "barley_flatbread", quantity: 1 },
+    ];
+
+    const next = discardCampaignInventoryStack(state, 0);
+
+    expect(next?.player.inventory.stacks).toEqual([
+      { itemId: "dried_fish", quantity: 2 },
+      { itemId: "barley_flatbread", quantity: 1 },
+    ]);
+    expect(state.player.inventory.stacks).toEqual([
+      { itemId: "barley_flatbread", quantity: 3 },
+      { itemId: "dried_fish", quantity: 2 },
+      { itemId: "barley_flatbread", quantity: 1 },
+    ]);
   });
 });

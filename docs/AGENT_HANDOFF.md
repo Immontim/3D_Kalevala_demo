@@ -6,17 +6,24 @@ Säännöt: `AGENTS.md`, kohta "Handoff: kontekstiin mahtuva, ei hautausmaa".
 
 ## Nykytila
 
-Päivitetty: 2026-11-28 (Claude, Windows; pohja `origin/main` `598d9eb`)
+Päivitetty: 2026-11-29 (Codex, Windows; pohja `origin/main` `431d7e2`)
 
-- **Koodiversio v08.08.01** branchissa `claude/ambush-polish` (tarkista merge `git merge-base`illa).
-  Koodi valmis, ei deployattu. Agentti testasi käsin (`?scene=ambush&site=ambush-4-n`); omistaja ei.
-  Omistaja pelasi v08.08.00:n: kirveen valmiusasento ja kapea polku korjattiin tässä. Omistajatestit
-  puuttuvat yhä: v08.06.03 (seppä, selkäkilpi) ja väijytyksen tasapaino.
-- **Väijytyksen korjaukset (v08.08.01).** `world.ts`:n kohtausketjun viimeinen `else` rakensi pihan
-  kaikille tunnistamattomille kohtauksille; väijytys saa nyt oman haaran (`WILDS || AMBUSH`). **Uusi kohtaus
-  tarvitsee oman haaran tähän ketjuun**, muuten pihan näkymätön aita tulee mukaan. Aukio on superellipsi
-  (`ambushShape`/`ambushRim`, `AMBUSH_RX` 11, `AMBUSH_RZ` 17, `AMBUSH_EXP` 2,5). Kirveen valmiusasento:
-  `AXE_ARM` (oikea käsi) ja `AXE_ROLL` (kierto asennoittain, `guard` −1,35) `fighter.ts`:ssä.
+- **Koodiversio v08.09.00** branchissa `codex/ambush-victory-loot` (tarkista merge `git merge-base`illa).
+  Koodi valmis, ei deployattu. Codex testasi @Browserissa kartan kuusi peruspaikkaa sekä voittosaalisikkunan
+  grafiikan ja atomisen noston; ruumiin oikeaa katsekohdistusta ei saatu käsin läpi (testitaistelu päättyi
+  tappioon). Omistaja ei ole testannut. Ajetut: `bun run test` (44 tiedostoa / 568 testiä),
+  `bunx tsc --noEmit`, `bun run lint`, `bun run build` — kaikki läpi. 3D-piirtokuorma ei muutu.
+- **Väijytyksen voittosaalis (v08.09).** Jokaiselle väijyjälle arvotaan spawnissa siemenestä ja indeksistä
+  vakaa saalis: 10 % kokonainen pronssiesine (rengas/kierresolki 5/5), 10 % puolirengas, 10 % neljännes,
+  20 % kuivattua kalaa (1/2 kpl tasan), 50 % tyhjä. Voiton jälkeen ruumis on 2,8 m:n katse-/käytä-kohde;
+  saalisikkuna pysäyttää pelin. Otto käyttää `tryTakeSceneItem`iä synteettisellä instanssitunnisteella,
+  joten esine ja claimed-ID tallentuvat atomisesti, täysi inventaario ei hukkaa saalista ja reload ei monista
+  otettua. Nostamaton runtime-saalis katoaa poistuttaessa; `transition.rewards` jäi tarkoituksella käyttämättä.
+  Pronssiesineet ovat pinoutumattomia, kala käyttää vanhaa pinoa, eikä mitään synnytetä 3D-maahan.
+  Gauntletissa hylättiin osittainen kalapinojen nosto: normaali esineenotto ottaa koko arvotun pinon kerralla.
+- **Väijytyksen korjaukset (v08.08.01).** Väijytyksellä on `world.ts`:n kohtausketjussa oma haara;
+  jokainen uusi kohtaus tarvitsee omansa, muuten pihan näkymätön aita tulee mukaan. Aukio on 22 × 34 m:n
+  superellipsi. Kirveen valmiusasento ja asennoittainen kierto ovat `fighter.ts`:n `AXE_ARM`/`AXE_ROLL`issa.
 - **Väijytys (v08.08; puhdas `ambush.ts`, `engine/ambush.ts`, `map/app.ts` `move`).** Kartta: onnistunut
   siirto ilman `siteIdAt`-paikkaa ja ei paluuaskel (`move(dir, true)`) → `rollsAmbush` (5 %) → `openScene
   ("ambush", "ambush-<siemen>-<n|e|s|w>")`; mitään ei tallenneta kartalle. `__map.setAmbushChance(1)` testeihin.
@@ -27,16 +34,10 @@ Päivitetty: 2026-11-28 (Claude, Windows; pohja `origin/main` `598d9eb`)
   `peaceful`-getteri tosi voiton jälkeen. Kohtaus `world.ts` `AMBUSH`: `insideAmbush` pitää metsän ja kivet
   ulkona, `AMBUSH_PROPS` (4 isoa puuta, `rock_3` ×2,3, 0,7 m maassa), `AMBUSH_PATH` läpi, ei tulta.
   `transition.ts` hyväksyy kaikki `SCENE_IDS`. Kolmen soturin taistelu: `renderBench` 6,2 ms (2,14 milj. kolmiota).
-- **Pohjan uudet soturit ja kirves (v08.07, `fighter.ts`, `combat.ts`).** `FighterLook`: `build`
-  (`tanakka`|`hoikka`, vain `character: "pohja"`; vartalo `pohja_<build>.glb`:stä kuten naissankarin
-  `villagers_f.glb`), `tunic` (`vaalea`|`tumma`, oletus tumma), `axe` (`parta`|`karjala`, `kirveet.glb`;
-  varustus pysyy `sword`/`sword_shield`). Osat: `_base` + yksi nuttu + `_mail` jos `ringMail` + `_huotra` vain
-  miekalla; kypärä `helmet_<build>`; kilpi/miekka/keihäs `characters.glb`:stä; keihäs `GRIP_CHANNEL_POHJA`.
-  Uusilla vartaloilla ei ole säärisuojaosaa (`greaves` vaikuttaa vain laskentaan). Kirves = `WEAPONS.axe`:
-  reach −0,15, slowness 1,15, damage 1,2, overhead 1,1 / slash 1, ei pistoa, `shieldWear` 1,5 (uusi
-  `WeaponDef`-kenttä, kertoo `shieldDamage`n). Kirves kiertyy varren ympäri −90° ylälyönnin asennoissa
-  (`AXE_ROLL`): mitattuna terä johtaa ylälyönnissä 0,84–0,93 ja sivalluksessa 0,45–0,75
-  (ilman kiertoa ylälyönti meni lappeella). `ai.ts` arpoo vain aseen omista iskuista. Konsoli:
+- **Pohjan uudet soturit ja kirves (v08.07, `fighter.ts`, `combat.ts`).** `FighterLook` tukee tanakkaa ja
+  hoikkaa Pohjan vartaloa, vaaleaa/tummaa nuttua, rengaspaitaa, kypärää sekä kahta `kirveet.glb`-mallia.
+  Kirves on miekkaa 0,15 m lyhyempi, 15 % hitaampi ja 20 % raskaampi, ei pistä ja kuluttaa kilpeä 1,5×;
+  ylälyönti kiertää terän johtamaan. `ai.ts` arpoo vain aseen omista iskuista. Debug:
   `__game.showcase(true, undefined, "pohja")`, `__game.addWarrior(look, x, z)`.
 - **Sepän paja (v08.06, `smithyLayout.ts`, `smithyLife.ts`, `world.ts`, `world/content.ts`).** Käynti arpoo
   työn tai kaupan kokoonpanon; assetit latautuvat vain pajassa. `smithy.spear` ja `.greaves` alkavat
@@ -62,11 +63,9 @@ Päivitetty: 2026-11-28 (Claude, Windows; pohja `origin/main` `598d9eb`)
 - **Polunsuusta poistuminen (`src/engine/exit.ts`).** 1 s:n häivytys (`#exitFade`), jonka aikana peli jatkuu;
   kuolema tai paluu peruu. `?return=map`: `postLeftBehind` → `createEmptySceneReturn(scene, mapDir)` → kartta
   astuu ruudun `exitDir`iin. Vihje "Polku vie pois" alle 6 m:stä. `__game.exitState()`.
-- **Metsä (`src/forest.ts`).** `Forest`: alle `nearR`:n täysi puu, kauempana `forest_lod.glb`, vaihto Bayer-
-  kuvioilla 5–6 m:n kaistalla; `nearR` 48 (erämaa 38), `farR` 135. Horisonttisuikaleet `metsaseina`.
-  Konsoli: `__world.forest`, `__world.forestNear(r)`, `__game.drawLoad()`.
-- **Kamera metsässä.** `CollisionWorld.firstCameraHit` + `blocksCamera`: kamera vetäytyy rungon eteen.
-  `engine/foliageFade.ts` häivyttää lähilehvästön ja harventaa kameran ja sankarin välistä (varjot umpinaisia).
+- **Metsä ja kamera.** `Forest` vaihtaa lähimallit `forest_lod.glb`:hen Bayer-kaistalla (`nearR` 48,
+  erämaa 38; `farR` 135). Kamera vetäytyy rungon eteen; `foliageFade.ts` häivyttää lähilehvästöä.
+  Debug: `__world.forest`, `__world.forestNear(r)`, `__game.drawLoad()`.
 - **Erämaa `wilds` (friendly, Esc-oikotie, aloitusvalikko, `?scene=wilds`; ei karttapaikkaa).** 200 × 200 m:n
   kuljettava alue (monikulmio ±97 m), kolme polunsuuta. Maasto `wildsHeight` (suoniitty `bogMix`,
   paloaukea `burnMix`). ~4 900 puuta; kivet, kelot ja juurakot alle 60 m:n päähän, aluskasvillisuus
@@ -75,15 +74,16 @@ Päivitetty: 2026-11-28 (Claude, Windows; pohja `origin/main` `598d9eb`)
   repusta 0–12 lisäpaikkaa (`ItemDefinition.storageCapacity`; tuohikontti 6), seitsemän varustepaikkaa.
   Vanhan tallennuksen ylivuoto säilyy. Kartta ja 3D:n pause (`B`) käyttävät `ui/inventoryView.ts`:ää;
   taistelussa vain luku. Uusi matka alkaa ilman keihästä ja säärisuojia; v1–v7:stä ne poistetaan, paitsi
-  sepältä jo otettu kappale. Ase- ja kilpivaihdot ovat atomisia; pääkättä ei voi jättää tyhjäksi.
+  sepältä jo otettu kappale. Ase- ja kilpivaihdot ovat atomisia; pääkättä ei voi jättää tyhjäksi. Tavarapinon
+  voi tuhota vahvistuksen jälkeen kartalla, rauhallisessa 3D-inventaariossa ja voittosaalisikkunassa;
+  indeksipohjainen `discardInventoryStack` poistaa juuri klikatun koko pinon, ei reppua tai päällä olevia
+  varusteita. Pronssisaaliiden ikonit ovat `assets/map/bronze-loot-atlas.png`:ssä.
 - **3D-varusteet ja suoja.** Mies- ja naissankari käyttävät Clauden modulaarisia base/mail/greaves/
   shoes-solmuja ja Taivaanrautamiekka omaa `sword_sky_iron`-malliaan. Rengaspaita kertoo vahingon
   0,85:llä, säärisuojat 0,95:llä. Vain ylälyönti voi irrottaa kypärän; silloin koko isku torjutaan.
   Sama sääntö on pelaajalla ja vihollisilla. Tarkat arvot ovat `combat.ts`in `ARMOUR`-vakiossa.
-- **V6 ja leirin arvonta (mergattu).** Leiri on instanssi `camp` (`placement.ts` `CAMP_PLACEMENT`: reunakaista,
-  >= 8 ruutua aloituksesta, <= 600 min, lukossa lipulla `louhi.banished`). Jousineito on `archer`-pihassa
-  (v07.02 yllä); dialogista `sky_iron_sword` (vahinko 1,3; oma GLB-malli). Tietäjä vain rannalla, nuori urho
-  `archer`-vapaassa pihassa.
+- **Leirin arvonta.** `camp` sijoitetaan reunakaistalle vähintään kahdeksan ruudun päähän alusta ja lukitaan
+  lipulla `louhi.banished`. `archer`-pihan jousineito antaa oman GLB-mallin `sky_iron_sword`in (vahinko 1,3).
 - **Louhen yhteenotto ja karkotus (v08.05).** Puhdas `louhiEncounter.ts` erottaa taistelun vaiheen,
   Louhen läsnäolon ja aktiivisen kyvyn, jotta Louhelle voi myöhemmin lisätä liikkeen ja kykyjä ilman
   dialogin tai vartija-aallon muutosta. `engine/louhi.ts`: dialogihaaste tai suoran Pohjolan unen 2.–3.
@@ -132,12 +132,10 @@ Päivitetty: 2026-11-28 (Claude, Windows; pohja `origin/main` `598d9eb`)
   kamera pause-valikosta (`freecam.ts`); `__game.gesture`, `freeze()`/`step(n)`, `setCamera`, `placePlayer`.
   Monien muokkausten jälkeen dev-palvelimen moduulit voivat monistua: käynnistä uudelleen.
 
-- **Järven rannat.** `lakeside` on rauhallinen mökki-, keittotuli-, laituri-, vene- ja
-  tietäjäkohtaus; `lakeruin` käyttää samaa maastoa mutta palaneita rakennuksia, kuollutta tietäjää ja
-  sammunutta tulta. Järvi jatkuu horisonttiin, vastaranta on sumuinen maisema ja syvä vesi estää kulun;
-  laiturilla voi kävellä. Tietäjä, koira, mökki, vene ja tuli törmäävät. Tietäjän paikka arvotaan käynnittäin
-  (`populateLakeLife`: pata 0,45, ovensuu 0,3, laituri 0,25), koira on useimmiten hänen lähellään
-  (`__world.lake`). Tietäjän repliikit eivät saa olettaa tulta. Mallit: `BLENDER_HANDOFF.md`.
+- **Järven rannat.** `lakeside` on rauhallinen mökki-, tuli-, laituri-, vene- ja tietäjäkohtaus;
+  `lakeruin` on saman maaston tuhoutunut versio. Syvä vesi estää kulun. Tietäjän paikka arvotaan padalle,
+  ovensuuhun tai laiturille ja koira yleensä hänen lähelleen (`__world.lake`). Repliikit eivät saa olettaa
+  tulta. Mallit: `BLENDER_HANDOFF.md`.
 - **Dev-palvelin ja savutesti:** `preview_start` lukee session aloituskansion `.claude/launch.json`in
   (työpuussa tarkista `fetch('/src/…')`illa). 3D-kohtaus vaatii aloitusvalikon "Aloita" (`#startBtn`).
   Piilotettu paneeli pysäyttää rAF:n: aja ruudut `__game.renderBench(n)`illä. Moduulin konsolituonti
@@ -170,8 +168,9 @@ Päivitetty: 2026-11-28 (Claude, Windows; pohja `origin/main` `598d9eb`)
   torjunta 4 ja torjunta-asento 1,5/s. Tavallisella 1/s palautumisella
   torjunta kuluttaa nettomääräisesti 0,5/s. Keihään vahinkokerroin on 1,1.
   Samat stamina- ja asearvot koskevat sankaria ja vihollisia.
-- **Riippuvuustarkistus:** 2026-11-20: ei mitään odottamassa. `bun audit` on puhdas ja
-  `bun outdated --no-cache` ei listaa paketteja.
+- **Riippuvuustarkistus:** 2026-11-28: `bun audit` puhdas; Vite 8.4.0 ja Vitest 5.1.2 olivat odottamassa.
+  Päivitys on testattu ja pushattu erilliselle branchille `codex/dependency-update-2026-11-28`; tämä
+  feature-branch ei sisällä riippuvuuspäivitystä.
 - Debug: kartalla `window.__map` (tila, `move`, `enterSite`, paluukuorma),
   3D:ssä `window.__game`. Selainpaneelin fokus voi pysäyttää 3D-pelin.
 
@@ -248,15 +247,15 @@ Päivitetty: 2026-11-28 (Claude, Windows; pohja `origin/main` `598d9eb`)
 
 ## Seuraava tehtävä
 
-Omistajan pelitesti (v08.08.01): leveämpi metsäpolku ja kirveen valmiusasento, väijytyksen tiheys (5 %), 1–3 soturin vaikeus ja polun
-ilme; samalla uudet soturit liikkeessä (helman läpimeno pitkässä askeleessa) ja v08.06.03:n seppä ja selkäkilpi.
-Palautteen jälkeen: rannan väijytys (tietäjän rannan mukaelma) tai kaatuneiden saalis.
+Omistajan pelitesti (v08.09.00): voita 1–3 soturin metsäpolkuväijytys, tutki jokainen ruumis, kokeile
+tyhjää löytöä ja esinesaalista sekä täyden inventaarion tuhoamisvahvistusta. Samalla arvioi aiemmin avoimet
+polun ilme, 5 %:n tiheys, ryhmän vaikeus, uudet soturit liikkeessä sekä v08.06.03:n seppä ja selkäkilpi.
 
 ## Ei vielä aloiteta
 
 - Louhen lumihiutalekarkotus, liikkuminen tai uudet kyvyt ennen v08.05:n omistajatestiä.
 - Täysi karttaeditori ja sivujuonigeneraattori. Väijytyksen rantaversio vasta metsäpolun pelitestin jälkeen.
-- Kaatuneiden soturien saalis ja pelaajan kirves (tulevat väijytyksen jälkeen).
+- Pelaajan kirves.
 - 3D-palkintojen tai ruokien lisääminen paluukuormasta inventaarioon.
 - Yleinen quest-editori, laaja dialogipuu, ajastimet, `unless` ja kyläläisten vapaa liikkuminen.
 - Sepän pajan uudet kauppatuotteet, koiran kävely tai uudet Blender-animaatiot ennen v08.06:n omistajatestiä.
@@ -323,10 +322,12 @@ Palautteen jälkeen: rannan väijytys (tietäjän rannan mukaelma) tai kaatuneid
   Saalis poimitaan kaadetusta eläimestä lihana, joka on toistaiseksi syötävää (2026-11-21).
 - Vertailukone on vanha peliläppäri (i5, 8 Gt, GTX 16 -sarja), mutta se on vain referenssi: omistaja
   pelaa ja kehittää tehokkaammalla koneella (2026-11-21).
-- Väijytys (2026-11-26): 5 % jokaisella karttasiirrolla, joka ei pääty 3D-paikkaan; aluksi aina metsäpolku
+- Väijytys (2026-11-26, saalis 2026-11-29): 5 % jokaisella karttasiirrolla, joka ei pääty 3D-paikkaan; aluksi aina metsäpolku
   (myöhemmin ranta vesialueen laidalla). 1–3 Pohjan soturia (45/35/20 %) kerralla, ei aaltoja; vartalot vanha,
   tanakka ja hoikka, aseet miekka, kaksi kirvestä ja keihäs; ryhmässä enintään yksi kilpi ja yksi keihäs.
   Pako kumpaa tahansa polkua: eteenpäin jää kohderuutuun, taaksepäin palaa lähtöruutuun (aika kuluu, ei
   uutta arvontaa); väijytykseen ei voi palata. Kuolema palauttaa kartalle ja vie kaikki ruoat (lihat, kalat,
-  rieskat). Kaatuneet pysyvät vain kohtauksen ajan; poistuessa niiden tuleva saalis katoaa.
+  rieskat). Kaatuneet pysyvät vain kohtauksen ajan; poistuessa nostamaton saalis katoaa. Ruumiskohtainen
+  saalis on vakaa siemenestä ja spawn-indeksistä (10 % kokonainen pronssiesine, 10 % puoli, 10 % neljännes,
+  20 % 1–2 kalaa, 50 % tyhjä); jo otettu instanssi ei monistu reloadilla.
 - Kirves (2026-11-26): miekkaa lyhyempi, hitaampi ja raskaampi, ei pistoa, kuluttaa kilpeä enemmän.

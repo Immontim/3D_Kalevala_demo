@@ -198,6 +198,12 @@ Metsästysapajan karttaikoni (48 × 48): kalliomaalaustyylinen jousimies ja jän
 Claude piirsi sen koodilla (Pillow) kalmistoikonin neljän värin paletilla.
 Ei ulkopuolisia lähteitä.
 
+## `map/bronze-loot-atlas.png`
+
+Pronssirenkaan, kierresoljen sekä puoli- ja neljännesrenkaan 2D-inventaarioikonit. Codex teki atlaksen
+OpenAI ImageGenillä omistajan toimittamien arkeologisten referenssikuvien pohjalta; kuva ei kopioi
+referenssien sommittelua. Ei ulkopuolisia peliassetteja.
+
 ## `household.glb`
 
 | Pelin malli | Lähde (Poly Haven -tunniste, CC0) | Käyttö |

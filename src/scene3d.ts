@@ -29,8 +29,9 @@ import { campaignStore, initCampaignStore, worldRuntime } from "./engine/store";
 import { initWorldConsole } from "./engine/worldConsole";
 import { initDialogue } from "./engine/dialogue";
 import { configureLouhiEncounter, louhiEncounter } from "./engine/louhi";
-import { ambush, ambushExitMapDir, configureAmbush } from "./engine/ambush";
+import { ambush, ambushCorpsePickables, ambushExitMapDir, configureAmbush, setAmbushCorpseLootHandler } from "./engine/ambush";
 import { setExitMapDir } from "./engine/exit";
+import { initLoot, openAmbushLoot } from "./engine/loot";
 
 export function initScene3d(route: Extract<AppRoute, { mode: "scene" }>) {
   document.body.classList.add("mode-scene");
@@ -76,7 +77,8 @@ export function initScene3d(route: Extract<AppRoute, { mode: "scene" }>) {
   // Kesken käynnin saatu siunaus (kuppikivi) tulee voimaan heti; muuntimen vaihto on idempotentti.
   campaignStore().subscribe(() => refreshLongEffects());
   initHunt();
-  setPickableSource(huntPickables);
+  setAmbushCorpseLootHandler(openAmbushLoot);
+  setPickableSource(() => [...huntPickables(), ...ambushCorpsePickables()]);
   g.encounter = ARENA === "ambush" ? ambush
     : !ARENA_PEACEFUL ? skirmish
     : ARENA === "lakeside" ? lakesideVisit
@@ -86,6 +88,7 @@ export function initScene3d(route: Extract<AppRoute, { mode: "scene" }>) {
             : ARENA === "smithy" ? smithyVisit
               : ARENA === "wilds" ? wildsVisit : visit;
   initInput();
+  initLoot();
   initDialogue();
   initPauseMenu();
   initLoop();

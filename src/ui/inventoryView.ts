@@ -1,12 +1,14 @@
 import femalePaperDollUrl from "../../assets/map/paper-doll-hero.png?url";
 import malePaperDollUrl from "../../assets/map/paper-doll-hero-male.png?url";
 import inventoryAtlasUrl from "../../assets/map/inventory-atlas.png?url";
+import bronzeLootAtlasUrl from "../../assets/map/bronze-loot-atlas.png?url";
 import ukkoBlessingUrl from "../../assets/map/effect-ukko-blessing.png?url";
 import { t } from "../i18n";
 import {
   BASE_INVENTORY_CAPACITY,
   ITEMS,
   consumeFood,
+  discardInventoryStack,
   inventoryCapacity,
   tryEquipItem,
   tryUnequipItem,
@@ -74,11 +76,30 @@ export interface InventoryViewOptions {
   /** Tallentaa uuden tilan. false jättää näkymän ennalleen ja näyttää virheen. */
   commit(next: CampaignState): boolean;
   editable: boolean | (() => boolean);
+  /** Näyttää tavarapinoille erillisen tuhoamispainikkeen. Oletuksena pois käytöstä. */
+  allowDiscard?: boolean | (() => boolean);
+  /** Palauttaa false, jos käyttäjä perui tuhoamisen. Kutsuja vastaa vahvistustekstin lokalisoinnista. */
+  confirmDiscard?(target: InventoryDiscardTarget): boolean;
+  /** Saavutettava nimi tuhoamispainikkeelle. Oletuksena käytetään esineen nimeä ja määrää. */
+  discardLabel?(target: InventoryDiscardTarget): string;
   onChange?(state: CampaignState): void;
+}
+
+export interface InventoryDiscardTarget {
+  stackIndex: number;
+  itemId: ItemId;
+  quantity: number;
 }
 
 export interface InventoryView {
   render(): void;
+}
+
+/** Poistaa yhden täsmällisen tavararuudun koko pinon muuttamatta alkuperäistä kampanjatilaa. */
+export function discardCampaignInventoryStack(state: CampaignState, stackIndex: number): CampaignState | null {
+  const inventory = discardInventoryStack(state.player.inventory, stackIndex);
+  if (!inventory) return null;
+  return { ...state, player: { ...state.player, inventory } };
 }
 
 function element<K extends keyof HTMLElementTagNameMap>(tag: K, className?: string) {
@@ -96,7 +117,9 @@ function itemIcon(itemId: ItemId) {
 export function mountInventoryView(root: HTMLElement, options: InventoryViewOptions): InventoryView {
   root.classList.add("inventory-view");
   root.style.setProperty("--inventory-atlas", `url(${JSON.stringify(inventoryAtlasUrl)})`);
+  root.style.setProperty("--bronze-loot-atlas", `url(${JSON.stringify(bronzeLootAtlasUrl)})`);
   const editable = () => typeof options.editable === "function" ? options.editable() : options.editable;
+  const allowDiscard = () => typeof options.allowDiscard === "function" ? options.allowDiscard() : options.allowDiscard === true;
 
   const setNote = (key: Parameters<typeof t>[0]) => {
     const note = root.querySelector<HTMLElement>(".inventory-note");
@@ -131,6 +154,17 @@ export function mountInventoryView(root: HTMLElement, options: InventoryViewOpti
     if (!editable()) return;
     const result = consumeFood(options.getState(), itemId);
     if (result.consumed) commit(result.state);
+  };
+
+  const discard = (stackIndex: number) => {
+    if (!editable() || !allowDiscard()) return;
+    const state = options.getState();
+    const stack = state.player.inventory.stacks[stackIndex];
+    if (!stack) return;
+    const target: InventoryDiscardTarget = { stackIndex, itemId: stack.itemId, quantity: stack.quantity };
+    if (options.confirmDiscard && !options.confirmDiscard(target)) return;
+    const next = discardCampaignInventoryStack(state, stackIndex);
+    if (next) commit(next);
   };
 
   function render() {
@@ -174,7 +208,7 @@ export function mountInventoryView(root: HTMLElement, options: InventoryViewOpti
 
     const itemsTitle = element("h3");
     itemsTitle.textContent = t("map.items");
-    const makeItemSlot = (stack: InventoryViewModel["baseStacks"][number], overflow = false) => {
+    const makeItemSlot = (stack: InventoryViewModel["baseStacks"][number], stackIndex: number, overflow = false) => {
       const slot = element("button", "inventory-grid-slot");
       slot.type = "button";
       if (overflow) slot.classList.add("inventory-overflow-slot");
@@ -197,13 +231,30 @@ export function mountInventoryView(root: HTMLElement, options: InventoryViewOpti
         } else slot.disabled = true;
       }
       if (!editable()) slot.disabled = true;
-      return slot;
+      if (!stack || !editable() || !allowDiscard()) return slot;
+
+      // Roskapainike on sisarus, ei napin sisäinen nappi. Inline-mitat pitävät tämän
+      // opt-in-lisän toimivana sekä kartan vaaleassa että taukovalikon tummassa teemassa.
+      const cell = element("span", "inventory-grid-cell");
+      cell.style.cssText = "position:relative;display:inline-grid;width:46px;height:46px";
+      const destroy = element("button", "inventory-discard");
+      destroy.type = "button";
+      destroy.textContent = "×";
+      const target: InventoryDiscardTarget = { stackIndex, itemId: stack.itemId, quantity: stack.quantity };
+      const itemName = t(ITEMS[stack.itemId].nameKey);
+      const defaultLabel = t("map.itemQuantity", { item: itemName, quantity: stack.quantity });
+      destroy.title = options.discardLabel?.(target) ?? defaultLabel;
+      destroy.setAttribute("aria-label", destroy.title);
+      destroy.style.cssText = "position:absolute;z-index:1;top:-5px;right:-5px;width:19px;height:19px;margin:0;padding:0;border-radius:50%;font:700 15px/15px sans-serif";
+      destroy.addEventListener("click", () => discard(stackIndex));
+      cell.append(slot, destroy);
+      return cell;
     };
 
     const storage = element("div", "inventory-storage");
     const baseItems = element("div", "inventory-base-grid");
     baseItems.setAttribute("aria-label", t("map.items"));
-    for (const stack of model.baseStacks) baseItems.append(makeItemSlot(stack));
+    model.baseStacks.forEach((stack, index) => baseItems.append(makeItemSlot(stack, index)));
 
     const backpackArea = element("div", "inventory-backpack-area");
     const backpackHeading = element("div", "inventory-backpack-heading");
@@ -226,7 +277,7 @@ export function mountInventoryView(root: HTMLElement, options: InventoryViewOpti
     extraItems.setAttribute("aria-label", t("map.backpackExtraSlots"));
     extraItems.style.setProperty("--extra-columns", String(model.extraCapacity <= 6 ? 2 : 4));
     model.extraStacks.forEach((stack, index) => {
-      extraItems.append(makeItemSlot(stack, index >= model.extraCapacity));
+      extraItems.append(makeItemSlot(stack, BASE_INVENTORY_CAPACITY + index, index >= model.extraCapacity));
     });
     backpackArea.append(backpackHeading, backpackSlot, extraItems);
     storage.append(baseItems, backpackArea);

@@ -9,6 +9,7 @@ import { freeCam } from "./freecam";
 import { lookFreeCam, scaleFreeCamSpeed } from "../freecam";
 import { choosing, songState } from "./song";
 import { closeDialogue, dialogueOpen } from "./dialogue";
+import { closeLoot, lootOpen } from "./loot";
 import { DEG, aim, bindUi, g, inputs, keys } from "./state";
 import { canvas } from "./view";
 import { hunt } from "./hunt";
@@ -87,6 +88,7 @@ export function initInput() {
     if (typing(e) && e.code !== "Escape") return;
     if (e.code === "Escape") {
       if (freeCam.active) { exitFreeCam(); return; }
+      if (lootOpen && !paused) { closeLoot(); return; }
       if (dialogueOpen && !paused) { closeDialogue(); return; }
       // Esc myös jatkaa peliä: sivuun raahatun taukoikkunan Jatka-nappi voi olla ruudun ulkopuolella.
       // Viive estää sen, että hiiren lukituksen vapauttava Esc sekä pysäyttäisi että jatkaisi.
@@ -94,6 +96,7 @@ export function initInput() {
       else if (performance.now() - pausedAt > 400) resume();
       return;
     }
+    if (lootOpen) return;
     if (e.code === "KeyB") {
       if (!paused) pause("inventory");
       return;
@@ -111,7 +114,7 @@ export function initInput() {
   });
   canvas.addEventListener("mousedown", (e) => {
     if (bindUi.capture) return;
-    if (g.running && !choosing && !dialogueOpen && !document.pointerLockElement) lockPointer();
+    if (g.running && !choosing && !dialogueOpen && !lootOpen && !document.pointerLockElement) lockPointer();
     if (freeCam.active) return;
     if (e.button === 0) inputs.beatQueued = true;
     pressCode(mouseCode(e.button));
@@ -121,7 +124,7 @@ export function initInput() {
   window.addEventListener("mousemove", (e) => {
     // Vapaa kamera: hiiri katsoo lukittuna tai nappi pohjassa (jos lukitus ei ole saatavilla).
     if (freeCam.active) { if (document.pointerLockElement === canvas || e.buttons) lookFreeCam(freeCam.cam, e.movementX, e.movementY); return; }
-    if (!g.running || paused || choosing || dialogueOpen || songState || document.pointerLockElement !== canvas) return;
+    if (!g.running || paused || choosing || dialogueOpen || lootOpen || songState || document.pointerLockElement !== canvas) return;
     // Jousella tähdätessä kamera on lähempänä ja kapeampi: hiiri hieman hitaammin ja laajempi pystykulma.
     const bowAim = hunt.aiming;
     const k = CONTROLS.mouseSens * DEG * (bowAim ? 0.75 : 1);

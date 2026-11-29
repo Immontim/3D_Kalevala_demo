@@ -29,6 +29,8 @@ let lockedId: string | null = null;
  */
 export interface Pickable extends GazeTarget {
   label: string;
+  /** Valinnainen kohdekohtainen käyttöteksti (esim. ruumiin tutkiminen tavaran ottamisen sijaan). */
+  prompt?: string;
   /** Mahtuuko poimittava (viini tai inventaario). */
   room(): boolean;
   fullText: string;
@@ -132,7 +134,7 @@ export function updateSceneItemFocus(active: boolean) {
     const room = pick.room();
     el.classList.remove("theft");
     el.classList.toggle("blocked", !room);
-    $("gazePrompt").textContent = room ? t("interact.take", { item: pick.label }) : pick.fullText;
+    $("gazePrompt").textContent = pick.prompt ?? (room ? t("interact.take", { item: pick.label }) : pick.fullText);
     return;
   }
   const item = world.sceneItem(focused.id);
