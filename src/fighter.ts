@@ -133,6 +133,11 @@ export const POSES: Record<string, Pose> = {
     spineYaw: 0, spinePitch: 0.1, rShX: -0.5, rShZ: -0.12, rEl: -1.45, rHandX: 0.1, rHandY: 0,
     lShX: -0.5, lShZ: 0.12, lEl: -1.45, crouch: 0.05, headPitch: 0.08, stride: 0.04,
   },
+  // Aseen vaihto: oikea käsi käy selän/huotran kautta; varustus vaihtuu liikkeen lopussa.
+  weaponSwitch: {
+    spineYaw: -0.22, spinePitch: 0.08, rShX: -1.8, rShZ: -0.72, rEl: -1.5, rHandX: -0.25, rHandY: 0.3,
+    lShX: -0.45, lShZ: 0.34, lEl: -1.0, crouch: 0.05, headPitch: 0.03, stride: 0.08,
+  },
   guard: {
     spineYaw: -0.15, spinePitch: 0.08, rShX: -0.55, rShZ: -0.15, rEl: -1.15, rHandX: 0.95, rHandY: 0,
     lShX: -0.5, lShZ: 0.25, lEl: -1.3, crouch: 0.06, headPitch: 0, stride: 0.22,

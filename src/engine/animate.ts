@@ -25,6 +25,7 @@ export function targetPose(a: Actor) {
     case "block": return { pose: a.stance === "slash" ? POSES.blockSide : a.stance === "thrust" ? POSES.blockThrust : POSES.block, rate: blockPoseRate(a.loadout) };
     // Rauhan eleet. Keihäsmies tekee eleen vasemmalla kädellä, jotta keihäs pysyy oikeassa kädessä.
     case "talk": case "use": return { pose: gesturePose(a.state, Math.min(a.stateTime, GESTURE_TIME[a.state].total), a.loadout === "spear" ? "L" : "R"), rate: 16 };
+    case "weapon-switch": return { pose: POSES.weaponSwitch, rate: 12 };
     case "stagger": return { pose: POSES.stagger, rate: 14 };
     case "rooted": return { pose: POSES.rooted, rate: 6 };
     case "dead": return { pose: POSES.stagger, rate: 6 };

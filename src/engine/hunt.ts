@@ -130,7 +130,7 @@ export function aimDirection(out: THREE.Vector3) {
   return out.set(Math.sin(aim.yaw) * Math.cos(elev), Math.sin(elev), Math.cos(aim.yaw) * Math.cos(elev));
 }
 
-function setBowOut(on: boolean, announce: boolean) {
+export function setBowOut(on: boolean, announce: boolean) {
   if (hunt.bowOut === on) return;
   hunt.bowOut = on;
   g.player.fighter.setBowMode(on);

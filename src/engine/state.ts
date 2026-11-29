@@ -64,6 +64,8 @@ export const inputs = {
   beatQueued: false,
   /** Jousi esiin tai pois (metsästyskohtaus). */
   bowQueued: false,
+  /** Asepikavalinta 0–4; säilyy jonossa, kunnes sankari voi aloittaa vaihdon. */
+  weaponSlotQueued: null as number | null,
   /** Laulun pikavalinta: valintaringin paikka 0–4, tai null. */
   pickQueued: null as number | null,
 };

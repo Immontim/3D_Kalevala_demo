@@ -5,7 +5,7 @@ import type { TextKey } from "../i18n";
 import { createEngineState, parseEngineState, type EngineState } from "../world/state";
 import { parseLongEffects, type ActiveLongEffect } from "./longEffects";
 
-export const CAMPAIGN_SCHEMA_VERSION = 8 as const;
+export const CAMPAIGN_SCHEMA_VERSION = 9 as const;
 export const BASE_INVENTORY_CAPACITY = 6;
 export const MAX_BACKPACK_CAPACITY = 12;
 export const MAX_INVENTORY_CAPACITY = BASE_INVENTORY_CAPACITY + MAX_BACKPACK_CAPACITY;
@@ -153,6 +153,13 @@ export interface Equipment {
   offHand: Extract<EquipmentItemId, "round_shield"> | null;
 }
 
+export type QuickWeaponId = NonNullable<Equipment["mainHand"]> | "bow";
+export type WeaponQuickSlots = [QuickWeaponId | null, QuickWeaponId | null, QuickWeaponId | null, QuickWeaponId | null, "bow"];
+
+export function defaultWeaponQuickSlots(mainHand: Equipment["mainHand"] = "sword"): WeaponQuickSlots {
+  return [mainHand, null, null, null, "bow"];
+}
+
 export type TakeMode = "allowed" | "theft";
 
 /** Koodissa määritelty, pysyvällä tunnisteella varustettu maailmanesine. */
@@ -266,6 +273,8 @@ export interface CampaignPlayer {
   satiety: number;
   inventory: Inventory;
   equipment: Equipment;
+  /** Pikanäppäinten 1–5 asetyyppiviitteet. Ne eivät siirrä esineitä eivätkä lisää kapasiteettia. */
+  weaponQuickSlots: WeaponQuickSlots;
   /** Pitkäkestoiset efektit (siunaukset, kiroukset), `longEffects.ts`. Luetaan sallivasti; puuttuva = tyhjä. */
   effects: ActiveLongEffect[];
 }
@@ -334,6 +343,7 @@ export function createCampaign(start: CampaignStart = {}): CampaignState {
         mainHand: "sword",
         offHand: "round_shield",
       },
+      weaponQuickSlots: defaultWeaponQuickSlots(),
       effects: [],
     },
     engine: createEngineState(),
@@ -567,12 +577,7 @@ export function tryEquipItem(state: CampaignState, itemId: EquipmentItemId): Equ
   const displaced: EquipmentItemId[] = [];
   const previous = equipment[slot];
   if (previous) displaced.push(previous);
-  if (itemId === "spear" && equipment.offHand) {
-    displaced.push(equipment.offHand);
-    equipment.offHand = null;
-  }
   equipment[slot] = itemId as never;
-  if (slot === "offHand" && equipment.mainHand === "spear") return { state, status: "incompatible" };
   if (!combatLoadout(equipment)) return { state, status: "incompatible" };
   for (const replaced of displaced) {
     const next = tryAddItem(inventory, replaced, 1);
@@ -620,12 +625,30 @@ export function ownsMainHand(state: CampaignState, item: NonNullable<Equipment["
     || state.player.inventory.stacks.some((stack) => stack.itemId === item);
 }
 
+/** Liittää omistetun aseen pikanäppäimeen 1–4 siirtämättä esinettä. Slotti 5 on aina jousi. */
+export function assignWeaponQuickSlot(state: CampaignState, index: number, item: NonNullable<Equipment["mainHand"]>): CampaignState {
+  if (!Number.isInteger(index) || index < 0 || index > 3
+    || (item !== "sword" && item !== "sky_iron_sword" && item !== "spear")
+    || !ownsMainHand(state, item)) return state;
+  const weaponQuickSlots = [...state.player.weaponQuickSlots] as WeaponQuickSlots;
+  weaponQuickSlots[index] = item;
+  return { ...state, player: { ...state.player, weaponQuickSlots } };
+}
+
+/** Aktivoi pikanäppäimen 1–4 atomisena varustevaihtona. Jousi käsitellään 3D-metsästysmoottorissa. */
+export function activateWeaponQuickSlot(state: CampaignState, index: number): EquipmentChangeResult {
+  const item = state.player.weaponQuickSlots[index];
+  if (!item || item === "bow" || !ownsMainHand(state, item)) return { state, status: "missing-item" };
+  if (state.player.equipment.mainHand === item) return { state, status: "equipped" };
+  return tryEquipItem(state, item);
+}
+
 /** Muuntaa vain nykyisen 3D-moottorin tukemat käsi-varusteyhdistelmät Loadoutiksi. */
 export function combatLoadout(equipment: Pick<Equipment, "mainHand" | "offHand">): Loadout | null {
   // Taivaanrautamiekka käyttää samaa miekan mallia ja otetta; ero on aseen arvoissa (`isSkyIron`).
   if (isSwordMain(equipment.mainHand) && equipment.offHand === "round_shield") return "sword_shield";
   if (isSwordMain(equipment.mainHand) && equipment.offHand === null) return "sword";
-  if (equipment.mainHand === "spear" && equipment.offHand === null) return "spear";
+  if (equipment.mainHand === "spear") return "spear";
   return null;
 }
 
@@ -644,6 +667,12 @@ export function parseCampaign(value: unknown): CampaignState | null {
     && validKnownSiteIds(data.world.knownSiteIds)
     && validSceneItemState(data.world.sceneItems)
     && validPlayer(data.player)) {
+    return cloneCampaign(data as unknown as ParsedCampaign);
+  }
+  if (data.schemaVersion === 8
+    && validKnownSiteIds(data.world.knownSiteIds)
+    && validSceneItemState(data.world.sceneItems)
+    && validVersion8Player(data.player)) {
     return cloneCampaign(data as unknown as ParsedCampaign);
   }
   if (data.schemaVersion === 7
@@ -844,8 +873,17 @@ function validPlayer(value: unknown): value is CampaignPlayer {
   if (!isRecord(value) || !isPlayerGender(value.gender)
     || typeof value.satiety !== "number" || !Number.isFinite(value.satiety)
     || value.satiety < 0 || value.satiety > SATIETY_MAX) return false;
-  if (!validInventory(value.inventory) || !validEquipment(value.equipment)) return false;
+  if (!validInventory(value.inventory) || !validEquipment(value.equipment) || !validWeaponQuickSlots(value.weaponQuickSlots)) return false;
   return true;
+}
+
+type Version8CampaignPlayer = Omit<CampaignPlayer, "weaponQuickSlots">;
+
+function validVersion8Player(value: unknown): value is Version8CampaignPlayer {
+  if (!isRecord(value) || !isPlayerGender(value.gender)
+    || typeof value.satiety !== "number" || !Number.isFinite(value.satiety)
+    || value.satiety < 0 || value.satiety > SATIETY_MAX) return false;
+  return validInventory(value.inventory) && validEquipment(value.equipment);
 }
 
 interface LegacyInventory {
@@ -858,7 +896,7 @@ interface Version6Inventory {
   stacks: ItemStack[];
 }
 
-interface Version6CampaignPlayer extends Omit<CampaignPlayer, "inventory"> {
+interface Version6CampaignPlayer extends Omit<CampaignPlayer, "inventory" | "weaponQuickSlots"> {
   inventory: Version6Inventory;
 }
 
@@ -1014,6 +1052,7 @@ function migrateVersion6Player(player: Version6CampaignPlayer): CampaignPlayer {
     satiety: player.satiety,
     inventory: migrateStoredInventory(player.inventory.stacks),
     equipment: { ...player.equipment },
+    weaponQuickSlots: defaultWeaponQuickSlots(player.equipment.mainHand),
     effects: [],
   };
 }
@@ -1043,6 +1082,7 @@ function migrateLegacyPlayer(player: LegacyCampaignPlayer): CampaignPlayer {
       mainHand: player.equipment.mainHand,
       offHand: player.equipment.offHand,
     },
+    weaponQuickSlots: defaultWeaponQuickSlots(player.equipment.mainHand),
     effects: [],
   };
 }
@@ -1051,9 +1091,10 @@ function migrateLegacyPlayer(player: LegacyCampaignPlayer): CampaignPlayer {
  * Jäsennetty kampanja ennen sallivaa lukua: moottoriosiota ja paikkainstansseja ei ole vanhoissa
  * tallennuksissa, ja ne luetaan aina sallivasti (virheellinen osa pudotetaan, tallennus säilyy).
  */
-type ParsedCampaign = Omit<CampaignState, "engine" | "world"> & {
+type ParsedCampaign = Omit<CampaignState, "engine" | "world" | "player"> & {
   engine?: unknown;
   world: Omit<CampaignWorld, SiteGenerationFields> & { worldSeed?: unknown; siteInstances?: unknown; huntCycle?: unknown };
+  player: Omit<CampaignPlayer, "weaponQuickSlots"> & { weaponQuickSlots?: unknown };
 };
 
 /** Pudottaa virheelliset ja päällekkäiset instanssit; ei koskaan hylkää koko kampanjaa. */
@@ -1098,6 +1139,7 @@ function cloneCampaign(state: ParsedCampaign): CampaignState {
       satiety: state.player.satiety,
       inventory: { backpack: state.player.inventory.backpack, stacks: state.player.inventory.stacks.map((stack) => ({ ...stack })) },
       equipment: { ...state.player.equipment },
+      weaponQuickSlots: parseWeaponQuickSlots(state.player.weaponQuickSlots, state.player.equipment.mainHand),
       effects: parseLongEffects((state.player as { effects?: unknown }).effects),
     },
     // Moottoriosio luetaan aina sallivasti: tuntematon lippu pudotetaan, tallennus säilyy.
@@ -1119,6 +1161,21 @@ function isStorageItemId(value: unknown): value is StorageItemId {
 
 function isPlayerGender(value: unknown): value is PlayerGender {
   return value === "male" || value === "female";
+}
+
+function isQuickWeaponId(value: unknown): value is QuickWeaponId {
+  return value === "sword" || value === "sky_iron_sword" || value === "spear" || value === "bow";
+}
+
+function validWeaponQuickSlots(value: unknown): value is WeaponQuickSlots {
+  return Array.isArray(value) && value.length === 5
+    && value.slice(0, 4).every((entry) => entry === null || (isQuickWeaponId(entry) && entry !== "bow"))
+    && value[4] === "bow";
+}
+
+function parseWeaponQuickSlots(value: unknown, mainHand: Equipment["mainHand"]): WeaponQuickSlots {
+  if (!validWeaponQuickSlots(value)) return defaultWeaponQuickSlots(mainHand);
+  return [...value] as WeaponQuickSlots;
 }
 
 function isTakeMode(value: unknown): value is TakeMode {

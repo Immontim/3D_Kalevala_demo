@@ -9,6 +9,10 @@ describe("inventoryViewModel", () => {
       "head", "torso", "hands", "legs", "feet", "mainHand", "offHand",
     ]);
     expect(model.backpack).toBeNull();
+    expect(model.quickSlots).toEqual([
+      { itemId: "sword", owned: true }, { itemId: null, owned: true }, { itemId: null, owned: true },
+      { itemId: null, owned: true }, { itemId: "bow", owned: true },
+    ]);
     expect(model.baseStacks).toHaveLength(6);
     expect(model.extraStacks).toHaveLength(0);
     expect(model.baseStacks.slice(0, 2)).toEqual([
@@ -31,9 +35,9 @@ describe("inventoryViewModel", () => {
     const changed = tryEquipItem(state, "spear").state;
     const model = inventoryViewModel(changed);
     expect(model.equipment.find((entry) => entry.slot === "mainHand")?.itemId).toBe("spear");
-    expect(model.equipment.find((entry) => entry.slot === "offHand")?.itemId).toBeNull();
+    expect(model.equipment.find((entry) => entry.slot === "offHand")?.itemId).toBe("round_shield");
     expect([...model.baseStacks, ...model.extraStacks]).toContainEqual({ itemId: "sword", quantity: 1 });
-    expect([...model.baseStacks, ...model.extraStacks]).toContainEqual({ itemId: "round_shield", quantity: 1 });
+    expect([...model.baseStacks, ...model.extraStacks]).not.toContainEqual({ itemId: "round_shield", quantity: 1 });
   });
 
   it("tuhoaa täsmälleen valitun tavararuudun koko pinon muuttamatta lähtötilaa", () => {

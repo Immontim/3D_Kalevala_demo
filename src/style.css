@@ -331,9 +331,21 @@ body.mode-scene > #mapRoot { display: none !important; }
 .map-paper { min-width: 0; }
 .inventory-view { --inventory-ink: #2a2119; --inventory-red: #8f2f18; --inventory-border: #7e5237; color: var(--inventory-ink); }
 .inventory-title, .inventory-view > h3 { margin: 0 0 9px; color: var(--inventory-red); text-align: center; font-weight: normal; }
+.inventory-quickbar { display: grid; grid-template-columns: repeat(5, 43px); justify-content: center; gap: 5px; margin: 0 auto 8px; }
+.inventory-quick-slot { position: relative; width: 43px; height: 43px; margin: 0 !important; padding: 0 !important; overflow: visible;
+  color: #5e3928 !important; background: rgba(205, 187, 148, 0.72) !important; border: 2px solid var(--inventory-border) !important; border-radius: 1px !important; }
+.inventory-quick-slot .inventory-item-icon { width: 38px; height: 38px; transform: scale(0.78); transform-origin: center; margin: -1px; }
+.inventory-quick-number { position: absolute; z-index: 2; left: -3px; top: -5px; display: grid; place-items: center; width: 16px; height: 16px;
+  color: #fff1cd; background: var(--inventory-red); border-radius: 50%; font: 700 10px/1 sans-serif; }
+.inventory-quick-slot.is-fixed { border-color: #a16a45 !important; }
+.inventory-quick-slot.is-missing .inventory-item-icon { opacity: 0.3; filter: grayscale(1); }
+.inventory-quick-slot .inventory-ammo-badge { position: absolute; z-index: 2; right: -7px; bottom: -7px; width: 24px; height: 24px;
+  margin: 0; transform: scale(0.58); transform-origin: center; background-position: -48px 0; }
+.inventory-weapon-source { cursor: grab !important; }
+.inventory-quick-slot:focus-visible, .inventory-quick-slot:hover { box-shadow: inset 0 0 0 2px rgba(143, 47, 24, 0.35); }
 .inventory-content { display: grid; grid-template-columns: minmax(72px, 1fr) 128px minmax(72px, 1fr); align-items: center; gap: 6px; }
 .inventory-equipment, .inventory-hands { display: grid; align-content: center; gap: 5px; }
-.inventory-hands { gap: 18px; }
+.inventory-hands { gap: 8px; }
 .inventory-equipment-slot { min-width: 0; height: 48px; display: grid; grid-template-columns: minmax(0, 1fr) 38px; align-items: center; gap: 3px;
   margin: 0 !important; padding: 3px !important; color: #5e3928 !important; background: rgba(205, 187, 148, 0.62) !important;
   border: 2px solid var(--inventory-border) !important; border-radius: 1px !important; font: inherit !important; cursor: pointer; }
@@ -359,6 +371,9 @@ body.mode-scene > #mapRoot { display: none !important; }
 .inventory-item-icon.item-leather_gloves { background-position: -48px -96px; }
 .inventory-item-icon.item-iron_greaves { background-position: -96px -96px; }
 .inventory-item-icon.item-leather_shoes { background-position: -144px -96px; }
+.inventory-item-icon.item-bow, .inventory-item-icon.item-arrows { background-image: var(--quick-weapon-atlas); background-size: 96px 48px; image-rendering: pixelated; }
+.inventory-item-icon.item-bow { background-position: 0 0; }
+.inventory-item-icon.item-arrows { background-position: -48px 0; }
 .inventory-item-icon.item-bronze_ring,
 .inventory-item-icon.item-bronze_spiral_clasp,
 .inventory-item-icon.item-broken_bronze_ring_half,
@@ -383,13 +398,10 @@ body.mode-scene > #mapRoot { display: none !important; }
 .inventory-storage { display: grid; grid-template-columns: auto auto; justify-content: center; align-items: start; gap: 8px; }
 .inventory-base-grid, .inventory-extra-grid { display: grid; gap: 5px; }
 .inventory-base-grid { grid-template-columns: repeat(2, 46px); }
-.inventory-backpack-area { display: grid; justify-items: center; align-content: start; gap: 4px; }
-.inventory-backpack-heading { color: #6d4b35; font-size: 11px; line-height: 1; }
-.inventory-backpack-slot, .inventory-grid-slot { position: relative; width: 46px; height: 46px; margin: 0 !important; padding: 2px !important; background: #cdbb94 !important;
+.inventory-backpack-inline:disabled { opacity: 1; }
+.inventory-grid-slot { position: relative; width: 46px; height: 46px; margin: 0 !important; padding: 2px !important; background: #cdbb94 !important;
   border: 2px solid var(--inventory-border) !important; border-radius: 1px !important; }
-.inventory-backpack-slot { display: grid; place-items: center; }
-.inventory-backpack-slot:disabled { opacity: 1; cursor: default; }
-.inventory-backpack-slot .inventory-item-icon, .inventory-grid-slot .inventory-item-icon { transform: scale(0.82); transform-origin: center; margin: -4px; }
+.inventory-grid-slot .inventory-item-icon { transform: scale(0.82); transform-origin: center; margin: -4px; }
 .inventory-extra-grid { grid-template-columns: repeat(var(--extra-columns, 2), 46px); }
 .inventory-extra-grid:empty { display: none; }
 .inventory-grid-slot b { position: absolute; right: 3px; bottom: 1px; min-width: 18px; color: #fff1cd; background: #8f2f18; border-radius: 9px; font-size: 12px; }

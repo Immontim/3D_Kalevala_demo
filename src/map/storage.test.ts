@@ -4,6 +4,7 @@ import {
   EARLIEST_CAMPAIGN_STORE,
   LEGACY_CAMPAIGN_STORE,
   PREVIOUS_CAMPAIGN_STORE,
+  VERSION7_CAMPAIGN_STORE,
   VERSION6_CAMPAIGN_STORE,
   VERSION5_CAMPAIGN_STORE,
   VERSION4_CAMPAIGN_STORE,
@@ -205,12 +206,26 @@ describe("kampanjan selainvarasto", () => {
     legacy.player.inventory.stacks.push({ itemId: "spear", quantity: 1 });
     legacy.player.equipment.legs = "iron_greaves";
     storage.data.delete(CAMPAIGN_STORE);
-    storage.data.set(PREVIOUS_CAMPAIGN_STORE, JSON.stringify(legacy));
+    storage.data.set(VERSION7_CAMPAIGN_STORE, JSON.stringify(legacy));
 
     const migrated = loadCampaign(storage);
     expect(migrated.schemaVersion).toBe(CAMPAIGN_SCHEMA_VERSION);
     expect(migrated.player.inventory.stacks.some((stack) => stack.itemId === "spear")).toBe(false);
     expect(migrated.player.equipment.legs).toBeNull();
+    expect(storage.data.has(CAMPAIGN_STORE)).toBe(true);
+    expect(storage.data.has(VERSION7_CAMPAIGN_STORE)).toBe(false);
+  });
+
+  it("migroi v8-avaimen asepikavalintoihin", () => {
+    const storage = memoryStorage();
+    const legacy = JSON.parse(JSON.stringify(loadCampaign(storage)));
+    legacy.schemaVersion = 8;
+    delete legacy.player.weaponQuickSlots;
+    storage.data.delete(CAMPAIGN_STORE);
+    storage.data.set(PREVIOUS_CAMPAIGN_STORE, JSON.stringify(legacy));
+
+    const migrated = loadCampaign(storage);
+    expect(migrated.player.weaponQuickSlots).toEqual(["sword", null, null, null, "bow"]);
     expect(storage.data.has(CAMPAIGN_STORE)).toBe(true);
     expect(storage.data.has(PREVIOUS_CAMPAIGN_STORE)).toBe(false);
   });
