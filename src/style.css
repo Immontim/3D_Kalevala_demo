@@ -371,9 +371,9 @@ body.mode-scene > #mapRoot { display: none !important; }
 .inventory-item-icon.item-leather_gloves { background-position: -48px -96px; }
 .inventory-item-icon.item-iron_greaves { background-position: -96px -96px; }
 .inventory-item-icon.item-leather_shoes { background-position: -144px -96px; }
-.inventory-item-icon.item-bow, .inventory-item-icon.item-arrows { background-image: var(--quick-weapon-atlas); background-size: 96px 48px; image-rendering: pixelated; }
+.inventory-item-icon.item-bow, .inventory-item-icon.item-arrows, .inventory-item-icon.item-arrow { background-image: var(--quick-weapon-atlas); background-size: 96px 48px; image-rendering: pixelated; }
 .inventory-item-icon.item-bow { background-position: 0 0; }
-.inventory-item-icon.item-arrows { background-position: -48px 0; }
+.inventory-item-icon.item-arrows, .inventory-item-icon.item-arrow { background-position: -48px 0; }
 .inventory-item-icon.item-bronze_ring,
 .inventory-item-icon.item-bronze_spiral_clasp,
 .inventory-item-icon.item-broken_bronze_ring_half,

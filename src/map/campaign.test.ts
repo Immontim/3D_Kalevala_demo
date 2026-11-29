@@ -1,5 +1,9 @@
 import { describe, expect, it } from "vitest";
 import {
+  ARROW_STACK,
+  addUpTo,
+  hasBow,
+  itemCount,
   itemHasTag,
   taggedItemCount,
   tryRemoveTagged,
@@ -58,7 +62,13 @@ describe("kampanjatila", () => {
     });
     expect(state.player.inventory.backpack).toBeNull();
     expect(inventoryCapacity(state.player.inventory)).toBe(6);
-    expect(state.player.inventory.stacks).toEqual([{ itemId: "barley_flatbread", quantity: 3 }]);
+    expect(state.player.inventory.stacks).toEqual([
+      { itemId: "barley_flatbread", quantity: 3 },
+      { itemId: "bow", quantity: 1 },
+      { itemId: "arrow", quantity: ARROW_STACK },
+    ]);
+    expect(ARROW_STACK).toBe(15);
+    expect(ITEMS.arrow.stackMax).toBe(15);
     expect(state.player.equipment).toEqual({
       head: "iron_helmet", torso: "ring_mail", hands: "leather_gloves",
       legs: null, feet: "leather_shoes", mainHand: "sword", offHand: "round_shield",
@@ -68,6 +78,32 @@ describe("kampanjatila", () => {
     expect(state.player.gender).toBe("male");
     expect(ITEMS.barley_flatbread.satietyGain).toBeGreaterThan(0);
     expect(ITEMS.dried_fish.satietyGain).toBeGreaterThan(ITEMS.barley_flatbread.satietyGain!);
+  });
+
+  it("jousta ei voi tuhota, nuolet voi; nuolet pinoutuvat 15:een", () => {
+    const state = createCampaign();
+    const inventory = state.player.inventory;
+    const bowIndex = inventory.stacks.findIndex((stack) => stack.itemId === "bow");
+    const arrowIndex = inventory.stacks.findIndex((stack) => stack.itemId === "arrow");
+    expect(hasBow(state)).toBe(true);
+    expect(discardInventoryStack(inventory, bowIndex)).toBeNull();
+    expect(itemCount(discardInventoryStack(inventory, arrowIndex)!, "arrow")).toBe(0);
+    const more = tryAddItem(inventory, "arrow", 5)!;
+    expect(more.stacks.filter((stack) => stack.itemId === "arrow").map((stack) => stack.quantity)).toEqual([15, 5]);
+  });
+
+  it("lisää ruhon nuolia niin monta kuin mahtuu", () => {
+    const full = {
+      backpack: null,
+      stacks: [
+        ...Array.from({ length: 5 }, () => ({ itemId: "dried_fish" as const, quantity: 1 })),
+        { itemId: "arrow" as const, quantity: 13 },
+      ],
+    };
+    const result = addUpTo(full, "arrow", 4);
+    expect(result.added).toBe(2);
+    expect(itemCount(result.inventory, "arrow")).toBe(15);
+    expect(addUpTo(result.inventory, "arrow", 3)).toEqual({ inventory: result.inventory, added: 0 });
   });
 
   it("aloitussankari saa vain rengaspaidan vahingonvähennyksen ilman säärisuojia", () => {
@@ -106,7 +142,7 @@ describe("kampanjatila", () => {
   });
 
   it("täyttää vajaat pinot ja luo tarvittaessa useita saman esineen pinoja", () => {
-    const inventory = createCampaign().player.inventory;
+    const inventory = { backpack: null, stacks: [{ itemId: "barley_flatbread" as const, quantity: 3 }] };
     const added = tryAddItem(inventory, "barley_flatbread", 8);
     expect(added?.stacks).toEqual([
       { itemId: "barley_flatbread", quantity: 6 },
@@ -363,9 +399,28 @@ describe("kampanjatallennus", () => {
     };
     const migrated = parseCampaign(legacy)!;
     expect(migrated.player.inventory.backpack).toBe("birch_bark_pack");
-    expect(migrated.player.inventory.stacks).toEqual([{ itemId: "barley_flatbread", quantity: 3 }]);
+    expect(migrated.player.inventory.stacks).toEqual([
+      { itemId: "barley_flatbread", quantity: 3 },
+      { itemId: "bow", quantity: 1 },
+      { itemId: "arrow", quantity: ARROW_STACK },
+    ]);
     expect(migrated.player.equipment.legs).toBeNull();
     expect(inventoryCapacity(migrated.player.inventory)).toBe(12);
+  });
+
+  it("v9-tallennus saa jousen ja täyden nuolipinon, eikä olemassa olevia monisteta", () => {
+    const legacy = JSON.parse(serializeCampaign(createCampaign()));
+    legacy.schemaVersion = 9;
+    legacy.player.inventory.stacks = [{ itemId: "barley_flatbread", quantity: 3 }];
+    const migrated = parseCampaign(legacy)!;
+    expect(migrated.schemaVersion).toBe(CAMPAIGN_SCHEMA_VERSION);
+    expect(itemCount(migrated.player.inventory, "bow")).toBe(1);
+    expect(itemCount(migrated.player.inventory, "arrow")).toBe(ARROW_STACK);
+
+    const current = JSON.parse(serializeCampaign(createCampaign()));
+    current.player.inventory.stacks = [{ itemId: "arrow", quantity: 2 }];
+    expect(itemCount(parseCampaign(current)!.player.inventory, "bow")).toBe(0);
+    expect(itemCount(parseCampaign(current)!.player.inventory, "arrow")).toBe(2);
   });
 
   it("poistaa v7-aloituskeihään ja -säärisuojat vanhasta tallennuksesta", () => {
@@ -403,11 +458,16 @@ describe("kampanjatallennus", () => {
     };
     const migrated = parseCampaign(legacy)!;
     expect(migrated.player.inventory.backpack).toBeNull();
-    expect(migrated.player.inventory.stacks).toHaveLength(12);
+    // V10:n jousi ja nuolet tulevat ylivuotoon vanhojen pinojen perään.
+    expect(migrated.player.inventory.stacks).toHaveLength(14);
+    expect(migrated.player.inventory.stacks.slice(12)).toEqual([
+      { itemId: "bow", quantity: 1 },
+      { itemId: "arrow", quantity: ARROW_STACK },
+    ]);
     expect(inventoryCapacity(migrated.player.inventory)).toBe(6);
     expect(tryAddItem(migrated.player.inventory, "hare_meat", 1)).toBeNull();
     const filledExisting = tryAddItem(migrated.player.inventory, "dried_fish", 1);
-    expect(filledExisting?.stacks).toHaveLength(12);
+    expect(filledExisting?.stacks).toHaveLength(14);
     expect(filledExisting?.stacks[0]).toEqual({ itemId: "dried_fish", quantity: 2 });
   });
 
@@ -552,7 +612,7 @@ describe("moottoriosio (engine)", () => {
     const parsed = parseCampaign(raw);
     expect(parsed).not.toBeNull();
     expect(parsed?.engine).toEqual({ version: 1, flags: { "sage.robbed": true }, counters: { "thefts.noticed": 999 } });
-    expect(parsed?.player.inventory.stacks).toEqual([{ itemId: "barley_flatbread", quantity: 3 }]);
+    expect(parsed?.player.inventory.stacks).toEqual(createCampaign().player.inventory.stacks);
   });
 
   it("puuttuva tai rikkinäinen lohko ei hylkää tallennusta (vanha v5 ennen moottoria)", () => {

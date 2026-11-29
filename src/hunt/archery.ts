@@ -4,8 +4,6 @@
 export interface Vec3 { x: number; y: number; z: number }
 
 export const ARCHERY = {
-  /** Nuoliviinissä on kohtauksen alussa näin monta nuolta (omistajan päätös 2026-11-21). */
-  quiverMax: 15,
   /** Täyteen jännitykseen kuluva aika (s). */
   drawTime: 0.85,
   /** Alle tämän jännityksen laukaisu perutaan: nuoli jää jänteelle. */
@@ -131,16 +129,19 @@ export function traceSegment(p0: Vec3, p1: Vec3, world: ArrowTraceWorld): ArrowH
   return best;
 }
 
-/** Nuoliviini: kohtauskohtainen resurssi. Täyteen viiniin ei mahdu poimittua nuolta. */
-export interface Quiver { arrows: number; max: number }
-export function newQuiver(max = ARCHERY.quiverMax): Quiver { return { arrows: max, max }; }
-export function takeArrow(q: Quiver): boolean {
-  if (q.arrows <= 0) return false;
-  q.arrows--;
-  return true;
+/**
+ * Nuolet ovat inventaarion kuluva resurssi (omistaja 2026-11-29): ammuttu nuoli lähtee inventaariosta, ja
+ * maasta tai kaadetusta eläimestä poimittavista nuolista neljännes hajoaa.
+ */
+export const ARROW_BREAK_CHANCE = 0.25;
+
+export function arrowBreaks(roll: number): boolean {
+  return roll < ARROW_BREAK_CHANCE;
 }
-export function returnArrow(q: Quiver): boolean {
-  if (q.arrows >= q.max) return false;
-  q.arrows++;
-  return true;
+
+/** Arpoo `count` poimittavaa nuolta: montako on ehjiä ja montako hajosi. */
+export function recoverArrows(count: number, rng: () => number): { intact: number; broken: number } {
+  let broken = 0;
+  for (let i = 0; i < count; i++) if (arrowBreaks(rng())) broken++;
+  return { intact: count - broken, broken };
 }

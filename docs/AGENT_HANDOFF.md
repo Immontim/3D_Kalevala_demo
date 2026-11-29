@@ -6,20 +6,32 @@ Säännöt: `AGENTS.md`, kohta "Handoff: kontekstiin mahtuva, ei hautausmaa".
 
 ## Nykytila
 
-Päivitetty: 2026-11-29 (Codex, matkaläppäri Windows ilman Blenderiä; pohja `origin/main` `33a1ae7`)
+Päivitetty: 2026-11-29 (Claude, matkaläppäri Windows ilman Blenderiä; pohja `origin/main` `5d55eca`)
 
-- **Koodiversio v08.11.00** branchissa `codex/weapon-quick-slots`, commit `6e07aec` (tarkista merge
-  `git merge-base`illa). Koodi valmis, ei deployattu, omistaja ei ole testannut. `bun run test --
-  --testTimeout 30000` 576/576, tsc, lint ja build läpi. In-app-selaimessa kartan uusi inventaariolinjaus,
-  jousi slotista 5 ja paluu miekkaan slotista 1 toimivat ilman konsolivirheitä; keihään drag/drop ja vaihto
-  taistelussa jäivät omistajan testiin, koska uudella matkalla ei ole keihästä.
+- **Koodiversio v08.12.00** branchissa `claude/arrows-as-resource` (tarkista merge `git merge-base`illa).
+  Koodi valmis, ei deployattu, omistaja ei ole testannut. `bunx vitest run --testTimeout 30000` 584/584, tsc
+  ja build läpi. In-app-selaimessa: vanha tallennus migroitui v10:ksi (jousi + 15 nuolta), kolme laukausta
+  15 → 12 tallentui heti, maasta poimittu nuoli joko hajosi ("Nuoli hajosi!") tai palasi (+1), ei konsolivirheitä.
+  Ruhoon jääneiden nuolten polkua ei saatu selaimessa ammuttua (jänikset pakenevat debug-siirrosta); se on
+  tarkistettu vain koodina. Jousineidon nuoliketju on testattu vain yksikkötesteillä, ei 3D-dialogissa.
+- **Nuolet kuluvana resurssina (v08.12).** `bow` (essential: ei tuhottavissa) ja `arrow` (pino 15) ovat
+  inventaarioesineitä; uusi matka alkaa 3 rieskalla, jousella ja 15 nuolella. Skeema 10 / `.campaign.v10`:
+  `withArcheryKit` antaa v1–v9-matkalle jousen ja 15 nuolta, jos niitä ei ole (ylivuotona tarvittaessa).
+  3D: `hunt.quiver` poistettu; `arrowsLeft()` lukee inventaariota, `spendArrow()` tallentaa laukauksen heti.
+  Poiminta (maasta ja ruhosta) arpoo `ARROW_BREAK_CHANCE` 0,25 (`hunt/archery.ts`); ruhon ehjät lisätään
+  `addUpTo`illa niin monta kuin mahtuu. Pikavalinta 5 ja X vaativat `hasBow`in.
+- **Jousineidon nuoliketju (v08.12, `content.ts` `ARCHER_ARROW_TALK`).** Parannetun neidon `after`-solmussa:
+  `ask-arrows` (nuolia ≤ 5, kerran) → +5 nuolta, lippu `archer.arrowsGiven`, kehotus ostaa sepältä;
+  sitten `ask-smithy`, jos pajaa ei tunneta (`revealSite smithy`, `archer.toldSmithy`); sitten `talk-more` →
+  `fletcherOffer` → `fletcher` (pikkusälli sulittaa, `archer.toldFletcher`). Kaikki repliikit ja pelaajan
+  vuorot kolmena muunnelmana.
 - **Asepikavalinnat (v08.11).** `CampaignPlayer.weaponQuickSlots`: 1–4 ovat omistettujen pääaseiden
   pysyviä viitteitä, 5 aina `bow`; assignment ei siirrä esinettä. Inventaarion ase ja pääkäsi ovat
   raahattavia. Kartalla `Digit1`–`Digit4` vaihtaa heti. 3D:ssä `weapon-switch` kestää 0,5 s, on suojaamaton
   ja säilyttää saman Actorin voinnin sekä kilven kulumisen. Jousi toimii slotista 5 vain `wilds`issa.
   Keihäs/jousi jättää `offHand`-kilven varustetuksi mutta pois käytöstä; miekka ottaa sen taas käyttöön.
   `quick-weapon-atlas.png` ← `tools/quick-weapon-icons.mjs`. Reppu on kilven alla; lisäruudukko alkaa
-  perusruudukon yläriviltä. Tallennusskeema 9 / avain `.campaign.v9`, v1–v8 migroidaan.
+  perusruudukon yläriviltä.
 - **Väijytyksen tauko (v08.10).** `ambushCooldownStep` + moottorilaskuri `ambush.cooldown` (max 4). Kartta
   asettaa sen 4:ään ennen `openScene("ambush")`ia; vain `ambushCanHappen`-askel vähentää. `__map.ambushCooldown`.
 - **Väijytyksen voittosaalis (v08.09–v08.10).** Ruumiskohtainen, siemenestä ja spawn-indeksistä; jakauma
@@ -33,18 +45,13 @@ Päivitetty: 2026-11-29 (Codex, matkaläppäri Windows ilman Blenderiä; pohja `
 - **Väijytys (v08.08; puhdas `ambush.ts`, `engine/ambush.ts`, `map/app.ts` `move`).** Kartta: onnistunut
   siirto ilman `siteIdAt`-paikkaa ja ei paluuaskel (`move(dir, true)`) → `rollsAmbush` (5 %) → `openScene
   ("ambush", "ambush-<siemen>-<n|e|s|w>")`; kartalle tallentuu vain taukolaskuri. `__map.setAmbushChance(1)` testeihin.
-  3D: `configureAmbush(route.site)` + `setExitMapDir(ambushExitMapDir)` (`exit.ts`): polunsuu `back` → vastakkainen
-  suunta (kartta astuu lähtöruutuun), `forward` → null (jää). `ambushRoster(seed)` (mulberry32) ja
-  `ambushSpawns`; soturit kerralla tasolla 0 / taito 0. `Encounter`-koukut: `keepCorpses` (ruumis `removeAt`
-  Infinity), `onPlayerDeath(goToMap)` (ruoat pois `withoutFood`, paluu 3,5 s), `deathPending` (estää R:n);
-  `peaceful`-getteri tosi voiton jälkeen. Kohtaus `world.ts` `AMBUSH`: `insideAmbush` pitää metsän ja kivet
-  ulkona, `AMBUSH_PROPS` (4 isoa puuta, `rock_3` ×2,3, 0,7 m maassa), `AMBUSH_PATH` läpi, ei tulta.
-  `transition.ts` hyväksyy kaikki `SCENE_IDS`. Kolmen soturin taistelu: `renderBench` 6,2 ms (2,14 milj. kolmiota).
-- **Pohjan uudet soturit ja kirves (v08.07, `fighter.ts`, `combat.ts`).** `FighterLook` tukee tanakkaa ja
-  hoikkaa Pohjan vartaloa, vaaleaa/tummaa nuttua, rengaspaitaa, kypärää sekä kahta `kirveet.glb`-mallia.
-  Kirves on miekkaa 0,15 m lyhyempi, 15 % hitaampi ja 20 % raskaampi, ei pistä ja kuluttaa kilpeä 1,5×;
-  ylälyönti kiertää terän johtamaan. `ai.ts` arpoo vain aseen omista iskuista. Debug:
-  `__game.showcase(true, undefined, "pohja")`, `__game.addWarrior(look, x, z)`.
+  3D: `configureAmbush(route.site)` + `setExitMapDir(ambushExitMapDir)`: `back` → kartta astuu lähtöruutuun,
+  `forward` → jää. `ambushRoster(seed)`, `ambushSpawns`; taso 0 / taito 0. `Encounter`-koukut `keepCorpses`,
+  `onPlayerDeath(goToMap)` (ruoat pois, paluu 3,5 s), `deathPending`, `peaceful`. Kohtaus `world.ts` `AMBUSH`
+  (`insideAmbush`, `AMBUSH_PROPS`, `AMBUSH_PATH`). Kolmen soturin taistelu: `renderBench` 6,2 ms.
+- **Pohjan uudet soturit ja kirves (v08.07, `fighter.ts`, `combat.ts`).** `FighterLook`: tanakka/hoikka,
+  nuttu, rengaspaita, kypärä, kaksi `kirveet.glb`-mallia; kirveen arvot `combat.ts`issä. `ai.ts` arpoo vain
+  aseen omista iskuista. Debug `__game.showcase(true, undefined, "pohja")`, `__game.addWarrior(look, x, z)`.
 - **Sepän paja (v08.06, `smithyLayout.ts`, `smithyLife.ts`, `world.ts`, `world/content.ts`).** Käynti arpoo
   työn tai kaupan kokoonpanon; assetit latautuvat vain pajassa. `smithy.spear` ja `.greaves` alkavat
   varkautena; kahdeksan `meat`-esinettä avaa yhden, toinen kauppa 30 pelipäivän päästä lähdöstä. Sällin
@@ -160,8 +167,7 @@ Päivitetty: 2026-11-29 (Codex, matkaläppäri Windows ilman Blenderiä; pohja `
   torjunta 4 ja torjunta-asento 1,5/s. Tavallisella 1/s palautumisella
   torjunta kuluttaa nettomääräisesti 0,5/s. Keihään vahinkokerroin on 1,1.
   Samat stamina- ja asearvot koskevat sankaria ja vihollisia.
-- **Riippuvuustarkistus:** 2026-11-28 branchissa `codex/dependency-update-2026-11-28`, commit `81e5ce1`: Vite 8.4.0 ja
-  Vitest 5.1.2 päivitetty; `bun audit` puhdas, 560/560 testiä, tsc, lint, build ja `@Browser`-preview läpi.
+- **Riippuvuustarkistus:** 2026-11-28 (Vite 8.4.0, Vitest 5.1.2; `bun audit` puhdas), mergattu mainiin.
 - Debug: kartalla `window.__map` (tila, `move`, `enterSite`, paluukuorma),
   3D:ssä `window.__game`. Selainpaneelin fokus voi pysäyttää 3D-pelin.
 
@@ -227,9 +233,11 @@ Päivitetty: 2026-11-29 (Codex, matkaläppäri Windows ilman Blenderiä; pohja `
 - Väijytys: kartalta tultaessa 3D vaatii yhä "Aloita"-painalluksen, jonka jälkeen soturit syntyvät. Aukio on aina
   saman muotoinen ja suuntainen (vain kulkusuunta vaihtuu). Monisoturiväijytys on tasapainottamatta.
 - Metsästys: täydellä jännityksellä nuolen perä on vasemman korvan kohdalla; naissankarin kilpi peittää
-  tähdätessä vasemman alakulman. Nuolet puissa yli 2,2 m:ssä menetetään. Jousi ei ole inventaarion esine,
-  ruoanlaittoa ei ole. 3D-sivun uudelleenlataus toistaa apajan täydellä viinillä. Tiheällä kartalla apaja
-  voi jäädä hiljaa syntymättä.
+  tähdätessä vasemman alakulman. Nuolet puissa yli 2,2 m:ssä menetetään, samoin maahan jääneet nuolet
+  kohtauksesta poistuttaessa. Ruoanlaittoa ei ole. 3D-sivun uudelleenlataus toistaa apajan (nuolet eivät
+  enää täyty). Tiheällä kartalla apaja voi jäädä hiljaa syntymättä.
+- Nuolet: neito käskee ostaa nuolet sepältä, mutta seppä ei vielä myy niitä. Kun nuolet loppuvat ja
+  neidon kertalahja on käytetty, uusia ei saa mistään.
 - Moottori on v0: ei ajastimia, `unless`-peruutusta eikä efektien ketjureaktioita.
   Tuntematon engine-versionumero luetaan sallivasti; semantiikkamuutos tarvitsee versionhaaran.
 - Hylätty tallennus näkyy pelaajalle vain alapalkin viestinä, joka häviää ensimmäisestä liikkeestä. Talteen
@@ -238,10 +246,10 @@ Päivitetty: 2026-11-29 (Codex, matkaläppäri Windows ilman Blenderiä; pohja `
 
 ## Seuraava tehtävä
 
-Omistajan pelitesti (v08.11.00): hanki keihäs tai taivaanrautamiekka, raahaa aseet paikkoihin 1–4 ja kokeile
-vaihtoa kartalla sekä taistelussa (0,5 s, vihollinen saa osua). Varmista, ettei täysi inventaario estä vaihtoa,
-kilpi pysyy keihään aikana poissa kädestä ja palaa miekan kanssa, sekä reppu ja sen lisäruudut ovat linjassa.
-Katso samalla jousi+nuoli-ikonit ja aiempi v08.10:n väijytyssaalis/tauko sekä ryhmän vaikeus.
+Omistajan pelitesti (v08.12.00): metsästä apajalla, katso nuolten kuluminen ja "Nuoli hajosi!" maasta ja
+ruhosta, ja käy parannetun jousineidon luona viidellä tai vähemmällä nuolella (nuolet, pajan paikka,
+pikkusällin sulitus). Päätä samalla, tehdäänkö sepälle nuolikauppa seuraavaksi. v08.11:n pikavalinnat ja
+v08.10:n väijytys odottavat yhä samaa testiä.
 
 ## Ei vielä aloiteta
 
@@ -287,9 +295,11 @@ Katso samalla jousi+nuoli-ikonit ja aiempi v08.10:n väijytyssaalis/tauko sekä 
 - 3D-kohtauksen kuljettava alue on enintään 200 × 200 m; maisema jatkuu rajan yli. Kohtauksesta poistutaan
   polunsuista (ei koko reunalta); sankari (myöhemmin vihollisetkin) saa paeta kesken taistelun, ja
   häivytyksen aikana vieressä oleva vihollinen voi vielä osua (2026-11-21).
-- Jousi on ensin metsästysase, myöhemmin myös taisteluun. Viinissä on 15 nuolta kohtausta kohti, ja se
-  täyttyy automaattisesti kohtausten välillä; poistumalla täyttäminen sallitaan toistaiseksi. Ammutut
-  nuolet saa poimia samassa kohtauksessa (2026-11-21).
+- Jousi on ensin metsästysase, myöhemmin myös taisteluun. Nuolet ovat kuluva inventaarioresurssi
+  (2026-11-29): pino 15, uusi matka alkaa jousella ja 15 nuolella, ammuttu nuoli kuluu, ja maasta tai
+  ruhosta poimituista 25 % hajoaa ("Nuoli hajosi!"). Ammutut nuolet saa poimia samassa kohtauksessa.
+- Jousineito (2026-11-29): parannettuna antaa kerran 5 nuolta, kun pelaajalla on niitä enintään 5, ja käskee
+  ostamaan nuolet jatkossa sepältä; sen jälkeen kertoo tuntemattoman pajan paikan ja pikkusällin sulituksesta.
 - Jousi: oikea painike tähtää, vasen jännittää, tähdätään aina (ei lonkalta); jousi esiin/pois X,
   sidottavissa Esc-valikossa (2026-11-21).
 - Villisika: 0–2 apajalla, osa pakenee ja osa ryntää; nuoli suututtaa; 3 nuolta kaataa; kilpi jää leiriin,

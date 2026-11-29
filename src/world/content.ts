@@ -31,6 +31,8 @@ export const APPEASE_HARES = 2;
 export const FISH_RUN_CHANCE = 0.5;
 export const SMITHY_MEAT_PRICE = 8;
 export const SMITHY_TRADE_COOLDOWN = WORLD_MINUTES_PER_DAY * 30;
+/** Sepän pajan karttainstanssi (sama kuin `map/placement.ts`:n `SMITHY_INSTANCE_ID`, testattu). */
+export const SMITHY_SITE = "smithy";
 export const SMITHY_SPEAR = "smithy.spear";
 export const SMITHY_GREAVES = "smithy.greaves";
 
@@ -413,6 +415,63 @@ export const SAGE_DIALOGUE: Dialogue = {
   },
 };
 
+/** Nuolipyynnön raja: neito auttaa vain, kun nuolia on enintään näin monta (omistaja 2026-11-29). */
+export const ARCHER_ARROW_ASK_MAX = 5;
+/** Neidon kerran antamat nuolet. */
+export const ARCHER_ARROW_GIFT = 5;
+
+/**
+ * Parannetun jousineidon nuolijuoni: kerran nuolia (kun omat ovat vähissä) ja kehotus ostaa ne jatkossa
+ * sepältä; sen jälkeen tarvittaessa sepän pajan paikka ja lopuksi vinkki pikkusällin sulituksesta.
+ * Sama valintalista näytetään jokaisessa parannetun neidon solmussa, joten ketju jatkuu samassa puheessa.
+ */
+const ARCHER_ARROW_TALK: DialogueChoice[] = [
+  {
+    id: "ask-arrows",
+    text: lines("dialogue.archer.askArrows"),
+    when: {
+      kind: "all",
+      of: [
+        { kind: "flag", flag: "archer.arrowsGiven", value: false },
+        { kind: "not", of: { kind: "hasItem", itemId: "arrow", quantity: ARCHER_ARROW_ASK_MAX + 1 } },
+      ],
+    },
+    effects: [
+      { kind: "giveItem", itemId: "arrow", quantity: ARCHER_ARROW_GIFT },
+      { kind: "setFlag", flag: "archer.arrowsGiven" },
+      { kind: "message", text: "world.archer.arrows", sub: "world.archer.arrowsSub" },
+    ],
+    next: "arrows",
+  },
+  {
+    id: "ask-smithy",
+    text: lines("dialogue.archer.askSmithy"),
+    when: {
+      kind: "all",
+      of: [
+        { kind: "flag", flag: "archer.arrowsGiven" },
+        { kind: "flag", flag: "archer.toldSmithy", value: false },
+        { kind: "not", of: { kind: "siteKnown", siteId: SMITHY_SITE } },
+      ],
+    },
+    effects: [
+      { kind: "setFlag", flag: "archer.toldSmithy" },
+      { kind: "revealSite", siteId: SMITHY_SITE },
+      { kind: "message", text: "world.archer.smithyRevealed", sub: "world.archer.smithyRevealedSub" },
+    ],
+    next: "smithy",
+  },
+  {
+    id: "talk-more",
+    text: lines("dialogue.archer.talkMore"),
+    when: {
+      kind: "all",
+      of: [{ kind: "flag", flag: "archer.arrowsGiven" }, { kind: "flag", flag: "archer.toldFletcher", value: false }],
+    },
+    next: "fletcherOffer",
+  },
+];
+
 /**
  * Jousineito makaa loukkaantuneena vuoteella nuotion ääressä, kunnes pelaaja parantaa hänet laululla
  * (6/8 osumaa, kolme yritystä); sitten hän antaa taivaanrautamiekan. Kuolleelle ei voi puhua.
@@ -421,7 +480,7 @@ export const ARCHER_DIALOGUE: Dialogue = {
   id: "archer.yard",
   sceneId: "yard",
   npcId: "jousineito",
-  intent: "Loukkaantunut jousineito pyytää parannuslaulua ja kertoo, jos edellinen laulu ei tepsinyt; parannettuna hän antaa taivaanrautamiekan, jonka voi saada vain näin.",
+  intent: "Loukkaantunut jousineito pyytää parannuslaulua ja kertoo, jos edellinen laulu ei tepsinyt; parannettuna hän antaa taivaanrautamiekan, jonka voi saada vain näin. Myöhemmin hän antaa kerran viisi nuolta, kun omia on enintään viisi, ja neuvoo ostamaan nuolet sepältä, kertomaan pajan paikan ja kehumaan pikkusällin sulitusta.",
   entries: [
     { when: { kind: "flag", flag: "archer.gaveSword" }, node: "after" },
     { when: { kind: "flag", flag: "archer.healed" }, node: "reward" },
@@ -459,7 +518,22 @@ export const ARCHER_DIALOGUE: Dialogue = {
         { id: "leave", text: "dialogue.sage.leave" },
       ],
     },
-    after: { text: lines("dialogue.archer.after"), choices: [{ id: "leave", text: "dialogue.sage.leave" }] },
+    after: { text: lines("dialogue.archer.after"), choices: [...ARCHER_ARROW_TALK, { id: "leave", text: "dialogue.sage.leave" }] },
+    arrows: { text: lines("dialogue.archer.arrows"), choices: [...ARCHER_ARROW_TALK, { id: "leave", text: "dialogue.sage.leave" }] },
+    smithy: { text: lines("dialogue.archer.smithy"), choices: [...ARCHER_ARROW_TALK, { id: "leave", text: "dialogue.sage.leave" }] },
+    fletcherOffer: {
+      text: lines("dialogue.archer.fletcherOffer"),
+      choices: [
+        {
+          id: "hear-fletcher",
+          text: lines("dialogue.archer.hearFletcher"),
+          effects: [{ kind: "setFlag", flag: "archer.toldFletcher" }],
+          next: "fletcher",
+        },
+        { id: "leave", text: lines("dialogue.archer.notNow") },
+      ],
+    },
+    fletcher: { text: lines("dialogue.archer.fletcher"), choices: [...ARCHER_ARROW_TALK, { id: "leave", text: "dialogue.sage.leave" }] },
   },
 };
 
