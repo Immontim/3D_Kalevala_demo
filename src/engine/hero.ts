@@ -3,7 +3,6 @@ import * as THREE from "three";
 import { COMBAT, Loadout, SHIELDS, STYLES, canStrikeHeavy, exhausted, makeAttack, styleFor, turnToward } from "../combat";
 import { CONTROLS } from "../controls";
 import { FighterLook } from "../fighter";
-import { effectiveStats } from "../stats";
 import { makeActor, removeActor, setState } from "./actor";
 import { bearing } from "./camera";
 import { lockTarget } from "./enemies";
@@ -12,13 +11,14 @@ import { lerpAngle, moveActor, startAttack, startGesture } from "./melee";
 import { canSingAtPeace, openChoice, songState } from "./song";
 import { DEG, aim, g, inputs, keys, sfx } from "./state";
 import { t } from "../i18n";
-import { ARENA_PEACEFUL, SPAWN, groundHeight } from "../world";
+import { ARENA_PEACEFUL, SPAWN, groundHeight, sceneLoadout } from "../world";
 import { applyActiveMapTransition, applyLongEffects } from "../map/transition";
 import { campaignStore } from "./store";
 import { focusedSceneItemId, lockFocusedSceneItem } from "./sceneItems";
-import { bowActive, hunt, rebindHeroBow } from "./hunt";
+import { HUNTING, bowActive, hunt, rebindHeroBow, setBowOut } from "./hunt";
 import { ARCHERY } from "../hunt/archery";
 import { dodgeDirection } from "../sidestep";
+import { activateWeaponQuickSlot, combatLoadout, isSkyIron } from "../map/campaign";
 
 // Sankarin varusteet valitaan aloitusikkunassa, ja valinta tallentuu selaimeen.
 export const LOADOUT_STORE = "laulun-miekka.loadout.v1";
@@ -54,6 +54,10 @@ export function spawnHero() {
   refreshLongEffects();
   // Rauhallisessa paikassa sankari näkyy jo aloitusikkunan taustalla ase huotrassa.
   g.player.fighter.setSheathed(ARENA_PEACEFUL);
+  // Keihään aikana kampanjan kilpi on selässä/pois näkyvistä mutta sen kunto kulkee mukana.
+  if (!g.player.shield && campaignStore().get().player.equipment.offHand === "round_shield") {
+    g.player.shieldHp = SHIELDS.round.durability;
+  }
 }
 
 /** Pitkäkestoiset efektit (Ukon siunaus) kampanjasta sankariin: spawnissa ja kun efekti saadaan kesken käynnin. */
@@ -62,23 +66,47 @@ export function refreshLongEffects() {
 }
 
 /** Rakentaa sankarin 3D-mallin uudelleen vaihdetuilla varusteilla menettämättä paikkaa tai vointia. */
-export function refreshHeroLook() {
+export function refreshHeroLook(preserveShield = false) {
   const previous = g.player;
-  const position = previous.pos.clone();
-  const yaw = previous.yaw;
-  const hp = previous.hp;
-  const stamina = previous.stamina;
-  const mods = previous.mods.map((modifier) => ({ ...modifier }));
+  const shieldHp = previous.shieldHp;
   removeActor(previous);
-  const next = makeActor(PLAYER_LOOK, position, 0, 0xffd27a);
-  next.yaw = yaw;
-  next.mods = mods;
-  next.stats = effectiveStats(next.base, next.mods, g.gameTime);
-  next.hp = Math.min(hp, next.stats.maxHp);
-  next.stamina = Math.min(stamina, next.stats.maxStamina);
-  next.fighter.setSheathed(ARENA_PEACEFUL);
-  g.player = next;
+  const visual = makeActor(PLAYER_LOOK, previous.pos, 0, 0xffd27a);
+  previous.fighter = visual.fighter;
+  previous.trail = visual.trail;
+  previous.weapon = visual.weapon;
+  previous.loadout = visual.loadout;
+  previous.armour = visual.armour;
+  previous.attack = visual.attack;
+  previous.shield = visual.shield;
+  previous.shieldHp = preserveShield ? shieldHp : visual.shieldHp;
+  previous.fighter.setSheathed(ARENA_PEACEFUL);
   rebindHeroBow();
+}
+
+let pendingWeaponSlot: number | null = null;
+
+function finishWeaponSwitch() {
+  const slot = pendingWeaponSlot;
+  pendingWeaponSlot = null;
+  if (slot === null) return;
+  if (slot === 4) {
+    if (HUNTING) setBowOut(true, true);
+    return;
+  }
+  setBowOut(false, false);
+  let equipped = false;
+  const result = campaignStore().update((state) => {
+    const change = activateWeaponQuickSlot(state, slot);
+    equipped = change.status === "equipped";
+    return change.state;
+  });
+  if (!result.ok || !equipped) return;
+  const state = result.state;
+  const loadout = combatLoadout(state.player.equipment);
+  if (!loadout) return;
+  PLAYER_LOOK.loadout = sceneLoadout(loadout);
+  PLAYER_LOOK.skyIron = isSkyIron(state.player.equipment);
+  refreshHeroLook(true);
 }
 
 /** Rauha: kohtaus on rauhallinen eikä kentällä ole vastustajia. Silloin miekka on huotrassa ja
@@ -89,6 +117,25 @@ export function heroAtPeace() { return !!g.encounter.peaceful && g.enemies.lengt
 export function updatePlayer(dt: number) {
   const p = g.player;
   if (p.state === "dead") return;
+  if (p.state === "weapon-switch") {
+    p.moveSpeed = 0;
+    if (p.stateTime >= COMBAT.weaponSwitchTime) {
+      finishWeaponSwitch();
+      setState(p, "idle");
+    }
+    return;
+  }
+  if (pendingWeaponSlot !== null) pendingWeaponSlot = null; // osuma keskeytti vaihtoliikkeen
+  if (inputs.weaponSlotQueued === 4 && !HUNTING) {
+    inputs.weaponSlotQueued = null;
+  }
+  if (inputs.weaponSlotQueued !== null && (p.state === "idle" || p.state === "block")) {
+    pendingWeaponSlot = inputs.weaponSlotQueued;
+    inputs.weaponSlotQueued = null;
+    setState(p, "weapon-switch");
+    p.moveSpeed = 0;
+    return;
+  }
   const calm = heroAtPeace();
   // Jousi esillä (myös villisikaa vastaan): miekka pysyy tupessa, oikea käsi on jänteellä.
   const bowUp = bowActive();

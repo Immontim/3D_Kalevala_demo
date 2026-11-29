@@ -10,7 +10,7 @@ import maleSatietyFacesUrl from "../../assets/map/satiety-faces-male.png?url";
 import { VERSION } from "../version";
 import { getLanguage, setLanguage, t } from "../i18n";
 import { mapUrl, sceneKind, sceneUrl, type SceneId } from "../app/route";
-import { ITEMS, setPlayerGender, type CampaignState, type PlayerGender } from "./campaign";
+import { ITEMS, activateWeaponQuickSlot, setPlayerGender, type CampaignState, type PlayerGender } from "./campaign";
 import { advanceHuntGrounds, isHuntInstance, removeHuntGround } from "./huntGrounds";
 import { createWorldMapState, mapCell, moveOnMap, type MapDirection } from "./domain";
 import { PROTOTYPE_MAP } from "./prototype";
@@ -635,6 +635,16 @@ function onKeyDown(event: KeyboardEvent) {
   if (event.code === "Escape") { event.preventDefault(); toggleSettings(true); return; }
   if (event.target instanceof Element
     && event.target.closest("button, select, input, textarea, a, [contenteditable='true']")) return;
+  const weaponKey = /^Digit([1-5])$/.exec(event.code);
+  if (weaponKey) {
+    event.preventDefault();
+    const result = activateWeaponQuickSlot(campaign, Number(weaponKey[1]) - 1);
+    if (result.status === "equipped" && result.state !== campaign && saveCampaign(result.state)) {
+      campaign = result.state;
+      renderUi();
+    }
+    return;
+  }
   const directions: Partial<Record<string, MapDirection>> = {
     ArrowUp: "up", KeyW: "up", ArrowRight: "right", KeyD: "right",
     ArrowDown: "down", KeyS: "down", ArrowLeft: "left", KeyA: "left",

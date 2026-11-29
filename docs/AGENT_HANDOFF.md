@@ -6,13 +6,20 @@ Säännöt: `AGENTS.md`, kohta "Handoff: kontekstiin mahtuva, ei hautausmaa".
 
 ## Nykytila
 
-Päivitetty: 2026-11-29 (Claude, matkaläppäri Windows; pohja `origin/main` `1a43220`)
+Päivitetty: 2026-11-29 (Codex, matkaläppäri Windows ilman Blenderiä; pohja `origin/main` `33a1ae7`)
 
-- **Koodiversio v08.10.00** branchissa `claude/ambush-spacing-weapon-loot` (tarkista merge `git merge-base`illa).
-  Koodi valmis, ei deployattu, omistaja ei ole testannut. In-app-selain: 100 %:n arvonnalla neljä askelta
-  ilman väijytystä, viides laukaisi; uudet ikonit näkyivät inventaariossa. Saalisikkunaa ei saatu auki
-  debug-kutsuilla (ruumiin katsekohdistus). `bun run test` 572/572 (`birds.test.ts` vaatii läppärillä
-  `--testTimeout 30000`), `bunx tsc --noEmit`, `bun run build` läpi.
+- **Koodiversio v08.11.00** branchissa `codex/weapon-quick-slots`, commit `6e07aec` (tarkista merge
+  `git merge-base`illa). Koodi valmis, ei deployattu, omistaja ei ole testannut. `bun run test --
+  --testTimeout 30000` 576/576, tsc, lint ja build läpi. In-app-selaimessa kartan uusi inventaariolinjaus,
+  jousi slotista 5 ja paluu miekkaan slotista 1 toimivat ilman konsolivirheitä; keihään drag/drop ja vaihto
+  taistelussa jäivät omistajan testiin, koska uudella matkalla ei ole keihästä.
+- **Asepikavalinnat (v08.11).** `CampaignPlayer.weaponQuickSlots`: 1–4 ovat omistettujen pääaseiden
+  pysyviä viitteitä, 5 aina `bow`; assignment ei siirrä esinettä. Inventaarion ase ja pääkäsi ovat
+  raahattavia. Kartalla `Digit1`–`Digit4` vaihtaa heti. 3D:ssä `weapon-switch` kestää 0,5 s, on suojaamaton
+  ja säilyttää saman Actorin voinnin sekä kilven kulumisen. Jousi toimii slotista 5 vain `wilds`issa.
+  Keihäs/jousi jättää `offHand`-kilven varustetuksi mutta pois käytöstä; miekka ottaa sen taas käyttöön.
+  `quick-weapon-atlas.png` ← `tools/quick-weapon-icons.mjs`. Reppu on kilven alla; lisäruudukko alkaa
+  perusruudukon yläriviltä. Tallennusskeema 9 / avain `.campaign.v9`, v1–v8 migroidaan.
 - **Väijytyksen tauko (v08.10).** `ambushCooldownStep` + moottorilaskuri `ambush.cooldown` (max 4). Kartta
   asettaa sen 4:ään ennen `openScene("ambush")`ia; vain `ambushCanHappen`-askel vähentää. `__map.ambushCooldown`.
 - **Väijytyksen voittosaalis (v08.09–v08.10).** Ruumiskohtainen, siemenestä ja spawn-indeksistä; jakauma
@@ -69,8 +76,8 @@ Päivitetty: 2026-11-29 (Claude, matkaläppäri Windows; pohja `origin/main` `1a
   kuljettava alue (monikulmio ±97 m), kolme polunsuuta. Maasto `wildsHeight` (suoniitty `bogMix`,
   paloaukea `burnMix`). ~4 900 puuta; kivet, kelot ja juurakot alle 60 m:n päähän, aluskasvillisuus
   `ScatterField`illa 34 m:n säteellä. Piirtokuorma alussa ~0,96 milj. kolmiota.
-- **Paperinukke ja inventaario.** Skeema 8 (`laulun-miekka.campaign.v8`): kuusi peruspaikkaa, reppupaikka ja
-  repusta 0–12 lisäpaikkaa (`ItemDefinition.storageCapacity`; tuohikontti 6), seitsemän varustepaikkaa.
+- **Paperinukke ja inventaario.** Kuusi peruspaikkaa, reppupaikka ja repusta 0–12 lisäpaikkaa
+  (`ItemDefinition.storageCapacity`; tuohikontti 6), seitsemän varustepaikkaa sekä viisi asepikavalintaa.
   Vanhan tallennuksen ylivuoto säilyy. Kartta ja 3D:n pause (`B`) käyttävät `ui/inventoryView.ts`:ää;
   taistelussa vain luku. Uusi matka alkaa ilman keihästä ja säärisuojia; v1–v7:stä ne poistetaan, paitsi
   sepältä jo otettu kappale. Ase- ja kilpivaihdot ovat atomisia; pääkättä ei voi jättää tyhjäksi. Tavarapinon
@@ -93,14 +100,6 @@ Päivitetty: 2026-11-29 (Claude, matkaläppäri Windows; pohja `origin/main` `1a
   50 %:iin 6 s:ksi ja käyttää vanhaa `song.performed` → `louhi.banished`/leirin paljastus -ketjua.
   `folk.ts`:n `idle|sing|hit`-toimintakerros animoi nykyistä Louhi-mallia koodissa. Karkotus käyttää vielä
   vanhaa kutistumista; lumihiutalekatoaminen on myöhempi työ.
-- **Satunnaiset pihapiirit.** `map/siteInstances.ts` tallentaa siemenen ja paikat (`yard`/`yard-b`).
-  `yardMeadows.ts` kasvattaa taloruudusta 3–9 sivuttain kiinni olevaa niittyruutua viiden ruudun
-  levyisellä alueella. Metsät ja nykyinen niitty käyvät, ranta ja muut paikat rajaavat kasvua.
-  `map/app.ts` johtaa saman kartan piirtoon ja liikkeeseen tallennusta avatessa ja matkaa aloittaessa.
-  Kartta välittää `?site=<id>` 3D:lle. Jousineito kuuluu `archer`-pihaan.
-- **CampaignStore (V1).** `map/campaignStore.ts`: 3D:n yksi tilan omistaja, `update(fn)`
-  tallentaa ennen käyttöönottoa; 3D:ssä `engine/store.ts` (`campaignStore()`,
-  `worldRuntime()`). Kartta (`map/app.ts`) lataa kampanjan omaan muuttujaansa.
 - **Maailmamoottori v0 (V2), `src/world/`**, Three.js- ja DOM-vapaa: `registry.ts` (liput, laskurit;
   **uusi lippu lisätään tänne**), `conditions.ts`, `effects.ts` (atominen, ei koske `worldMinutes`iä;
   UI-toimet `OutAction`eina), `engine.ts` (`postEvent`; ei ajastimia eikä ketjureaktioita), `content.ts`
@@ -127,10 +126,6 @@ Päivitetty: 2026-11-29 (Claude, matkaläppäri Windows; pohja `origin/main` `1a
   hihnan `villagers_f.glb`:stä (`char_jousineito`) ja varusteet `characters.glb`:stä (`attachFemaleGear`).
   **Avoin:** omistajan näkemä leijuva musta kypärä aloitusvalikossa (Chrome/Edge) ei toistunut;
   v03.05.01:n korjaus vahvistamatta. Keihästä ja kilvetöntä asetta naisella ei ole katsottu.
-- **Sormet, vapaa kamera, debug.** `Fighter.applyFingers` (rauha 0,7, eleet 0,9, taistelussa nyrkki); vapaa
-  kamera pause-valikosta (`freecam.ts`); `__game.gesture`, `freeze()`/`step(n)`, `setCamera`, `placePlayer`.
-  Monien muokkausten jälkeen dev-palvelimen moduulit voivat monistua: käynnistä uudelleen.
-
 - **Järven rannat.** `lakeside` on rauhallinen mökki-, tuli-, laituri-, vene- ja tietäjäkohtaus;
   `lakeruin` on saman maaston tuhoutunut versio. Syvä vesi estää kulun. Tietäjän paikka arvotaan padalle,
   ovensuuhun tai laiturille ja koira yleensä hänen lähelleen (`__world.lake`). Repliikit eivät saa olettaa
@@ -150,8 +145,8 @@ Päivitetty: 2026-11-29 (Claude, matkaläppäri Windows; pohja `origin/main` `1a
   0,4 päivää. Kylläisyys vähenee 3,6 pistettä päivässä (niittyliike 0,6); 100 → 0 kestää noin 28
   päivää ilman ruokaa. Arvo ei tapa tai estä liikkumista. Kuun kuva näyttää kahdeksan vaihetta;
   tavallinen liike ei näytä kustannusta. Viisi numerotonta kasvokuvaa 20 pisteen portain.
-- **Kampanjatallennus** (`campaign.ts`, `storage.ts`) käyttää skeemaa 8 ja avainta
-  `laulun-miekka.campaign.v8`. V1–v7 migroidaan;
+- **Kampanjatallennus** (`campaign.ts`, `storage.ts`) käyttää skeemaa 9 ja avainta
+  `laulun-miekka.campaign.v9`. V1–v8 migroidaan;
   kelvollinen vanha tila palautetaan myös, jos migraation kirjoitus estyy. **Uusi aikakenttä tarkistetaan
   `validWorldTime`illa**, ei kokonaislukuna (kartan aika on murtolukuja).
 - **Matkan asetukset.** Esc-dialogissa ovat FI/GB-kieli, sukupuoli, vahvistettava uudelleenaloitus
@@ -159,8 +154,6 @@ Päivitetty: 2026-11-29 (Claude, matkaläppäri Windows; pohja `origin/main` `1a
 - **2D↔3D-sillat.** `transition.ts` vähentää nälkäisessä taistelussa HP- ja staminakattoa 20,
   nääntyneenä 40; vaikutus on idempotentti eikä koske ystävällisiä kohtauksia. Paluukuorma
   `laulun-miekka.scene-return.v1` kulutetaan kerran; `rewards` on vielä tyhjä varaus.
-- **Karttagrafiikka.** `kalevala-map-atlas-v2.png` (maasto, joki, miehen sankariruudut), `lake-shore-edge.png`;
-  naisella `paper-doll-hero.png`, `satiety-faces.png`, `map-hero-female.png`, miehellä `*-male.png`-parit.
 - **3D-moottori.** Rauhassa miekka on huotrassa, kilpi selässä ja kypärä poissa;
   taistelu palauttaa varustuksen. Keihäs pysyy kädessä. Assettiriskit: `BLENDER_HANDOFF.md`.
 - **Taistelun stamina-arvot:** kevyt isku 6, raskas isku 12, toteutunut
@@ -245,10 +238,10 @@ Päivitetty: 2026-11-29 (Claude, matkaläppäri Windows; pohja `origin/main` `1a
 
 ## Seuraava tehtävä
 
-Omistajan pelitesti (v08.10.00): tarkista, että väijytysten tauko poistaa peräkkäiset väijytykset, ja katso
-uudet aseikonit sekä ehjän miekan/keihään käyttöönotto saaliista. Kerro, kelpaavatko koodilla johdetut ikonit,
-vai pitääkö ne teettää ImageGenillä kuten pronssiatlas. Arvioi samalla edelleen ryhmän vaikeus, uudet soturit
-liikkeessä sekä v08.06.03:n seppä ja selkäkilpi.
+Omistajan pelitesti (v08.11.00): hanki keihäs tai taivaanrautamiekka, raahaa aseet paikkoihin 1–4 ja kokeile
+vaihtoa kartalla sekä taistelussa (0,5 s, vihollinen saa osua). Varmista, ettei täysi inventaario estä vaihtoa,
+kilpi pysyy keihään aikana poissa kädestä ja palaa miekan kanssa, sekä reppu ja sen lisäruudut ovat linjassa.
+Katso samalla jousi+nuoli-ikonit ja aiempi v08.10:n väijytyssaalis/tauko sekä ryhmän vaikeus.
 
 ## Ei vielä aloiteta
 

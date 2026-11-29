@@ -20,6 +20,7 @@ export type ActionState =
   | "rooted"
   | "talk"
   | "use"
+  | "weapon-switch"
   | "dead";
 
 export interface AttackTiming {
@@ -53,6 +54,8 @@ export const COMBAT = {
   bashPushSpeed: 2.6,
   dodgeTime: 0.35,
   dodgeCooldown: 0.6,
+  /** Numeropikanäppäimellä tehtävän 3D-aseenvaihdon suojaamaton kesto. */
+  weaponSwitchTime: 0.5,
   /**
    * Väistöaskeleen pituus (m). Askel kulkee sidestepPose-käyrää pitkin, ei tasaisella nopeudella.
    * Sivuaskeleen leveimmässä kohdassa jalat ovat taisteluasennon leveyden (0,34 m) + tämän verran erillään;

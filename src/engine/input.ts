@@ -69,6 +69,7 @@ export function clearInputs() {
   releaseStrikes();
   inputs.strikeQueued = null;
   inputs.dodgeQueued = inputs.songQueued = inputs.beatQueued = inputs.bowQueued = false;
+  inputs.weaponSlotQueued = null;
   inputs.pickQueued = null;
 }
 
@@ -99,6 +100,12 @@ export function initInput() {
     if (lootOpen) return;
     if (e.code === "KeyB") {
       if (!paused) pause("inventory");
+      return;
+    }
+    const weaponKey = /^Digit([1-5])$/.exec(e.code);
+    if (weaponKey && g.running && !paused && !dialogueOpen && !choosing && !songState) {
+      inputs.weaponSlotQueued = Number(weaponKey[1]) - 1;
+      e.preventDefault();
       return;
     }
     keys.add(e.code);

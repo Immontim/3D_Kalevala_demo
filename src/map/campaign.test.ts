@@ -8,6 +8,8 @@ import {
   MAX_INVENTORY_CAPACITY,
   SATIETY_MAX,
   ITEMS,
+  activateWeaponQuickSlot,
+  assignWeaponQuickSlot,
   combatLoadout,
   consumeFood,
   createCampaign,
@@ -61,6 +63,7 @@ describe("kampanjatila", () => {
       head: "iron_helmet", torso: "ring_mail", hands: "leather_gloves",
       legs: null, feet: "leather_shoes", mainHand: "sword", offHand: "round_shield",
     });
+    expect(state.player.weaponQuickSlots).toEqual(["sword", null, null, null, "bow"]);
     expect(state.player.satiety).toBe(SATIETY_MAX);
     expect(state.player.gender).toBe("male");
     expect(ITEMS.barley_flatbread.satietyGain).toBeGreaterThan(0);
@@ -148,20 +151,39 @@ describe("kampanjatila", () => {
     expect(combatLoadout({ mainHand: "sword", offHand: "round_shield" })).toBe("sword_shield");
     expect(combatLoadout({ mainHand: "sword", offHand: null })).toBe("sword");
     expect(combatLoadout({ mainHand: "spear", offHand: null })).toBe("spear");
-    expect(combatLoadout({ mainHand: "spear", offHand: "round_shield" })).toBeNull();
+    expect(combatLoadout({ mainHand: "spear", offHand: "round_shield" })).toBe("spear");
     expect(combatLoadout({ mainHand: null, offHand: null })).toBeNull();
   });
 
-  it("vaihtaa inventaarioesineen atomisesti ja siirtää keihään tieltä miekan sekä kilven tavaroihin", () => {
+  it("vaihtaa inventaarioesineen atomisesti ja jättää kilven keihään ajaksi selkään", () => {
     const state = createCampaign();
     state.player.inventory = tryAddItem(state.player.inventory, "spear", 1)!;
     const result = tryEquipItem(state, "spear");
     expect(result.status).toBe("equipped");
-    expect(result.state.player.equipment).toMatchObject({ mainHand: "spear", offHand: null });
+    expect(result.state.player.equipment).toMatchObject({ mainHand: "spear", offHand: "round_shield" });
     expect(result.state.player.inventory.stacks).toContainEqual({ itemId: "sword", quantity: 1 });
-    expect(result.state.player.inventory.stacks).toContainEqual({ itemId: "round_shield", quantity: 1 });
+    expect(result.state.player.inventory.stacks).not.toContainEqual({ itemId: "round_shield", quantity: 1 });
     expect(result.state.player.inventory.stacks).not.toContainEqual({ itemId: "spear", quantity: 1 });
     expect(state.player.equipment.mainHand).toBe("sword");
+  });
+
+  it("liittää omistetun aseen pikavalintaan siirtämättä sitä ja vaihtaa aseen atomisesti", () => {
+    const state = createCampaign();
+    state.player.inventory = tryAddItem(state.player.inventory, "spear", 1)!;
+    const assigned = assignWeaponQuickSlot(state, 1, "spear");
+    expect(assigned.player.weaponQuickSlots).toEqual(["sword", "spear", null, null, "bow"]);
+    expect(assigned.player.inventory).toEqual(state.player.inventory);
+    const activated = activateWeaponQuickSlot(assigned, 1);
+    expect(activated.status).toBe("equipped");
+    expect(activated.state.player.equipment).toMatchObject({ mainHand: "spear", offHand: "round_shield" });
+    expect(activated.state.player.inventory.stacks).toContainEqual({ itemId: "sword", quantity: 1 });
+  });
+
+  it("ei korvaa kiinteää jousipaikkaa eikä aktivoi puuttuvan aseen viitettä", () => {
+    const state = createCampaign();
+    expect(assignWeaponQuickSlot(state, 4, "sword")).toBe(state);
+    const stale = { ...state, player: { ...state.player, weaponQuickSlots: ["spear", null, null, null, "bow"] as typeof state.player.weaponQuickSlots } };
+    expect(activateWeaponQuickSlot(stale, 0)).toEqual({ state: stale, status: "missing-item" });
   });
 
   it("riisuu vaatevarusteen tavaroihin mutta ei jätä 3D-sankaria ilman pääasetta", () => {
@@ -281,6 +303,16 @@ describe("kampanjatallennus", () => {
     const state = createCampaign();
     state.world.discovered.pop();
     expect(parseCampaign(state)).toBeNull();
+  });
+
+  it("migroi version 8 tallennuksen viiteen asepikavalintaan", () => {
+    const legacy = JSON.parse(serializeCampaign(createCampaign()));
+    legacy.schemaVersion = 8;
+    legacy.player.equipment.mainHand = "spear";
+    delete legacy.player.weaponQuickSlots;
+    const migrated = parseCampaign(legacy);
+    expect(migrated?.schemaVersion).toBe(CAMPAIGN_SCHEMA_VERSION);
+    expect(migrated?.player.weaponQuickSlots).toEqual(["spear", null, null, null, "bow"]);
   });
 
   it("hylkää epäkelvon tai kahteen kertaan tallennetun paikkatiedon", () => {
@@ -491,10 +523,10 @@ describe("kampanjatallennus", () => {
     expect(parseCampaign(invalidDrop)).toBeNull();
   });
 
-  it("hylkää varusteyhdistelmän, jota nykyinen 3D-hahmo ei tue", () => {
+  it("sallii keihään kanssa selässä säilyvän kilven", () => {
     const state = createCampaign();
     state.player.equipment = { ...state.player.equipment, mainHand: "spear", offHand: "round_shield" };
-    expect(parseCampaign(state)).toBeNull();
+    expect(parseCampaign(state)?.player.equipment).toEqual(state.player.equipment);
   });
 });
 

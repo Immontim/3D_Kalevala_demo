@@ -3,11 +3,13 @@ import malePaperDollUrl from "../../assets/map/paper-doll-hero-male.png?url";
 import inventoryAtlasUrl from "../../assets/map/inventory-atlas.png?url";
 import bronzeLootAtlasUrl from "../../assets/map/bronze-loot-atlas.png?url";
 import weaponLootAtlasUrl from "../../assets/map/weapon-loot-atlas.png?url";
+import quickWeaponAtlasUrl from "../../assets/map/quick-weapon-atlas.png?url";
 import ukkoBlessingUrl from "../../assets/map/effect-ukko-blessing.png?url";
 import { t } from "../i18n";
 import {
   BASE_INVENTORY_CAPACITY,
   ITEMS,
+  assignWeaponQuickSlot,
   consumeFood,
   discardInventoryStack,
   inventoryCapacity,
@@ -18,6 +20,7 @@ import {
   type EquipmentSlot,
   type FoodId,
   type ItemId,
+  type QuickWeaponId,
   type StorageItemId,
 } from "../map/campaign";
 import { LONG_EFFECTS, LONG_EFFECT_SLOTS, activeLongEffects, longEffectDaysLeft, type LongEffectId } from "../map/longEffects";
@@ -42,6 +45,7 @@ export interface InventoryViewModel {
   gender: CampaignState["player"]["gender"];
   equipment: ReadonlyArray<{ slot: EquipmentSlot; itemId: EquipmentItemId | null }>;
   backpack: StorageItemId | null;
+  quickSlots: ReadonlyArray<{ itemId: QuickWeaponId | null; owned: boolean }>;
   baseStacks: ReadonlyArray<{ itemId: ItemId; quantity: number } | null>;
   extraStacks: ReadonlyArray<{ itemId: ItemId; quantity: number } | null>;
   extraCapacity: number;
@@ -62,6 +66,11 @@ export function inventoryViewModel(state: CampaignState): InventoryViewModel {
     gender: state.player.gender,
     equipment: EQUIPMENT_SLOTS.map((slot) => ({ slot, itemId: state.player.equipment[slot] })),
     backpack: inventory.backpack,
+    quickSlots: state.player.weaponQuickSlots.map((itemId) => ({
+      itemId,
+      owned: itemId === "bow" || itemId === null || state.player.equipment.mainHand === itemId
+        || inventory.stacks.some((stack) => stack.itemId === itemId),
+    })),
     baseStacks: Array.from({ length: BASE_INVENTORY_CAPACITY }, (_, index) => stackAt(index)),
     extraStacks: Array.from({ length: extraLength }, (_, index) => stackAt(BASE_INVENTORY_CAPACITY + index)),
     extraCapacity,
@@ -109,7 +118,7 @@ function element<K extends keyof HTMLElementTagNameMap>(tag: K, className?: stri
   return node;
 }
 
-function itemIcon(itemId: ItemId) {
+function itemIcon(itemId: ItemId | "bow" | "arrows") {
   const icon = element("span", `inventory-item-icon item-${itemId}`);
   icon.setAttribute("aria-hidden", "true");
   return icon;
@@ -120,6 +129,7 @@ export function mountInventoryView(root: HTMLElement, options: InventoryViewOpti
   root.style.setProperty("--inventory-atlas", `url(${JSON.stringify(inventoryAtlasUrl)})`);
   root.style.setProperty("--bronze-loot-atlas", `url(${JSON.stringify(bronzeLootAtlasUrl)})`);
   root.style.setProperty("--weapon-loot-atlas", `url(${JSON.stringify(weaponLootAtlasUrl)})`);
+  root.style.setProperty("--quick-weapon-atlas", `url(${JSON.stringify(quickWeaponAtlasUrl)})`);
   const editable = () => typeof options.editable === "function" ? options.editable() : options.editable;
   const allowDiscard = () => typeof options.allowDiscard === "function" ? options.allowDiscard() : options.allowDiscard === true;
 
@@ -169,6 +179,21 @@ export function mountInventoryView(root: HTMLElement, options: InventoryViewOpti
     if (next) commit(next);
   };
 
+  const assignQuickSlot = (index: number, itemId: QuickWeaponId) => {
+    if (itemId === "bow" || !editable()) return;
+    commit(assignWeaponQuickSlot(options.getState(), index, itemId));
+  };
+
+  const makeWeaponDraggable = (node: HTMLElement, itemId: ItemId) => {
+    if (!editable() || (itemId !== "sword" && itemId !== "sky_iron_sword" && itemId !== "spear")) return;
+    node.draggable = true;
+    node.classList.add("inventory-weapon-source");
+    node.addEventListener("dragstart", (event) => {
+      event.dataTransfer?.setData("application/x-kalevala-weapon", itemId);
+      if (event.dataTransfer) event.dataTransfer.effectAllowed = "copy";
+    });
+  };
+
   function render() {
     const model = inventoryViewModel(options.getState());
     root.textContent = "";
@@ -177,6 +202,40 @@ export function mountInventoryView(root: HTMLElement, options: InventoryViewOpti
 
     const title = element("h2", "inventory-title");
     title.textContent = t("map.paperDoll");
+    const quickbar = element("div", "inventory-quickbar");
+    quickbar.setAttribute("aria-label", t("inventory.quickSlots"));
+    model.quickSlots.forEach((entry, index) => {
+      const slot = element("button", "inventory-quick-slot");
+      slot.type = "button";
+      slot.dataset.slot = String(index + 1);
+      const number = element("b", "inventory-quick-number");
+      number.textContent = String(index + 1);
+      slot.append(number);
+      if (entry.itemId) {
+        slot.append(itemIcon(entry.itemId));
+        if (entry.itemId === "bow") {
+          const arrows = itemIcon("arrows");
+          arrows.classList.add("inventory-ammo-badge");
+          slot.append(arrows);
+        }
+      }
+      if (!entry.owned) slot.classList.add("is-missing");
+      if (index === 4) slot.classList.add("is-fixed");
+      const itemName = entry.itemId === "bow" ? t("inventory.bow")
+        : entry.itemId ? t(ITEMS[entry.itemId].nameKey) : t("map.empty");
+      slot.title = index === 4 ? t("inventory.quickSlotBow", { slot: index + 1 })
+        : t("inventory.quickSlot", { slot: index + 1, item: itemName });
+      slot.setAttribute("aria-label", slot.title);
+      if (index < 4 && editable()) {
+        slot.addEventListener("dragover", (event) => { event.preventDefault(); if (event.dataTransfer) event.dataTransfer.dropEffect = "copy"; });
+        slot.addEventListener("drop", (event) => {
+          event.preventDefault();
+          const itemId = event.dataTransfer?.getData("application/x-kalevala-weapon") as QuickWeaponId;
+          if (itemId) assignQuickSlot(index, itemId);
+        });
+      }
+      quickbar.append(slot);
+    });
     const content = element("div", "inventory-content");
     const armour = element("div", "inventory-equipment");
     armour.setAttribute("aria-label", t("map.clothingSlots"));
@@ -193,6 +252,7 @@ export function mountInventoryView(root: HTMLElement, options: InventoryViewOpti
       if (entry.itemId) {
         const itemName = t(ITEMS[entry.itemId].nameKey);
         slot.append(label, itemIcon(entry.itemId));
+        if (entry.slot === "mainHand") makeWeaponDraggable(slot, entry.itemId);
         slot.title = itemName;
         slot.setAttribute("aria-label", `${t(SLOT_LABELS[entry.slot])}: ${itemName}`);
         if (editable()) slot.addEventListener("click", () => unequip(entry.slot));
@@ -206,6 +266,24 @@ export function mountInventoryView(root: HTMLElement, options: InventoryViewOpti
       if (!editable()) slot.disabled = true;
       target.append(slot);
     }
+
+    const backpackSlot = element("button", "inventory-equipment-slot inventory-backpack-inline");
+    backpackSlot.type = "button";
+    backpackSlot.disabled = true;
+    const backpackLabel = element("span", "inventory-slot-label");
+    backpackLabel.textContent = t("map.backpackSlot");
+    if (model.backpack) {
+      const itemName = t(ITEMS[model.backpack].nameKey);
+      backpackSlot.append(backpackLabel, itemIcon(model.backpack));
+      backpackSlot.title = itemName;
+      backpackSlot.setAttribute("aria-label", `${t("map.backpackSlot")}: ${itemName}`);
+    } else {
+      const empty = element("span", "inventory-empty-mark");
+      empty.textContent = "◇";
+      backpackSlot.append(backpackLabel, empty);
+      backpackSlot.setAttribute("aria-label", t("map.emptyBackpackSlot"));
+    }
+    hands.append(backpackSlot);
     content.append(armour, portrait, hands);
 
     const itemsTitle = element("h3");
@@ -221,6 +299,7 @@ export function mountInventoryView(root: HTMLElement, options: InventoryViewOpti
         const definition = ITEMS[stack.itemId];
         const itemName = t(definition.nameKey);
         slot.append(itemIcon(stack.itemId));
+        makeWeaponDraggable(slot, stack.itemId);
         const count = element("b");
         count.textContent = String(stack.quantity);
         slot.append(count);
@@ -258,31 +337,13 @@ export function mountInventoryView(root: HTMLElement, options: InventoryViewOpti
     baseItems.setAttribute("aria-label", t("map.items"));
     model.baseStacks.forEach((stack, index) => baseItems.append(makeItemSlot(stack, index)));
 
-    const backpackArea = element("div", "inventory-backpack-area");
-    const backpackHeading = element("div", "inventory-backpack-heading");
-    backpackHeading.textContent = t("map.backpackSlot");
-    const backpackSlot = element("button", "inventory-backpack-slot");
-    backpackSlot.type = "button";
-    backpackSlot.disabled = true;
-    if (model.backpack) {
-      const itemName = t(ITEMS[model.backpack].nameKey);
-      backpackSlot.append(itemIcon(model.backpack));
-      backpackSlot.title = itemName;
-      backpackSlot.setAttribute("aria-label", `${t("map.backpackSlot")}: ${itemName}`);
-    } else {
-      const empty = element("span", "inventory-empty-mark");
-      empty.textContent = "◇";
-      backpackSlot.append(empty);
-      backpackSlot.setAttribute("aria-label", t("map.emptyBackpackSlot"));
-    }
     const extraItems = element("div", "inventory-extra-grid");
     extraItems.setAttribute("aria-label", t("map.backpackExtraSlots"));
     extraItems.style.setProperty("--extra-columns", String(model.extraCapacity <= 6 ? 2 : 4));
     model.extraStacks.forEach((stack, index) => {
       extraItems.append(makeItemSlot(stack, BASE_INVENTORY_CAPACITY + index, index >= model.extraCapacity));
     });
-    backpackArea.append(backpackHeading, backpackSlot, extraItems);
-    storage.append(baseItems, backpackArea);
+    storage.append(baseItems, extraItems);
 
     const effectsTitle = element("h3");
     effectsTitle.textContent = t("map.longEffects");
@@ -317,7 +378,7 @@ export function mountInventoryView(root: HTMLElement, options: InventoryViewOpti
     const note = element("p", "inventory-note");
     note.setAttribute("role", "status");
     note.textContent = editable() ? t("inventory.hint") : t("inventory.readOnly");
-    root.append(title, content, itemsTitle, storage, effectsTitle, effects, note);
+    root.append(title, quickbar, content, itemsTitle, storage, effectsTitle, effects, note);
   }
 
   render();
