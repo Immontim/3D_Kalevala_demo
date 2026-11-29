@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { CollisionWorld } from "../collision";
 import {
   ARCHERY, type ArrowTraceWorld, drawAmount, dropAt, groundCrossing, launchSpeed, launchVelocity,
-  newQuiver, returnArrow, segmentSphere, stepArrow, takeArrow, traceSegment,
+  ARROW_BREAK_CHANCE, arrowBreaks, recoverArrows, segmentSphere, stepArrow, traceSegment,
 } from "./archery";
 
 const flat = (h = 0) => () => h;
@@ -110,20 +110,24 @@ describe("nuolen osumat", () => {
   });
 });
 
-describe("nuoliviini", () => {
-  it("alkaa täytenä ja tyhjenee laukauksista", () => {
-    const q = newQuiver();
-    expect(q.arrows).toBe(15);
-    for (let i = 0; i < 15; i++) expect(takeArrow(q)).toBe(true);
-    expect(takeArrow(q)).toBe(false);
-    expect(q.arrows).toBe(0);
+describe("poimittavat nuolet", () => {
+  it("neljännes hajoaa", () => {
+    expect(ARROW_BREAK_CHANCE).toBe(0.25);
+    expect(arrowBreaks(0.249)).toBe(true);
+    expect(arrowBreaks(0.25)).toBe(false);
   });
 
-  it("poimittu nuoli palaa viiniin, mutta täyteen ei mahdu", () => {
-    const q = newQuiver();
-    expect(returnArrow(q)).toBe(false);
-    takeArrow(q);
-    expect(returnArrow(q)).toBe(true);
-    expect(q.arrows).toBe(15);
+  it("arpoo jokaisen nuolen erikseen", () => {
+    const rolls = [0.1, 0.9, 0.3, 0.2];
+    let i = 0;
+    expect(recoverArrows(4, () => rolls[i++])).toEqual({ intact: 2, broken: 2 });
+    expect(recoverArrows(0, Math.random)).toEqual({ intact: 0, broken: 0 });
+  });
+
+  it("suuressa otoksessa noin neljännes hajoaa", () => {
+    let seed = 7;
+    const rng = () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647; };
+    const { broken } = recoverArrows(20_000, rng);
+    expect(broken / 20_000).toBeCloseTo(0.25, 1);
   });
 });

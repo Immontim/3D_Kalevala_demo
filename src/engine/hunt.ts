@@ -5,14 +5,14 @@ import { codeLabel } from "../bindings";
 import { CONTROLS } from "../controls";
 import { bowPose, type Pose } from "../fighter";
 import {
-  ARCHERY, type ArrowTraceWorld, type Vec3, drawAmount, launchSpeed, launchVelocity, newQuiver,
-  returnArrow, stepArrow, takeArrow, traceSegment,
+  ARCHERY, type ArrowTraceWorld, type Vec3, arrowBreaks, drawAmount, launchSpeed, launchVelocity,
+  recoverArrows, stepArrow, traceSegment,
 } from "../hunt/archery";
 import { ARROW_LEN, buildArrow, buildBow, buildHare, type BowModel, type HareModel } from "../hunt/models";
 import { SPECIES, type Prey, type Stimulus, killPrey, meatToTake, spawnPrey, updatePrey } from "../hunt/prey";
 import { pickHareSpots } from "../hunt/spawns";
 import { boarArrowHit, boarBodies, boarPickables, boarRoot, initBoars, isBoarBody, updateBoars } from "./boars";
-import { ITEMS, tryAddItem } from "../map/campaign";
+import { ITEMS, addUpTo, hasBow, itemCount, tryAddItem, tryRemoveItem } from "../map/campaign";
 import { t } from "../i18n";
 import { clampToWalkable, sceneLayout, walkableDepth } from "../sceneLayout";
 import { ARENA, SPAWN, WILDS_ZONES, groundHeight } from "../world";
@@ -51,7 +51,6 @@ export const hunt = {
   /** 0..1 pehmennetty tähtäys asentoa ja kameraa varten. */
   aimBlend: 0,
   reload: 0,
-  quiver: newQuiver(),
   /** Tässä kohtauksessa kaadetut eläimet. */
   bag: 0,
 };
@@ -70,6 +69,59 @@ const rng = (() => { let s = 1849; return () => { s = (s * 16807) % 2147483647; 
 
 const v1 = new THREE.Vector3(), v2 = new THREE.Vector3(), v3 = new THREE.Vector3();
 const Z = new THREE.Vector3(0, 0, 1);
+
+/** Hajonneen nuolen ilmoitus ruudulla (s): sama paikka kuin "Polku vie pois", hieman pidempään. */
+const ARROW_BROKE_MSG = 2.5;
+
+/** Nuolet ovat inventaariossa (v08.12): määrä luetaan kampanjasta, ei kohtauskohtaisesta viinistä. */
+function arrowsLeft(): number {
+  return itemCount(campaignStore().get().player.inventory, "arrow");
+}
+
+/** Ammuttu nuoli lähtee inventaariosta heti, joten uudelleenlataus ei palauta sitä. */
+function spendArrow(): boolean {
+  let spent = false;
+  const update = campaignStore().update((state) => {
+    const inventory = tryRemoveItem(state.player.inventory, "arrow", 1);
+    spent = !!inventory;
+    return inventory ? { ...state, player: { ...state.player, inventory } } : state;
+  });
+  return update.ok && spent;
+}
+
+/**
+ * Ruhoon jääneet nuolet: neljännes hajoaa, ehjät palaavat inventaarioon niin monta kuin mahtuu.
+ * Palauttaa talteen saadut ja hajonneet.
+ */
+function salvagePreyArrows(preyId: string): { kept: number; broken: number } {
+  let count = 0;
+  for (let i = stuck.length - 1; i >= 0; i--) {
+    if (stuck[i].preyId !== preyId) continue;
+    count++;
+    stuck[i].mesh.removeFromParent();
+    stuck.splice(i, 1);
+  }
+  if (count === 0) return { kept: 0, broken: 0 };
+  const { intact, broken } = recoverArrows(count, Math.random);
+  let kept = 0;
+  if (intact > 0) {
+    const update = campaignStore().update((state) => {
+      const result = addUpTo(state.player.inventory, "arrow", intact);
+      kept = result.added;
+      return result.added ? { ...state, player: { ...state.player, inventory: result.inventory } } : state;
+    });
+    if (!update.ok) kept = 0;
+  }
+  return { kept, broken };
+}
+
+/** Ruhon oton viesti: saalis ja talteen saadut nuolet, alarivillä hajonneet. */
+function gutMessage(item: string, arrows: { kept: number; broken: number }) {
+  const text = arrows.kept ? t("hunt.gutArrows", { item, count: arrows.kept }) : t("hunt.gutted", { item });
+  const sub = arrows.broken === 1 ? t("hunt.arrowBroke")
+    : arrows.broken > 1 ? t("hunt.arrowsBroke", { count: arrows.broken }) : "";
+  showMsg(text, sub, sub ? 3 : 1.8);
+}
 
 export function initHunt() {
   if (!HUNTING) return;
@@ -187,7 +239,7 @@ function placeArrow(mesh: THREE.Object3D, tip: Vec3, v: Vec3) {
 }
 
 function shoot() {
-  if (!takeArrow(hunt.quiver)) return;
+  if (!spendArrow()) return;
   const from = nockedTip();
   const speed = launchSpeed(hunt.draw);
   const target = aimPoint();
@@ -219,7 +271,7 @@ function nockedTip(): Vec3 {
 function updateBowVisual() {
   if (!bow || !nocked) return;
   const f = g.player.fighter;
-  const show = bowActive() && f.bowReady && hunt.aimBlend > 0.6 && hunt.reload <= 0 && hunt.quiver.arrows > 0 && g.player.state === "idle";
+  const show = bowActive() && f.bowReady && hunt.aimBlend > 0.6 && hunt.reload <= 0 && arrowsLeft() > 0 && g.player.state === "idle";
   if (!show) { bow.setNock(null); nocked.visible = false; return; }
   // Jänne seuraa oikean käden nyrkkiä (asento vetää kättä jännityksen mukana); nuolen perä jänteellä,
   // kärki kahvan editse.
@@ -238,18 +290,20 @@ function updateInput(dt: number) {
   if (!HUNTING) return;
   const p = g.player;
   // X: rauhassa jousi ja tyhjä käsi, villisian hyökätessä jousi ja ase (ase tulee esiin heroAtPeace-säännöllä).
-  if (inputs.bowQueued && (heroAtPeace() || g.danger) && p.state !== "dead") setBowOut(!hunt.bowOut, true);
+  // Jousi esiin vain, jos se on inventaariossa (pois laittaminen onnistuu aina).
+  if (inputs.bowQueued && (heroAtPeace() || g.danger) && p.state !== "dead"
+    && (hunt.bowOut || hasBow(campaignStore().get()))) setBowOut(!hunt.bowOut, true);
   // Ihmisvihollinen: jousi selkään (miekka esiin hoituu heroAtPeace-säännöllä).
   if (hunt.bowOut && (g.enemies.length > 0 || !g.encounter.peaceful)) setBowOut(false, false);
   const active = bowActive() && p.state === "idle";
   const drawHeld = active && strikeHeld.slash;
   hunt.reload = Math.max(0, hunt.reload - dt);
   if (active && drawHeld && !prevDrawHeld && !hunt.drawing) {
-    if (hunt.quiver.arrows <= 0) showMsg(t("hunt.quiverEmpty"), t("hunt.quiverEmptySub"), 1.6);
+    if (arrowsLeft() <= 0) showMsg(t("hunt.quiverEmpty"), t("hunt.quiverEmptySub"), 1.6);
     else if (hunt.reload <= 0) { hunt.drawing = true; hunt.drawHeld = 0; }
   }
   // Painallus latauksen aikana: jännitys alkaa heti, kun uusi nuoli on jänteellä.
-  if (active && drawHeld && !hunt.drawing && hunt.reload <= 0 && hunt.quiver.arrows > 0 && prevDrawHeld) { hunt.drawing = true; hunt.drawHeld = 0; }
+  if (active && drawHeld && !hunt.drawing && hunt.reload <= 0 && arrowsLeft() > 0 && prevDrawHeld) { hunt.drawing = true; hunt.drawHeld = 0; }
   prevDrawHeld = drawHeld;
   if (hunt.drawing) {
     if (!active) { hunt.drawing = false; hunt.draw = 0; }
@@ -423,8 +477,8 @@ export function updateHuntVisuals() {
   if (!HUNTING) return;
   updateBowVisual();
   const hud = $("huntHud");
-  hud.classList.toggle("hidden", !hunt.bowOut && hunt.bag === 0 && hunt.quiver.arrows === hunt.quiver.max);
-  $("huntArrows").textContent = t("hunt.arrows", { count: hunt.quiver.arrows, max: hunt.quiver.max });
+  hud.classList.toggle("hidden", !hunt.bowOut && hunt.bag === 0);
+  $("huntArrows").textContent = t("hunt.arrows", { count: arrowsLeft() });
   $("huntBag").textContent = hunt.bag ? t("hunt.bag", { count: hunt.bag }) : "";
   const cross = $("crosshair");
   cross.classList.toggle("hidden", !(bowActive() && hunt.aimBlend > 0.5));
@@ -447,13 +501,25 @@ export function huntPickables(): Pickable[] {
     out.push({
       id: `hunt:${s.id}`, x: pos.x, y: Math.max(pos.y, gy + 0.3), z: pos.z, radius: 0.55,
       label: t("hunt.arrow"),
-      room: () => hunt.quiver.arrows < hunt.quiver.max,
-      fullText: t("hunt.quiverFull"),
+      room: () => tryAddItem(campaignStore().get().player.inventory, "arrow", 1) !== null,
+      fullText: t("interact.inventoryFull"),
       take: () => {
-        if (!returnArrow(hunt.quiver)) return false;
+        // Neljännes poimituista nuolista hajoaa (archery.ts); ehjä palaa inventaarioon.
+        if (arrowBreaks(Math.random())) {
+          s.mesh.removeFromParent();
+          stuck.splice(stuck.indexOf(s), 1);
+          showMsg(t("hunt.arrowBroke"), "", ARROW_BROKE_MSG);
+          g.events.push("pelaaja:nuoli:hajosi");
+          return true;
+        }
+        const update = campaignStore().update((state) => {
+          const inventory = tryAddItem(state.player.inventory, "arrow", 1);
+          return inventory ? { ...state, player: { ...state.player, inventory } } : state;
+        });
+        if (!update.ok) { showMsg(t("interact.saveFailed"), "", 1.6); return false; }
         s.mesh.removeFromParent();
         stuck.splice(stuck.indexOf(s), 1);
-        showMsg(t("hunt.arrows", { count: hunt.quiver.arrows, max: hunt.quiver.max }), "", 1);
+        showMsg(t("hunt.arrows", { count: arrowsLeft() }), "", 1);
         return true;
       },
     });
@@ -478,43 +544,27 @@ export function huntPickables(): Pickable[] {
         });
         if (!update.ok) { showMsg(t("interact.saveFailed"), "", 1.6); return false; }
         e.prey.meat -= count;
-        // Ruhoon jääneet nuolet palaavat viiniin (täyteen viiniin ei mahdu enempää).
-        let back = 0;
-        for (let i = stuck.length - 1; i >= 0; i--) {
-          if (stuck[i].preyId !== e.prey.id) continue;
-          if (returnArrow(hunt.quiver)) back++;
-          stuck[i].mesh.removeFromParent();
-          stuck.splice(i, 1);
-        }
+        const arrows = salvagePreyArrows(e.prey.id);
         if (e.prey.meat <= 0) {
           e.model.root.removeFromParent();
           game.splice(game.indexOf(e), 1);
         }
         const name = count > 1 ? `${t(item.nameKey)} ×${count}` : t(item.nameKey);
-        showMsg(back ? t("hunt.gutArrows", { item: name, count: back }) : t("hunt.gutted", { item: name }), "", 1.8);
+        gutMessage(name, arrows);
         g.events.push(`pelaaja:otti:${e.prey.id}:${def.meat.itemId}`);
         return true;
       },
     });
   }
   // Villisian ruho: liha ja ruhoon jääneet nuolet.
-  out.push(...boarPickables((preyId) => {
-    let back = 0;
-    for (let i = stuck.length - 1; i >= 0; i--) {
-      if (stuck[i].preyId !== preyId) continue;
-      if (returnArrow(hunt.quiver)) back++;
-      stuck[i].mesh.removeFromParent();
-      stuck.splice(i, 1);
-    }
-    return back;
-  }, () => {}));
+  out.push(...boarPickables(salvagePreyArrows, gutMessage, () => {}));
   return out;
 }
 
 /** Savutestit: tila ja eläinten paikat konsolista (`__game.hunt()`). */
 export function huntDebug() {
   return {
-    lastShot, bowOut: hunt.bowOut, aiming: hunt.aiming, draw: +hunt.draw.toFixed(2), arrows: hunt.quiver.arrows, bag: hunt.bag,
+    lastShot, bowOut: hunt.bowOut, aiming: hunt.aiming, draw: +hunt.draw.toFixed(2), arrows: arrowsLeft(), bag: hunt.bag,
     flying: flying.length, stuck: stuck.map((s) => ({ id: s.id, pickable: s.pickable, prey: s.preyId ?? null, at: s.mesh.getWorldPosition(new THREE.Vector3()).toArray().map((v) => +v.toFixed(2)) })),
     prey: game.map((e) => ({ id: e.prey.id, state: e.prey.state, x: +e.prey.x.toFixed(1), z: +e.prey.z.toFixed(1) })),
   };

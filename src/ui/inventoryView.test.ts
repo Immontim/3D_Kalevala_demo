@@ -15,9 +15,15 @@ describe("inventoryViewModel", () => {
     ]);
     expect(model.baseStacks).toHaveLength(6);
     expect(model.extraStacks).toHaveLength(0);
-    expect(model.baseStacks.slice(0, 2)).toEqual([
-      { itemId: "barley_flatbread", quantity: 3 }, null,
+    expect(model.baseStacks.slice(0, 4)).toEqual([
+      { itemId: "barley_flatbread", quantity: 3 }, { itemId: "bow", quantity: 1 }, { itemId: "arrow", quantity: 15 }, null,
     ]);
+  });
+
+  it("pikavalinta 5 on puuttuva, jos jousta ei ole inventaariossa", () => {
+    const state = createCampaign();
+    state.player.inventory.stacks = state.player.inventory.stacks.filter((stack) => stack.itemId !== "bow");
+    expect(inventoryViewModel(state).quickSlots[4]).toEqual({ itemId: "bow", owned: false });
   });
 
   it("näyttää tuohikontin erillisessä reppupaikassa ja avaa kuusi lisäpaikkaa", () => {

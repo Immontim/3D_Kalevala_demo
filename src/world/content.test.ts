@@ -7,8 +7,10 @@ import { PROTOTYPE_MAP_ID } from "../map/prototype";
 import { newSiteInstances } from "../map/siteInstances";
 import { conditionRefs, itemCount, moonRoll } from "./conditions";
 import {
-  FISH_RUN_CHANCE, GAME_WORLD, SMITHY_GREAVES, SMITHY_MEAT_PRICE, SMITHY_SPEAR, SMITHY_TRADE_COOLDOWN,
+  ARCHER_ARROW_ASK_MAX, ARCHER_ARROW_GIFT, FISH_RUN_CHANCE, GAME_WORLD, SMITHY_GREAVES, SMITHY_MEAT_PRICE, SMITHY_SITE,
+  SMITHY_SPEAR, SMITHY_TRADE_COOLDOWN,
 } from "./content";
+import { SMITHY_INSTANCE_ID } from "../map/placement";
 import { resolveInstanceId } from "./instances";
 import { effectRefs } from "./effects";
 import { createWorldRuntime } from "./runtime";
@@ -342,6 +344,74 @@ describe("jousineito, emäntä ja nuori urho (V6)", () => {
     expect(runtime.startDialogue("yard", "jousineito")!.view.nodeId).toBe("after");   // ei toista kertaa
   });
 
+  describe("nuoliketju parannetulla jousineidolla", () => {
+    const ids = (talk: { view: { choices: { id: string }[] } }) => talk.view.choices.map((c) => c.id);
+    /** Onnistunut valinta (muuten testi kaatuu tähän). */
+    const ok = <T extends { saved: boolean }>(out: T): Extract<T, { saved: true }> => {
+      expect(out.saved).toBe(true);
+      return out as Extract<T, { saved: true }>;
+    };
+    const setArrows = (store: ReturnType<typeof setup>["store"], count: number) => store.update((s) => {
+      const stacks = s.player.inventory.stacks.filter((st) => st.itemId !== "arrow");
+      return { ...s, player: { ...s.player, inventory: { ...s.player.inventory, stacks: count ? [...stacks, { itemId: "arrow" as const, quantity: count }] : stacks } } };
+    });
+    const healed = () => {
+      const ctx = setup();
+      ctx.runtime.post(heal());
+      ctx.runtime.choose(ctx.runtime.startDialogue("yard", "jousineito")!, "take");
+      return ctx;
+    };
+
+    it("nuolia voi pyytää vain, kun niitä on enintään viisi, ja vain kerran", () => {
+      const { store, runtime } = healed();
+      setArrows(store, ARCHER_ARROW_ASK_MAX + 1);
+      expect(ids(runtime.startDialogue("yard", "jousineito")!)).not.toContain("ask-arrows");
+      setArrows(store, ARCHER_ARROW_ASK_MAX);
+      const talk = runtime.startDialogue("yard", "jousineito")!;
+      expect(talk.view.nodeId).toBe("after");
+      const asked = ok(runtime.choose(talk, "ask-arrows"));
+      expect(asked.saved).toBe(true);
+      expect(asked.messages[0]).toEqual({ text: "world.archer.arrows", sub: "world.archer.arrowsSub" });
+      expect(itemCount(store.get(), "arrow")).toBe(ARCHER_ARROW_ASK_MAX + ARCHER_ARROW_GIFT);
+      expect(store.get().engine.flags["archer.arrowsGiven"]).toBe(true);
+      expect(asked.next?.view.nodeId).toBe("arrows");
+      setArrows(store, 0);
+      expect(ids(runtime.startDialogue("yard", "jousineito")!)).not.toContain("ask-arrows");
+    });
+
+    it("nuolien jälkeen neito kertoo tuntemattoman pajan paikan ja lopuksi pikkusällin sulituksesta", () => {
+      const { store, runtime } = healed();
+      expect(SMITHY_SITE).toBe(SMITHY_INSTANCE_ID);
+      setArrows(store, 2);
+      const before = runtime.startDialogue("yard", "jousineito")!;
+      expect(ids(before)).not.toContain("ask-smithy");
+      expect(ids(before)).not.toContain("talk-more");
+      const arrows = ok(runtime.choose(before, "ask-arrows")).next!;
+      expect(ids(arrows)).toEqual(["ask-smithy", "talk-more", "leave"]);
+      expect(store.get().world.knownSiteIds).not.toContain(SMITHY_SITE);
+      const smithy = ok(runtime.choose(arrows, "ask-smithy"));
+      expect(store.get().world.knownSiteIds).toContain(SMITHY_SITE);
+      expect(smithy.next?.view.nodeId).toBe("smithy");
+      expect(ids(smithy.next!)).toEqual(["talk-more", "leave"]);
+      const offer = ok(runtime.choose(smithy.next!, "talk-more")).next!;
+      expect(offer.view.nodeId).toBe("fletcherOffer");
+      expect(ids(offer)).toEqual(["hear-fletcher", "leave"]);
+      const fletcher = ok(runtime.choose(offer, "hear-fletcher")).next!;
+      expect(fletcher.view.nodeId).toBe("fletcher");
+      expect(store.get().engine.flags["archer.toldFletcher"]).toBe(true);
+      expect(ids(fletcher)).toEqual(["leave"]);
+      expect(ids(runtime.startDialogue("yard", "jousineito")!)).toEqual(["leave"]);
+    });
+
+    it("jo tunnettua pajaa ei kerrota uudelleen", () => {
+      const { store, runtime } = healed();
+      store.update((s) => ({ ...s, world: { ...s.world, knownSiteIds: [...s.world.knownSiteIds, SMITHY_SITE] } }));
+      setArrows(store, 1);
+      const arrows = ok(runtime.choose(runtime.startDialogue("yard", "jousineito")!, "ask-arrows")).next!;
+      expect(ids(arrows)).toEqual(["talk-more", "leave"]);
+    });
+  });
+
   it("täysi inventaario ei hävitä miekkaa: valinta epäonnistuu ja sen voi toistaa", () => {
     const { store, runtime } = setup();
     store.update((s) => ({
@@ -548,8 +618,9 @@ describe("sepän pajan dialogit ja lihavaihto", () => {
     instanceId: SMITHY_GREAVES, siteId: "smithy", itemId: "iron_greaves", quantity: 1, takeMode: "theft", ownerId: "seppa",
   };
   const ids = (talk: { view: { choices: { id: string }[] } }) => talk.view.choices.map((c) => c.id);
+  // Jousi ja nuolet pois, jotta 16 lihaa (neljä pinoa) mahtuu kuuteen peruspaikkaan rieskojen kanssa.
   const giveMeat = (store: Store, hare: number, boar = 0) => store.update((s) => {
-    let inventory = s.player.inventory;
+    let inventory = { ...s.player.inventory, stacks: s.player.inventory.stacks.filter((st) => st.itemId !== "bow" && st.itemId !== "arrow") };
     if (hare) inventory = tryAddItem(inventory, "hare_meat", hare)!;
     if (boar) inventory = tryAddItem(inventory, "boar_meat", boar)!;
     return { ...s, player: { ...s.player, inventory } };

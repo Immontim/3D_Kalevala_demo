@@ -68,7 +68,7 @@ export function inventoryViewModel(state: CampaignState): InventoryViewModel {
     backpack: inventory.backpack,
     quickSlots: state.player.weaponQuickSlots.map((itemId) => ({
       itemId,
-      owned: itemId === "bow" || itemId === null || state.player.equipment.mainHand === itemId
+      owned: itemId === null || state.player.equipment.mainHand === itemId
         || inventory.stacks.some((stack) => stack.itemId === itemId),
     })),
     baseStacks: Array.from({ length: BASE_INVENTORY_CAPACITY }, (_, index) => stackAt(index)),
@@ -312,7 +312,7 @@ export function mountInventoryView(root: HTMLElement, options: InventoryViewOpti
         } else slot.disabled = true;
       }
       if (!editable()) slot.disabled = true;
-      if (!stack || !editable() || !allowDiscard()) return slot;
+      if (!stack || !editable() || !allowDiscard() || ITEMS[stack.itemId].essential) return slot;
 
       // Roskapainike on sisarus, ei napin sisäinen nappi. Inline-mitat pitävät tämän
       // opt-in-lisän toimivana sekä kartan vaaleassa että taukovalikon tummassa teemassa.

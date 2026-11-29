@@ -5,7 +5,9 @@ import type { TextKey } from "../i18n";
 import { createEngineState, parseEngineState, type EngineState } from "../world/state";
 import { parseLongEffects, type ActiveLongEffect } from "./longEffects";
 
-export const CAMPAIGN_SCHEMA_VERSION = 9 as const;
+export const CAMPAIGN_SCHEMA_VERSION = 10 as const;
+/** Nuolia mahtuu yhteen pinoon näin monta, ja uusi matka alkaa täydellä pinolla (omistaja 2026-11-29). */
+export const ARROW_STACK = 15;
 export const BASE_INVENTORY_CAPACITY = 6;
 export const MAX_BACKPACK_CAPACITY = 12;
 export const MAX_INVENTORY_CAPACITY = BASE_INVENTORY_CAPACITY + MAX_BACKPACK_CAPACITY;
@@ -35,7 +37,9 @@ export type EquipmentItemId =
   | "sky_iron_sword"
   | "spear"
   | "round_shield";
-export type ItemId = FoodId | TreasureItemId | SalvageItemId | EquipmentItemId | "birch_bark_pack";
+/** Metsästysjousi ja sen nuolet: jousi on pikavalinnan 5 ase, nuolet kuluvat ammuttaessa. */
+export type HuntingItemId = "bow" | "arrow";
+export type ItemId = FoodId | TreasureItemId | SalvageItemId | HuntingItemId | EquipmentItemId | "birch_bark_pack";
 /**
  * Esineen tyyppi tehtäviä varten: esim. uhriksi kelpaa mikä tahansa liha. Uudet lihalajit (hirvi,
  * vasa) saavat saman tyypin, jolloin uhri ja muut tyyppiä kysyvät ehdot toimivat niillä suoraan.
@@ -51,6 +55,8 @@ export interface ItemDefinition {
   /** Tavallisten tavarapaikkojen lisäksi avautuvat paikat, kun esine on ainoassa reppupaikassa. */
   storageCapacity?: number;
   tags?: readonly ItemTag[];
+  /** Korvaamaton esine: sitä ei voi tuhota inventaariosta (jousta ei saa muualta). */
+  essential?: boolean;
 }
 
 export const ITEMS: Record<ItemId, ItemDefinition> = {
@@ -108,6 +114,8 @@ export const ITEMS: Record<ItemId, ItemDefinition> = {
     nameKey: "map.item.brokenBronzeRingQuarter",
     stackMax: 1,
   },
+  bow: { id: "bow", nameKey: "map.item.bow", stackMax: 1, essential: true },
+  arrow: { id: "arrow", nameKey: "map.item.arrow", stackMax: ARROW_STACK },
   // Väijyjien aseet: pinoutumattomia, eikä niitä voi ottaa käteen (pelaajan kirves on myöhempi työ).
   axe: { id: "axe", nameKey: "map.item.axe", stackMax: 1 },
   broken_sword: { id: "broken_sword", nameKey: "map.item.brokenSword", stackMax: 1 },
@@ -300,7 +308,10 @@ export interface CampaignStart {
   huntCycle?: number;
 }
 
-/** Uusi kampanja alkaa kolmella rieskalla. Keihäs ja säärisuojat hankitaan myöhemmin sepän pajalta. */
+/**
+ * Uusi kampanja alkaa kolmella rieskalla, jousella ja täydellä nuolipinolla. Keihäs ja säärisuojat
+ * hankitaan myöhemmin sepän pajalta.
+ */
 export function createCampaign(start: CampaignStart = {}): CampaignState {
   const width = start.width ?? 20;
   const height = start.height ?? 20;
@@ -332,7 +343,11 @@ export function createCampaign(start: CampaignStart = {}): CampaignState {
       satiety: SATIETY_MAX,
       inventory: {
         backpack: null,
-        stacks: [{ itemId: "barley_flatbread", quantity: 3 }],
+        stacks: [
+          { itemId: "barley_flatbread", quantity: 3 },
+          { itemId: "bow", quantity: 1 },
+          { itemId: "arrow", quantity: ARROW_STACK },
+        ],
       },
       equipment: {
         head: "iron_helmet",
@@ -408,6 +423,25 @@ export function tryRemoveTagged(inventory: Inventory, tag: ItemTag, quantity: nu
   return remaining === 0 ? current : null;
 }
 
+/** Esinelajin yhteismäärä kaikissa pinoissa. */
+export function itemCount(inventory: Inventory, itemId: ItemId): number {
+  return inventory.stacks.reduce((sum, stack) => sum + (stack.itemId === itemId ? stack.quantity : 0), 0);
+}
+
+/** Lisää enintään `quantity` kappaletta, niin monta kuin mahtuu (poimitut nuolet ruhosta). */
+export function addUpTo(inventory: Inventory, itemId: ItemId, quantity: number): { inventory: Inventory; added: number } {
+  for (let n = quantity; n > 0; n--) {
+    const next = tryAddItem(inventory, itemId, n);
+    if (next) return { inventory: next, added: n };
+  }
+  return { inventory, added: 0 };
+}
+
+/** Jousi on mukana: pikavalinta 5 ja X toimivat vain silloin. */
+export function hasBow(state: CampaignState): boolean {
+  return itemCount(state.player.inventory, "bow") > 0;
+}
+
 /** Ruoka on esine, joka ravitsee (`satietyGain`): lihat, kalat ja rieskat. */
 export function isFood(itemId: ItemId): boolean {
   return (ITEMS[itemId].satietyGain ?? 0) > 0;
@@ -447,6 +481,7 @@ export function tryRemoveItem(inventory: Inventory, itemId: ItemId, quantity: nu
  */
 export function discardInventoryStack(inventory: Inventory, stackIndex: number): Inventory | null {
   if (!Number.isInteger(stackIndex) || stackIndex < 0 || stackIndex >= inventory.stacks.length) return null;
+  if (ITEMS[inventory.stacks[stackIndex].itemId].essential) return null;
   return {
     backpack: inventory.backpack,
     stacks: inventory.stacks.filter((_, index) => index !== stackIndex).map((stack) => ({ ...stack })),
@@ -664,6 +699,29 @@ export function parseCampaign(value: unknown): CampaignState | null {
   }
   if (!isRecord(data) || !validLegacyWorld(data.world)) return null;
   if (data.schemaVersion === CAMPAIGN_SCHEMA_VERSION
+    && validKnownSiteIds(data.world.knownSiteIds)
+    && validSceneItemState(data.world.sceneItems)
+    && validPlayer(data.player)) {
+    return cloneCampaign(data as unknown as ParsedCampaign);
+  }
+  const legacy = parseLegacyCampaign(data as Record<string, unknown> & { world: ParsedCampaignWorld });
+  return legacy ? withArcheryKit(legacy) : null;
+}
+
+/**
+ * V1–V9 eivät tunteneet jousta ja nuolia esineinä (viini täyttyi joka kohtauksessa). V10 antaa vanhalle
+ * matkalle saman aloitusvarustuksen kuin uudelle: jousen ja täyden nuolipinon. Täysi inventaario
+ * kantaa ne ylivuotona kuten aiemmat migraatiot.
+ */
+function withArcheryKit(state: CampaignState): CampaignState {
+  let inventory = state.player.inventory;
+  if (itemCount(inventory, "bow") === 0) inventory = addMigratedItem(inventory, "bow", 1) ?? inventory;
+  if (itemCount(inventory, "arrow") === 0) inventory = addMigratedItem(inventory, "arrow", ARROW_STACK) ?? inventory;
+  return inventory === state.player.inventory ? state : { ...state, player: { ...state.player, inventory } };
+}
+
+function parseLegacyCampaign(data: Record<string, unknown> & { world: ParsedCampaignWorld }): CampaignState | null {
+  if (data.schemaVersion === 9
     && validKnownSiteIds(data.world.knownSiteIds)
     && validSceneItemState(data.world.sceneItems)
     && validPlayer(data.player)) {

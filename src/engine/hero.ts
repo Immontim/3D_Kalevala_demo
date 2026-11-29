@@ -18,7 +18,7 @@ import { focusedSceneItemId, lockFocusedSceneItem } from "./sceneItems";
 import { HUNTING, bowActive, hunt, rebindHeroBow, setBowOut } from "./hunt";
 import { ARCHERY } from "../hunt/archery";
 import { dodgeDirection } from "../sidestep";
-import { activateWeaponQuickSlot, combatLoadout, isSkyIron } from "../map/campaign";
+import { activateWeaponQuickSlot, combatLoadout, hasBow, isSkyIron } from "../map/campaign";
 
 // Sankarin varusteet valitaan aloitusikkunassa, ja valinta tallentuu selaimeen.
 export const LOADOUT_STORE = "laulun-miekka.loadout.v1";
@@ -126,7 +126,7 @@ export function updatePlayer(dt: number) {
     return;
   }
   if (pendingWeaponSlot !== null) pendingWeaponSlot = null; // osuma keskeytti vaihtoliikkeen
-  if (inputs.weaponSlotQueued === 4 && !HUNTING) {
+  if (inputs.weaponSlotQueued === 4 && (!HUNTING || !hasBow(campaignStore().get()))) {
     inputs.weaponSlotQueued = null;
   }
   if (inputs.weaponSlotQueued !== null && (p.state === "idle" || p.state === "block")) {

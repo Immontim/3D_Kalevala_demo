@@ -341,8 +341,15 @@ function animate(v: BoarView, dt: number) {
   else play(v, "idle", 0.3, true, b.state === "threat" ? 2.2 : b.state === "alert" ? 1.4 : 1);
 }
 
-/** Kaadettujen sikojen ruhot poimittaviksi. `returnArrows(id)` palauttaa ruhon nuolet viiniin. */
-export function boarPickables(returnArrows: (preyId: string) => number, onTaken: () => void): Pickable[] {
+/**
+ * Kaadettujen sikojen ruhot poimittaviksi. `salvageArrows(id)` poimii ruhon nuolet (osa hajoaa), ja
+ * `announce` näyttää saaliin ja nuolten viestin samalla tavalla kuin jäniksellä.
+ */
+export function boarPickables(
+  salvageArrows: (preyId: string) => { kept: number; broken: number },
+  announce: (item: string, arrows: { kept: number; broken: number }) => void,
+  onTaken: () => void,
+): Pickable[] {
   const out: Pickable[] = [];
   for (const v of views) {
     const b = v.boar;
@@ -363,14 +370,14 @@ export function boarPickables(returnArrows: (preyId: string) => number, onTaken:
         });
         if (!update.ok) { showMsg(t("interact.saveFailed"), "", 1.6); return false; }
         b.meat -= count;
-        const back = returnArrows(b.id);
+        const arrows = salvageArrows(b.id);
         if (b.meat <= 0) {
           v.root.removeFromParent();
           views.splice(views.indexOf(v), 1);
         }
         const item = t(ITEMS[itemId].nameKey);
         const name = count > 1 ? `${item} ×${count}` : item;
-        showMsg(back ? t("hunt.gutArrows", { item: name, count: back }) : t("hunt.gutted", { item: name }), "", 1.8);
+        announce(name, arrows);
         g.events.push(`pelaaja:otti:${b.id}:${itemId}`);
         onTaken();
         return true;
