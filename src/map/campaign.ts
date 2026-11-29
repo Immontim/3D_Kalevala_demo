@@ -17,6 +17,11 @@ export const SATIETY_MAX = 100;
 
 export type PlayerGender = "male" | "female";
 export type FoodId = "barley_flatbread" | "dried_fish" | "hare_meat" | "boar_meat";
+export type TreasureItemId =
+  | "bronze_ring"
+  | "bronze_spiral_clasp"
+  | "broken_bronze_ring_half"
+  | "broken_bronze_ring_quarter";
 export type EquipmentSlot = "head" | "torso" | "hands" | "legs" | "feet" | "mainHand" | "offHand";
 export type EquipmentItemId =
   | "iron_helmet"
@@ -28,7 +33,7 @@ export type EquipmentItemId =
   | "sky_iron_sword"
   | "spear"
   | "round_shield";
-export type ItemId = FoodId | EquipmentItemId | "birch_bark_pack";
+export type ItemId = FoodId | TreasureItemId | EquipmentItemId | "birch_bark_pack";
 /**
  * Esineen tyyppi tehtäviä varten: esim. uhriksi kelpaa mikä tahansa liha. Uudet lihalajit (hirvi,
  * vasa) saavat saman tyypin, jolloin uhri ja muut tyyppiä kysyvät ehdot toimivat niillä suoraan.
@@ -80,6 +85,26 @@ export const ITEMS: Record<ItemId, ItemDefinition> = {
     nameKey: "map.item.birchBarkPack",
     stackMax: 1,
     storageCapacity: 6,
+  },
+  bronze_ring: {
+    id: "bronze_ring",
+    nameKey: "map.item.bronzeRing",
+    stackMax: 1,
+  },
+  bronze_spiral_clasp: {
+    id: "bronze_spiral_clasp",
+    nameKey: "map.item.bronzeSpiralClasp",
+    stackMax: 1,
+  },
+  broken_bronze_ring_half: {
+    id: "broken_bronze_ring_half",
+    nameKey: "map.item.brokenBronzeRingHalf",
+    stackMax: 1,
+  },
+  broken_bronze_ring_quarter: {
+    id: "broken_bronze_ring_quarter",
+    nameKey: "map.item.brokenBronzeRingQuarter",
+    stackMax: 1,
   },
   iron_helmet: { id: "iron_helmet", nameKey: "map.item.ironHelmet", stackMax: 1, equipmentSlot: "head" },
   ring_mail: { id: "ring_mail", nameKey: "map.item.ringMail", stackMax: 1, equipmentSlot: "torso" },
@@ -397,6 +422,18 @@ export function tryRemoveItem(inventory: Inventory, itemId: ItemId, quantity: nu
     if (stack.quantity - take > 0) stacks.unshift({ ...stack, quantity: stack.quantity - take });
   }
   return { backpack: inventory.backpack, stacks };
+}
+
+/**
+ * Tuhoaa yhden näkyvän tavarapaikan koko pinon. Indeksi yksilöi juuri valitun pinon myös silloin,
+ * kun samaa esinettä on useassa paikassa. Reppupaikka ei kuulu tähän operaatioon.
+ */
+export function discardInventoryStack(inventory: Inventory, stackIndex: number): Inventory | null {
+  if (!Number.isInteger(stackIndex) || stackIndex < 0 || stackIndex >= inventory.stacks.length) return null;
+  return {
+    backpack: inventory.backpack,
+    stacks: inventory.stacks.filter((_, index) => index !== stackIndex).map((stack) => ({ ...stack })),
+  };
 }
 
 export function sceneItemTakeMode(state: CampaignState, item: Pick<SceneItemDefinition, "instanceId" | "takeMode">): TakeMode {

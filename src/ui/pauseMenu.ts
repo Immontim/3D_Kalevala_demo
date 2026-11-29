@@ -9,7 +9,7 @@ import { DEFAULTS, FIELDS, applyChanges, changedValues, exportTuning, parseTunin
 import { VERSION } from "../version";
 import { mountInventoryView, type InventoryView } from "./inventoryView";
 import { campaignStore } from "../engine/store";
-import { combatLoadout, isSkyIron } from "../map/campaign";
+import { ITEMS, combatLoadout, isSkyIron } from "../map/campaign";
 import { PLAYER_LOOK, heroAtPeace, refreshHeroLook } from "../engine/hero";
 import { sceneLoadout } from "../world";
 
@@ -205,6 +205,15 @@ export function initPauseMenu() {
   const inventoryView = mountInventoryView($("pauseInventory"), {
     getState: () => campaignStore().get(),
     editable: heroAtPeace,
+    allowDiscard: heroAtPeace,
+    confirmDiscard(target) {
+      const item = t(ITEMS[target.itemId].nameKey);
+      return window.confirm(t("loot.discardConfirm", { item, quantity: target.quantity }));
+    },
+    discardLabel(target) {
+      const item = t(ITEMS[target.itemId].nameKey);
+      return t("loot.discardConfirm", { item, quantity: target.quantity });
+    },
     commit(next) {
       return campaignStore().update(() => next).ok;
     },

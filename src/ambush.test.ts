@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest";
 import {
   AMBUSH_CHANCE,
+  ambushLoot,
+  ambushLootFromRolls,
   ambushCanHappen,
   ambushExitDir,
   ambushRoster,
@@ -46,6 +48,58 @@ describe("väijytyksen tunniste", () => {
     expect(ambushExitDir("back", "n")).toBe("s");
     expect(ambushExitDir("back", "e")).toBe("w");
     expect(ambushExitDir("forward", "n")).toBeNull();
+  });
+});
+
+describe("väijytyksen voittosaalis", () => {
+  it("jakaa pääarvonnan täsmälleen rajoilla 10/10/10/20/50", () => {
+    expect(ambushLootFromRolls(0, 0)).toEqual({ itemId: "bronze_ring", quantity: 1 });
+    expect(ambushLootFromRolls(0.099999, 0.5)).toEqual({ itemId: "bronze_spiral_clasp", quantity: 1 });
+    expect(ambushLootFromRolls(0.1, 0)).toEqual({ itemId: "broken_bronze_ring_half", quantity: 1 });
+    expect(ambushLootFromRolls(0.199999, 1)).toEqual({ itemId: "broken_bronze_ring_half", quantity: 1 });
+    expect(ambushLootFromRolls(0.2, 0)).toEqual({ itemId: "broken_bronze_ring_quarter", quantity: 1 });
+    expect(ambushLootFromRolls(0.299999, 1)).toEqual({ itemId: "broken_bronze_ring_quarter", quantity: 1 });
+    expect(ambushLootFromRolls(0.3, 0)).toEqual({ itemId: "dried_fish", quantity: 1 });
+    expect(ambushLootFromRolls(0.499999, 0.5)).toEqual({ itemId: "dried_fish", quantity: 2 });
+    expect(ambushLootFromRolls(0.5, 0)).toBeNull();
+    expect(ambushLootFromRolls(0.999999, 1)).toBeNull();
+  });
+
+  it("jakaa kokonaisen esineen ja kalamäärän toisen arvon puolivälissä", () => {
+    expect(ambushLootFromRolls(0.05, 0.499999)?.itemId).toBe("bronze_ring");
+    expect(ambushLootFromRolls(0.05, 0.5)?.itemId).toBe("bronze_spiral_clasp");
+    expect(ambushLootFromRolls(0.4, 0.499999)?.quantity).toBe(1);
+    expect(ambushLootFromRolls(0.4, 0.5)?.quantity).toBe(2);
+  });
+
+  it("antaa samalla siemenellä ja syntyindeksillä saman saaliin eikä riipu kutsujärjestyksestä", () => {
+    const first = [0, 1, 2].map((index) => ambushLoot(123456789, index));
+    expect([2, 0, 1].map((index) => ambushLoot(123456789, index))).toEqual([first[2], first[0], first[1]]);
+    expect([0, 1, 2].map((index) => ambushLoot(123456789, index))).toEqual(first);
+    expect(() => ambushLoot(1, -1)).toThrow(RangeError);
+    expect(() => ambushLoot(1, 0.5)).toThrow(RangeError);
+  });
+
+  it("noudattaa suuressa siemenotoksessa pääluokkien ja alavalintojen osuuksia", () => {
+    const counts = { ring: 0, clasp: 0, half: 0, quarter: 0, fishOne: 0, fishTwo: 0, empty: 0 };
+    for (let seed = 0; seed < 20_000; seed++) {
+      const loot = ambushLoot(seed, seed % 3);
+      if (!loot) counts.empty++;
+      else if (loot.itemId === "bronze_ring") counts.ring++;
+      else if (loot.itemId === "bronze_spiral_clasp") counts.clasp++;
+      else if (loot.itemId === "broken_bronze_ring_half") counts.half++;
+      else if (loot.itemId === "broken_bronze_ring_quarter") counts.quarter++;
+      else if (loot.quantity === 1) counts.fishOne++;
+      else counts.fishTwo++;
+    }
+    const total = 20_000;
+    expect((counts.ring + counts.clasp) / total).toBeCloseTo(0.1, 1);
+    expect(counts.half / total).toBeCloseTo(0.1, 1);
+    expect(counts.quarter / total).toBeCloseTo(0.1, 1);
+    expect((counts.fishOne + counts.fishTwo) / total).toBeCloseTo(0.2, 1);
+    expect(counts.empty / total).toBeCloseTo(0.5, 1);
+    expect(counts.ring / (counts.ring + counts.clasp)).toBeCloseTo(0.5, 1);
+    expect(counts.fishOne / (counts.fishOne + counts.fishTwo)).toBeCloseTo(0.5, 1);
   });
 });
 

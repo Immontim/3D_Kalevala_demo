@@ -73,6 +73,25 @@
       <button data-act="attack" class="big" data-i18n="touch.attack"></button>
     </div>
 
+    <div id="loot" class="overlay hidden" role="dialog" aria-modal="true" aria-labelledby="lootTitle">
+      <div class="loot-panel">
+        <section class="loot-find">
+          <h1 id="lootTitle" data-i18n="loot.title"></h1>
+          <p id="lootSource"></p>
+          <div id="lootItem"></div>
+          <p id="lootStatus" role="status"></p>
+          <p class="loot-hint" data-i18n="loot.hint"></p>
+          <div class="loot-actions">
+            <button id="lootTake" type="button" data-i18n="loot.take"></button>
+            <button id="lootClose" type="button" class="secondary" data-i18n="loot.close"></button>
+          </div>
+        </section>
+        <section class="loot-inventory" aria-label="Inventory">
+          <div id="lootInventory"></div>
+        </section>
+      </div>
+    </div>
+
     <div id="pause" class="overlay hidden">
       <div class="panel">
         <h1 data-i18n="pause.title"></h1>

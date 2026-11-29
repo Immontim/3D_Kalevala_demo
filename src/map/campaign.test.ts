@@ -11,6 +11,7 @@ import {
   combatLoadout,
   consumeFood,
   createCampaign,
+  discardInventoryStack,
   inventoryCapacity,
   parseCampaign,
   sceneItemTakeMode,
@@ -549,6 +550,64 @@ describe("tryRemoveItem", () => {
     expect(tryRemoveItem(packed, "birch_bark_pack", 1)?.backpack).toBeNull();
     packed.stacks = Array.from({ length: BASE_INVENTORY_CAPACITY + 1 }, () => ({ itemId: "dried_fish", quantity: 1 }));
     expect(tryRemoveItem(packed, "birch_bark_pack", 1)).toBeNull();
+  });
+});
+
+describe("aarre-esineet ja tavarapaikan tuhoaminen", () => {
+  it("pronssiesineet eivät pinoudu ja säilyvät tallennuksessa", () => {
+    const treasureIds = [
+      "bronze_ring",
+      "bronze_spiral_clasp",
+      "broken_bronze_ring_half",
+      "broken_bronze_ring_quarter",
+    ] as const;
+    for (const itemId of treasureIds) expect(ITEMS[itemId].stackMax).toBe(1);
+
+    const state = createCampaign();
+    state.player.inventory.stacks = [];
+    let inventory = state.player.inventory;
+    for (const itemId of treasureIds) inventory = tryAddItem(inventory, itemId, 1)!;
+    inventory = tryAddItem(inventory, "bronze_ring", 1)!;
+    expect(inventory.stacks.filter((stack) => stack.itemId === "bronze_ring")).toEqual([
+      { itemId: "bronze_ring", quantity: 1 },
+      { itemId: "bronze_ring", quantity: 1 },
+    ]);
+    state.player.inventory = inventory;
+    expect(parseCampaign(serializeCampaign(state))?.player.inventory).toEqual(inventory);
+  });
+
+  it("tuhoaa juuri valitun koko pinon muuttamatta alkuperäistä tai reppupaikkaa", () => {
+    const inventory = {
+      backpack: "birch_bark_pack" as const,
+      stacks: [
+        { itemId: "dried_fish" as const, quantity: 4 },
+        { itemId: "bronze_ring" as const, quantity: 1 },
+        { itemId: "dried_fish" as const, quantity: 2 },
+      ],
+    };
+    const discarded = discardInventoryStack(inventory, 1);
+    expect(discarded).toEqual({
+      backpack: "birch_bark_pack",
+      stacks: [
+        { itemId: "dried_fish", quantity: 4 },
+        { itemId: "dried_fish", quantity: 2 },
+      ],
+    });
+    expect(inventory.stacks).toHaveLength(3);
+    expect(discardInventoryStack(inventory, -1)).toBeNull();
+    expect(discardInventoryStack(inventory, 3)).toBeNull();
+    expect(discardInventoryStack(inventory, 0.5)).toBeNull();
+  });
+
+  it("vapauttaa täydestä inventaariosta paikan pinoutumattomalle saaliille", () => {
+    const inventory = createCampaign().player.inventory;
+    inventory.stacks = Array.from({ length: BASE_INVENTORY_CAPACITY }, () => ({
+      itemId: "bronze_ring" as const,
+      quantity: 1,
+    }));
+    expect(tryAddItem(inventory, "broken_bronze_ring_half", 1)).toBeNull();
+    const freed = discardInventoryStack(inventory, 2)!;
+    expect(tryAddItem(freed, "broken_bronze_ring_half", 1)?.stacks).toHaveLength(BASE_INVENTORY_CAPACITY);
   });
 });
 

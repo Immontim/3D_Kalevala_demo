@@ -27,6 +27,7 @@ import { createEmptySceneReturn, saveSceneReturn } from "../map/transition";
 import { worldRuntime } from "./store";
 import { updateSceneItemFocus } from "./sceneItems";
 import { closeDialogue, dialogueOpen } from "./dialogue";
+import { closeLoot, lootOpen } from "./loot";
 import { updateExit } from "./exit";
 import { postLeftBehind } from "./leave";
 import { clearHuntDeath, hunt, huntDeathPending, huntDeathReturn, rebindHeroBow, updateHunt, updateHuntVisuals } from "./hunt";
@@ -58,6 +59,7 @@ function resetField() {
   clearSongArcs();
   if (choosing) closeChoice();
   closeDialogue(true);
+  closeLoot(true);
   g.gameOver = false;
 }
 
@@ -117,8 +119,8 @@ export function simulate(realDt: number) {
   if (fx.hitstop > 0) { fx.hitstop -= realDt; dt = 0; }
 
   // Laulun valinta pysäyttää maailman kokonaan; vain laulaja ottaa asentonsa.
-  // Dialogi pysäyttää pelilogiikan (ei taistelua eikä pelin aikaa) mutta ei maisemaa.
-  const talking = dialogueOpen && !paused;
+  // Dialogi ja saalisikkuna pysäyttävät pelilogiikan (ei taistelua eikä pelin aikaa), mutta eivät maisemaa.
+  const talking = (dialogueOpen || lootOpen) && !paused;
   if (paused || choosing || talking) dt = 0;
   if (g.running && !paused && choosing) updateChoice();
   else if (g.running && talking) { /* hahmo seisoo ja kuuntelee: päivitetään vain visuaalit alla */ }
@@ -173,7 +175,7 @@ export function simulate(realDt: number) {
   if (freeCam.active) stepFreeCam(freeCam.cam, (code) => keys.has(code), realDt);
   updateHuntVisuals();
   updateCamera(realDt);
-  updateSceneItemFocus(g.running && !paused && !choosing && !dialogueOpen && songState === null && !freeCam.active && !g.gameOver && heroAtPeace() && !hunt.aiming);
+  updateSceneItemFocus(g.running && !paused && !choosing && !dialogueOpen && !lootOpen && songState === null && !freeCam.active && !g.gameOver && heroAtPeace() && !hunt.aiming);
   updateHud();
 
 
@@ -194,7 +196,7 @@ export let pausedAt = 0;
 export let pointerLockWorked = false;
 
 export function pause(tab: PauseTab = "binds") {
-  if (!g.running || paused || g.gameOver) return;
+  if (!g.running || paused || lootOpen || g.gameOver) return;
   paused = true;
   pausedAt = performance.now();
   clearInputs();
@@ -213,7 +215,7 @@ export function resume() {
   $("pause").classList.add("hidden");
   setMetersUnlocked(false);
   last = performance.now();
-  if (!choosing && !dialogueOpen) lockPointer();
+  if (!choosing && !dialogueOpen && !lootOpen) lockPointer();
 }
 
 /** Tauon tarkastelu: valikko piiloon ja kamera vapaaksi. Peli pysyy pysäytettynä. */

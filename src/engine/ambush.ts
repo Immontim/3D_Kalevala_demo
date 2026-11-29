@@ -2,15 +2,17 @@
 // kohtauksen ajaksi. Pako polunsuusta (exit.ts); kuolema vie ruoat ja palauttaa kartalle viiveellä.
 // Joukko, tulopaikat ja säännöt ovat puhtaassa moduulissa src/ambush.ts.
 import * as THREE from "three";
-import { ambushExitDir, ambushRoster, ambushSpawns, parseAmbushSite, warriorNameKey } from "../ambush";
+import { ambushExitDir, ambushLoot, ambushRoster, ambushSpawns, parseAmbushSite, warriorNameKey } from "../ambush";
 import { withoutFood } from "../map/campaign";
 import type { MapDir, SceneExit } from "../sceneLayout";
 import { t } from "../i18n";
 import { groundHeight } from "../world";
+import type { Actor } from "./actor";
 import { $ } from "./dom";
 import { addEnemy } from "./enemies";
 import type { Encounter } from "./encounter";
 import { showMsg } from "./hud";
+import type { Pickable } from "./sceneItems";
 import { g } from "./state";
 import { campaignStore } from "./store";
 import { world } from "./view";
@@ -38,13 +40,78 @@ export function ambushExitMapDir(exit: SceneExit): MapDir | null {
 
 let deathReturn: { at: number; go: () => void } | null = null;
 
+type RolledAmbushLoot = ReturnType<typeof ambushLoot>;
+
+interface AmbushCorpse {
+  actor: Actor;
+  spawnIndex: number;
+  loot: RolledAmbushLoot;
+  fallen: boolean;
+  resolved: boolean;
+}
+
+/** Modaali saa ruumiskohtaisen, jo spawnissa arvotun saaliin. `resolve` poistaa ruumiin kohdistuksesta. */
+export interface AmbushCorpseLootInteraction {
+  corpseKey: string;
+  corpseName: string;
+  spawnIndex: number;
+  loot: RolledAmbushLoot;
+  resolve(): void;
+}
+
+let corpses = new Map<Actor, AmbushCorpse>();
+let openCorpseLoot: (interaction: AmbushCorpseLootInteraction) => void = () => {};
+
+/** Kytkee ruumiin käyttöeleen saalisikkunaan ilman DOM-riippuvuutta. */
+export function setAmbushCorpseLootHandler(handler: (interaction: AmbushCorpseLootInteraction) => void) {
+  openCorpseLoot = handler;
+}
+
+function corpseKey(corpse: AmbushCorpse) {
+  return `ambush-corpse:${ambushState.seed}:${ambushState.travel}:${corpse.spawnIndex}`;
+}
+
+/** Kaatuneet väijyjät tavalliseen katse- ja käyttöeleeseen. */
+export function ambushCorpsePickables(): Pickable[] {
+  if (!ambush.peaceful) return [];
+  const onField = new Set(g.corpses.map((corpse) => corpse.actor));
+  return [...corpses.values()].filter((corpse) => corpse.fallen && !corpse.resolved && onField.has(corpse.actor)).map((corpse) => ({
+    id: corpseKey(corpse),
+    x: corpse.actor.pos.x,
+    y: corpse.actor.pos.y + 0.4,
+    z: corpse.actor.pos.z,
+    radius: 0.9,
+    label: corpse.actor.name,
+    prompt: t("interact.searchCorpse", { name: corpse.actor.name }),
+    // Ruumis täytyy voida tutkia myös täydellä inventaariolla; modaali ratkaisee yksittäisen noston.
+    room: () => true,
+    fullText: "",
+    take: () => {
+      const interaction: AmbushCorpseLootInteraction = {
+        corpseKey: corpseKey(corpse),
+        corpseName: corpse.actor.name,
+        spawnIndex: corpse.spawnIndex,
+        loot: corpse.loot,
+        resolve: () => {
+          if (corpses.get(corpse.actor) === corpse) corpse.resolved = true;
+        },
+      };
+      openCorpseLoot(interaction);
+      // Tyhjä ruumis on tutkittu yhdellä käyttökerralla; arvokas saalis säilyy kunnes UI kuittaa noston.
+      if (corpse.loot === null) interaction.resolve();
+      return true;
+    },
+  }));
+}
+
 function spawnRoster() {
   const roster = ambushRoster(ambushState.seed);
   const spots = ambushSpawns(roster.length, ambushState.seed);
   roster.forEach((look, i) => {
     const { x, z } = world.collision.depenetrateDisc(spots[i].x, spots[i].z, 0.6);
     // Perusarvot kuten leirin ensimmäisessä aallossa: taso 0, tekoälyn taito 0.
-    addEnemy({ name: t(warriorNameKey(look)), look, level: 0, aiLevel: 0 }, new THREE.Vector3(x, groundHeight(x, z), z));
+    const actor = addEnemy({ name: t(warriorNameKey(look)), look, level: 0, aiLevel: 0 }, new THREE.Vector3(x, groundHeight(x, z), z));
+    corpses.set(actor, { actor, spawnIndex: i, loot: ambushLoot(ambushState.seed, i), fallen: false, resolved: false });
   });
   return roster.length;
 }
@@ -56,6 +123,7 @@ export const ambush: Encounter = {
   start() {
     ambushState.cleared = false;
     deathReturn = null;
+    corpses = new Map();
     $("wave").textContent = "";
     const count = spawnRoster();
     showMsg(t("ambush.title"), count === 1 ? t("ambush.subOne") : t("ambush.subMany", { count }), 2.6);
@@ -67,7 +135,9 @@ export const ambush: Encounter = {
       go();
     }
   },
-  onEnemyDown() {
+  onEnemyDown(enemy) {
+    const corpse = corpses.get(enemy);
+    if (corpse) corpse.fallen = true;
     if (g.enemies.length > 0) {
       showMsg(t("wave.enemyDown"), t("wave.remaining", { count: g.enemies.length }), 1.4);
       return;
