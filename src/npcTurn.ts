@@ -87,6 +87,21 @@ export function requestTurn(s: TurnState, selfX: number, selfZ: number, x: numbe
 }
 
 /**
+ * Kääntyy suuntaan `yaw` pikkuaskelin myös pienellä kulmalla ja tekee siitä uuden kotisuunnan
+ * (kävelevä kyläläinen asettuu asemalleen). Ei muuta puhuttelun tilaa.
+ */
+export function faceYaw(s: TurnState, yaw: number) {
+  s.home = yaw;
+  if (Math.abs(wrapAngle(yaw - s.yaw)) > 0.02) startTurn(s, yaw);
+}
+
+/** Merkitsee hahmon puhutelluksi ilman käännöstä; paluu alkaa, kun pelaaja on lähtenyt. */
+export function engageTurn(s: TurnState) {
+  s.engaged = true;
+  s.away = 0;
+}
+
+/**
  * Etenee yhden ruudun. `focusDistance` = pelaajan etäisyys (m) tai null, kun pelaajaa ei ole;
  * `mayRelease` = saako hahmo nyt palata kotisuuntaansa (vain levossa, ei laulaessa).
  */

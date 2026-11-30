@@ -202,6 +202,25 @@ export class CollisionWorld {
   private colliders: StaticCollider[] = [];
   private hazards: HazardZone[] = [];
   private grid = new Map<string, number[]>();
+  /** Liikkuvat esteet (kävelevät kyläläiset). Ne eivät ole ruudukossa: sijaintia muutetaan suoraan
+   *  oliosta, ja kysely käy ne läpi joka kerta. Niitä on kohtauksessa vain muutama. */
+  private dynamic: StaticCollider[] = [];
+
+  /** Lisää liikkuvan esteen. Palautetun olion x ja z päivitetään hahmon mukana. */
+  addDynamic(collider: CircleCollider) {
+    this.dynamic.push(collider);
+    return collider;
+  }
+
+  /** Mahtuuko kiekko pisteeseen. `ignore` ohittaa esteitä (esim. kyläläiset reitinhaussa). */
+  discFree(x: number, z: number, radius: number, ignore?: (c: StaticCollider) => boolean): boolean {
+    for (const c of this.nearby(x, z, radius + GRID_SIZE, true)) {
+      if (ignore?.(c)) continue;
+      const push = discPushOut(x, z, radius, c);
+      if (push && push.depth > EPS) return false;
+    }
+    return true;
+  }
 
   add(collider: StaticCollider) {
     const index = this.colliders.length;
@@ -222,7 +241,7 @@ export class CollisionWorld {
 
   /** Poistaa esteen käytöstä (ei liiku- eikä lyöntiestettä); ruudukon indeksit säilyvät ehjinä. */
   disable(id: string): boolean {
-    const found = this.colliders.find((c) => c.id === id);
+    const found = this.colliders.find((c) => c.id === id) ?? this.dynamic.find((c) => c.id === id);
     if (!found) return false;
     found.blocksMovement = false;
     found.blocksMelee = false;
@@ -237,6 +256,10 @@ export class CollisionWorld {
       }
     }
     const all = [...found].map((i) => this.colliders[i]);
+    for (const c of this.dynamic) {
+      const b = bounds(c);
+      if (b.maxX >= x - radius && b.minX <= x + radius && b.maxZ >= z - radius && b.minZ <= z + radius) all.push(c);
+    }
     return movementOnly ? all.filter((c) => c.blocksMovement) : all;
   }
 

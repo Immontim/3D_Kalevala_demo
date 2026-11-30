@@ -187,7 +187,8 @@ tarkista merge-tila `git merge-base --is-ancestor`)
   tekstuuri sama metallilevy kuin muissa osissa.
 - Tietäjän vasen käsi tulee levällään olevassa lepoasennossa viitan läpi;
   suunniteltu lepoasento pitää käden viitan alla.
-- Emännän pitkä helma ja jousineidon viitta pitää testata pelin animaatioilla. `char_emanta`n hihansuut ja vyö
+- Emännän pitkä helma kävelyssä (v08.14, koodikävely): pullistuu askeleessa hieman eteen, ei repeämää
+  lähikuvassa. Jousineidon viittaa ei ole vielä kävelytetty. `char_emanta`n hihansuut ja vyö
   saavat painot lähimmistä vartaloverteksistä (myös reisi ja kyynärvarsi), joten kädet alas laskettuina
   hihansuut venyvät renkaiksi (`char_market_f.py` korjaa omissaan; vanhaa ei korjattu).
 - Markkinahahmot: lepoasennossa alas lasketut kädet menevät helman/vyön läpi (−14…−27 mm, sama kuin vanhoilla),
