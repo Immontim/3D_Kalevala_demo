@@ -6,19 +6,27 @@ Säännöt: `AGENTS.md`, kohta "Handoff: kontekstiin mahtuva, ei hautausmaa".
 
 ## Nykytila
 
-Päivitetty: 2026-11-29 (Claude, matkaläppäri Windows ilman Blenderiä; pohja `origin/main` `67f522c`)
+Päivitetty: 2026-11-30 (Claude, matkaläppäri Windows ilman Blenderiä; pohja `origin/main` `2288e89`)
 
-- **Koodiversio v08.13.00** branchissa `claude/npc-turn-to-speaker` (tarkista merge `git merge-base`illa).
-  Koodi valmis, ei deployattu, omistaja ei ole testannut. Vitest 592/592, tsc, lint ja build läpi. Selaimessa:
-  laiturin tietäjä kääntyi selän takaa puhuttaessa 0 → 3,09 rad noin 1,5 s:ssa dialogin aikana; jalkaterät
-  nousivat vuorotellen noin 0,10 m, kädet pysyivät (±1 cm); emäntä kääntyi; työssä oleva seppä, kisälli ja
-  pikkusälli eivät; ei konsolivirheitä. v08.12:n ruhonuolet ja jousineidon nuoliketju ovat yhä vain koodina testattuja.
-- **Kyläläisten kääntyminen (v08.13, puhdas `npcTurn.ts`, `folk.ts`, `engine/dialogue.ts`).** `talkTo` kutsuu
-  `turnVillagerToward(npcId, pelaaja)`; villagerin `id` = puhuteltavan tunniste (emännälle `housewifeId`, tietäjälle
-  `tietaja` lisätty). Vain `idle`-toiminnassa, ei makaavalla. Yli `NPC_TURN.headReach` (0,9 rad) → koko vartalo
-  kääntyy pikkuaskelin (`STEP_L/R`, vain reisi ja sääri); paluu kotisuuntaan, kun pelaaja > 3,5 m 2,5 s.
-  Debug `villagerTurnState(id)`. Omistajan suunnitelma: vaihe 2 = Fighterin `GAIT`-kävely kyläläisille
-  (emäntä pihalla yhdellä reitillä ensin), sitten polun rauhanomainen kulkija.
+- **Koodiversio v08.14.00** branchissa `claude/villager-walking` (tarkista merge `git merge-base`illa).
+  Koodi valmis, ei deployattu, omistaja ei ole testannut. Vitest 611/611, tsc, lint ja build läpi. Selaimessa
+  (`renderBench`illä, paneeli piilossa): emäntä kulki asemalta toiselle 1,1 m/s, maassa oleva jalka 0–0,17 m/s
+  (ei liu'u), nosto ~0,10 m; puhuttelu kesken kävelyn pysäytti ja käänsi 180° ~1,5 s:ssa, jatko 2,5 s lähdön
+  jälkeen. Urhon isku osui laskettuun kohtaan (ote 0,36 m eteen, 1,14 m), halot halkesivat. Seppä käveli
+  puhuteltaessa myyntipaikalle, näytti telinettä ja palasi takomaan; pikkusälli kantoi aihion pöydälle ja juoksi
+  koiralle (2,6 m/s). `yard-b` 17,5 ms/ruutu 1024×768; ei konsolivirheitä. Ruhonuolet ja jousineidon
+  nuoliketju (v08.12) on yhä testattu vain koodina.
+- **Kävelevä väki (v08.14).** Puhtaat `navGrid.ts` (0,7 m:n ruudukko, A* + oiominen; reunapiste saa lähimmän
+  solmun), `folkGait.ts` (`FOLK_GAIT`, askelkäyrä kopioitu `fighter.ts`:n GAITista; `stepMove` pysähtyy, jos
+  edessä joku), `folkRoutine.ts` (`Routine`: asemat, `next`-ketjut, `onArrive/onLeave`-tapahtumat, `talk`-asema;
+  ei reittiä → jää paikalleen 3–6 s), `chopMotion.ts`. `folk.ts`: `VillagerDef.routine/ground/follow/onEvent/
+  toolGrip`; jalat ja kädet kahden nivelen IK:lla (`solveTwoBone`), toiminnat `chop|present|pet|bend` ja
+  kantaminen (`carry`). `collision.ts`: `addDynamic` (liikkuvat esteet, ei ruudukossa) ja `discFree`.
+  `world.ts`: `installFolkNav`, `walkerPresence` (este + puhuteltava seuraavat), `freeNear`, `stationAt`;
+  `yardChores.ts`: `WoodChopping` (kirves `kirveet.glb` `kirves_parta`, koodihalot) ja `SmithyBlanks`.
+  Debug `__world.folk()`, `__world.folkBody(id)` (`goTo`, `act`). Työtoiminnassa vartalo kääntyy silti asemalle.
+- **Kyläläisten kääntyminen (v08.13, `npcTurn.ts`).** `talkTo` → `turnVillagerToward`; rutiinihahmolla
+  `engageTurn` + `Routine.onTalk`. Yli `headReach` 0,9 rad → pikkuaskelin; paluu, kun pelaaja > 3,5 m 2,5 s.
 - **Nuolet kuluvana resurssina (v08.12).** `bow` (essential: ei tuhottavissa) ja `arrow` (pino 15) ovat
   inventaarioesineitä; uusi matka alkaa 3 rieskalla, jousella ja 15 nuolella. Skeema 10 / `.campaign.v10`:
   `withArcheryKit` antaa v1–v9-matkalle jousen ja 15 nuolta, jos niitä ei ole (ylivuotona tarvittaessa).
@@ -39,13 +47,9 @@ Päivitetty: 2026-11-29 (Claude, matkaläppäri Windows ilman Blenderiä; pohja 
   `broken_*` ovat `SalvageItemId`-esineitä. Otto `tryTakeSceneItem`illä (atominen); nostamaton katoaa poistuttaessa.
 - **Väijytyksen korjaukset (v08.08.01).** Jokainen uusi kohtaus tarvitsee `world.ts`:n kohtausketjuun oman
   haaran, muuten pihan näkymätön aita tulee mukaan. Kirveen asento `fighter.ts`:n `AXE_ARM`/`AXE_ROLL`issa.
-- **Väijytys (v08.08; puhdas `ambush.ts`, `engine/ambush.ts`, `map/app.ts` `move`).** Kartta: onnistunut
-  siirto ilman `siteIdAt`-paikkaa ja ei paluuaskel (`move(dir, true)`) → `rollsAmbush` (5 %) → `openScene
-  ("ambush", "ambush-<siemen>-<n|e|s|w>")`; kartalle tallentuu vain taukolaskuri. `__map.setAmbushChance(1)` testeihin.
-  3D: `configureAmbush(route.site)` + `setExitMapDir(ambushExitMapDir)`: `back` → kartta astuu lähtöruutuun,
-  `forward` → jää. `ambushRoster(seed)`, `ambushSpawns`; taso 0 / taito 0. `Encounter`-koukut `keepCorpses`,
-  `onPlayerDeath(goToMap)` (ruoat pois, paluu 3,5 s), `deathPending`, `peaceful`. Kohtaus `world.ts` `AMBUSH`
-  (`insideAmbush`, `AMBUSH_PROPS`, `AMBUSH_PATH`). Kolmen soturin taistelu: `renderBench` 6,2 ms.
+- **Väijytys (v08.08; `ambush.ts`, `engine/ambush.ts`, `map/app.ts` `move`).** Paikaton, ei-paluu-siirto →
+  `rollsAmbush` (5 %) → `openScene("ambush", "ambush-<siemen>-<suunta>")`; `__map.setAmbushChance(1)`. 3D:
+  `configureAmbush`, `back` → lähtöruutu, `forward` → jää. `Encounter`-koukut `keepCorpses`, `onPlayerDeath`.
 - **Pohjan uudet soturit ja kirves (v08.07, `fighter.ts`, `combat.ts`).** `FighterLook`: tanakka/hoikka,
   nuttu, rengaspaita, kypärä, kaksi `kirveet.glb`-mallia; kirveen arvot `combat.ts`issä. `ai.ts` arpoo vain
   aseen omista iskuista. Debug `__game.showcase(true, undefined, "pohja")`, `__game.addWarrior(look, x, z)`.
@@ -53,13 +57,10 @@ Päivitetty: 2026-11-29 (Claude, matkaläppäri Windows ilman Blenderiä; pohja 
   työn tai kaupan kokoonpanon; assetit latautuvat vain pajassa. `smithy.spear` ja `.greaves` alkavat
   varkautena; kahdeksan `meat`-esinettä avaa yhden, toinen kauppa 30 pelipäivän päästä lähdöstä. Sällin
   kertadialogi paljastaa neidon maatilan. Paljemorphit ja kisällin IK lukevat samaa `actionTime`-kelloa.
-- **Villisika (v08.04, `hunt/boar.ts` puhdas + `engine/boars.ts`).** 0–2 sikaa (`boarCount`), tilakone ja
-  luvut `BOAR`-vakiossa. Nuolet `boarBodies` → `traceWorld`, lyönnit `melee.setCreatureStrike` →
-  `meleeBoarDamage`. `g.danger` kumoaa `heroAtPeace`n; X vaihtaa vaarassa jousen ja aseen. Kuolema
-  erämaassa: `huntDeathReturn(toStartMenu)` (väijytyksen kuoleman malli). Lukitus ei tunne sikaa.
-- **Uhri ennen laulua (v08.02, `content.ts`).** `ASK_SONG`: `ask-song` → `sage.offeringAsked` + `revealSite
-  cairn-b`; `ask-song-taught` (`offering.made`) → `songIntro`; odotus `sage.offeringAwaited` → `askOffering`.
-  Esineillä `tags` (`ItemTag` `"meat"`); ehto `hasTagged`, efekti `takeTagged` (`tryRemoveTagged`).
+- **Villisika (v08.04, `hunt/boar.ts` + `engine/boars.ts`).** 0–2 sikaa, luvut `BOAR`-vakiossa; lyönnit
+  `melee.setCreatureStrike`. `g.danger` kumoaa `heroAtPeace`n. Lukitus ei tunne sikaa.
+- **Uhri ennen laulua (v08.02, `content.ts` `ASK_SONG`).** `sage.offeringAsked` + `revealSite cairn-b`;
+  `offering.made` → `songIntro`. Esineillä `tags` (`"meat"`); ehto `hasTagged`, efekti `takeTagged`.
 - **Pitkäkestoiset efektit (v08.01, `map/longEffects.ts`)**: kolme paikkaa, `addLongEffect`,
   `transition.applyLongEffects`. **Kuppikivi** (`cupstoneDialogue`): `ukko_blessing` + `markMoon`.
 - **Mökki ja kalmistot ovat instansseja (v08.00, `map/sites.ts`)**, arvotaan rannoille (`placeShoreSites`).
@@ -178,12 +179,11 @@ Päivitetty: 2026-11-29 (Claude, matkaläppäri Windows ilman Blenderiä; pohja 
   Tallennetut pihat jäävät paikoilleen myös tulevissa maastomuutoksissa.
 - Liikkuvien ja väliaikaisten kohtaamisten luokitus on valmis; instanssilista, liikeradat ja poistumistilat puuttuvat.
 - Jokigrafiikassa ei vielä haaroja, useita siltoja, koskia, venettä eikä vesianimaatiota.
-- Keskushahmon paperinukkekuva ei kerrostu vaatekappale kerrallaan; toimiva varustetila näkyy
-  sitä ympäröivissä ikonislotteissa. Hansikkailla ei vielä ole erillistä 3D-mesh-versiota eikä
-  kengillä tai hansikkailla pelivaikutusta. Rauhassa kypärä on edelleen tarkoituksella pois päästä.
-- Sukupuolivalinta vaihtaa 2D-kartan spriten, paperinuken ja kylläisyyskasvot
-  sekä 3D-sankarin (jousineidon vartalo). Jousineito-NPC pihalla (vain `archer`-talossa) on
-  jousen kanssa, joten naissankarin rinnalla on kaksi samannäköistä hahmoa.
+- Kävely (v08.14): kävelijät eivät väistä toisiaan reitinhaussa (odottavat 2 s ja kulkevat läpi) eivätkä
+  kanoja tai koiraa; pelaajan seistessä tiellä kävelijä odottaa. Kirves ei kierry iskussa. Seppä näyttää
+  telinettä myös, kun pelaaja on sen takana. Emännän helma pullistuu askeleessa hieman (ei repeämää lähikuvassa).
+- Paperinukke ei kerrostu vaatekappaleittain; hansikkailla ei 3D-meshiä eikä kengillä/hansikkailla
+  pelivaikutusta. Rauhassa kypärä on tarkoituksella pois. Naissankari ja pihan jousineito-NPC näyttävät samalta.
 - Jousineito v07.02: välilehden sulkeminen tai 3D-sivun uudelleenlataus ei ole "lähtö", joten neito säilyy
   silloin hengissä, eikä emäntä myöskään muista tapaamista (`<npc>.met`) (vain polunsuu ja valikon paluu kartalle lähettävät `npc.leftBehind`). Kuollut neito jää
   samalla käynnillä vuoteelle silmät auki (ei kuolinasentoa). Emännän "kuoli"-vastaus ei erottele, lauloiko
@@ -243,9 +243,10 @@ Päivitetty: 2026-11-29 (Claude, matkaläppäri Windows ilman Blenderiä; pohja 
 
 ## Seuraava tehtävä
 
-Omistajan pelitesti (v08.13.00): puhuttele tietäjää laiturilla selän takaa ja emäntää sivulta; katso, että
-käännös ja pikkuaskeleet näyttävät luontevilta eivätkä helma tai viitta veny. Sen jälkeen vaihe 2 (kyläläisten
-kävely). v08.12:n nuolet ja jousineidon nuoliketju, v08.11:n pikavalinnat ja v08.10:n väijytys odottavat yhä testiä.
+Omistajan pelitesti (v08.14.00): pihalla emännän kulku ja puhuttelu kesken kävelyn, urhon halonhakkuu
+(`?scene=yard&site=yard-b` = talo ilman jousineitoa) sekä pajan molemmat kokoonpanot (seppä puhuteltaessa,
+pikkusällin aihiot ja koira). Sen jälkeen polun rauhanomainen kohtaaminen (omistaja 2026-11-30: myöhemmin).
+v08.12:n nuolet ja jousineidon nuoliketju, v08.11:n pikavalinnat ja v08.10:n väijytys odottavat yhä testiä.
 
 ## Ei vielä aloiteta
 
@@ -253,8 +254,8 @@ kävely). v08.12:n nuolet ja jousineidon nuoliketju, v08.11:n pikavalinnat ja v0
 - Täysi karttaeditori ja sivujuonigeneraattori. Väijytyksen rantaversio vasta metsäpolun pelitestin jälkeen.
 - Pelaajan kirves.
 - 3D-palkintojen tai ruokien lisääminen paluukuormasta inventaarioon.
-- Yleinen quest-editori, laaja dialogipuu, ajastimet ja `unless`. Kyläläisten kävely (vaihe 2) vasta, kun
-  omistaja on katsonut v08.13:n kääntymisen.
+- Yleinen quest-editori, laaja dialogipuu, ajastimet ja `unless`. Polun rauhanomainen kulkija sekä tietäjän ja
+  jousineidon kävely vasta v08.14:n pelitestin jälkeen.
 - Sepän pajan uudet kauppatuotteet, koiran kävely tai uudet Blender-animaatiot ennen v08.06:n omistajatestiä.
 - Inventaarion pudotus-UI ja pudotettujen esineiden 3D-instanssit.
 - 3D-kohtausten mount/dispose ilman sivun uudelleenlatausta.

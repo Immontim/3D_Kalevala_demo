@@ -1,0 +1,130 @@
+import { describe, expect, it } from "vitest";
+import { Routine, type FolkActivity, type FolkBody, type Station } from "./folkRoutine";
+
+/** Testivartalo: kävely kestää `walkTime` sekuntia, puhuttelu on lippu. */
+class FakeBody implements FolkBody {
+  x = 0; z = 0;
+  moving = false;
+  engaged = false;
+  activity: FolkActivity = "idle";
+  events: string[] = [];
+  facing: { x: number; z: number } | null = null;
+  private left = 0;
+  private goal = { x: 0, z: 0 };
+  constructor(private walkTime = 2) {}
+  goTo(x: number, z: number) { this.goal = { x, z }; this.moving = true; this.left = this.walkTime; return true; }
+  halt() { this.moving = false; }
+  face(x: number, z: number) { this.facing = { x, z }; }
+  act(a: FolkActivity) { this.activity = a; }
+  event(name: string) { this.events.push(name); }
+  tick(dt: number) {
+    if (!this.moving) return;
+    this.left -= dt;
+    if (this.left <= 0) { this.moving = false; this.x = this.goal.x; this.z = this.goal.z; }
+  }
+}
+
+const st = (key: string, x: number, extra: Partial<Station> = {}): Station => ({
+  key, x, z: 0, face: { x, z: 1 }, weight: 1, dwell: [3, 3], activity: "idle", ...extra,
+});
+
+function run(r: Routine, b: FakeBody, seconds: number) {
+  for (let t = 0; t < seconds; t += 0.1) { r.update(0.1, b); b.tick(0.1); }
+}
+
+describe("kyläläisen päivärutiini", () => {
+  it("kiertää asemia, tekee aseman työn ja laukaisee tapahtumat", () => {
+    const stations = [
+      st("block", 0, { activity: "chop", onArrive: "takeAxe", onLeave: "dropAxe" }),
+      st("fire", 5),
+    ];
+    const r = new Routine(stations, "block", () => 0.99);
+    const b = new FakeBody();
+    r.begin(b);
+    expect(b.activity).toBe("chop");
+    expect(b.events).toEqual(["takeAxe"]);
+    run(r, b, 3.2);                      // alkuviipymä 0,99 · 3 s
+    expect(b.events).toEqual(["takeAxe", "dropAxe"]);
+    expect(b.moving).toBe(true);
+    expect(b.activity).toBe("idle");
+    run(r, b, 2.2);
+    expect(r.key).toBe("fire");
+    expect(b.x).toBe(5);
+    expect(b.facing).toEqual({ x: 5, z: 1 });
+  });
+
+  it("noudattaa pakollista ketjua (ota → vie → palaa)", () => {
+    const stations = [
+      st("tub", 0, { activity: "quench", next: "take" }),
+      st("take", 0.5, { activity: "bend", weight: 0, next: "table", onLeave: "take" }),
+      st("table", 6, { activity: "bend", weight: 0, next: "tub", onLeave: "drop" }),
+    ];
+    const r = new Routine(stations, "tub", () => 0.5);
+    const b = new FakeBody(1);
+    r.begin(b);
+    const seen: string[] = [];
+    for (let t = 0; t < 30; t += 0.1) {
+      r.update(0.1, b); b.tick(0.1);
+      if (seen[seen.length - 1] !== r.key) seen.push(r.key);
+    }
+    expect(seen.slice(0, 4)).toEqual(["tub", "take", "table", "tub"]);
+    expect(b.events.slice(0, 2)).toEqual(["take", "drop"]);
+  });
+
+  it("puhuttelu pysäyttää kävelyn ja jatkaa matkaa, kun pelaaja lähtee", () => {
+    const r = new Routine([st("a", 0), st("b", 8)], "a", () => 0);
+    const b = new FakeBody(4);
+    r.begin(b);
+    run(r, b, 0.2);
+    expect(b.moving).toBe(true);
+    b.engaged = true;
+    expect(r.onTalk(b, 1, 1)).toBe(false);    // kääntyy paikallaan
+    expect(b.moving).toBe(false);
+    run(r, b, 5);
+    expect(b.moving).toBe(false);
+    b.engaged = false;
+    run(r, b, 0.2);
+    expect(b.moving).toBe(true);
+    run(r, b, 5);
+    expect(r.key).toBe("b");
+  });
+
+  it("puhuttelu keskeyttää työn ja palauttaa sen", () => {
+    const r = new Routine([st("anvil", 0, { activity: "chop", dwell: [10, 10] }), st("x", 4)], "anvil", () => 0.5);
+    const b = new FakeBody();
+    r.begin(b);
+    run(r, b, 1);
+    b.engaged = true;
+    expect(r.onTalk(b, 0, -2)).toBe(false);
+    expect(b.activity).toBe("idle");
+    run(r, b, 20);
+    expect(r.key).toBe("anvil");                // viipymä ei kulunut puheen aikana
+    b.engaged = false;
+    run(r, b, 0.2);
+    expect(b.activity).toBe("chop");
+  });
+
+  it("seppä kävelee puhuteltaessa pöydälle, näyttää tavaroita ja palaa alasimelle", () => {
+    const aim = { x: 5, z: 2, y: 0.8 };
+    const r = new Routine(
+      [st("anvil", 0, { activity: "hammer", dwell: [60, 60] }), st("table", 5, { activity: "present", aim, weight: 0 })],
+      "anvil", () => 0.5, { station: "table", activity: "present", aim },
+    );
+    const b = new FakeBody(2);
+    r.begin(b);
+    b.engaged = true;
+    expect(r.onTalk(b, 3, -3)).toBe(true);
+    expect(b.activity).toBe("idle");
+    expect(b.moving).toBe(true);
+    run(r, b, 2.5);
+    expect(b.x).toBe(5);
+    expect(b.activity).toBe("present");
+    expect(b.facing).toEqual({ x: 3, z: -3 });
+    b.engaged = false;
+    run(r, b, 0.2);
+    expect(b.moving).toBe(true);
+    run(r, b, 2.5);
+    expect(b.x).toBe(0);
+    expect(b.activity).toBe("hammer");
+  });
+});

@@ -27,7 +27,11 @@ import mossNorUrl from "../assets/ground/moss_nor.webp";
 import dirtDiffUrl from "../assets/ground/dirt_diff.webp";
 import dirtNorUrl from "../assets/ground/dirt_nor.webp";
 import { COLLISION, CollisionWorld } from "./collision";
-import { spawnAnimal, spawnVillager, updateFolk, vanishVillager, villagerWorkState } from "./folk";
+import kirveetUrl from "../assets/kirveet.glb?url";
+import { folkBody, folkDebug, loadGltf, setFolkNav, spawnAnimal, spawnVillager, updateFolk, vanishVillager, villagerWorkState, type VillagerDef } from "./folk";
+import { NavGrid } from "./navGrid";
+import { Routine, type Station } from "./folkRoutine";
+import { SmithyBlanks, WoodChopping } from "./yardChores";
 import { t, type TextKey } from "./i18n";
 import { addTalkable, removeTalkable } from "./interact";
 import { pickSpot, planYardAnimals, type Circle, type Point, type Spot, type YardAnimals } from "./yardLife";
@@ -37,7 +41,7 @@ import { Forest, ScatterField, placeForestWall, type ScatterItem, type TreeSpot 
 import { createBirds, type BirdsView } from "./engine/birds";
 import { addFoliageFade } from "./engine/foliageFade";
 import { AMBUSH_RX, AMBUSH_RZ, ambushRim, ambushShape, entrySpawn, sceneLayout, walkableDepth, type Vec2 } from "./sceneLayout";
-import { planSmithyLife, type SmithyLifePlan } from "./smithyLife";
+import { SMITHY_TRADE_SPOTS, planSmithyLife, type SmithyLifePlan } from "./smithyLife";
 import { bellowsMotion, hammerMotion } from "./smithyMotion";
 import {
   SMITHY_ANGLE, SMITHY_RADIUS, SMITHY_TABLE_LOCAL, SMITHY_TRADE_SMITH_LOCAL,
@@ -1806,6 +1810,48 @@ function wildsCover(tx: number, tz: number, size: number): ScatterItem[] {
 const GRIP_MALE_R = { p: [-0.383, 0.795, 0.112] as [number, number, number], d: [0.31, -0.06, 0.95] as [number, number, number] };
 const GRIP_FEMALE_L = { p: [0.385, 0.769, 0.058] as [number, number, number], d: [-0.283, -0.537, 0.795] as [number, number, number] };
 
+// ---------- Kävelevä väki (v08.14) ----------
+/** Askareiden esineet (halot, aihiot), joita päivitetään joka ruudulla. */
+const chores: { update(dt: number): void }[] = [];
+/** Kävelevien kyläläisten liikkuvat esteet: reitinhaku ohittaa ne, muuten ne olisivat omalla tiellään. */
+const walkerColliders = new Set<string>();
+
+/** Kyläläisten reitinhaku: kuljettava alue ja kiinteät esteet 0,3 m:n säteellä. Rakennetaan vasta tarvittaessa. */
+function installFolkNav(collision: CollisionWorld) {
+  setFolkNav(() => new NavGrid({
+    minX: -14, maxX: 14, minZ: -14, maxZ: 14, cell: 0.7,
+    free: (x, z) => walkableDepth(LAYOUT, x, z) > 0.4 && collision.discFree(x, z, 0.3, (c) => walkerColliders.has(c.id)),
+  }));
+  const host = window as unknown as { __world?: object };
+  Object.assign(host.__world ??= {}, { folk: folkDebug, folkBody });
+}
+
+/** Kävelevän kyläläisen este ja puhuteltava; molemmat seuraavat hahmoa (`VillagerDef.follow`). */
+function walkerPresence(collision: CollisionWorld, id: string, talkId: string, x: number, z: number, radius: number, name: string) {
+  const collider = collision.addDynamic({ id: `folk:${id}`, kind: "circle", x, z, radius, blocksMovement: true, blocksMelee: false });
+  walkerColliders.add(collider.id);
+  const talk = { id: talkId, x, z, name };
+  addTalkable(talk);
+  return [collider, talk];
+}
+
+/** Lähin vapaa kohta pisteen ympäriltä (kiinteät esteet ja kuljettava alue), tai piste itse. */
+function freeNear(collision: CollisionWorld, x: number, z: number, radius = 0.32): { x: number; z: number } {
+  for (let r = 0; r <= 1.2; r += 0.15) {
+    for (let i = 0; i < (r ? 12 : 1); i++) {
+      const a = (i / 12) * Math.PI * 2;
+      const px = x + Math.sin(a) * r, pz = z + Math.cos(a) * r;
+      if (walkableDepth(LAYOUT, px, pz) > 0.4 && collision.discFree(px, pz, radius, (c) => walkerColliders.has(c.id))) return { x: px, z: pz };
+    }
+  }
+  return { x, z };
+}
+
+/** Rutiinin asema seisontapaikasta: perillä hahmo katsoo paikan omaan suuntaan. */
+function stationAt(key: string, x: number, z: number, yaw: number, extra: Partial<Station> = {}): Station {
+  return { key, x, z, face: { x: x + Math.sin(yaw), z: z + Math.cos(yaw) }, weight: 1, dwell: [12, 28], activity: "idle", ...extra };
+}
+
 /** Pihan väen nimi tunnisteesta: "kana_2", "kana_b" ja "emanta_b" ovat kanoja ja emäntiä. */
 const folkName = (id: string) => t(`folk.${id.replace(/_[a-z0-9]+$/, "")}` as TextKey);
 
@@ -1826,35 +1872,97 @@ export const smithyDebug: {
 function populateSmithyLife(scene: THREE.Scene, collision: CollisionWorld, plan = planSmithyLife()) {
   smithyDebug.plan = plan;
   smithyDebug.people = {};
+  installFolkNav(collision);
   const jobs: Promise<void>[] = [];
   const person = (
     id: string, character: string, url: string, x: number, z: number, yaw: number,
     action: "idle" | "hammer" | "bellows" | "quench" = "idle",
     prop?: { name: string; hand: "R"; kind: "tool"; grip: typeof GRIP_MALE_R },
     talkId = id,
+    routine?: Routine,
+    extra: Partial<VillagerDef> = {},
   ) => {
-    jobs.push(spawnVillager(scene, { id, url, character, x, y: groundHeight(x, z), z, yaw, action, ...(prop ? { prop } : {}) }));
-    collision.add({ id: `folk:${id}`, kind: "circle", x, z, radius: character === "lapsi" ? 0.3 : 0.38, blocksMovement: true, blocksMelee: false });
-    addTalkable({ id: talkId, x, z, name: t(character === "lapsi" ? "folk.pikkusalli" : `folk.${id}` as TextKey) });
+    const radius = character === "lapsi" ? 0.3 : 0.38;
+    const name = t(character === "lapsi" ? "folk.pikkusalli" : `folk.${id}` as TextKey);
+    let follow: VillagerDef["follow"];
+    if (routine) follow = walkerPresence(collision, id, talkId, x, z, radius, name);
+    else {
+      collision.add({ id: `folk:${id}`, kind: "circle", x, z, radius, blocksMovement: true, blocksMelee: false });
+      addTalkable({ id: talkId, x, z, name });
+    }
+    jobs.push(spawnVillager(scene, {
+      id, url, character, x, y: groundHeight(x, z), z, yaw, action, ...(prop ? { prop } : {}),
+      ...(routine ? { routine, ground: groundHeight, follow } : {}), ...extra,
+    }));
     smithyDebug.people[id] = { x, z };
   };
+
+  // Myytävät säärisuojat riippuvat telineessä pajan etukulmassa (smithy.glb, Blender-piste 2,58; −3,16;
+  // korkeus noin 1,16 m). Seppä kävelee niiden ja myyntipöydän väliin näyttämään tavaroita.
+  const goodsAt = smithyPoint({ x: 2.58, z: 3.16 });
+  const goods = { ...goodsAt, y: groundHeight(goodsAt.x, goodsAt.z) + 1.16 };
+  const showAt = freeNear(collision, ...Object.values(smithyPoint({ x: 0.8, z: 3.75 })) as [number, number]);
+  const showStation = (): Station => ({
+    key: "goods", x: showAt.x, z: showAt.z, face: { x: goods.x, z: goods.z }, weight: 1, dwell: [6, 10],
+    activity: "present", aim: goods,
+  });
+  const smithTalk = { station: "goods", activity: "present" as const, aim: goods };
 
   if (plan.setup === "work") {
     const smith = smithyPoint(SMITHY_WORK_LOCAL.smith);
     const apprentice = smithyPoint(SMITHY_WORK_LOCAL.apprentice);
     const child = smithyPoint(SMITHY_WORK_LOCAL.child);
-    person("seppa", "seppa", smithfolkUrl, smith.x, smith.z, SMITHY.yaw + Math.PI, "hammer", {
+    // Seppä takoo alasimella ja käy välillä myyntipaikalla; puhuteltaessa hän kävelee näyttämään tavaroita.
+    const smithYaw = SMITHY.yaw + Math.PI;
+    const smithRoutine = new Routine([
+      stationAt("anvil", smith.x, smith.z, smithYaw, { activity: "hammer", dwell: [45, 80] }),
+      showStation(),
+    ], "anvil", Math.random, smithTalk);
+    person("seppa", "seppa", smithfolkUrl, smith.x, smith.z, smithYaw, "hammer", {
       name: "sepan_vasara", hand: "R", kind: "tool", grip: GRIP_MALE_R,
-    });
+    }, "seppa", smithRoutine);
     person("salli", "salli", smithfolkUrl, apprentice.x, apprentice.z, SMITHY.yaw + Math.PI / 2, "bellows");
     // Kaukalo on pajan oikeassa takaosassa; lapsi seisoo sen etupuolella paikallisessa pisteessä
-    // (1,00; 0,55), vähintään 0,13 m oman törmäysympyränsä ulkopuolella kaukalosta.
-    person("pikkusalli", "lapsi", smithfolkChildUrl, child.x, child.z, SMITHY.yaw - 2.947, "quench");
+    // (1,00; 0,55), vähintään 0,13 m oman törmäysympyränsä ulkopuolella kaukalosta. Välillä hän nostaa
+    // karkaistun aihion kaukalosta ja vie sen myyntipöydälle.
+    const childYaw = SMITHY.yaw - 2.947;
+    const tableSide = freeNear(collision, ...Object.values(smithyPoint({ x: -0.95, z: 3.4 })) as [number, number], 0.3);
+    const blanks = new SmithyBlanks(scene, [-0.55, -0.3, -0.05].map((lx) => {
+      const p = smithyPoint({ x: SMITHY_TABLE_LOCAL.x + lx, z: SMITHY_TABLE_LOCAL.z - 0.16 });
+      return { ...p, y: groundHeight(p.x, p.z) + 0.765, yaw: SMITHY.yaw };
+    }));
+    const childRoutine = new Routine([
+      stationAt("quench", child.x, child.z, childYaw, { activity: "quench", dwell: [20, 40], next: "lift" }),
+      stationAt("lift", child.x, child.z, childYaw, { activity: "bend", dwell: [1.3, 1.3], weight: 0, next: "table", onLeave: "take" }),
+      {
+        key: "table", ...tableSide, face: { x: SMITH_TABLE.x, z: SMITH_TABLE.z }, weight: 0, dwell: [1.3, 1.3],
+        activity: "bend", next: "quench", onLeave: "drop",
+      },
+    ], "quench");
+    person("pikkusalli", "lapsi", smithfolkChildUrl, child.x, child.z, childYaw, "quench", undefined, "pikkusalli", childRoutine, {
+      onEvent: (name, v) => blanks.onEvent(name, v),
+    });
   } else {
     const smith = smithyPoint(SMITHY_TRADE_SMITH_LOCAL);
-    person("seppa", "seppa", smithfolkUrl, smith.x, smith.z, SMITHY.yaw + 2 * Math.PI);
+    const smithRoutine = new Routine([
+      stationAt("stand", smith.x, smith.z, SMITHY.yaw, { dwell: [25, 50] }),
+      showStation(),
+    ], "stand", Math.random, smithTalk);
+    person("seppa", "seppa", smithfolkUrl, smith.x, smith.z, SMITHY.yaw + 2 * Math.PI, "idle", undefined, "seppa", smithRoutine);
     const spot = plan.yardSpot!;
-    person("pikkusalli-koira", "lapsi", smithfolkChildUrl, spot.child.x, spot.child.z, spot.child.yaw, "idle", undefined, "pikkusalli-koira");
+    // Pikkusälli kulkee pihan paikoissa ja juoksee välillä koiran luo silittämään sitä.
+    const toChild = Math.atan2(spot.child.x - spot.dog.x, spot.child.z - spot.dog.z);
+    const petAt = freeNear(collision, spot.dog.x + Math.sin(toChild) * 0.7, spot.dog.z + Math.cos(toChild) * 0.7, 0.3);
+    const dogBack = {
+      x: spot.dog.x + Math.sin(toChild) * 0.2, z: spot.dog.z + Math.cos(toChild) * 0.2,
+      y: groundHeight(spot.dog.x, spot.dog.z) + 0.42,
+    };
+    const childRoutine = new Routine([
+      stationAt("home", spot.child.x, spot.child.z, spot.child.yaw, { dwell: [6, 12] }),
+      { key: "dog", ...petAt, face: { x: spot.dog.x, z: spot.dog.z }, weight: 3, dwell: [8, 16], activity: "pet", aim: dogBack, run: true },
+      ...SMITHY_TRADE_SPOTS.filter((s) => s.key !== spot.key).map((s) => stationAt(s.key, s.child.x, s.child.z, s.child.yaw, { dwell: [6, 12] })),
+    ], "home");
+    person("pikkusalli-koira", "lapsi", smithfolkChildUrl, spot.child.x, spot.child.z, spot.child.yaw, "idle", undefined, "pikkusalli-koira", childRoutine);
     jobs.push(spawnAnimal(scene, {
       url: dogUrl, x: spot.dog.x, y: groundHeight(spot.dog.x, spot.dog.z), z: spot.dog.z,
       yaw: spot.dog.yaw, behavior: "dog", ground: groundHeight,
@@ -1865,7 +1973,6 @@ function populateSmithyLife(scene: THREE.Scene, collision: CollisionWorld, plan 
   Object.assign(host.__world ??= {}, { smithy: smithyDebug });
   return Promise.all(jobs).then(() => undefined);
 }
-
 /** Kanakopin orsi (kyljessä 0,6 m) ja olkikaton keskikohta (yard.py `build_coop`): sivulle, eteen, korkeus. */
 const COOP_ROOST = { perch: { lx: 1.15, lz: 0, y: 0.6 }, roof: { lx: -0.1, lz: 0, y: 1.44 } } as const;
 
@@ -1897,20 +2004,27 @@ function populateYardLife(scene: THREE.Scene, collision: CollisionWorld) {
   // Emäntiä on kaksi eri tunnisteella (`emanta`, `emanta_b`), jotta kumpikin muistaa omat asiansa.
   // Emäntä on pöydän, padan tai tulen ääressä, joskus sikolätillä tai kanakopilla.
   const housewifeId = yardHousewifeId();
-  const housewife = pickSpot(listed("housewife", [
+  installFolkNav(collision);
+  const housewifeSpots = listed("housewife", [
     spot("table", 0.3, fromLocal(tb, 0.2, 1.45), TABLE.x, TABLE.z),
     spot("pot", 0.25, fromLocal(tb, 3.25, -0.95), potX, potZ),
     spot("fire", 0.2, [FIRE.x + 0.9, FIRE.z + 1.3], FIRE.x, FIRE.z),
     spot("sty", 0.12, fromLocal(STY, 0.2, 3.3), STY.x, STY.z),
     spot("coop", 0.13, fromLocal(COOP, 0.9, 2.1), COOP.x, COOP.z),
-  ]));
+  ]);
+  const housewife = pickSpot(housewifeSpots);
   const { x: ex, z: ez } = housewife;
-  // Tunniste on sama kuin puhuteltavan, jotta puhuttaessa hahmo löytyy kääntymään (`turnVillagerToward`).
+  // Emäntä kulkee samojen paikkojen välillä ja viipyy kussakin hetken (v08.14). Tunniste on sama kuin
+  // puhuteltavan, jotta puhuttaessa hahmo löytyy kääntymään (`turnVillagerToward`).
+  const housewifeRoutine = new Routine(
+    housewifeSpots.map((s) => stationAt(s.key, s.x, s.z, s.yaw, { weight: s.weight, dwell: [14, 32] })), housewife.key,
+  );
   jobs.push(spawnVillager(scene, {
     id: housewifeId, url: villagersFUrl, character: "emanta", x: ex, y: groundHeight(ex, ez), z: ez, yaw: housewife.yaw, scale: 0.95,
     armL: { upper: [0.1, -1, 0.1], fore: [-0.25, -0.75, 0.6] }, armR: { upper: [0.1, -1, 0.1], fore: [-0.25, -0.75, 0.6] },
+    routine: housewifeRoutine, ground: groundHeight,
+    follow: walkerPresence(collision, housewifeId, housewifeId, ex, ez, 0.35, folkName(housewifeId)),
   }));
-  solid(housewifeId, ex, ez, 0.35);
   avoid.push({ x: ex, z: ez, r: 0.5 });
   people.push(housewife);
 
@@ -1918,18 +2032,36 @@ function populateYardLife(scene: THREE.Scene, collision: CollisionWorld) {
   // nuori urho (aseeton, rauhassa) tulella, hakkuupölkyllä, portinpielessä tai sikolätin luona.
   if (!siteInstance.archer) {
     const [blockX, blockZ] = fromLocal(SHED, 2.2, 2.6);
-    const urho = pickSpot(listed("urho", [
+    const urhoSpots = listed("urho", [
       spot("fire", 0.35, [FIRE.x + 2.5, FIRE.z - 1.5], FIRE.x - 2, FIRE.z + 4),
       spot("block", 0.25, fromLocal(SHED, 2.2, 3.4), blockX, blockZ),
       spot("gate", 0.2, [-2.6, FENCE_R - 2.9], 0, 3),
       spot("sty", 0.2, fromLocal(STY, -1.4, 3.6), 0, 0),
-    ]), Math.random, apart);
+    ]);
+    const urho = pickSpot(urhoSpots, Math.random, apart);
     const { x: ux, z: uz } = urho;
-    jobs.push(spawnVillager(scene, {
-      id: "urho", url: charactersUrl, character: "urho", x: ux, y: groundHeight(ux, uz), z: uz, yaw: urho.yaw,
-      armL: { upper: [0.14, -1, 0.04], fore: [0.1, -0.8, 0.45] }, armR: { upper: [0.14, -1, 0.04], fore: [0.1, -0.8, 0.45] },
+    const urhoFollow = walkerPresence(collision, "urho", "urho", ux, uz, 0.4, folkName("urho"));
+    // Urho kulkee paikasta toiseen ja hakkaa välillä halkoja pölkyllä (v08.14). Kirves odottaa pölkyssä;
+    // se ladataan ennen urhoa, jotta pölkyltä aloittava urho saa sen heti käteensä.
+    jobs.push(loadGltf(kirveetUrl).then((axes) => {
+      const axeSource = axes.scene.getObjectByName("kirves_parta");
+      const blockSpot = urhoSpots.find((s) => s.key === "block")!;
+      const chopping = axeSource
+        ? new WoodChopping(scene, axeSource.clone(true), new THREE.Vector3(blockX, groundHeight(blockX, blockZ) + 0.52, blockZ), blockSpot, groundHeight)
+        : null;
+      if (chopping) chores.push(chopping);
+      const stations = urhoSpots.map((s) => s.key === "block" && chopping
+        ? stationAt(s.key, s.x, s.z, s.yaw, {
+          weight: 0.45, dwell: [25, 45], activity: "chop", aim: chopping.strikePoint, onArrive: "takeAxe", onLeave: "dropAxe",
+        })
+        : stationAt(s.key, s.x, s.z, s.yaw, { weight: s.weight, dwell: [10, 22] }));
+      return spawnVillager(scene, {
+        id: "urho", url: charactersUrl, character: "urho", x: ux, y: groundHeight(ux, uz), z: uz, yaw: urho.yaw,
+        armL: { upper: [0.14, -1, 0.04], fore: [0.1, -0.8, 0.45] }, armR: { upper: [0.14, -1, 0.04], fore: [0.1, -0.8, 0.45] },
+        toolGrip: GRIP_MALE_R, routine: new Routine(stations, urho.key), ground: groundHeight, follow: urhoFollow,
+        onEvent: (name, v) => chopping?.onEvent(name, v),
+      });
     }));
-    solid("urho", ux, uz, 0.4);
     avoid.push({ x: ux, z: uz, r: 0.6 });
     people.push(urho);
     yardDebug.people.urho = urho.key;
@@ -2530,6 +2662,7 @@ export function buildWorld(scene: THREE.Scene, renderer: THREE.WebGLRenderer): W
       fire.update(dt, camera);
       // Työväki päivitetään ensin: palkeet ja kipinät lukevat saman ruudun hahmokelloa.
       updateFolk(dt, focus ?? null);
+      for (const chore of chores) chore.update(dt);
       smithyVisuals?.update(dt);
       houseSmoke?.(dt);
       water?.update(dt);
