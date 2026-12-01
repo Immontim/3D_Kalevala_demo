@@ -6,14 +6,16 @@ Säännöt: `AGENTS.md`, kohta "Handoff: kontekstiin mahtuva, ei hautausmaa".
 
 ## Nykytila
 
-Päivitetty: 2026-12-01 (Claude, matkaläppäri Windows ilman Blenderiä; pohja `origin/main` `3849627`)
+Päivitetty: 2026-12-01 (Claude, matkaläppäri Windows ilman Blenderiä; pohja `origin/main` `d9c60b7`)
 
-- **Koodiversio v08.15.00** branchissa `claude/bow-draw-meter` (tarkista merge `git merge-base`illa).
-  Koodi valmis, ei deployattu, omistaja ei ole testannut. Vitest 619/619 (`birds.test` aikakatkesi kerran
-  rinnakkaisajossa, läpi yksin), tsc, lint ja build läpi. Selaimessa (`renderBench`, paneeli piilossa): täysi
-  jännitys 100 → 87,9, pito ~1/s, tärinä alkoi 3 s:n jälkeen (vaellus ~0,4° 2 s myöhemmin), laukaus ja
-  palautuminen toimivat; 14 kestävyydellä jännitys raukesi, viesti näkyi, nuoli jäi (3 → 3). Erämaa 62 FPS
-  1024×768. v08.14:n kävely ja v08.12:n ruhonuolet ovat yhä omistajan testaamatta.
+- **Koodiversio v08.15.01** branchissa `claude/smith-present-arm` (tarkista merge `git merge-base`illa).
+  Koodi valmis, ei deployattu, omistaja ei ole testannut. Vitest 623/623 (`birds.test` ja `yardMeadows.test`
+  aikakatkesivat rinnakkaisajossa, läpi yksin), tsc, lint ja build läpi. Selaimessa pajan molemmat
+  kokoonpanot, pelaaja edessä, sivulla, telineen takana ja teline sepän selän takana; ei konsolivirheitä.
+  v08.15:n jännitys, v08.14:n kävely ja v08.12:n ruhonuolet ovat yhä omistajan testaamatta.
+- **Tavaroiden näyttäminen (v08.15.01, `presentGesture.ts` puhdas).** `presentSide` valitsee telineen puoleisen
+  käden (vaihto vasta ±0,25 m keskilinjan yli), `presentPose` laskee ranteen (alas 0,62–1,0 rad, sivulle,
+  atsimuutti rajattu −0,2…1,85 rad käden omalle puolelle) ja kämmenen ylös. Vasara oikeassa → aina vasen.
 - **Jännitys (v08.15, `src/tension.ts` puhdas + `engine/tension.ts`).** `TensionSpec` (täyttöaika, täyden hinta,
   pito/s, tärinän alku ja kasvu, vaellus- ja värinäasteet) ja `TensionHold` (`begin/hold/end/shake`): kuluttaa
   hahmon kestävyyttä, asettaa `Actor.exerting` (melee.ts: ei palautumista), lisää vaelluksen `aim`iin muutoksena
@@ -81,28 +83,20 @@ Päivitetty: 2026-12-01 (Claude, matkaläppäri Windows ilman Blenderiä; pohja 
   `ScatterField`illa 34 m:n säteellä. Piirtokuorma alussa ~0,96 milj. kolmiota.
 - **Paperinukke ja inventaario.** Kuusi peruspaikkaa, reppupaikka ja repusta 0–12 lisäpaikkaa
   (`ItemDefinition.storageCapacity`; tuohikontti 6), seitsemän varustepaikkaa sekä viisi asepikavalintaa.
-  Vanhan tallennuksen ylivuoto säilyy. Kartta ja 3D:n pause (`B`) käyttävät `ui/inventoryView.ts`:ää;
-  taistelussa vain luku. Uusi matka alkaa ilman keihästä ja säärisuojia; v1–v7:stä ne poistetaan, paitsi
-  sepältä jo otettu kappale. Ase- ja kilpivaihdot ovat atomisia; pääkättä ei voi jättää tyhjäksi. Tavarapinon
-  voi tuhota vahvistuksen jälkeen kartalla, rauhallisessa 3D-inventaariossa ja voittosaalisikkunassa;
-  indeksipohjainen `discardInventoryStack` poistaa juuri klikatun koko pinon, ei reppua tai päällä olevia
-  varusteita. Pronssisaaliiden ikonit ovat `assets/map/bronze-loot-atlas.png`:ssä.
+  Ylivuoto säilyy. Kartta ja 3D:n pause (`B`) käyttävät `ui/inventoryView.ts`:ää (taistelussa vain luku).
+  Ase- ja kilpivaihdot atomisia; pääkättä ei voi jättää tyhjäksi. `discardInventoryStack` (indeksi, vahvistus)
+  poistaa klikatun pinon, ei reppua tai päällä olevaa. Pronssisaaliin ikonit `assets/map/bronze-loot-atlas.png`.
 - **3D-varusteet ja suoja.** Mies- ja naissankari käyttävät Clauden modulaarisia base/mail/greaves/
   shoes-solmuja ja Taivaanrautamiekka omaa `sword_sky_iron`-malliaan. Rengaspaita kertoo vahingon
   0,85:llä, säärisuojat 0,95:llä. Vain ylälyönti voi irrottaa kypärän; silloin koko isku torjutaan.
   Sama sääntö on pelaajalla ja vihollisilla. Tarkat arvot ovat `combat.ts`in `ARMOUR`-vakiossa.
 - **Leirin arvonta.** `camp` sijoitetaan reunakaistalle vähintään kahdeksan ruudun päähän alusta ja lukitaan
   lipulla `louhi.banished`. `archer`-pihan jousineito antaa oman GLB-mallin `sky_iron_sword`in (vahinko 1,3).
-- **Louhen yhteenotto ja karkotus (v08.05).** Puhdas `louhiEncounter.ts` erottaa taistelun vaiheen,
-  Louhen läsnäolon ja aktiivisen kyvyn, jotta Louhelle voi myöhemmin lisätä liikkeen ja kykyjä ilman
-  dialogin tai vartija-aallon muutosta. `engine/louhi.ts`: dialogihaaste tai suoran Pohjolan unen 2.–3.
-  riimu kutsuu kerran kaksi `pohja/sword_shield`-soturia Louhen takaa. Soturien kuoltua paikka rauhoittuu.
-  Louhi on paikallaan ja vahingoittumaton; aktiivisessa taistelussa hän aloittaa 8 m:n sisältä 18 s:n
-  reaaliaikaisen suolaulun. Louheen osuva lyönti katkaisee sen. Läpimeno juurruttaa 4 s, tekee 5 HP/s ja
-  pitää asevahingon normaalina. Pohjolan uni vaatii taistelussa Louhen ≤ 6 m:n päähän, hidastaa viholliset
-  50 %:iin 6 s:ksi ja käyttää vanhaa `song.performed` → `louhi.banished`/leirin paljastus -ketjua.
-  `folk.ts`:n `idle|sing|hit`-toimintakerros animoi nykyistä Louhi-mallia koodissa. Karkotus käyttää vielä
-  vanhaa kutistumista; lumihiutalekatoaminen on myöhempi työ.
+- **Louhen yhteenotto ja karkotus (v08.05).** Puhdas `louhiEncounter.ts` (vaihe, läsnäolo, aktiivinen kyky;
+  uudet kyvyt ilman dialogi- tai aaltomuutosta). `engine/louhi.ts`: haaste tai Pohjolan unen 2.–3. riimu kutsuu
+  kerran kaksi `pohja/sword_shield`-soturia. Louhi on paikallaan ja vahingoittumaton; suolaulu 8 m:n sisältä
+  (18 s, lyönti katkaisee, läpimeno juurruttaa 4 s ja 5 HP/s). Pohjolan uni vaatii taistelussa ≤ 6 m ja käyttää
+  `song.performed` → `louhi.banished` -ketjua. Toiminnat `idle|sing|hit` (`folk.ts`); karkotus kutistaa vielä.
 - **Maailmamoottori v0 (V2), `src/world/`**, Three.js- ja DOM-vapaa: `registry.ts` (liput, laskurit;
   **uusi lippu lisätään tänne**), `conditions.ts`, `effects.ts` (atominen, ei koske `worldMinutes`iä;
   UI-toimet `OutAction`eina), `engine.ts` (`postEvent`; ei ajastimia eikä ketjureaktioita), `content.ts`
@@ -180,8 +174,8 @@ Päivitetty: 2026-12-01 (Claude, matkaläppäri Windows ilman Blenderiä; pohja 
 - Liikkuvien ja väliaikaisten kohtaamisten luokitus on valmis; instanssilista, liikeradat ja poistumistilat puuttuvat.
 - Jokigrafiikassa ei vielä haaroja, useita siltoja, koskia, venettä eikä vesianimaatiota.
 - Kävely (v08.14): kävelijät eivät väistä toisiaan reitinhaussa (odottavat 2 s ja kulkevat läpi) eivätkä
-  kanoja tai koiraa; pelaajan seistessä tiellä kävelijä odottaa. Kirves ei kierry iskussa. Seppä näyttää
-  telinettä myös, kun pelaaja on sen takana. Emännän helma pullistuu askeleessa hieman (ei repeämää lähikuvassa).
+  kanoja tai koiraa; pelaajan seistessä tiellä kävelijä odottaa. Kirves ei kierry iskussa. Vasarapäivänä seppä ei
+  osoita oikealla olevaa telinettä, vaan ojentaa vasemman kätensä vartalon eteen. Emännän helma pullistuu askeleessa hieman (ei repeämää lähikuvassa).
 - Paperinukke ei kerrostu vaatekappaleittain; hansikkailla ei 3D-meshiä eikä kengillä/hansikkailla
   pelivaikutusta. Rauhassa kypärä on tarkoituksella pois. Naissankari ja pihan jousineito-NPC näyttävät samalta.
 - Jousineito v07.02: välilehden sulkeminen tai 3D-sivun uudelleenlataus ei ole "lähtö", joten neito säilyy
@@ -243,7 +237,8 @@ Päivitetty: 2026-12-01 (Claude, matkaläppäri Windows ilman Blenderiä; pohja 
 
 ## Seuraava tehtävä
 
-Omistajan pelitesti (v08.15.00): jousen jännitys erämaassa (kestävyys, tärinä 3 s:n jälkeen, voimien loppuminen,
+Omistajan pelitesti (v08.15.01): pajassa seppä puhuteltuna eri puolilta (käsi näyttää telinettä
+luontevasti, ei rinnan poikki). Sitten v08.15.00: jousen jännitys erämaassa (kestävyys, tärinä 3 s:n jälkeen, voimien loppuminen,
 mittarin paikka ja siirto). Sitten v08.14.00: pihalla emännän kulku ja puhuttelu kesken kävelyn, urhon halonhakkuu
 (`?scene=yard&site=yard-b` = talo ilman jousineitoa) sekä pajan molemmat kokoonpanot (seppä puhuteltaessa,
 pikkusällin aihiot ja koira). Sen jälkeen polun rauhanomainen kohtaaminen (omistaja 2026-11-30: myöhemmin).

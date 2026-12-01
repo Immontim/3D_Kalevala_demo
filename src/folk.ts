@@ -12,6 +12,7 @@ import { FOLK_GAIT, advanceGait, footCycle, newGait, newMove, stepMove, type Mov
 import type { FolkActivity, FolkBody, Routine } from "./folkRoutine";
 import type { NavGrid, Point } from "./navGrid";
 import { CHOP, CHOP_PERIOD, CHOP_PLACE_AT, CHOP_STRIKE_AT, chopPose } from "./chopMotion";
+import { presentPose, presentSide, type ArmSide } from "./presentGesture";
 
 const loader = new GLTFLoader();
 const cache = new Map<string, Promise<GLTF>>();
@@ -314,6 +315,8 @@ class Villager implements Living, FolkBody, VillagerHandle {
   private carried: THREE.Object3D | null = null;
   /** Kiertävä aika hakkuuliikkeen tapahtumille (isku, uusi halo). */
   private chopClock = 0;
+  /** Tavaroita näyttävä käsi; pysyy, kunnes kohde siirtyy selvästi toiselle puolelle. */
+  private presentSide: ArmSide | null = null;
   vanishing = false;
   private vanishT = 0;
   private baseScale = 1;
@@ -432,6 +435,7 @@ class Villager implements Living, FolkBody, VillagerHandle {
     }
     this.action = action;
     this.actionTime = 0;
+    this.presentSide = null;
   }
 
   startVanish() {
@@ -949,11 +953,24 @@ class Villager implements Living, FolkBody, VillagerHandle {
       if (crossed(CHOP_PLACE_AT)) this.event("place");
       this.chopClock = cur;
     } else if (a === "present" && this.aim) {
-      // Vapaa (vasen) käsi ojentuu kohti tavaroita; oikea pysyy levossa (vasara).
-      const shoulder = arms.L.upper.getWorldPosition(new THREE.Vector3());
-      const dir = new THREE.Vector3(this.aim.x, this.aim.y, this.aim.z).sub(shoulder).normalize();
-      solve("L", shoulder.addScaledVector(dir, (arms.L.l1 + arms.L.l2) * s * 0.86));
-      used.R = false;
+      // Tavaroiden puoleinen käsi ojentuu alas ja sivulle kämmen auki (`presentGesture.ts`); suunta
+      // rajataan käden omalle puolelle, joten käsi ei kurota rinnan poikki eikä vartalon läpi taakse.
+      const aimL = this.root.worldToLocal(new THREE.Vector3(this.aim.x, this.aim.y, this.aim.z));
+      // Vasara oikeassa kädessä: näytetään aina vapaalla vasemmalla, raja pitää sen vartalon edessä.
+      const rightHeld = !!this.tool || this.def.prop?.hand === "R";
+      const side = this.presentSide = rightHeld ? "L" : presentSide(aimL, this.presentSide);
+      const arm = arms[side];
+      const shoulderL = this.root.worldToLocal(arm.upper.getWorldPosition(new THREE.Vector3()));
+      const pose = presentPose(aimL, shoulderL, arm.l1 + arm.l2, side);
+      const rootW = this.root.getWorldQuaternion(new THREE.Quaternion());
+      const fingers = new THREE.Vector3(pose.fingers.x, pose.fingers.y, pose.fingers.z).applyQuaternion(rootW);
+      // Kämmenen normaali on vasemmassa kädessä luun −x ja oikeassa +x (mallin lepoasennosta).
+      const palmAxis = new THREE.Vector3(pose.palm.x, pose.palm.y, pose.palm.z).applyQuaternion(rootW)
+        .multiplyScalar(side === "L" ? -1 : 1);
+      const handQ = new THREE.Quaternion().setFromRotationMatrix(
+        new THREE.Matrix4().makeBasis(palmAxis, fingers, palmAxis.clone().cross(fingers)));
+      solve(side, local(pose.wrist.x, pose.wrist.y, pose.wrist.z), handQ);
+      used[side === "L" ? "R" : "L"] = false;
     } else if (a === "pet" && this.aim) {
       const fwd = new THREE.Vector3(0, 0, 1).applyQuaternion(rootQ);
       solve("R", new THREE.Vector3(this.aim.x, this.aim.y, this.aim.z).addScaledVector(fwd, Math.sin(this.actionTime * 6.5) * 0.06));
