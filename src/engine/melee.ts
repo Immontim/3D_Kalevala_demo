@@ -283,7 +283,7 @@ export function updateCombatant(a: Actor, dt: number) {
   a.stats = effectiveStats(a.base, a.mods, g.gameTime);
   if (a.state !== "dead") {
     a.hp = Math.min(a.hp, a.stats.maxHp);
-    a.stamina = staminaTick(a.stamina, a.stats.maxStamina, a.stats.staminaRegen, a.state === "block", dt);
+    a.stamina = staminaTick(a.stamina, a.stats.maxStamina, a.exerting ? 0 : a.stats.staminaRegen, a.state === "block", dt);
   }
   a.dodgeCd -= dt;
   if (a.state === "rooted") {

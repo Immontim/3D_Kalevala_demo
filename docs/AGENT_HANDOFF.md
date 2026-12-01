@@ -6,31 +6,29 @@ Säännöt: `AGENTS.md`, kohta "Handoff: kontekstiin mahtuva, ei hautausmaa".
 
 ## Nykytila
 
-Päivitetty: 2026-11-30 (Claude, matkaläppäri Windows ilman Blenderiä; pohja `origin/main` `2288e89`)
+Päivitetty: 2026-12-01 (Claude, matkaläppäri Windows ilman Blenderiä; pohja `origin/main` `3849627`)
 
-- **Koodiversio v08.14.00** branchissa `claude/villager-walking` (tarkista merge `git merge-base`illa).
-  Koodi valmis, ei deployattu, omistaja ei ole testannut. Vitest 611/611, tsc, lint ja build läpi. Selaimessa
-  (`renderBench`illä, paneeli piilossa): emäntä kulki asemalta toiselle 1,1 m/s, maassa oleva jalka 0–0,17 m/s
-  (ei liu'u), nosto ~0,10 m; puhuttelu kesken kävelyn pysäytti ja käänsi 180° ~1,5 s:ssa, jatko 2,5 s lähdön
-  jälkeen. Urhon isku osui laskettuun kohtaan (ote 0,36 m eteen, 1,14 m), halot halkesivat. Seppä käveli
-  puhuteltaessa myyntipaikalle, näytti telinettä ja palasi takomaan; pikkusälli kantoi aihion pöydälle ja juoksi
-  koiralle (2,6 m/s). `yard-b` 17,5 ms/ruutu 1024×768; ei konsolivirheitä. Ruhonuolet ja jousineidon
-  nuoliketju (v08.12) on yhä testattu vain koodina.
-- **Kävelevä väki (v08.14).** Puhtaat `navGrid.ts` (0,7 m:n ruudukko, A* + oiominen; reunapiste saa lähimmän
-  solmun), `folkGait.ts` (`FOLK_GAIT`, askelkäyrä kopioitu `fighter.ts`:n GAITista; `stepMove` pysähtyy, jos
-  edessä joku), `folkRoutine.ts` (`Routine`: asemat, `next`-ketjut, `onArrive/onLeave`-tapahtumat, `talk`-asema;
-  ei reittiä → jää paikalleen 3–6 s), `chopMotion.ts`. `folk.ts`: `VillagerDef.routine/ground/follow/onEvent/
-  toolGrip`; jalat ja kädet kahden nivelen IK:lla (`solveTwoBone`), toiminnat `chop|present|pet|bend` ja
-  kantaminen (`carry`). `collision.ts`: `addDynamic` (liikkuvat esteet, ei ruudukossa) ja `discFree`.
-  `world.ts`: `installFolkNav`, `walkerPresence` (este + puhuteltava seuraavat), `freeNear`, `stationAt`;
-  `yardChores.ts`: `WoodChopping` (kirves `kirveet.glb` `kirves_parta`, koodihalot) ja `SmithyBlanks`.
-  Debug `__world.folk()`, `__world.folkBody(id)` (`goTo`, `act`). Työtoiminnassa vartalo kääntyy silti asemalle.
+- **Koodiversio v08.15.00** branchissa `claude/bow-draw-meter` (tarkista merge `git merge-base`illa).
+  Koodi valmis, ei deployattu, omistaja ei ole testannut. Vitest 619/619 (`birds.test` aikakatkesi kerran
+  rinnakkaisajossa, läpi yksin), tsc, lint ja build läpi. Selaimessa (`renderBench`, paneeli piilossa): täysi
+  jännitys 100 → 87,9, pito ~1/s, tärinä alkoi 3 s:n jälkeen (vaellus ~0,4° 2 s myöhemmin), laukaus ja
+  palautuminen toimivat; 14 kestävyydellä jännitys raukesi, viesti näkyi, nuoli jäi (3 → 3). Erämaa 62 FPS
+  1024×768. v08.14:n kävely ja v08.12:n ruhonuolet ovat yhä omistajan testaamatta.
+- **Jännitys (v08.15, `src/tension.ts` puhdas + `engine/tension.ts`).** `TensionSpec` (täyttöaika, täyden hinta,
+  pito/s, tärinän alku ja kasvu, vaellus- ja värinäasteet) ja `TensionHold` (`begin/hold/end/shake`): kuluttaa
+  hahmon kestävyyttä, asettaa `Actor.exerting` (melee.ts: ei palautumista), lisää vaelluksen `aim`iin muutoksena
+  ja ajaa mittaria `#meterTension` (`pauseMenu.meterOff`, raahattava). Jousi: `BOW_TENSION` (`hunt/archery.ts`,
+  tuning-polku `bowTension.*`), `hunt.spent` vaatii napin noston. Heittokeihäs/kivi = oma spec + oma `TensionHold`.
+- **Kävelevä väki (v08.14).** Puhtaat `navGrid.ts` (0,7 m, A*), `folkGait.ts` (askelkäyrä `fighter.ts`:n GAITista),
+  `folkRoutine.ts` (asemat, `next`-ketjut, `onArrive/onLeave`, `talk`), `chopMotion.ts`. `folk.ts`: `VillagerDef.routine`
+  ym., jalat ja kädet IK:lla (`solveTwoBone`), toiminnat `chop|present|pet|bend`, `carry`. `collision.ts` `addDynamic`,
+  `discFree`; `world.ts` `installFolkNav`, `walkerPresence`; `yardChores.ts` `WoodChopping`, `SmithyBlanks`.
+  Debug `__world.folk()`, `__world.folkBody(id)`. Työtoiminnassa vartalo kääntyy silti asemalle.
 - **Kyläläisten kääntyminen (v08.13, `npcTurn.ts`).** `talkTo` → `turnVillagerToward`; rutiinihahmolla
   `engageTurn` + `Routine.onTalk`. Yli `headReach` 0,9 rad → pikkuaskelin; paluu, kun pelaaja > 3,5 m 2,5 s.
 - **Nuolet kuluvana resurssina (v08.12).** `bow` (essential: ei tuhottavissa) ja `arrow` (pino 15) ovat
-  inventaarioesineitä; uusi matka alkaa 3 rieskalla, jousella ja 15 nuolella. Skeema 10 / `.campaign.v10`:
-  `withArcheryKit` antaa v1–v9-matkalle jousen ja 15 nuolta, jos niitä ei ole (ylivuotona tarvittaessa).
-  3D: `hunt.quiver` poistettu; `arrowsLeft()` lukee inventaariota, `spendArrow()` tallentaa laukauksen heti.
+  inventaarioesineitä. Skeema 10: `withArcheryKit` antaa v1–v9-matkalle jousen ja 15 nuolta.
+  3D: `arrowsLeft()` lukee inventaariota, `spendArrow()` tallentaa laukauksen heti.
   Poiminta (maasta ja ruhosta) arpoo `ARROW_BREAK_CHANCE` 0,25 (`hunt/archery.ts`); ruhon ehjät lisätään
   `addUpTo`illa niin monta kuin mahtuu. Pikavalinta 5 ja X vaativat `hasBow`in.
 - **Jousineidon nuoliketju (v08.12, `content.ts` `ARCHER_ARROW_TALK`).** `ask-arrows` (≤ 5 nuolta, kerran,
@@ -243,7 +241,8 @@ Päivitetty: 2026-11-30 (Claude, matkaläppäri Windows ilman Blenderiä; pohja 
 
 ## Seuraava tehtävä
 
-Omistajan pelitesti (v08.14.00): pihalla emännän kulku ja puhuttelu kesken kävelyn, urhon halonhakkuu
+Omistajan pelitesti (v08.15.00): jousen jännitys erämaassa (kestävyys, tärinä 3 s:n jälkeen, voimien loppuminen,
+mittarin paikka ja siirto). Sitten v08.14.00: pihalla emännän kulku ja puhuttelu kesken kävelyn, urhon halonhakkuu
 (`?scene=yard&site=yard-b` = talo ilman jousineitoa) sekä pajan molemmat kokoonpanot (seppä puhuteltaessa,
 pikkusällin aihiot ja koira). Sen jälkeen polun rauhanomainen kohtaaminen (omistaja 2026-11-30: myöhemmin).
 v08.12:n nuolet ja jousineidon nuoliketju, v08.11:n pikavalinnat ja v08.10:n väijytys odottavat yhä testiä.
@@ -299,7 +298,9 @@ v08.12:n nuolet ja jousineidon nuoliketju, v08.11:n pikavalinnat ja v08.10:n vä
 - Jousineito (2026-11-29): parannettuna antaa kerran 5 nuolta, kun pelaajalla on niitä enintään 5, ja käskee
   ostamaan nuolet jatkossa sepältä; sen jälkeen kertoo tuntemattoman pajan paikan ja pikkusällin sulituksesta.
 - Jousi: oikea painike tähtää, vasen jännittää, tähdätään aina (ei lonkalta); jousi esiin/pois X,
-  sidottavissa Esc-valikossa (2026-11-21).
+  sidottavissa Esc-valikossa (2026-11-21). Jännitys (2026-12-01): täysi 12 kestävyyttä, täyden pito 1/s, 3 s:n
+  jälkeen tärinä; kestävyyden loppuessa jänne lepää ja nuoli jää. Erillinen raahattava mittari keskellä ylhäällä.
+  Erämaassa pelaajan mittarit ovat aina näkyvissä (kohtaus voi muuttua vihamieliseksi).
 - Villisika: 0–2 apajalla, osa pakenee ja osa ryntää; nuoli suututtaa; 3 nuolta kaataa; kilpi jää leiriin,
   joten väistetään tai lyödään. Haavoittunut pakenee useammin ja kauemmas ja jättää verijäljen. Kuolema
   apajalla palauttaa kartalle saaliin kanssa. X vaihtaa vaarassa jousen ja aseen (2026-11-22).

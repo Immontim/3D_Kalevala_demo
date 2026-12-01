@@ -1,11 +1,11 @@
 // Jousiammunta ilman Three.js- tai DOM-riippuvuuksia: jännitys, lähtönopeus, nuolen lentorata
 // painovoimassa, osumat maahan, esteisiin ja eläimiin sekä nuoliviini. Testattavissa suoraan.
 
+import type { TensionSpec } from "../tension";
+
 export interface Vec3 { x: number; y: number; z: number }
 
 export const ARCHERY = {
-  /** Täyteen jännitykseen kuluva aika (s). */
-  drawTime: 0.85,
   /** Alle tämän jännityksen laukaisu perutaan: nuoli jää jänteelle. */
   minDraw: 0.25,
   /** Lähtönopeus vajaalla ja täydellä jännityksellä (m/s). Metsästysjousi noin 50 m/s. */
@@ -34,10 +34,21 @@ export const ARCHERY = {
   aimPitchMax: 50,
 };
 
-/** Jännitys 0..1 napin pitoajasta. */
-export function drawAmount(heldSeconds: number): number {
-  return Math.min(1, Math.max(0, heldSeconds / ARCHERY.drawTime));
-}
+/**
+ * Jousen jännitys (omistaja 2026-12-01; mekaniikka src/tension.ts): täysi jännitys maksaa saman verran
+ * kestävyyttä kuin raskas lyönti (12), täyden pito 1/s, ja 3 s:n täyden pidon jälkeen käsi alkaa täristä.
+ * Kestävyys ei palaudu jännitettäessä. Luvut ovat omiaan eivätkä seuraa STAMINA.heavyä, jottei lyönnin
+ * säätö muuta jousta huomaamatta. Säädettävissä taukoikkunasta polulla `bowTension.*`.
+ */
+export const BOW_TENSION: TensionSpec = {
+  fillTime: 0.85,
+  fullCost: 12,
+  holdCost: 1,
+  tremorAfter: 3,
+  tremorRamp: 3,
+  wanderDeg: 1.1,
+  shakeDeg: 0.8,
+};
 
 /** Lähtönopeus jännityksestä: lineaarinen vajaan ja täyden välillä. */
 export function launchSpeed(draw: number): number {

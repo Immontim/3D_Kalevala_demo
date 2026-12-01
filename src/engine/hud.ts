@@ -5,6 +5,7 @@ import { focusEnemy, lockTarget } from "./enemies";
 import { paused } from "./loop";
 import { $ } from "./dom";
 import { aim, g } from "./state";
+import { updateTensionMeter } from "./tension";
 import { camera } from "./view";
 
 // ---------- HUD ----------
@@ -155,6 +156,9 @@ export function updateHud() {
   $("charge").classList.toggle("full", charge >= 1);
   $("chargeFill").style.width = `${charge * 100}%`;
   $("chargeLabel").textContent = charge >= 1 ? `${STYLE_NAME[p.attack.kind]} · ${t("hud.heavy")}` : charge > 0 ? `${STYLE_NAME[p.attack.kind]}${tooTired ? ` · ${t("hud.tooTired")}` : ""}` : "";
+
+  // Jousen (myöhemmin heittoaseiden) jännitys; järjestettäessä mittari näkyy tyhjänä.
+  updateTensionMeter($("hud").classList.contains("arrange"));
 
   // Vastustajan tuleva isku ja oma torjunta-asento tekstinä.
   // Vihje näytetään siitä vastustajasta, joka on lyömässä (vain yksi lyö kerrallaan).

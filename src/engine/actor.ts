@@ -35,6 +35,8 @@ export interface Actor {
   hp: number;
   /** Kestävyys: kuluu lyönneistä ja torjunnoista, palautuu itsestään. */
   stamina: number;
+  /** Jatkuva ponnistus (jousen jännitys, tension.ts): kestävyys ei palaudu sillä aikaa. */
+  exerting: boolean;
   /** Hahmon perusarvot (hahmon rivi ja aalto). */
   base: Stats;
   /** Ajonaikaiset vaikutukset kykyihin: ruoka, nälkä, loitsut, esineet. */
@@ -87,7 +89,7 @@ export function makeActor(look: FighterLook, pos: THREE.Vector3, level: number, 
   const base = baseStats(look.character, level);
   const stats = effectiveStats(base, [], 0);
   return {
-    base, mods: [], stats, stamina: stats.maxStamina,
+    base, mods: [], stats, stamina: stats.maxStamina, exerting: false,
     weapon, shield, shieldHp: shield ? shield.durability : 0,
     armour: { ringMail: !!look.ringMail, greaves: !!look.greaves }, stance: "slash", charging: false,
     fighter, trail, pos: pos.clone(), radius: COLLISION.actorRadius, yaw: 0, state: "idle", stateTime: 0, timing: { windup: 0.3, release: 0.1, recovery: 0.3 },
