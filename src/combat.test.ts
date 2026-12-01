@@ -244,7 +244,10 @@ describe("aseet ja iskut parametreina", () => {
     expect(strikeDamage(20, heavySlash, "hit", "idle")).toBeCloseTo(34);
     expect(strikeDamage(20, slash, "hit", "rooted")).toBeCloseTo(40);
     expect(strikeDamage(20, slash, "blocked", "block")).toBe(0);
-    expect(strikeDamage(20, BASH, "guardbreak", "block")).toBeCloseTo(5);
+    // Kilpityöntö: kiinteä 1 HP voimasta ja juuttumisesta riippumatta, myös torjunnan murtaessaan.
+    expect(strikeDamage(20, BASH, "guardbreak", "block")).toBe(1);
+    expect(strikeDamage(14, BASH, "hit", "rooted")).toBe(1);
+    expect(strikeDamage(20, BASH, "dodged", "idle")).toBe(0);
     const fine = makeAttack({ ...sword, damage: 1.5 }, "slash", "light");
     expect(strikeDamage(20, fine, "hit", "idle")).toBeCloseTo(30);
   });

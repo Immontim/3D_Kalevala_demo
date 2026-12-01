@@ -135,8 +135,10 @@ export function resolveStrike(att: Actor, def: Actor) {
   const contact = att.pos.clone().lerp(def.pos, 0.55).setY(groundHeight(def.pos.x, def.pos.z) + 1.3);
   const isPlayer = att === g.player;
   const heavy = atk.weight === "heavy";
-  const unarmouredDamage = strikeDamage(att.stats.power, atk, res, defState, def.rootedDamageMultiplier) * def.stats.damageTaken;
-  const damage = damageAfterArmour(unarmouredDamage, def.armour.ringMail, def.armour.greaves);
+  // Kilpityönnön vahinko on kiinteä (combat.ts BASH): ei vahinkokerrointa eikä panssaria.
+  const damage = atk.kind === "bash"
+    ? strikeDamage(att.stats.power, atk, res, defState, def.rootedDamageMultiplier)
+    : damageAfterArmour(strikeDamage(att.stats.power, atk, res, defState, def.rootedDamageMultiplier) * def.stats.damageTaken, def.armour.ringMail, def.armour.greaves);
   const helmetSaved = res === "hit" && helmetAbsorbsOverhead(
     atk.kind as StrikeStyle,
     atk.weight,
