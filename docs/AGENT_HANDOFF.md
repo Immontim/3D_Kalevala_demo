@@ -6,13 +6,22 @@ Säännöt: `AGENTS.md`, kohta "Handoff: kontekstiin mahtuva, ei hautausmaa".
 
 ## Nykytila
 
-Päivitetty: 2026-12-01 (Claude, matkaläppäri Windows ilman Blenderiä; pohja `origin/main` `d9c60b7`)
+Päivitetty: 2026-12-01 (Claude, matkaläppäri Windows ilman Blenderiä; pohja `origin/main` `1c9bb1c`)
 
-- **Koodiversio v08.15.01** branchissa `claude/smith-present-arm` (tarkista merge `git merge-base`illa).
-  Koodi valmis, ei deployattu, omistaja ei ole testannut. Vitest 623/623 (`birds.test` ja `yardMeadows.test`
-  aikakatkesivat rinnakkaisajossa, läpi yksin), tsc, lint ja build läpi. Selaimessa pajan molemmat
-  kokoonpanot, pelaaja edessä, sivulla, telineen takana ja teline sepän selän takana; ei konsolivirheitä.
-  v08.15:n jännitys, v08.14:n kävely ja v08.12:n ruhonuolet ovat yhä omistajan testaamatta.
+- **Koodiversio v08.16.00** branchissa `claude/market-scene` (tarkista merge `git merge-base`illa).
+  Koodi valmis, ei deployattu, omistaja ei ole testannut. Vitest 631/631 `--maxWorkers=4`; täydessä
+  rinnakkaisajossa `birds.test` ja `yardMeadows.test` aikakatkeavat tällä läppärillä (2,3–2,7 s yksin, raja 5 s).
+  tsc, lint ja build läpi. Selaimessa markkinat: ei konsolivirheitä eikä puuttuvia malleja, dialogi avautuu,
+  väki kulkee, törmäykset tarkistettu `depenetrateDisc`illä; `renderBench` 78 FPS (967 × 845), ranta 71.
+  v08.15.01:n näyttöele, v08.15:n jännitys, v08.14:n kävely ja v08.12:n ruhonuolet ovat yhä omistajan testaamatta.
+- **Rantamarkkinat `market` (v08.16; friendly, aloitusvalikko, Esc-oikotie, `?scene=market`; ei karttapaikkaa).**
+  Puhdas `marketLayout.ts`: ranta `marketShoreZ`, laiva `SHIP` + `shipPoint/shipLocal/shipGround` (u sivulle,
+  s perää kohti), kojut `MARKET_STALLS` (etusivu torille, pohjoiseen), tavarat, väen asemat `MARKET_PEOPLE`.
+  `world.ts`: `MARKET` kuuluu `LAKE`en; `bayHalf` leveä; `shipSlipway` muotoilee vetouoman `terrainHeight`in
+  lopussa; `installMarketVisuals` (laiva kallistettuna `YXZ`, asetelineen mountit, koodiviltti),
+  `buildShipWaterMask` (syvyysmaski rungon sisään, `renderOrder` 0,5), `addMarketColliders`, `populateMarketLife`
+  (`installFolkNav` saa alueen; `__world.market`). Dialogit `MARKET_DIALOGUES` (vain tervehdys). Tavarat eivät ole
+  `sceneItem`ejä. Heinää 6 500 (muualla 3 200), ja niitty on sammalpintaa koko alueella.
 - **Tavaroiden näyttäminen (v08.15.01, `presentGesture.ts` puhdas).** `presentSide` valitsee telineen puoleisen
   käden (vaihto vasta ±0,25 m keskilinjan yli), `presentPose` laskee ranteen (alas 0,62–1,0 rad, sivulle,
   atsimuutti rajattu −0,2…1,85 rad käden omalle puolelle) ja kämmenen ylös. Vasara oikeassa → aina vasen.
@@ -35,13 +44,8 @@ Päivitetty: 2026-12-01 (Claude, matkaläppäri Windows ilman Blenderiä; pohja 
   `addUpTo`illa niin monta kuin mahtuu. Pikavalinta 5 ja X vaativat `hasBow`in.
 - **Jousineidon nuoliketju (v08.12, `content.ts` `ARCHER_ARROW_TALK`).** `ask-arrows` (≤ 5 nuolta, kerran,
   `archer.arrowsGiven`) → `ask-smithy` (`revealSite smithy`) → `talk-more` → `fletcher` (`archer.toldFletcher`).
-- **Asepikavalinnat (v08.11).** `CampaignPlayer.weaponQuickSlots`: 1–4 ovat omistettujen pääaseiden
-  pysyviä viitteitä, 5 aina `bow`; assignment ei siirrä esinettä. Inventaarion ase ja pääkäsi ovat
-  raahattavia. Kartalla `Digit1`–`Digit4` vaihtaa heti. 3D:ssä `weapon-switch` kestää 0,5 s, on suojaamaton
-  ja säilyttää saman Actorin voinnin sekä kilven kulumisen. Jousi toimii slotista 5 vain `wilds`issa.
-  Keihäs/jousi jättää `offHand`-kilven varustetuksi mutta pois käytöstä; miekka ottaa sen taas käyttöön.
-  `quick-weapon-atlas.png` ← `tools/quick-weapon-icons.mjs`. Reppu on kilven alla; lisäruudukko alkaa
-  perusruudukon yläriviltä.
+- **Asepikavalinnat (v08.11).** `CampaignPlayer.weaponQuickSlots`: 1–4 viittaavat omistettuihin pääaseisiin, 5 aina
+  `bow`. 3D:n `weapon-switch` 0,5 s, suojaamaton; jousi vain `wilds`issa. Keihäs/jousi jättää kilven pois käytöstä.
 - **Väijytyksen tauko ja saalis (v08.09–v08.10).** `ambushCooldownStep` + laskuri `ambush.cooldown` (max 4,
   vain `ambushCanHappen`-askel vähentää). Saalis ruumiskohtainen siemenestä; ase `ambushWeaponKind(look)`, `axe` ja
   `broken_*` ovat `SalvageItemId`-esineitä. Otto `tryTakeSceneItem`illä (atominen); nostamaton katoaa poistuttaessa.
@@ -81,22 +85,16 @@ Päivitetty: 2026-12-01 (Claude, matkaläppäri Windows ilman Blenderiä; pohja 
   kuljettava alue (monikulmio ±97 m), kolme polunsuuta. Maasto `wildsHeight` (suoniitty `bogMix`,
   paloaukea `burnMix`). ~4 900 puuta; kivet, kelot ja juurakot alle 60 m:n päähän, aluskasvillisuus
   `ScatterField`illa 34 m:n säteellä. Piirtokuorma alussa ~0,96 milj. kolmiota.
-- **Paperinukke ja inventaario.** Kuusi peruspaikkaa, reppupaikka ja repusta 0–12 lisäpaikkaa
-  (`ItemDefinition.storageCapacity`; tuohikontti 6), seitsemän varustepaikkaa sekä viisi asepikavalintaa.
-  Ylivuoto säilyy. Kartta ja 3D:n pause (`B`) käyttävät `ui/inventoryView.ts`:ää (taistelussa vain luku).
-  Ase- ja kilpivaihdot atomisia; pääkättä ei voi jättää tyhjäksi. `discardInventoryStack` (indeksi, vahvistus)
-  poistaa klikatun pinon, ei reppua tai päällä olevaa. Pronssisaaliin ikonit `assets/map/bronze-loot-atlas.png`.
-- **3D-varusteet ja suoja.** Mies- ja naissankari käyttävät Clauden modulaarisia base/mail/greaves/
-  shoes-solmuja ja Taivaanrautamiekka omaa `sword_sky_iron`-malliaan. Rengaspaita kertoo vahingon
-  0,85:llä, säärisuojat 0,95:llä. Vain ylälyönti voi irrottaa kypärän; silloin koko isku torjutaan.
-  Sama sääntö on pelaajalla ja vihollisilla. Tarkat arvot ovat `combat.ts`in `ARMOUR`-vakiossa.
+- **Paperinukke ja inventaario.** Kuusi peruspaikkaa, reppu (0–12 lisäpaikkaa, `storageCapacity`), seitsemän
+  varustepaikkaa ja viisi asepikavalintaa; kartta ja 3D:n pause (`B`) käyttävät `ui/inventoryView.ts`:ää.
+  Vaihdot atomisia; `discardInventoryStack` poistaa klikatun pinon vahvistuksella.
+- **3D-varusteet ja suoja.** Modulaariset base/mail/greaves/shoes-solmut ja `sword_sky_iron`. Rengaspaita × 0,85,
+  säärisuojat × 0,95; vain ylälyönti irrottaa kypärän (koko isku torjutaan). Arvot `combat.ts`:n `ARMOUR`issa.
 - **Leirin arvonta.** `camp` sijoitetaan reunakaistalle vähintään kahdeksan ruudun päähän alusta ja lukitaan
   lipulla `louhi.banished`. `archer`-pihan jousineito antaa oman GLB-mallin `sky_iron_sword`in (vahinko 1,3).
-- **Louhen yhteenotto ja karkotus (v08.05).** Puhdas `louhiEncounter.ts` (vaihe, läsnäolo, aktiivinen kyky;
-  uudet kyvyt ilman dialogi- tai aaltomuutosta). `engine/louhi.ts`: haaste tai Pohjolan unen 2.–3. riimu kutsuu
-  kerran kaksi `pohja/sword_shield`-soturia. Louhi on paikallaan ja vahingoittumaton; suolaulu 8 m:n sisältä
-  (18 s, lyönti katkaisee, läpimeno juurruttaa 4 s ja 5 HP/s). Pohjolan uni vaatii taistelussa ≤ 6 m ja käyttää
-  `song.performed` → `louhi.banished` -ketjua. Toiminnat `idle|sing|hit` (`folk.ts`); karkotus kutistaa vielä.
+- **Louhen yhteenotto ja karkotus (v08.05).** Puhdas `louhiEncounter.ts` + `engine/louhi.ts`: haaste tai Pohjolan
+  unen 2.–3. riimu kutsuu kerran kaksi soturia; Louhi on paikallaan ja vahingoittumaton, suolaulu 8 m:n sisältä.
+  Pohjolan uni taistelussa ≤ 6 m → `song.performed` → `louhi.banished`. Toiminnat `idle|sing|hit` (`folk.ts`).
 - **Maailmamoottori v0 (V2), `src/world/`**, Three.js- ja DOM-vapaa: `registry.ts` (liput, laskurit;
   **uusi lippu lisätään tänne**), `conditions.ts`, `effects.ts` (atominen, ei koske `worldMinutes`iä;
   UI-toimet `OutAction`eina), `engine.ts` (`postEvent`; ei ajastimia eikä ketjureaktioita), `content.ts`
@@ -105,12 +103,9 @@ Päivitetty: 2026-12-01 (Claude, matkaläppäri Windows ilman Blenderiä; pohja 
 - **Rauhallisten 3D-kohtausten esineet.** `sceneInteraction.ts` valitsee katseakselilta enintään 2,8 m:n
   päässä olevan esineen (tai `Pickable`n). Käytä-ele lukitsee kohteen; tallennus ennen 3D-juuren poistoa,
   epäonnistunut tallennus jättää esineen paikalleen.
-- **Esinedomain ja pysyvyys.** `CampaignWorld.sceneItems` tallentaa otetut instanssit, `allowed|theft`-
-  lupapoikkeamat, varkaustietueet sekä varauksen myöhemmille pudotetuille
-  esineille (paikka, kierto, määrä ja seuraava tunniste). `setSceneItemTakeMode`
-  on nyt kytketty tietäjän dialogiin (yllä). Pudotus-UI:ta tai pudotettujen mallien
-  luontia ei vielä ole. Uusi matka alkaa kolmella ohrarieskalla ilman kalaa;
-  tuohikontti on tavallinen yhden kappaleen esine.
+- **Esinedomain ja pysyvyys.** `CampaignWorld.sceneItems`: otetut instanssit, `allowed|theft`-poikkeamat,
+  varkaustietueet ja varaus pudotetuille esineille (UI:ta tai malleja ei vielä ole). `setSceneItemTakeMode`
+  on kytketty tietäjän dialogiin. Uusi matka alkaa kolmella ohrarieskalla.
 - **Kalmisto `cairnfield`** (friendly; Esc-oikotie, aloitusvalikko, `?scene=cairnfield`; karttapaikat
   instansseina, ks. v08.00). `world.ts`: `CAIRN`-lippu; `LAKE` = `LAKESIDE || CAIRN` (vesi, kaukoranta, rantakaista). Maasto on
   kallionokka (`terrainHeight`, `shoreZ` z ≈ 21). Sijoittelu vakioina `world.ts`:n alussa (`CUPSTONE`,
@@ -129,23 +124,18 @@ Päivitetty: 2026-12-01 (Claude, matkaläppäri Windows ilman Blenderiä; pohja 
   tulta. Mallit: `BLENDER_HANDOFF.md`.
 - **Dev-palvelin ja savutesti:** `preview_start` lukee session aloituskansion `.claude/launch.json`in
   (työpuussa tarkista `fetch('/src/…')`illa). 3D-kohtaus vaatii aloitusvalikon "Aloita" (`#startBtn`).
-  Piilotettu paneeli pysäyttää rAF:n: aja ruudut `__game.renderBench(n)`illä. Moduulin konsolituonti
-  muokkausten jälkeen antaa erillisen kopion: käynnistä palvelin uudelleen.
+  Piilotettu paneeli pysäyttää rAF:n: aja ruudut `__game.renderBench(n)`illä. Muokkausten jälkeen moduulit
+  latautuvat `?t=`-aikaleimalla: tuo pelin oma instanssi `performance.getEntriesByType("resource")`n osoitteesta
+  (esim. vapaa kamera: `engine/freecam.ts` `startFreeCam` + `freeCam.cam`, `engine/loop.ts` `pause`).
 - **Laulun tahmaus heikolla koneella:** shaderisiirto (v05.00.01) vahvistamatta; jos tahmaa, poista ensin
   säekaarten `verseGlow` (CSS `drop-shadow`). Opetuksen kaaripolku on tarkistettu vain koodina.
 - **Sovellusrakenne ja kartta.** Ilman `scene`-parametria käynnistyy 2D-kartta (`map/app.ts`, Canvas 2D, 20 × 20
   ruutua, 48 px:n tiilet, kamera 17 × 13); `?scene=<id>&return=map` lataa dynaamisesti `scene3d.ts`:n. Säännöt
   puhtaassa `map/domain.ts`:ssä (maastot, `minuteCost`, ainoa kuljettava vesiruutu silta (13,11), `bridgeArt.ts`).
-- **Aika ja kylläisyys.** Erillistä karttavoimaa ei ole. Piilotettu `worldMinutes` sallii päivän
-  murto-osat; vanhojen tallennusten jo kertynyt aika, 180 yksikön kuunkierto ja 28 päivää säilyvät.
-  Kohderuudun kulku: niitty 1/6 päivää, metsä 1/4, umpimetsä 1/3, kallio 1/2, suo 0,7 ja silta
-  0,4 päivää. Kylläisyys vähenee 3,6 pistettä päivässä (niittyliike 0,6); 100 → 0 kestää noin 28
-  päivää ilman ruokaa. Arvo ei tapa tai estä liikkumista. Kuun kuva näyttää kahdeksan vaihetta;
-  tavallinen liike ei näytä kustannusta. Viisi numerotonta kasvokuvaa 20 pisteen portain.
-- **Kampanjatallennus** (`campaign.ts`, `storage.ts`) käyttää skeemaa 9 ja avainta
-  `laulun-miekka.campaign.v9`. V1–v8 migroidaan;
-  kelvollinen vanha tila palautetaan myös, jos migraation kirjoitus estyy. **Uusi aikakenttä tarkistetaan
-  `validWorldTime`illa**, ei kokonaislukuna (kartan aika on murtolukuja).
+- **Aika ja kylläisyys.** Ei karttavoimaa; piilotettu `worldMinutes` (murto-osat sallittu), kuunkierto 180 yksikköä
+  ja 28 päivää. Kulku kohderuudun mukaan (niitty 1/6 päivää … kallio 1/2, silta 0,4); kylläisyys −3,6/päivä, ei tapa.
+- **Kampanjatallennus** (`campaign.ts`, `storage.ts`): skeema 10, avain `laulun-miekka.campaign.v10`; vanhat
+  migroidaan. **Uusi aikakenttä tarkistetaan `validWorldTime`illa**, ei kokonaislukuna.
 - **Matkan asetukset.** Esc-dialogissa ovat FI/GB-kieli, sukupuoli, vahvistettava uudelleenaloitus
   ja 3D-oikotiet kohtaustyyppeineen.
 - **2D↔3D-sillat.** `transition.ts` vähentää nälkäisessä taistelussa HP- ja staminakattoa 20,
@@ -237,7 +227,8 @@ Päivitetty: 2026-12-01 (Claude, matkaläppäri Windows ilman Blenderiä; pohja 
 
 ## Seuraava tehtävä
 
-Omistajan pelitesti (v08.15.01): pajassa seppä puhuteltuna eri puolilta (käsi näyttää telinettä
+Omistajan pelitesti (v08.16.00): rantamarkkinat (`?scene=market` tai Esc-oikotie). Katso sommittelu, laiva
+rannassa, kojujen ja väen eleet sekä puhuttelu; päätä, mitä v2:een (kauppa, varkaus, karttapaikka). Sitten v08.15.01: pajassa seppä puhuteltuna eri puolilta (käsi näyttää telinettä
 luontevasti, ei rinnan poikki). Sitten v08.15.00: jousen jännitys erämaassa (kestävyys, tärinä 3 s:n jälkeen, voimien loppuminen,
 mittarin paikka ja siirto). Sitten v08.14.00: pihalla emännän kulku ja puhuttelu kesken kävelyn, urhon halonhakkuu
 (`?scene=yard&site=yard-b` = talo ilman jousineitoa) sekä pajan molemmat kokoonpanot (seppä puhuteltaessa,
@@ -257,7 +248,8 @@ v08.12:n nuolet ja jousineidon nuoliketju, v08.11:n pikavalinnat ja v08.10:n vä
 - 3D-kohtausten mount/dispose ilman sivun uudelleenlatausta.
 - Git LFS (omistajan päätös 2026-11-10: ei vielä).
 - Isojen skannattujen puiden lataus ja kevennys.
-- Kylä ja markkinat sekä vihollisten pako. Jousi ihmisvihollisia vastaan, hirvi (pakenee aina, verijälki
+- Markkinoiden kauppa, vaihto ja varkaus sekä markkinoiden karttapaikka ennen v08.16:n omistajatestiä.
+- Kylä ja vihollisten pako. Jousi ihmisvihollisia vastaan, hirvi (pakenee aina, verijälki
   valmiina sialla), muut riistalajit ja ruoanlaitto.
 - Aseiden laatuerot ja vahingon hajonta.
 

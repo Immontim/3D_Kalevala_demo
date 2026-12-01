@@ -64,3 +64,4 @@ export const cairnfieldVisit: Encounter = makeVisit("cairnfield.title", "cairnfi
 export const smithyVisit: Encounter = makeVisit("smithy.title", "smithy.sub");
 /** Erämaa: laaja metsä (200 x 200 m), josta poistutaan polunsuista. */
 export const wildsVisit: Encounter = makeVisit("wilds.title", "wilds.sub");
+export const marketVisit: Encounter = makeVisit("market.title", "market.sub");

@@ -6,10 +6,9 @@ Kanoninen Blender-mallien ja asset-putkien nykytila. Pidä tämä alle noin
 
 ## Nykytila
 
-Päivitetty: 2026-11-25 (Claude, Windows; pohja main 270a599; markkinapaikan assetit branchissa `claude/market`,
-tarkista merge-tila `git merge-base --is-ancestor`)
+Päivitetty: 2026-12-01 (Claude, matkaläppäri ilman Blenderiä; pohja main 1c9bb1c; vain markkinoiden tila päivitetty)
 
-- **Markkinapaikka** (ei vielä pelissä; toteutusohje, solmut, kiinnityspisteet, törmäykset ja hahmojen tiedot:
+- **Markkinapaikka** (pelissä v08.16:sta, kohtaus `market`; integraatio AGENT_HANDOFF; toteutusohje, solmut, kiinnityspisteet, törmäykset ja hahmojen tiedot:
   `docs/MARKET_INTEGRATION.md`). Viisi uutta skriptiä, kaikki taustalla; rakennelmat tyhjässä tiedostossa, hahmot
   characters.blendin kopiolla. `KALEVALA_TEXDIR` ohjaa välitekstuurit omaan kansioon, jolloin ajot voi tehdä
   rinnakkain (ilman muuttujaa `assets-src/textures`).
@@ -23,6 +22,8 @@ tarkista merge-tila `git merge-base --is-ancestor`)
     (vakiomies, `RIG`). `char_market_f.py` → `marketfolk_f.glb` (3,3 Mt): `char_emanta_markkina`,
     `char_nainen_arki` (`RIG_F` nimellä `RIG`). 25 000–29 000 kolmiota hahmoa kohti.
   - Orkestroija tarkisti jokaisen mallin kuvista; hylätyt ja korjatut kohdat MARKET_INTEGRATION.md:ssä.
+  - Pelissä ei tarvittu mallimuutoksia. Toinen viltti on koodilla (maavaatteen villakangas); lisää vilttejä
+    varten tyhjä `viltti`-malli olisi hyödyllisin seuraava asset.
 - **Pohjan soturit ja kirveet** (`pohja_tanakka.glb`, `pohja_hoikka.glb`, `kirveet.glb`; `char_pohja.py`):
   toteutusohje ja mittaukset `docs/POHJA_WARRIORS.md`. Pelissä v08.07:stä (taistelijoina; integraatio
   AGENT_HANDOFF). Osat, kypärät ja keihään otekanavat toimivat sellaisinaan; kirves kierretään pelissä

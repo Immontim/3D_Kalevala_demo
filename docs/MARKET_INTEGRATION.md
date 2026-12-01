@@ -1,7 +1,7 @@
 # Markkinapaikka: assetit ja toteutusohje pelikoodille
 
 Claude, 2026-11-25 (pohja main 270a599). Tämä muistio on sille, joka rakentaa markkinapaikan 3D-kohtauksen
-(Codex tai Claude). **Peli ei vielä lataa mitään näistä.** Mallien sisältö, mitat, törmäysehdotukset ja
+(Codex tai Claude). **Peli lataa nämä v08.16:sta kohtauksessa `market`** (sijoittelu `src/marketLayout.ts`, rakennus `src/world.ts`; tila `AGENT_HANDOFF.md`). Mallien sisältö, mitat, törmäysehdotukset ja
 ajokomennot ovat kunkin skriptin alun docstringissä (`assets-src/blender/market*.py`, `char_market*.py`);
 tässä on vain se, mitä pelikoodin tekijän pitää tietää. Putkien tila on `BLENDER_HANDOFF.md`:ssä.
 
@@ -87,11 +87,14 @@ Tarkista pelissä; uusissa malleissa tämä on korjattu.
 
 Rakennelmat ja tavarat ovat yhteensä noin 26 000 kolmiota ja 2,9 Mt; hahmotiedostot 7,9 Mt lisää. Jos tavaroita monistetaan paljon
 (esim. 20 nassakkaa), käytä instansointia. Hahmot ovat 25 000–29 000 kolmiota kukin kuten muutkin kyläläiset; viisi hahmoa kerralla on noin 135 000 kolmiota.
-FPS:ää ei ole mitattu, koska kohtausta ei vielä ole.
+Mitattu v08.16:ssa (matkaläppäri, 967 × 845, `renderBench`): noin 78 FPS, 432 piirtokutsua ja 2,7 milj. kolmiota varjoineen; tietäjän rannalla samassa koossa 71 FPS.
 
 ## Tarkistettu / ei tarkistettu
 
 - Tarkistettu: Blender-kuvat viedyistä ja uudelleen tuoduista GLB:istä (orkestroija katsoi jokaisen mallin;
   hylättyjä ja korjattuja: kuivakalanippu, suolarakeet, tuohikatos, nahkasuoja, ketunnahat, asetelineen
   seinä, pöytäliina).
-- Ei tarkistettu: lataus Three.js:ssä, sävykartoitus pelin valaistuksessa, FPS, törmäykset pelissä.
+- Tarkistettu pelissä (v08.16): lataus, sijoittelu, asetelineen kiinnityspisteet, laiva vetouomassa ja törmäykset.
+  Laivan köli kaartuu perässä ylös: rungon alin kohta on noin 0,15 m vesipinnan alla vasta, kun telojen taso on
+  keskellä 0,5 m ja perässä 0,92 m maan nollatason alla (`SHIP.groundMid/groundStern`).
+- Ei tarkistettu: omistajan silmä sävyistä, `char_*_markkina`-hahmojen helmojen läpimenot kävellessä.

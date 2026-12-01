@@ -1,6 +1,6 @@
 /** Sovelluksen kevyet kartta- ja 3D-reitit. Tämä moduuli ei riipu 3D-moottorista. */
 
-export const SCENE_IDS = ["clearing", "homestead", "yard", "smithy", "lakeside", "lakeruin", "cairnfield", "wilds", "ambush"] as const;
+export const SCENE_IDS = ["clearing", "homestead", "yard", "smithy", "lakeside", "lakeruin", "cairnfield", "wilds", "ambush", "market"] as const;
 export type SceneId = (typeof SCENE_IDS)[number];
 export type SceneKind = "battle" | "friendly";
 
@@ -15,6 +15,7 @@ export const SCENE_KINDS: Record<SceneId, SceneKind> = {
   cairnfield: "friendly",
   wilds: "friendly",
   ambush: "battle",
+  market: "friendly",
 };
 
 export function sceneKind(scene: SceneId): SceneKind {
