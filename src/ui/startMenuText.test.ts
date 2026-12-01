@@ -12,5 +12,6 @@ describe("rauhallisen kohtauksen aloitusruudun alaotsikko", () => {
     expect(friendlySceneSubtitleKey("lakeruin")).toBe("lakeruin.sub");
     expect(friendlySceneSubtitleKey("cairnfield")).toBe("cairnfield.sub");
     expect(friendlySceneSubtitleKey("wilds")).toBe("wilds.sub");
+    expect(friendlySceneSubtitleKey("market")).toBe("market.sub");
   });
 });

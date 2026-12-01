@@ -874,6 +874,30 @@ function cupstoneDialogue(npcId: "kuppikivi" | "uhrikivi"): Dialogue {
 export const CUPSTONE_DIALOGUE = cupstoneDialogue("kuppikivi");
 export const OFFERING_STONE_DIALOGUE = cupstoneDialogue("uhrikivi");
 
+/**
+ * Rantamarkkinoiden väen tervehdykset (v1): yksi repliikki kolmena muunnelmana ja hyvästi. Kauppaa,
+ * vaihtoa tai varkautta ei vielä ole, joten repliikit eivät lupaa kauppaa, joka ei toimi.
+ */
+function marketGreeting(npcId: string, key: Varied, intent: string): Dialogue {
+  return {
+    id: `${npcId}.market`,
+    sceneId: "market",
+    npcId,
+    intent,
+    entries: [{ node: "greet" }],
+    nodes: { greet: { text: lines(key), choices: [{ id: "leave", text: "dialogue.sage.leave" }] } },
+  };
+}
+
+export const MARKET_DIALOGUES: readonly Dialogue[] = [
+  marketGreeting("kauppias", "dialogue.market.trader.greet", "Vierasmaalainen kauppamies tervehtii ja kertoo tuovansa suolaa, meripihkaa ja pronssia turkisten vastineeksi."),
+  marketGreeting("seppa_markkina", "dialogue.market.smith.greet", "Seppä esittelee markkinoille tuomiaan aseita."),
+  marketGreeting("emanta_markkina", "dialogue.market.housewife.greet", "Juhla-asuinen emäntä tarjoaa ruokaa ja kertoo kesän laivapäivästä."),
+  marketGreeting("nainen_arki", "dialogue.market.maid.greet", "Nuori nainen esittelee omia ruukkujaan ja kylän viljaa."),
+  marketGreeting("urho", "dialogue.market.urho.greet", "Nuori urho ihailee keihästä ja kauppalaivaa."),
+  marketGreeting("salli_markkina", "dialogue.market.apprentice.greet", "Sepän sälli on vapaapäivällä katselemassa markkinoita."),
+];
+
 export const GAME_WORLD: WorldData = {
   flags: FLAGS,
   counters: COUNTERS,
@@ -882,5 +906,6 @@ export const GAME_WORLD: WorldData = {
     SAGE_DIALOGUE, ARCHER_DIALOGUE, HOUSEWIFE_DIALOGUE, HOUSEWIFE_B_DIALOGUE, YOUNG_WARRIOR_DIALOGUE,
     SMITH_DIALOGUE, SMITHY_CHILD_DIALOGUE, SMITHY_CHILD_DOG_DIALOGUE, SMITHY_APPRENTICE_DIALOGUE,
     LOUHI_DIALOGUE, CUPSTONE_DIALOGUE, OFFERING_STONE_DIALOGUE,
+    ...MARKET_DIALOGUES,
   ],
 };

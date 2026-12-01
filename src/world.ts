@@ -12,6 +12,11 @@ import cairnfieldUrl from "../assets/cairnfield.glb?url";
 import smithyUrl from "../assets/smithy.glb?url";
 import smithfolkUrl from "../assets/smithfolk.glb?url";
 import smithfolkChildUrl from "../assets/smithfolk_child.glb?url";
+import marketUrl from "../assets/market.glb?url";
+import marketGoodsUrl from "../assets/market_goods.glb?url";
+import marketBoatUrl from "../assets/market_boat.glb?url";
+import marketfolkUrl from "../assets/marketfolk.glb?url";
+import marketfolkFUrl from "../assets/marketfolk_f.glb?url";
 import louhiUrl from "../assets/louhi.glb?url";
 import villagersUrl from "../assets/villagers.glb?url";
 import villagersFUrl from "../assets/villagers_f.glb?url";
@@ -47,6 +52,11 @@ import {
   SMITHY_ANGLE, SMITHY_RADIUS, SMITHY_TABLE_LOCAL, SMITHY_TRADE_SMITH_LOCAL,
   SMITHY_WORK_LOCAL, smithyPoint,
 } from "./smithyLayout";
+import {
+  CRAFT_CLOTH, FISH_HANGERS, FOOD_TABLE, MARKET_DOG, MARKET_FIRE, MARKET_GOODS, MARKET_HENS, MARKET_PEOPLE,
+  MARKET_SQUARE, MARKET_STALLS, SHIP, SHIP_CARGO, SHIP_PITCH, STALL_ARMS, TRADER_CLOTH,
+  localPoint, marketShoreZ, shipGround, shipLocal, shipPoint,
+} from "./marketLayout";
 
 // Taistelualueet kangasmetsässä: maasto, männyt, kuuset, koivut, varvut ja kivet
 // sekä alueen oma keskus (nuotioaukion kota tai pihapiirin rakennukset). Mallit
@@ -67,6 +77,7 @@ export const ARENAS: Record<ArenaId, { name: string; desc: string }> = {
   smithy: { name: t("arena.smithy.name"), desc: t("arena.smithy.desc") },
   wilds: { name: t("arena.wilds.name"), desc: t("arena.wilds.desc") },
   ambush: { name: t("arena.ambush.name"), desc: t("arena.ambush.desc") },
+  market: { name: t("arena.market.name"), desc: t("arena.market.desc") },
 };
 const ARENA_STORE = "laulun-miekka.arena.v1";
 
@@ -188,7 +199,7 @@ export function removeNpcFromScene(npcId: string, collision: CollisionWorld): bo
 
 /** Rauhallinen paikka: kohtaus alkaa ilman vastustajia. Paikka voi silti muuttua vihamieliseksi,
  *  koska vastustajat tuo kohtaus (Encounter), ei paikka. */
-export const ARENA_PEACEFUL = ARENA === "yard" || ARENA === "lakeside" || ARENA === "lakeruin" || ARENA === "cairnfield" || ARENA === "smithy" || ARENA === "wilds";
+export const ARENA_PEACEFUL = ARENA === "yard" || ARENA === "lakeside" || ARENA === "lakeruin" || ARENA === "cairnfield" || ARENA === "smithy" || ARENA === "wilds" || ARENA === "market";
 /** Pihan rakennukset, aita ja portti ovat yhteiset taistelupihalle ja rauhalliselle pihalle. */
 const HAS_YARD = ARENA === "homestead" || ARENA === "yard";
 /** Sepän aidattu pihapiiri: oma sommittelu, paja ja työväki. */
@@ -197,8 +208,10 @@ const SMITHY_SITE = ARENA === "smithy";
 const LAKESIDE = ARENA === "lakeside" || ARENA === "lakeruin";
 /** Kalmisto: kalliokumpu järven rannalla (cairnfield.glb), ei mökkiä, laituria eikä tulta. */
 const CAIRN = ARENA === "cairnfield";
-/** Järvi ja kaukoranta: sama vesi ja maastonmuoto rantakohtauksilla ja kalmistolla. */
-const LAKE = LAKESIDE || CAIRN;
+/** Rantamarkkinat: kauppalaiva rantaan vedettynä, kojut rantaniityllä (marketLayout.ts). */
+const MARKET = ARENA === "market";
+/** Järvi ja kaukoranta: sama vesi ja maastonmuoto rantakohtauksilla, kalmistolla ja markkinoilla. */
+const LAKE = LAKESIDE || CAIRN || MARKET;
 /** Sama ranta tuhon jälkeen (lakeruin.glb): mökki poltettu, tietäjä kuollut, vene ja koira poissa, tulet sammuneet. */
 const RUIN = ARENA === "lakeruin";
 /** Erämaa: laaja (200 x 200 m) metsä, jonka keskellä suoniitty ja reunalla paloaukea; ei rakennuksia eikä tulta. */
@@ -306,6 +319,7 @@ const SMITH_LOGS = [
 export const WATER_LEVEL = -0.42;
 /** Rantaviivan (maan ja kaltevan rannan raja) z-paikka kohdassa x. */
 function shoreZ(x: number) {
+  if (MARKET) return marketShoreZ(x);
   const base = 3.6 + Math.sin(x * 0.22 + 0.6) * 0.9 + Math.sin(x * 0.07 + 2.0) * 1.5;
   // Kalmisto on niemi: ranta on kauempana ja vetäytyy sivuille päin, joten järvi näkyy kumpareen takana ja sivuilla.
   return CAIRN ? base + 17.5 - 9 * THREE.MathUtils.smoothstep(Math.abs(x), 7, 28) : base;
@@ -315,6 +329,8 @@ function shoreZ(x: number) {
 function bayHalf(d: number, side: number) {
   const dd = Math.max(0, d);
   const k = side < 0 ? 0.78 : 1.1;
+  // Markkinarannalla lahdenpohja on leveä: rantaniitty jatkuu koko kuljettavan alueen leveydeltä.
+  if (MARKET) return 36 + dd * k + (noise2(dd * 0.045 + side * 7.3, 3.1) - 0.5) * 9 * Math.min(1, dd / 12);
   return 21 + dd * k + (noise2(dd * 0.045 + side * 7.3, 3.1) - 0.5) * 9 * Math.min(1, dd / 12);
 }
 /** Järven vaikutus 0..1: alkaa rantakaistalta, ja lahti aukeaa sivuille päin. Kaukana (r > 125) maa vajoaa
@@ -434,6 +450,19 @@ const SITES: Record<ArenaId, Site> = {
     footprints: [],
     circles: AMBUSH_PROPS.map((p) => ({ x: p.x, z: p.z, r: p.clear })),
   },
+  market: {
+    // Rantaniitty: tasainen ja avoin kojujen ja rannan välillä, metsä vasta kuljettavan alueen takana
+    // (puut karsitaan populatessa). Laivan vetouoma on blocked()-tarkistuksessa erikseen.
+    fire: MARKET_FIRE, fireScale: 0.72, flat0: 24, flat1: 44, rough: 0.035,
+    treeMin: 24, shrub0: 21, shrub1: 30, dirtR: 1, camMaxR: Infinity,
+    footprints: [],
+    circles: [
+      { x: MARKET_FIRE.x, z: MARKET_FIRE.z, r: 1.8 },
+      ...MARKET_STALLS.map((s) => ({ x: s.x, z: s.z, r: s.clear })),
+      { x: TRADER_CLOTH.x, z: TRADER_CLOTH.z, r: 1.25 },
+      ...SHIP_CARGO.map((c) => ({ x: c.x, z: c.z, r: 0.6 })),
+    ],
+  },
 };
 const SITE = SITES[ARENA];
 /** Sumun väri; sama väri sekoitetaan kaukorannan siluetteihin. Hävitetyllä rannalla utuisempi, kalmistolla vaalea ja kostea. */
@@ -495,6 +524,17 @@ export const PROP_COLLIDERS: Record<string, PropColliderTemplate> = {
   // height = esteen korkeus metreinä mittakaavassa 1 (nuolet lentävät matalan esteen yli); puuttuva = rajaton.
   juurakko: { kind: "circle", radius: 1.15, blocksMelee: true, blocksCamera: true, height: 2.2 },
   kelo_pysty: { kind: "circle", radius: 0.3, blocksMelee: true, blocksCamera: true },
+  // Rantamarkkinat (market.glb, market_goods.glb; mitat skriptien docstringeistä). Kojujen paalut ja
+  // nahkasuojan tuulensuoja tehdään addMarketCollidersissa, koska niissä on useita osia.
+  myyntipoyta: { kind: "box", halfX: 1.1, halfZ: 0.35, blocksMelee: true, height: 0.8 },
+  turkisteline: { kind: "box", halfX: 1.6, halfZ: 0.35, blocksMelee: true, height: 1.9 },
+  maavaate: { kind: "box", halfX: 1.0, halfZ: 0.7, blocksMelee: false, height: 0.1 },
+  nassakka: { kind: "circle", radius: 0.16, blocksMelee: false, height: 0.42 },
+  nassakka_kylki: { kind: "box", halfX: 0.22, halfZ: 0.16, blocksMelee: false, height: 0.32 },
+  tynnyri_suolakala: { kind: "circle", radius: 0.36, blocksMelee: true, height: 0.7 },
+  tynnyri_kiinni: { kind: "circle", radius: 0.29, blocksMelee: true, height: 0.8 },
+  viljakori_a: { kind: "circle", radius: 0.24, blocksMelee: false, height: 0.27 },
+  viljakori_b: { kind: "circle", radius: 0.17, blocksMelee: false, height: 0.4 },
 };
 
 function addPropCollider(
@@ -564,8 +604,57 @@ function addSmithyColliders(collision: CollisionWorld) {
   box("spear-rack", 0.6, 2.9, -3.7, -3.0, false);
 }
 
+/**
+ * Markkinoiden monikappaleiset esteet: kojujen paalut, nahkasuojan tuulensuoja, aseteline ja laiva.
+ * Kojujen alle pääsee kävelemään (räystäs yli 2 m), joten katosta ei suljeta laatikoksi.
+ */
+function addMarketColliders(collision: CollisionWorld) {
+  const circle = (id: string, at: { x: number; z: number; yaw: number }, lx: number, lz: number, radius: number, blocksMelee = true) => {
+    const p = localPoint(at, lx, lz);
+    collision.add({ id: `market:${id}`, kind: "circle", x: p.x, z: p.z, radius, blocksMovement: true, blocksMelee, blocksCamera: false });
+  };
+  const box = (id: string, at: { x: number; z: number; yaw: number }, lx: number, lz: number, halfX: number, halfZ: number, height?: number, blocksCamera = false) => {
+    const p = localPoint(at, lx, lz);
+    collision.add({
+      id: `market:${id}`, kind: "box", x: p.x, z: p.z, yaw: at.yaw, halfX, halfZ,
+      blocksMovement: true, blocksMelee: true, blocksCamera, ...(height === undefined ? {} : { top: groundHeight(p.x, p.z) + height }),
+    });
+  };
+  for (const stall of MARKET_STALLS) {
+    // Blenderin piste (bx, by) on paikallinen (bx, -by).
+    if (stall.model === "katos_vaate") {
+      for (const sx of [-1, 1]) for (const sy of [-1, 1]) circle(`${stall.key}:post${sx}${sy}`, stall, sx * 1.4, -sy * 1.1, 0.12);
+      for (const sx of [-1, 1]) circle(`${stall.key}:stake${sx}`, stall, sx * 1.95, -1.95, 0.1, false);
+    } else if (stall.model === "katos_tuohi") {
+      for (const sx of [-1, 1]) for (const sy of [-1, 1]) circle(`${stall.key}:post${sx}${sy}`, stall, sx * 1.45, -sy * 1.05, 0.14);
+    } else if (stall.model === "katos_nahka") {
+      for (const sx of [-1, 1]) circle(`${stall.key}:post${sx}`, stall, sx * 1.2, 0, 0.1);
+      box(`${stall.key}:windbreak`, stall, 0, -0.525, 1.3, 0.475, 1.2, true);
+    } else if (stall.model === "aseteline") {
+      box(`${stall.key}:rack`, stall, 0, 0.025, 1.7, 0.525, 2.1);
+    } else if (stall.model === "turkisteline") {
+      box(`${stall.key}:rack`, stall, 0, -0.05, 1.6, 0.35, 1.9, true);
+    }
+  }
+  // Laiva (market_boat.py): runko laatikkona ja päät ympyröinä; ohjausmela ja haarapukit erikseen. Laivaan ei
+  // kävellä. Paikallinen (u, s) on Blenderin (x, y).
+  const ship = { x: SHIP.x, z: SHIP.z, yaw: SHIP.yaw };
+  const shipBox = (id: string, u: number, s: number, halfX: number, halfZ: number) => box(`ship:${id}`, ship, u, -s, halfX, halfZ, undefined, true);
+  shipBox("hull", 0, 0, 1.3, 4.6);
+  shipBox("rudder", -0.7, 5.3, 0.2, 1.0);
+  circle("ship:bow", ship, 0, 5.2, 0.6);
+  circle("ship:stern", ship, 0, -5.1, 0.6);
+  circle("ship:trestle1", ship, 1.75, 1.2, 0.15);
+  circle("ship:trestle2", ship, -1.75, -1.2, 0.15);
+}
+
 /** Onko piste rakennuksen, nuotion tai muun kiinteän kohteen alla (pad laajentaa aluetta). */
 function blocked(x: number, z: number, pad: number) {
+  if (MARKET) {
+    // Laiva ja sen vetouoma pysyvät vapaina kasvillisuudesta ja kivistä.
+    const { u, s } = shipLocal(x, z);
+    if (Math.abs(u) < 2.4 + pad && s > -SHIP.bow - 0.6 - pad && s < SHIP.stern + 0.6 + pad) return true;
+  }
   if (LAKESIDE) {
     if (Math.abs(x - JETTY_AT.x) < 1.3 + pad && z > JETTY_AT.z - 1.2 - pad && z < JETTY_AT.z + JETTY.len + 0.8 + pad) return true;
     if (Math.hypot(x - BOAT_AT.x, z - BOAT_AT.z) < 2.3 + pad) return true;
@@ -703,9 +792,25 @@ function terrainHeight(x: number, z: number): number {
     h += 1.15 * Math.exp(-(hx * hx / (2 * 13 * 13) + hz * hz / (2 * 12 * 12)));
     h += Math.abs(noise2(x * 0.32 + 5, z * 0.32) - 0.5) * 0.55 * (1 - THREE.MathUtils.smoothstep(r, 6, 20));
   }
+  // Markkinoilla maa nousee loivasti pohjoiseen metsän reunaa kohti: polulta näkee torin ja laivan.
+  if (MARKET) h += 1.3 * THREE.MathUtils.smoothstep(-z, 8, 28) + 0.5 * THREE.MathUtils.smoothstep(Math.abs(x), 22, 40);
   if (!LAKE) return h;
   const m = lakeMix(x, z);
-  return h * (1 - m) + lakeBed(z - shoreZ(x)) * m;
+  const lake = h * (1 - m) + lakeBed(z - shoreZ(x)) * m;
+  return MARKET ? shipSlipway(x, z, lake) : lake;
+}
+
+/** Laivan vetouoma: köli lepää teloilla, joten maasto on laivan alla taso, joka laskee perää kohti
+ *  (`shipGround`), ja sulautuu ympäröivään maastoon noin 2,4 metrin matkalla. */
+function shipSlipway(x: number, z: number, h: number): number {
+  const { u, s } = shipLocal(x, z);
+  // Reunan kohina pitää uoman reunat epäsäännöllisinä (muuten vesiraja piirtyy suorana viivana). Telojen ja
+  // pukkien alla kohinaa ei ole, jotta ne lepäävät tasolla.
+  const base = Math.max(Math.abs(u) - SHIP.halfWidth, s - SHIP.stern - 0.4, -s - SHIP.bow - 0.2);
+  const out = base + (noise2(x * 0.45, z * 0.45) - 0.5) * 1.2 * THREE.MathUtils.smoothstep(base, -0.2, 0.6);
+  const w = 1 - THREE.MathUtils.smoothstep(out, 0, 2.4);
+  if (w <= 0) return h;
+  return h * (1 - w) + shipGround(THREE.MathUtils.clamp(s, -SHIP.bow - 0.2, SHIP.stern + 0.4)) * w;
 }
 
 /** Laiturin paikka: origo (maan päässä), kantopinnan korkeus ja sen alla olevan maan korkeus. */
@@ -830,6 +935,19 @@ function buildGround(scene: THREE.Scene, maxAniso: number): GroundTex {
       const out = Math.max(Math.abs(lx) - f.hx, lz - f.front, -lz - f.back);
       dirt = Math.max(dirt, 1 - THREE.MathUtils.smoothstep(out + (noise2(x * 0.7, z * 0.7) - 0.5) * 1.2, 0.3, 2.2));
     }
+    if (MARKET) {
+      // Kojujen edustat ja laivan vetouoma ovat tallattua maata; torilta kulkee polku rantaan.
+      for (const s of MARKET_STALLS) {
+        const f = localPoint(s, 0, 1.2);
+        const k = Math.hypot(x - f.x, z - f.z) + (noise2(x * 0.7, z * 0.7) - 0.5) * 1.4;
+        dirt = Math.max(dirt, (1 - THREE.MathUtils.smoothstep(k, 1.2, 3.4)) * 0.85);
+      }
+      const sq = Math.hypot(x - MARKET_SQUARE.x, (z - MARKET_SQUARE.z) * 1.3) + (noise2(x * 0.35, z * 0.35) - 0.5) * 3;
+      dirt = Math.max(dirt, (1 - THREE.MathUtils.smoothstep(sq, 3.5, 7.5)) * 0.55);
+      const { u, s } = shipLocal(x, z);
+      const slip = Math.max(Math.abs(u) - SHIP.halfWidth - 0.4, -s - SHIP.bow - 1.2) + (noise2(x * 0.8, z * 0.8) - 0.5) * 0.9;
+      dirt = Math.max(dirt, (1 - THREE.MathUtils.smoothstep(slip, 0, 1.4)) * 0.9);
+    }
     if (LAKE) dirt = Math.max(dirt, (1 - THREE.MathUtils.smoothstep(pos.getY(i), WATER_LEVEL - 0.15, WATER_LEVEL + 0.3)) * 0.95);   // rantahiekka ja pohja
     // Polut: kulunut maa keskellä, reunat repaleisia.
     const pd = pathDist(x, z) + (noise2(x * 0.8, z * 0.8) - 0.5) * 0.5;
@@ -842,8 +960,10 @@ function buildGround(scene: THREE.Scene, maxAniso: number): GroundTex {
     dirt = THREE.MathUtils.clamp(dirt, 0, 1);
     const m = moisture(x, z) + (noise2(x * 0.9, z * 0.9) - 0.5) * 0.25;
     // Kalmisto on sammaleista ja jäkäläistä kalliokangasta: sammal alkaa heti ja havunneulaset jäävät vähäisiksi.
-    const mossLo = CAIRN ? 0.28 : 0.42, mossHi = CAIRN ? 0.5 : 0.62;
-    let moss = THREE.MathUtils.smoothstep(m, mossLo, mossHi) * THREE.MathUtils.smoothstep(r, SITE.shrub0 - 0.5, SITE.shrub1) * (1 - dirt);
+    const mossLo = CAIRN ? 0.28 : MARKET ? 0.05 : 0.42, mossHi = CAIRN ? 0.5 : MARKET ? 0.4 : 0.62;
+    // Markkinoiden rantaniitty on vihreä myös keskeltä (muualla aukion keskus on neulasmaata).
+    const mossEdge = MARKET ? 1 : THREE.MathUtils.smoothstep(r, SITE.shrub0 - 0.5, SITE.shrub1);
+    let moss = THREE.MathUtils.smoothstep(m, mossLo, mossHi) * mossEdge * (1 - dirt);
     if (WILDS) moss = Math.max(moss, bogMix(x, z) * (1 - dirt));
     const needles = Math.max(0.05, 1 - moss - dirt) * (CAIRN ? 0.55 : 1);
     splat.set([needles, moss, dirt], i * 3);
@@ -1382,6 +1502,8 @@ function populate(
     const d = Math.hypot(x, z);
     if ((AMBUSH ? insideAmbush(x, z, 0.4) : d < SITE.treeMin) || blocked(x, z, 1.5) || pathDist(x, z) < 2.2) return;
     if (trees.some((t) => Math.hypot(t.x - x, t.z - z) < 2.6)) return;
+    // Markkinoilla rantaniitty ja polun alku pysyvät avoimina: metsä alkaa kuljettavan alueen takaa.
+    if (MARKET && walkableDepth(LAYOUT, x, z) > -2.5) return;
     // Kalmisto: näkymä järvelle jää auki, mäntymetsä on harvaa ja kumpareen ympärillä on tilaa.
     if (CAIRN && ((z > 7 && Math.abs(x) < 14) || Math.hypot(x - 1, z - 3) < 13 || r() < 0.4)) return;
     trees.push({ x, z });
@@ -1453,13 +1575,15 @@ function populate(
     put(key, x, z, 0.8 + r() * 0.6, r() * 6.28, 0.01, 0.15);
   }
   // Heinätupsut aukion laidoilla ja valoisissa kohdissa, saniaisia kosteissa painanteissa.
-  for (let i = 0; i < (WILDS ? 0 : 3200); i++) {
+  for (let i = 0; i < (WILDS ? 0 : MARKET ? 6500 : 3200); i++) {
     const a = r() * 6.28, d = 3.5 + Math.pow(r(), 0.8) * 26;
     const x = Math.cos(a) * d, z = Math.sin(a) * d;
     if (blocked(x, z, ARENA === "clearing" ? -0.4 : 0.4)) continue;
-    if (d < ARENA_RADIUS - 1 && r() > 0.25) continue;         // aukion keskusta on tallattu
+    if (MARKET ? Math.hypot(x - MARKET_SQUARE.x, z - MARKET_SQUARE.z) < 6 && r() > 0.2 : d < ARENA_RADIUS - 1 && r() > 0.25) continue;   // aukion (torin) keskusta on tallattu
     if (CAIRN && r() < 0.6) continue;                        // kalliokangas: harvaa heinää, enemmän sammalta ja kiveä
-    put(d < ARENA_RADIUS ? "grass_d" : `grass_${"abcd"[Math.floor(r() * 4)]}`, x, z, 0.8 + r() * 0.7, r() * 6.28, 0.01);
+    // Markkinoiden rantaniityllä kasvaa korkeaa heinää, ei aukioiden matalaa tallattua tupasta.
+    const grass = MARKET ? `grass_${"abc"[Math.floor(r() * 3)]}` : d < ARENA_RADIUS ? "grass_d" : `grass_${"abcd"[Math.floor(r() * 4)]}`;
+    put(grass, x, z, 0.8 + r() * 0.7, r() * 6.28, 0.01);
   }
   for (let i = 0; i < (WILDS ? 0 : 140); i++) {
     const a = r() * 6.28, d = SITE.treeMin - 1.2 + r() * 28;
@@ -1522,6 +1646,19 @@ function populate(
         put("verilammikko_pieni@near", px, pz, 0.8 + 0.2 * (i % 2), i * 1.9, -0.03);
       });
     }
+  } else if (MARKET) {
+    // Kojut, pöytä ja turkisteline instansseina; aseteline ja laiva rakentuvat installMarketVisualsissa
+    // (kiinnityspisteet ja kallistus). Tavarat ovat koristeita, eivät vielä otettavia esineitä.
+    for (const s of MARKET_STALLS) if (s.model !== "aseteline") put(`${s.model}@near`, s.x, s.z, 1, s.yaw, 0);
+    put("myyntipoyta@near", FOOD_TABLE.x, FOOD_TABLE.z, 1, FOOD_TABLE.yaw, 0);
+    put("maavaate@near", TRADER_CLOTH.x, TRADER_CLOTH.z, 1, TRADER_CLOTH.yaw, 0, 0, { y: groundHeight(TRADER_CLOTH.x, TRADER_CLOTH.z) });
+    for (const g of [...MARKET_GOODS, ...SHIP_CARGO]) {
+      const y = groundHeight(g.x, g.z) + (g.lift ?? -0.005);
+      put(`${g.model}@near`, g.x, g.z, g.scale ?? 1, g.yaw, 0, 0, { y });
+    }
+    for (const h of FISH_HANGERS) put("kuivakala_nippu@near", h.x, h.z, 1, h.yaw, 0, 0, { y: groundHeight(h.x, h.z) + h.y });
+    // Halkopino savustustulen takana.
+    put("pino@near", MARKET_FIRE.x - 2.2, MARKET_FIRE.z - 1.6, 1, 0.9, 0.02);
   } else if (SMITHY_SITE) {
     place("talo_seppa@near", SMITH_HOUSE);
     place("aitta@near", SMITH_STOREHOUSE);
@@ -1817,9 +1954,9 @@ const chores: { update(dt: number): void }[] = [];
 const walkerColliders = new Set<string>();
 
 /** Kyläläisten reitinhaku: kuljettava alue ja kiinteät esteet 0,3 m:n säteellä. Rakennetaan vasta tarvittaessa. */
-function installFolkNav(collision: CollisionWorld) {
+function installFolkNav(collision: CollisionWorld, area = { minX: -14, maxX: 14, minZ: -14, maxZ: 14 }) {
   setFolkNav(() => new NavGrid({
-    minX: -14, maxX: 14, minZ: -14, maxZ: 14, cell: 0.7,
+    ...area, cell: 0.7,
     free: (x, z) => walkableDepth(LAYOUT, x, z) > 0.4 && collision.discFree(x, z, 0.3, (c) => walkerColliders.has(c.id)),
   }));
   const host = window as unknown as { __world?: object };
@@ -2201,6 +2338,50 @@ function populateLakeLife(scene: THREE.Scene, collision: CollisionWorld) {
   return Promise.all(jobs).then(() => undefined);
 }
 
+/** Savutesteille: markkinaväen aloituspaikat (`__world.market`). */
+export const marketDebug: { people: Record<string, string>; waterMask: number } = { people: {}, waterMask: 0 };
+
+/**
+ * Markkinaväki (marketLayout.ts): neljä myyjää kojuillaan ja kaksi ostajaa, jotka kiertävät kojuja ja
+ * näyttävät kädellä tavaroita (tinkiminen). Kaikki kulkevat asemalta toiselle reitinhaulla ja pysähtyvät
+ * puhuteltaessa. Koira makaa savustustulella, kanat nokkivat jyviä ruokakojun vieressä.
+ */
+function populateMarketLife(scene: THREE.Scene, collision: CollisionWorld) {
+  installFolkNav(collision, { minX: -24, maxX: 24, minZ: -21, maxZ: 12 });
+  const urls = { marketfolk: marketfolkUrl, marketfolk_f: marketfolkFUrl, characters: charactersUrl } as const;
+  // Naisten kädet edessä rennosti yhdessä (kuten emännällä), urholla kädet lepoasennossa sivuilla.
+  const woman: VillagerDef["armL"] = { upper: [0.1, -1, 0.1], fore: [-0.25, -0.75, 0.6] };
+  const relaxed: VillagerDef["armL"] = { upper: [0.14, -1, 0.04], fore: [0.1, -0.8, 0.45] };
+  const jobs: Promise<void>[] = [];
+  marketDebug.people = {};
+  for (const p of MARKET_PEOPLE) {
+    const start = p.spots.find((s) => s.key === p.start) ?? p.spots[0];
+    const stations = p.spots.map((s) => stationAt(s.key, s.x, s.z, s.yaw, {
+      activity: s.activity, weight: s.weight, dwell: s.dwell, ...(s.aim ? { aim: s.aim } : {}),
+    }));
+    const follow = walkerPresence(collision, p.id, p.id, start.x, start.z, p.female ? 0.34 : 0.38, folkName(p.id));
+    const arms = p.female ? { scale: 0.95, armL: woman, armR: woman } : p.id === "urho" ? { armL: relaxed, armR: relaxed } : {};
+    jobs.push(spawnVillager(scene, {
+      id: p.id, url: urls[p.file], character: p.character, x: start.x, y: groundHeight(start.x, start.z), z: start.z, yaw: start.yaw,
+      ...arms, routine: new Routine(stations, start.key), ground: groundHeight, follow,
+    }));
+    marketDebug.people[p.id] = start.key;
+  }
+  const solid = (id: string, x: number, z: number, radius: number) => {
+    collision.add({ id: `folk:${id}`, kind: "circle", x, z, radius, blocksMovement: true, blocksMelee: false });
+    addTalkable({ id, x, z, name: folkName(id) });
+  };
+  jobs.push(spawnAnimal(scene, { url: dogUrl, x: MARKET_DOG.x, y: groundHeight(MARKET_DOG.x, MARKET_DOG.z), z: MARKET_DOG.z, yaw: MARKET_DOG.yaw, behavior: "dog" }));
+  solid("koira", MARKET_DOG.x, MARKET_DOG.z, 0.3);
+  MARKET_HENS.forEach((hen, i) => {
+    jobs.push(spawnAnimal(scene, { url: henUrl, x: hen.x, y: groundHeight(hen.x, hen.z), z: hen.z, yaw: hen.yaw, behavior: "idle", clip: "olo" }));
+    solid(i === 0 ? "kana" : `kana_${i + 1}`, hen.x, hen.z, 0.18);
+  });
+  const host = window as unknown as { __world?: object };
+  Object.assign(host.__world ??= {}, { market: marketDebug });
+  return Promise.all(jobs).then(() => undefined);
+}
+
 /** Lintujen laulun taso 0..1 kalmistolla: kuppikiven luona linnut ovat täysin hiljaa ja laulu palaa täyteen kauempana (ambience.ts).
  *  Muilla paikoilla ei ole tässä ohjattua lintuääntä (0). */
 export function birdSongLevel(x: number, z: number): number {
@@ -2485,6 +2666,141 @@ function installSmithyVisuals(
   };
 }
 
+/** Kloonaa mallin kiinnityspisteen maailmamuunnokseen (asetelineen keihäät, kilvet ja kirveet). */
+function mountClone(scene: THREE.Scene, mount: THREE.Object3D | undefined, source: THREE.Object3D | undefined, what: string) {
+  if (!mount || !source) { console.warn("Markkinoiden kiinnityspiste tai malli puuttuu:", what); return; }
+  mount.updateWorldMatrix(true, false);
+  const holder = new THREE.Group();
+  mount.matrixWorld.decompose(holder.position, holder.quaternion, holder.scale);
+  const clone = source.clone(true);
+  prepareRawModel(clone);
+  holder.add(clone);
+  scene.add(holder);
+}
+
+/**
+ * Vesimaski laivan sisälle: vesipinta on yksi taso, joka näkyisi muuten vedessä olevan perän sisällä.
+ * Rungon verteksit vesirajan alapuolelta antavat vesirajan muodon (puolileveys laivan kaistoittain), ja
+ * maski piirtää vain syvyyden ennen vettä (`renderOrder` 0,5 < veden 1).
+ */
+function buildShipWaterMask(scene: THREE.Scene, hull: THREE.Object3D): number {
+  const step = 0.3, half = new Map<number, number>();
+  const v = new THREE.Vector3();
+  hull.updateWorldMatrix(true, true);
+  hull.traverse((o) => {
+    const mesh = o as THREE.Mesh;
+    if (!mesh.isMesh) return;
+    const pos = mesh.geometry.attributes.position as THREE.BufferAttribute;
+    for (let i = 0; i < pos.count; i++) {
+      v.fromBufferAttribute(pos, i).applyMatrix4(mesh.matrixWorld);
+      if (v.y < WATER_LEVEL - 0.14 || v.y > WATER_LEVEL + 0.01) continue;
+      const { u, s } = shipLocal(v.x, v.z);
+      const k = Math.round(s / step);
+      half.set(k, Math.max(half.get(k) ?? 0, Math.abs(u)));
+    }
+  });
+  const keys = [...half.keys()].sort((a, b) => a - b);
+  if (keys.length < 2) return 0;
+  const y = WATER_LEVEL + 0.004;
+  const pts: number[] = [];
+  for (let i = 0; i < keys.length - 1; i++) {
+    const s0 = keys[i] * step, s1 = keys[i + 1] * step;
+    const w0 = Math.max(0, half.get(keys[i])! - 0.03), w1 = Math.max(0, half.get(keys[i + 1])! - 0.03);
+    const a = shipPoint(w0, s0), b = shipPoint(-w0, s0), c = shipPoint(w1, s1), d = shipPoint(-w1, s1);
+    pts.push(a.x, y, a.z, c.x, y, c.z, b.x, y, b.z, b.x, y, b.z, c.x, y, c.z, d.x, y, d.z);
+  }
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute("position", new THREE.Float32BufferAttribute(pts, 3));
+  const mask = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ colorWrite: false, depthWrite: true, transparent: true, side: THREE.DoubleSide }));
+  mask.name = "ship-water-mask";
+  mask.renderOrder = 0.5;
+  scene.add(mask);
+  return keys.length;
+}
+
+/**
+ * Markkinoiden erikseen rakennettavat mallit: kauppalaiva kallistettuna vetouomaansa (laskettu masto, lasti,
+ * telat ja airot), aseteline aseineen kiinnityspisteissä ja tuohikojun viltti (maavaatteen villakangas).
+ */
+function installMarketVisuals(
+  scene: THREE.Scene, marketGltf: GLTF, boatGltf: GLTF, charactersGltf: GLTF, axesGltf: GLTF, protos: Map<string, Proto>,
+) {
+  const ship = new THREE.Group();
+  ship.name = "market-ship";
+  ship.position.set(SHIP.x, shipGround(0), SHIP.z);
+  // Keula (+z paikallisesti) nousee ja perä laskee: kierto x-akselin ympäri ennen suuntausta.
+  ship.rotation.set(-SHIP_PITCH, SHIP.yaw, 0, "YXZ");
+  for (const name of ["laiva", "laiva_masto_laskettu", "laiva_lasti", "laiva_telat"]) {
+    const node = boatGltf.scene.getObjectByName(name);
+    if (!node) { console.warn("Laivan osa puuttuu:", name); continue; }
+    const clone = node.clone(true);
+    prepareRawModel(clone);
+    ship.add(clone);
+  }
+  const oar = boatGltf.scene.getObjectByName("airo");
+  if (oar) {
+    // Kaksi airoa tuhtojen päällä (yläpinta 0,82 m) laskettua mastoa sivuten, lapa keulaan päin.
+    for (const x of [-0.74, 0.72]) {
+      const o = oar.clone(true);
+      prepareRawModel(o);
+      o.position.set(x, 0.855, -1.35);
+      o.rotation.set(0, x < 0 ? 0.03 : -0.02, 0);
+      ship.add(o);
+    }
+    // Kolmas airo maassa laivan länsipuolella, vetouoman kaltevuudessa.
+    const g = oar.clone(true);
+    prepareRawModel(g);
+    const at = shipPoint(2.3, 2.3);
+    g.position.set(at.x, groundHeight(at.x, at.z) + 0.035, at.z);
+    g.rotation.set(-SHIP_PITCH, SHIP.yaw + 0.05, 0, "YXZ");
+    scene.add(g);
+  }
+  scene.add(ship);
+  ship.updateMatrixWorld(true);
+  const hull = ship.getObjectByName("laiva");
+  marketDebug.waterMask = hull ? buildShipWaterMask(scene, hull) : 0;
+
+  const rack = marketGltf.scene.getObjectByName("aseteline")?.clone(true);
+  if (rack) {
+    rack.position.set(STALL_ARMS.x, groundHeight(STALL_ARMS.x, STALL_ARMS.z), STALL_ARMS.z);
+    rack.rotation.set(0, STALL_ARMS.yaw, 0);
+    prepareRawModel(rack);
+    scene.add(rack);
+    rack.updateMatrixWorld(true);
+    const from = (gltf: GLTF, name: string) => gltf.scene.getObjectByName(name);
+    for (const i of [1, 2, 3]) mountClone(scene, rack.getObjectByName(`mount_keihas_${i}`), from(charactersGltf, "spear"), `keihäs ${i}`);
+    mountClone(scene, rack.getObjectByName("mount_kilpi_1"), from(charactersGltf, "shield_urho"), "kilpi 1");
+    mountClone(scene, rack.getObjectByName("mount_kilpi_2"), from(charactersGltf, "shield_pohja"), "kilpi 2");
+    mountClone(scene, rack.getObjectByName("mount_kirves_1"), from(axesGltf, "kirves_parta"), "kirves 1");
+    mountClone(scene, rack.getObjectByName("mount_kirves_2"), from(axesGltf, "kirves_karjala"), "kirves 2");
+  } else console.warn("Aseteline puuttuu market.glb:stä");
+
+  // Tuohikojun viltti: maavaatteen villakangas tasolle, jonka reunoilla on pieniä ryppyjä. Sävy on hieman
+  // tummempi, jottei se näytä samalta kankaalta kuin kauppamiehen maavaate.
+  const wool = protos.get("maavaate")?.find((p) => p.material.name === "M_MK_Wool")?.material as THREE.MeshStandardMaterial | undefined;
+  if (wool) {
+    const geo = new THREE.PlaneGeometry(CRAFT_CLOTH.hx * 2, CRAFT_CLOTH.hz * 2, 18, 12);
+    geo.rotateX(-Math.PI / 2);
+    const pos = geo.attributes.position as THREE.BufferAttribute;
+    for (let i = 0; i < pos.count; i++) {
+      const lx = pos.getX(i), lz = pos.getZ(i);
+      const edge = Math.max(Math.abs(lx) / CRAFT_CLOTH.hx, Math.abs(lz) / CRAFT_CLOTH.hz);
+      const p = localPoint(CRAFT_CLOTH, lx, lz);
+      const ground = groundHeight(p.x, p.z) - groundHeight(CRAFT_CLOTH.x, CRAFT_CLOTH.z);
+      pos.setY(i, ground + 0.012 + THREE.MathUtils.smoothstep(edge, 0.82, 1) * (noise2(lx * 4, lz * 4) - 0.35) * 0.03);
+    }
+    geo.computeVertexNormals();
+    const mat = wool.clone();
+    mat.color.multiply(new THREE.Color(0.95, 0.86, 0.8));
+    mat.side = THREE.DoubleSide;
+    const cloth = new THREE.Mesh(geo, mat);
+    cloth.position.set(CRAFT_CLOTH.x, groundHeight(CRAFT_CLOTH.x, CRAFT_CLOTH.z), CRAFT_CLOTH.z);
+    cloth.rotation.y = CRAFT_CLOTH.yaw;
+    cloth.receiveShadow = true;
+    scene.add(cloth);
+  } else console.warn("Maavaatteen villakangas puuttuu");
+}
+
 export function buildWorld(scene: THREE.Scene, renderer: THREE.WebGLRenderer): World {
   const maxAniso = Math.min(8, renderer.capabilities.getMaxAnisotropy());
 
@@ -2564,6 +2880,7 @@ export function buildWorld(scene: THREE.Scene, renderer: THREE.WebGLRenderer): W
   buildingFootprints.forEach((f, i) => addFootprintCollider(collision, `building:${i}`, f));
   if (SMITHY_SITE) addSmithyColliders(collision);
   if (LAKE) addLakeColliders(collision);
+  if (MARKET) addMarketColliders(collision);
 
   // Talon savu nousee päädyn savuaukosta (pihapiiri) tai mökin kattoluukusta (ranta).
   let houseSmoke: ((dt: number) => void) | null = null;
@@ -2587,6 +2904,7 @@ export function buildWorld(scene: THREE.Scene, renderer: THREE.WebGLRenderer): W
   const files = [forestLodUrl, ...(ARENA === "yard" ? [forestUrl, homesteadUrl, householdUrl, yardUrl]
     : SMITHY_SITE ? [forestUrl, homesteadUrl, householdUrl, smithyUrl, charactersUrl]
     : CAIRN ? [forestUrl, cairnfieldUrl]
+    : MARKET ? [forestUrl, homesteadUrl, householdUrl, marketUrl, marketGoodsUrl, marketBoatUrl, charactersUrl, kirveetUrl]
     : LAKESIDE ? [forestUrl, homesteadUrl, householdUrl, lakesideUrl, ...(RUIN ? [lakeruinUrl] : [])]
       : HAS_YARD ? [forestUrl, homesteadUrl] : [forestUrl])];
   const ready = Promise.all(files.map((u) => loader.loadAsync(u))).then((gltfs) => {
@@ -2606,6 +2924,10 @@ export function buildWorld(scene: THREE.Scene, renderer: THREE.WebGLRenderer): W
       const charactersGltf = gltfs[files.indexOf(charactersUrl)];
       if (!smithyGltf || !charactersGltf || !smithyPlan) throw new Error("Sepän pajan mallit tai kokoonpano puuttuvat");
       smithyVisuals = installSmithyVisuals(scene, smithyGltf, charactersGltf, runtimeSceneItems, takenSceneItemIds, smithyPlan);
+    }
+    if (MARKET) {
+      const at = (url: string) => gltfs[files.indexOf(url)];
+      installMarketVisuals(scene, at(marketUrl), at(marketBoatUrl), at(charactersUrl), at(kirveetUrl), protos);
     }
     const built = populate(scene, protos, collision, runtimeSceneItems, takenSceneItemIds);
     forest = built.forest;
@@ -2632,6 +2954,7 @@ export function buildWorld(scene: THREE.Scene, renderer: THREE.WebGLRenderer): W
     if (SMITHY_SITE) return populateSmithyLife(scene, collision, smithyPlan!);
     if (CAIRN) return populateCairnLife(scene, collision);
     if (LAKESIDE) return populateLakeLife(scene, collision);
+    if (MARKET) return populateMarketLife(scene, collision);
   });
   ready.catch((e) => console.error("Maailman mallien lataus epäonnistui", e));
 

@@ -10,6 +10,7 @@ describe("sovelluksen reitit", () => {
     expect(sceneKind("lakeside")).toBe("friendly");
     expect(sceneKind("lakeruin")).toBe("friendly");
     expect(sceneKind("cairnfield")).toBe("friendly");
+    expect(sceneKind("market")).toBe("friendly");
   });
 
   it("hyväksyy vain tunnetut 3D-paikat", () => {

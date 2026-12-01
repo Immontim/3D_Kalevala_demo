@@ -255,6 +255,23 @@ function ambushScene(): SceneLayout {
   };
 }
 
+/**
+ * Rantamarkkinat: leveä rantaniitty, jonka pohjoislaidalla ovat kojut ja etelässä järvi (marketLayout.ts).
+ * Polku tulee luoteesta metsän läpi; syvä vesi estää kulun etelässä (world.ts addLakeColliders), joten
+ * alueen etelärajaksi riittää vesialue.
+ */
+function marketScene(): SceneLayout {
+  return {
+    bounds: [
+      { x: -21, z: -9 }, { x: -9, z: -20 }, { x: 0, z: -14.5 }, { x: 8, z: -13.5 }, { x: 14, z: -10.5 },
+      { x: 19.5, z: -5 }, { x: 21, z: 4 }, { x: 21, z: 20 }, { x: -22, z: 20 }, { x: -23, z: 4 },
+    ],
+    arena: { x: 0, z: -1, radius: 14 },
+    // Portti reunan (-21; -9)–(-9; -20) keskellä, suunta kohtisuoraan ulos luoteeseen.
+    exits: [{ id: "path", x: -15, z: -14.5, yaw: Math.atan2(-11, -12), width: 2.6, mapDir: "n" }],
+  };
+}
+
 export const SCENE_LAYOUTS: Record<SceneId, SceneLayout> = {
   // Aukion puut alkavat 13,2 m:stä (world.ts treeMin): vastustajat tulevat puiden välistä.
   clearing: circleScene(ringExit("south", 200, 11.4, 2.6, "s"), 14.5),
@@ -275,6 +292,7 @@ export const SCENE_LAYOUTS: Record<SceneId, SceneLayout> = {
     ],
   },
   ambush: ambushScene(),
+  market: marketScene(),
 };
 
 export function sceneLayout(id: SceneId): SceneLayout {
