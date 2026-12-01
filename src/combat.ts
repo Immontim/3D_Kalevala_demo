@@ -412,10 +412,14 @@ export function makeAttack(w: WeaponDef, style: StrikeStyle, weight: StrikeWeigh
   };
 }
 
-/** Kilpityöntö: nopea ja lyhyt, lähes vahingoton, mutta murtaa ase- ja kilpitorjunnan. */
+/**
+ * Kilpityöntö: nopea ja lyhyt, murtaa ase- ja kilpitorjunnan. Vahinko on kiinteä 1 HP (omistaja 2026-12-01):
+ * symbolinen, koska torjunnan murtavaa työntöä on helppo toistaa. `damage` on tässä HP:ta, ei voiman kerroin,
+ * eikä siihen vaikuta lyöjän voima, suohon juuttuminen, vahinkokerroin tai panssari (vain uupumus heikentää).
+ */
 export const BASH: AttackDef = {
   kind: "bash", weight: "light", timing: { windup: 0.2, release: 0.1, recovery: 0.4 },
-  range: 1.7, minRange: 0, arc: Math.PI / 3, damage: 0.25, lunge: 0.3, shieldDamage: 1,
+  range: 1.7, minRange: 0, arc: Math.PI / 3, damage: 1, lunge: 0.3, shieldDamage: 1,
 };
 
 /** Saako tämä tekoälyn päätös valita kilpityönnön. Vain Pohjan soturi osaa liikkeen. */
@@ -580,9 +584,13 @@ export function damageFor(base: number, defenderState: ActionState, rootedMultip
   return defenderState === "rooted" ? base * rootedMultiplier : base;
 }
 
-/** Iskun vahinko: lyöjän voima × iskun ja aseen kerroin. Kilpityöntö tekee pienen vahingon myös murtaessaan suojan. */
+/**
+ * Iskun vahinko: lyöjän voima × iskun ja aseen kerroin. Kilpityöntö tekee kiinteän pienen vahingon (BASH.damage HP),
+ * myös murtaessaan suojan.
+ */
 export function strikeDamage(power: number, a: AttackDef, res: HitResult, defenderState: ActionState, rootedMultiplier = COMBAT.rootedDamage): number {
-  return res === "hit" || (res === "guardbreak" && a.kind === "bash") ? damageFor(power * a.damage, defenderState, rootedMultiplier) : 0;
+  if (a.kind === "bash") return res === "hit" || res === "guardbreak" ? a.damage : 0;
+  return res === "hit" ? damageFor(power * a.damage, defenderState, rootedMultiplier) : 0;
 }
 
 /** Tukiaskeleen eteneminen 0..1, kun iskuvaihetta on kulunut `inRelease` sekuntia. Askel on valmis osumahetkellä. */
