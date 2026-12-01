@@ -241,6 +241,20 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: #1a1714; col
 #charge.full .fill.charge { background: linear-gradient(#ffd27a, #e0672a); box-shadow: 0 0 10px #ffb24a; }
 #charge.full .bar { border-color: #ffd27a; }
 .fill.charge { transition: none; }
+/* Jännitysmittari: puolet elämäpalkin leveydestä, ruudun keskellä viidesosan korkeudella. Täyttö kasvaa keskeltä
+   molempiin laitoihin; väri (tension.ts) tummuu täyttyessä. Siirto tehdään transformilla (placeMeters), joten
+   keskitys on lasketulla left-arvolla eikä translateX:llä. */
+#meterTension { position: absolute; top: 20%; width: min(230px, 22vw); left: calc(50% - min(115px, 11vw)); opacity: 0; transition: opacity 0.35s; }
+#meterTension.on { opacity: 1; transition: opacity 0.08s; }
+#meterTension .label { display: none; text-align: center; margin: 0 0 4px; }
+#hud.arrange #meterTension .label { display: block; }
+#meterTension .bar { height: 9px; }
+#tensionFill { width: 0; margin: 0 auto; transition: none; box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.35); }
+#meterTension.full .bar { border-color: rgba(214, 240, 190, 0.9); }
+#meterTension.strain .bar { animation: tensionStrain 0.18s infinite alternate; }
+#meterTension.spent .bar { border-color: #c8473a; }
+#meterTension.spent #tensionFill { background: #c8473a !important; }
+@keyframes tensionStrain { from { border-color: rgba(214, 240, 190, 0.9); } to { border-color: rgba(232, 160, 90, 0.95); } }
 
 /* Asetusikkuna: näppäinsidonnat */
 .panel h2 { margin: 6px 0 8px; font-size: 20px; font-weight: normal; color: var(--bronze); letter-spacing: 0.04em; }

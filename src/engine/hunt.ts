@@ -5,7 +5,7 @@ import { codeLabel } from "../bindings";
 import { CONTROLS } from "../controls";
 import { bowPose, type Pose } from "../fighter";
 import {
-  ARCHERY, type ArrowTraceWorld, type Vec3, arrowBreaks, drawAmount, launchSpeed, launchVelocity,
+  ARCHERY, BOW_TENSION, type ArrowTraceWorld, type Vec3, arrowBreaks, launchSpeed, launchVelocity,
   recoverArrows, stepArrow, traceSegment,
 } from "../hunt/archery";
 import { ARROW_LEN, buildArrow, buildBow, buildHare, type BowModel, type HareModel } from "../hunt/models";
@@ -22,6 +22,7 @@ import { showMsg } from "./hud";
 import { bindings, strikeHeld } from "./input";
 import type { Pickable } from "./sceneItems";
 import { DEG, aim, g, inputs, sfx } from "./state";
+import { TensionHold } from "./tension";
 import { campaignStore } from "./store";
 import { camera, scene, world } from "./view";
 
@@ -46,8 +47,10 @@ export const hunt = {
   /** Tähtäys päällä (oikea painike tai jännitys). Kamera siirtyy olan yli. */
   aiming: false,
   drawing: false,
-  drawHeld: 0,
+  /** Jännitys 0..1 asentoa ja laukausta varten; laskee pehmeästi, kun jännitys päättyy. */
   draw: 0,
+  /** Voimat loppuivat kesken jännityksen: uusi jännitys vasta, kun nappi on nostettu. */
+  spent: false,
   /** 0..1 pehmennetty tähtäys asentoa ja kameraa varten. */
   aimBlend: 0,
   reload: 0,
@@ -63,6 +66,8 @@ let nocked: THREE.Mesh | null = null;
 let sounds: Stimulus[] = [];
 let arrowSeq = 0;
 let prevDrawHeld = false;
+/** Jousen jännitys kestävyytenä, tärinänä ja mittarina (engine/tension.ts). */
+const bowTension = new TensionHold(BOW_TENSION);
 let lastShot: { from: Vec3; target: Vec3; speed: number } | null = null;
 const layout = sceneLayout(ARENA);
 const rng = (() => { let s = 1849; return () => { s = (s * 16807) % 2147483647; return s / 2147483647; }; })();
@@ -160,6 +165,8 @@ export function rebindHeroBow() {
   if (!bow) return;
   g.player.fighter.setBow(bow.group);
   g.player.fighter.setBowMode(hunt.bowOut);
+  bowTension.end();
+  hunt.drawing = false;
 }
 
 /**
@@ -186,6 +193,7 @@ export function setBowOut(on: boolean, announce: boolean) {
   if (hunt.bowOut === on) return;
   hunt.bowOut = on;
   g.player.fighter.setBowMode(on);
+  bowTension.end();
   hunt.drawing = false;
   hunt.draw = 0;
   if (!on) endAim();
@@ -298,22 +306,34 @@ function updateInput(dt: number) {
   const active = bowActive() && p.state === "idle";
   const drawHeld = active && strikeHeld.slash;
   hunt.reload = Math.max(0, hunt.reload - dt);
-  if (active && drawHeld && !prevDrawHeld && !hunt.drawing) {
-    if (arrowsLeft() <= 0) showMsg(t("hunt.quiverEmpty"), t("hunt.quiverEmptySub"), 1.6);
-    else if (hunt.reload <= 0) { hunt.drawing = true; hunt.drawHeld = 0; }
+  if (!drawHeld) hunt.spent = false;
+  if (active && drawHeld && !prevDrawHeld && !hunt.drawing && arrowsLeft() <= 0) showMsg(t("hunt.quiverEmpty"), t("hunt.quiverEmptySub"), 1.6);
+  // Jännitys alkaa painalluksesta, tai heti kun uusi nuoli on jänteellä, jos nappi pidettiin latauksen yli.
+  if (active && drawHeld && !hunt.drawing && !hunt.spent && hunt.reload <= 0 && arrowsLeft() > 0) {
+    hunt.drawing = true;
+    bowTension.begin(p);
   }
-  // Painallus latauksen aikana: jännitys alkaa heti, kun uusi nuoli on jänteellä.
-  if (active && drawHeld && !hunt.drawing && hunt.reload <= 0 && arrowsLeft() > 0 && prevDrawHeld) { hunt.drawing = true; hunt.drawHeld = 0; }
   prevDrawHeld = drawHeld;
   if (hunt.drawing) {
-    if (!active) { hunt.drawing = false; hunt.draw = 0; }
-    else if (drawHeld) { hunt.drawHeld += dt; hunt.draw = drawAmount(hunt.drawHeld); }
-    else {
+    if (!active) { bowTension.end(); hunt.drawing = false; hunt.draw = 0; }
+    else if (drawHeld) {
+      // Jännitys kuluttaa kestävyyttä (12 täyteen, 1/s täytenä). Voimien loppuessa jänne lepää ja nuoli jää
+      // jänteelle; asento laskee pehmeästi viimeisestä jännityksestä.
+      if (bowTension.hold(dt)) {
+        hunt.drawing = false;
+        hunt.spent = true;
+        showMsg(t("hunt.drawSpent"), t("hunt.drawSpentSub"), 1.8);
+        g.events.push("pelaaja:jousi:voimat-loppu");
+        if (g.events.length > 30) g.events.shift();
+      } else hunt.draw = bowTension.level;
+    } else {
+      bowTension.end();
       hunt.drawing = false;
       if (hunt.draw >= ARCHERY.minDraw) shoot();
       hunt.draw = 0;
     }
-  } else hunt.draw = Math.max(0, hunt.draw - dt * 4);
+  }
+  if (!hunt.drawing) hunt.draw = Math.max(0, hunt.draw - dt * 4);
   // Tähdätään aina: jännitys vie myös tähtäykseen (omistajan päätös 2026-11-21).
   const aiming = active && (inputs.blockHeld || hunt.drawing);
   if (hunt.aiming && !aiming) endAim();
@@ -467,7 +487,8 @@ export function updateHunt(dt: number) {
   }
   updateInput(dt);
   // Tähtäyksen kädet (Fighter.bowArms): jousikäsi linjalla, vetokäsi jänteellä.
-  g.player.fighter.setBowAim(bowActive() ? hunt.aimBlend : 0, -aim.pitch, hunt.draw);
+  // Täyttä pitkään pidettäessä kädet värisevät (vain asento); hidas vaellus on jo tähtäyksessä (aim).
+  g.player.fighter.setBowAim(bowActive() ? hunt.aimBlend : 0, -aim.pitch + bowTension.shake(), hunt.draw);
   updateArrows(dt);
   updateGame(dt);
 }
@@ -564,7 +585,8 @@ export function huntPickables(): Pickable[] {
 /** Savutestit: tila ja eläinten paikat konsolista (`__game.hunt()`). */
 export function huntDebug() {
   return {
-    lastShot, bowOut: hunt.bowOut, aiming: hunt.aiming, draw: +hunt.draw.toFixed(2), arrows: arrowsLeft(), bag: hunt.bag,
+    lastShot, bowOut: hunt.bowOut, aiming: hunt.aiming, draw: +hunt.draw.toFixed(2), tremor: +bowTension.tremor.toFixed(2),
+    spent: hunt.spent, stamina: +g.player.stamina.toFixed(1), exerting: g.player.exerting, arrows: arrowsLeft(), bag: hunt.bag,
     flying: flying.length, stuck: stuck.map((s) => ({ id: s.id, pickable: s.pickable, prey: s.preyId ?? null, at: s.mesh.getWorldPosition(new THREE.Vector3()).toArray().map((v) => +v.toFixed(2)) })),
     prey: game.map((e) => ({ id: e.prey.id, state: e.prey.state, x: +e.prey.x.toFixed(1), z: +e.prey.z.toFixed(1) })),
   };

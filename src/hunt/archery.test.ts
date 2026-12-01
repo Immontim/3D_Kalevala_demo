@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { CollisionWorld } from "../collision";
 import {
-  ARCHERY, type ArrowTraceWorld, drawAmount, dropAt, groundCrossing, launchSpeed, launchVelocity,
+  ARCHERY, type ArrowTraceWorld, BOW_TENSION, dropAt, groundCrossing, launchSpeed, launchVelocity,
   ARROW_BREAK_CHANCE, arrowBreaks, recoverArrows, segmentSphere, stepArrow, traceSegment,
 } from "./archery";
 
@@ -9,10 +9,11 @@ const flat = (h = 0) => () => h;
 const noStatic = () => null;
 
 describe("jousen jännitys ja lähtönopeus", () => {
-  it("jännitys kasvaa pitoajan mukaan ja pysähtyy täyteen", () => {
-    expect(drawAmount(0)).toBe(0);
-    expect(drawAmount(ARCHERY.drawTime / 2)).toBeCloseTo(0.5);
-    expect(drawAmount(ARCHERY.drawTime * 3)).toBe(1);
+  it("jousen jännitys maksaa raskaan lyönnin verran ja täyden pito 1/s, tärinä 3 s:n jälkeen", () => {
+    expect(BOW_TENSION.fullCost).toBe(12);
+    expect(BOW_TENSION.holdCost).toBe(1);
+    expect(BOW_TENSION.tremorAfter).toBe(3);
+    expect(BOW_TENSION.fillTime).toBeGreaterThan(0);
   });
 
   it("täysi jännitys antaa suurimman lähtönopeuden, vajaa pienemmän", () => {

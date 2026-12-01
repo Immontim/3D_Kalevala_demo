@@ -147,10 +147,10 @@ export function showTab(tab: PauseTab) {
   $("pause").classList.toggle("showing-inventory", tab === "inventory");
 }
 
-// Mittarit (oma ja vastustajan) voi tauon aikana raahata haluamaansa kohtaan. Paikka on siirtymä
+// Mittarit (oma, vastustajan ja jännitys) voi tauon aikana raahata haluamaansa kohtaan. Paikka on siirtymä
 // oletuspaikasta pikseleinä ja tallentuu selaimen muistiin.
 export const METER_STORE = "laulun-miekka.meters.v1";
-export const meterOff: Record<string, { x: number; y: number }> = { meterPlayer: { x: 0, y: 0 }, meterEnemy: { x: 0, y: 0 } };
+export const meterOff: Record<string, { x: number; y: number }> = { meterPlayer: { x: 0, y: 0 }, meterEnemy: { x: 0, y: 0 }, meterTension: { x: 0, y: 0 } };
 let metersUnlocked = false;
 
 /** Mittarit ovat tauolla oletuksena lukossa ja dialogin alla. */
