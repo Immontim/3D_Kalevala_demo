@@ -159,6 +159,8 @@ Päivitetty: 2026-12-01 (Claude, matkaläppäri Windows ilman Blenderiä; pohja 
   `laulun-miekka.scene-return.v1` kulutetaan kerran; `rewards` on vielä tyhjä varaus.
 - **3D-moottori.** Rauhassa miekka on huotrassa, kilpi selässä ja kypärä poissa;
   taistelu palauttaa varustuksen. Keihäs pysyy kädessä. Assettiriskit: `BLENDER_HANDOFF.md`.
+- **Kilpityöntö (v08.15.01):** kiinteä 1 HP (`BASH.damage` on HP:ta, ei kerroin; ei panssaria eikä juuttumiskerrointa),
+  torjunnan murto ja horjahdus ennallaan. Koskee myös Pohjan sotureita.
 - **Taistelun stamina-arvot:** kevyt isku 6, raskas isku 12, toteutunut
   torjunta 4 ja torjunta-asento 1,5/s. Tavallisella 1/s palautumisella
   torjunta kuluttaa nettomääräisesti 0,5/s. Keihään vahinkokerroin on 1,1.
