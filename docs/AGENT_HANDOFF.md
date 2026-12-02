@@ -6,14 +6,19 @@ Säännöt: `AGENTS.md`, kohta "Handoff: kontekstiin mahtuva, ei hautausmaa".
 
 ## Nykytila
 
-Päivitetty: 2026-12-01 (Claude, matkaläppäri Windows ilman Blenderiä; pohja `origin/main` `1c9bb1c`)
+Päivitetty: 2026-12-02 (Claude, kotikone Windows; pohja `origin/main` `cb23541`)
 
-- **Koodiversio v08.16.00** branchissa `claude/market-scene` (tarkista merge `git merge-base`illa).
-  Koodi valmis, ei deployattu, omistaja ei ole testannut. Vitest 631/631 `--maxWorkers=4`; täydessä
-  rinnakkaisajossa `birds.test` ja `yardMeadows.test` aikakatkeavat tällä läppärillä (2,3–2,7 s yksin, raja 5 s).
-  tsc, lint ja build läpi. Selaimessa markkinat: ei konsolivirheitä eikä puuttuvia malleja, dialogi avautuu,
-  väki kulkee, törmäykset tarkistettu `depenetrateDisc`illä; `renderBench` 78 FPS (967 × 845), ranta 71.
-  v08.15.01:n näyttöele, v08.15:n jännitys, v08.14:n kävely ja v08.12:n ruhonuolet ovat yhä omistajan testaamatta.
+- **Koodiversio v08.16.01** branchissa `claude/corpse-clear-of-rocks` (tarkista merge `git merge-base`illa).
+  Koodi valmis, ei deployattu, omistaja ei ole testannut. Vitest 637/637 `--maxWorkers=4`, tsc, lint ja build läpi.
+  Selaimessa väijytys: 22 koekaatumista pienten kivien ja puiden vieressä sekä lohkareen kolme tapausta,
+  kaikki luut esteiden ulkopuolella; laskenta ≤ 0,8 ms kuolinhetkellä; ei konsolivirheitä. Renderöinti ei muuttunut.
+  v08.16:n markkinat, v08.15.01:n näyttöele, v08.15:n jännitys, v08.14:n kävely ja v08.12:n ruhonuolet ovat
+  yhä omistajan testaamatta.
+- **Ruumis ei kaadu esteen sisään (v08.16.01, `src/corpseFall.ts` puhdas).** `fallDown` (melee.ts) kutsuu kerran
+  `planFall`ia: jalanjälki `CORPSE_FOOTPRINT` (11 kiekkoa, mitattu makuuasennoista) tarkistetaan `discFree`llä,
+  halvin mahtuva voittaa (lyönnin asento → pieni kierto → toinen kaatumissuunta → siirto ≤ 1,05 m). `Actor.fallPlan`
+  kiertää ja siirtää hahmoa kaatumisen aikana (`syncVisual`). Alle 0,25 m korkeat esteet ohitetaan. Koskee
+  sankaria ja vihollisia, ei villisikoja eikä pudonneita aseita. Uusi makuuasento: tarkista, että jalanjälki peittää sen.
 - **Rantamarkkinat `market` (v08.16; friendly, aloitusvalikko, Esc-oikotie, `?scene=market`; ei karttapaikkaa).**
   Puhdas `marketLayout.ts`: ranta `marketShoreZ`, laiva `SHIP` + `shipPoint/shipLocal/shipGround` (u sivulle,
   s perää kohti), kojut `MARKET_STALLS` (etusivu torille, pohjoiseen), tavarat, väen asemat `MARKET_PEOPLE`.

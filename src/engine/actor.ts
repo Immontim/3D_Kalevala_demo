@@ -77,6 +77,8 @@ export interface Actor {
   /** Henkilökohtainen toimintanopeus ja sen päättymisaika. */
   tempoScale: number;
   tempoUntil: number;
+  /** Kaatumisen kierto ja siirto (corpseFall.ts): hahmo kiertyy ja valuu näihin kaatuessaan. */
+  fallPlan?: { yaw0: number; yaw1: number; x0: number; z0: number; x1: number; z1: number };
 }
 
 /** level = 0 sankarille; vastustajilla taso kasvattaa elämää ja voimaa. */
