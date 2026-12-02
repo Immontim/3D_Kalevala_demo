@@ -8,6 +8,7 @@ import { TALKABLES, TALK_ZONE, pickTarget } from "../interact";
 import { ARENA, groundHeight } from "../world";
 import { clampToWalkable, sceneLayout, walkableDepth } from "../sceneLayout";
 import { separateDiscBodies } from "../collision";
+import { planFall } from "../corpseFall";
 import { sidestepPose } from "../sidestep";
 import { stepBogDot } from "../songLogic";
 import { Actor, setState } from "./actor";
@@ -242,11 +243,22 @@ export function spendOnStrike(a: Actor) {
 
 /**
  * Kaatuminen: valitaan makuuasento ja pudotetaan ase ja kilpi maahan.
- * Selkään lyöty kaatuu vatsalleen, edestä lyöty selälleen (kolme eri asentoa).
+ * Selkään lyöty kaatuu vatsalleen, edestä lyöty selälleen (kolme eri asentoa). Makuupaikka
+ * tarkistetaan kerran tässä (corpseFall.ts): jos vartalo osuisi kiveen, puuhun tai muuhun esteeseen,
+ * hahmo kiertyy, kaatuu toiseen suuntaan tai valuu hieman sivuun.
  */
 export function fallDown(a: Actor, fromBehind: boolean) {
-  const fits = FALLEN.filter((f) => f.prone === fromBehind);
-  a.fighter.fallen = fits[Math.floor(Math.random() * fits.length)] ?? FALLEN[0];
+  const fits = FALLEN.map((_, i) => i).filter((i) => FALLEN[i].prone === fromBehind);
+  for (let i = fits.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [fits[i], fits[j]] = [fits[j], fits[i]];
+  }
+  // Matalien esteiden (maahan levitetty vaate) päälle saa kaatua.
+  const lowTop = a.pos.y + 0.25;
+  const free = (x: number, z: number, r: number) => world.collision.discFree(x, z, r, (c) => c.top !== undefined && c.top < lowTop);
+  const plan = planFall(a.pos.x, a.pos.z, a.yaw, FALLEN, fits, free);
+  a.fighter.fallen = FALLEN[plan.pose] ?? FALLEN[0];
+  a.fallPlan = { yaw0: a.yaw, yaw1: plan.yaw, x0: a.pos.x, z0: a.pos.z, x1: plan.x, z1: plan.z };
   for (const d of a.fighter.dropGear()) { scene.add(d.group); g.debris.push(d); }
 }
 

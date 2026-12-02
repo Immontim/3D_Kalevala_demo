@@ -43,6 +43,16 @@ export function targetPose(a: Actor) {
 export const tmpA = new THREE.Vector3(), tmpB = new THREE.Vector3();
 export function syncVisual(a: Actor, dt: number) {
   const f = a.fighter;
+  if (a.state === "dead") {
+    f.fall = Math.min(1, f.fall + dt * 1.6);
+    const p = a.fallPlan;
+    if (p) {
+      const k = f.fall * f.fall * (3 - 2 * f.fall);
+      a.yaw = p.yaw0 + (p.yaw1 - p.yaw0) * k;
+      a.pos.x = p.x0 + (p.x1 - p.x0) * k;
+      a.pos.z = p.z0 + (p.z1 - p.z0) * k;
+    }
+  }
   a.pos.y = groundHeight(a.pos.x, a.pos.z);
   f.root.position.copy(a.pos);
   f.root.rotation.y = a.yaw;
@@ -52,7 +62,6 @@ export function syncVisual(a: Actor, dt: number) {
   f.setSidestep(a.state === "dodge" ? Math.min(1, a.stateTime / COMBAT.dodgeTime) : null, a.dodgeDir, COMBAT.dodgeDistance);
   const sinkTarget = a.state === "rooted" ? 0.55 : 0;
   f.sink += (sinkTarget - f.sink) * (1 - Math.exp(-4 * dt));
-  if (a.state === "dead") f.fall = Math.min(1, f.fall + dt * 1.6);
   f.animate(pose, rate, dt, a.moveSpeed);
   // Vihollisen terä hehkuu noston aikana: ajoitusvihje.
   const glow = a !== g.player && a.state === "windup" ? Math.min(1, a.stateTime / a.timing.windup) : 0;
