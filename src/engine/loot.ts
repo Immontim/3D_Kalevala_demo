@@ -7,7 +7,7 @@ import weaponLootAtlasUrl from "../../assets/map/weapon-loot-atlas.png?url";
 import { t } from "../i18n";
 import { ITEMS, tryTakeSceneItem, type SceneItemDefinition, type TakeSceneItemResult } from "../map/campaign";
 import { sceneLoadout } from "../world";
-import { mountInventoryView, type InventoryDiscardTarget, type InventoryView } from "../ui/inventoryView";
+import { mountInventoryView, type InventoryView } from "../ui/inventoryView";
 import { combatLoadout, isSkyIron } from "../map/campaign";
 import type { AmbushCorpseLootInteraction } from "./ambush";
 import { setState } from "./actor";
@@ -56,11 +56,6 @@ function syncHeroLook() {
   PLAYER_LOOK.greaves = state.player.equipment.legs === "iron_greaves";
   PLAYER_LOOK.shoes = state.player.equipment.feet === "leather_shoes";
   refreshHeroLook();
-}
-
-function discardLabel(target: InventoryDiscardTarget) {
-  const item = t(ITEMS[target.itemId].nameKey);
-  return t("loot.discardConfirm", { item, quantity: target.quantity });
 }
 
 function renderLoot() {
@@ -149,10 +144,6 @@ export function initLoot() {
     getState: () => campaignStore().get(),
     editable: heroAtPeace,
     allowDiscard: true,
-    confirmDiscard(target) {
-      return window.confirm(discardLabel(target));
-    },
-    discardLabel,
     commit(next) {
       return campaignStore().update(() => next).ok;
     },

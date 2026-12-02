@@ -20,6 +20,7 @@ import {
   type EquipmentSlot,
   type FoodId,
   type ItemId,
+  type ItemStack,
   type QuickWeaponId,
   type StorageItemId,
 } from "../map/campaign";
@@ -88,17 +89,7 @@ export interface InventoryViewOptions {
   editable: boolean | (() => boolean);
   /** Näyttää tavarapinoille erillisen tuhoamispainikkeen. Oletuksena pois käytöstä. */
   allowDiscard?: boolean | (() => boolean);
-  /** Palauttaa false, jos käyttäjä perui tuhoamisen. Kutsuja vastaa vahvistustekstin lokalisoinnista. */
-  confirmDiscard?(target: InventoryDiscardTarget): boolean;
-  /** Saavutettava nimi tuhoamispainikkeelle. Oletuksena käytetään esineen nimeä ja määrää. */
-  discardLabel?(target: InventoryDiscardTarget): string;
   onChange?(state: CampaignState): void;
-}
-
-export interface InventoryDiscardTarget {
-  stackIndex: number;
-  itemId: ItemId;
-  quantity: number;
 }
 
 export interface InventoryView {
@@ -168,15 +159,45 @@ export function mountInventoryView(root: HTMLElement, options: InventoryViewOpti
     if (result.consumed) commit(result.state);
   };
 
-  const discard = (stackIndex: number) => {
-    if (!editable() || !allowDiscard()) return;
-    const state = options.getState();
-    const stack = state.player.inventory.stacks[stackIndex];
-    if (!stack) return;
-    const target: InventoryDiscardTarget = { stackIndex, itemId: stack.itemId, quantity: stack.quantity };
-    if (options.confirmDiscard && !options.confirmDiscard(target)) return;
-    const next = discardCampaignInventoryStack(state, stackIndex);
-    if (next) commit(next);
+  const confirmDiscard = (stackIndex: number, target: ItemStack, message: string) => {
+    if (!editable() || !allowDiscard() || document.getElementById("inventoryConfirm")) return;
+    const inventory = options.getState().player.inventory;
+    const stack = inventory.stacks[stackIndex];
+    if (stack?.itemId !== target.itemId || stack.quantity !== target.quantity) return;
+    // showModal pitää muut käyttöliittymät poissa fokuksesta ja sulkeutuu Escillä.
+    const theme = document.body.classList.contains("mode-map") ? "map-modal-card" : "panel";
+    const dialog = element("dialog", `${theme} inventory-confirm`);
+    dialog.id = "inventoryConfirm";
+    dialog.setAttribute("aria-labelledby", "inventoryConfirmTitle");
+    dialog.setAttribute("aria-describedby", "inventoryConfirmMessage");
+    const title = element("h2");
+    title.id = "inventoryConfirmTitle";
+    title.textContent = t("loot.discardTitle");
+    const description = element("p");
+    description.id = "inventoryConfirmMessage";
+    description.textContent = message;
+    const actions = element("form", "inventory-confirm-actions");
+    actions.method = "dialog";
+    const cancel = element("button");
+    cancel.value = "cancel";
+    cancel.autofocus = true;
+    cancel.textContent = t("loot.discardCancel");
+    const destroy = element("button", "inventory-confirm-destroy");
+    destroy.value = "destroy";
+    destroy.textContent = t("loot.discard");
+    actions.append(cancel, destroy);
+    dialog.append(title, description, actions);
+    dialog.addEventListener("keydown", (event) => event.stopPropagation());
+    dialog.addEventListener("close", () => {
+      dialog.remove();
+      const current = options.getState();
+      if (dialog.returnValue !== "destroy" || !editable() || !allowDiscard()
+        || current.player.inventory !== inventory) return;
+      const next = discardCampaignInventoryStack(current, stackIndex);
+      if (next) commit(next);
+    }, { once: true });
+    document.body.append(dialog);
+    dialog.showModal();
   };
 
   const assignQuickSlot = (index: number, itemId: QuickWeaponId) => {
@@ -321,13 +342,11 @@ export function mountInventoryView(root: HTMLElement, options: InventoryViewOpti
       const destroy = element("button", "inventory-discard");
       destroy.type = "button";
       destroy.textContent = "×";
-      const target: InventoryDiscardTarget = { stackIndex, itemId: stack.itemId, quantity: stack.quantity };
       const itemName = t(ITEMS[stack.itemId].nameKey);
-      const defaultLabel = t("map.itemQuantity", { item: itemName, quantity: stack.quantity });
-      destroy.title = options.discardLabel?.(target) ?? defaultLabel;
+      destroy.title = t("loot.discardConfirm", { item: itemName, quantity: stack.quantity });
       destroy.setAttribute("aria-label", destroy.title);
       destroy.style.cssText = "position:absolute;z-index:1;top:-5px;right:-5px;width:19px;height:19px;margin:0;padding:0;border-radius:50%;font:700 15px/15px sans-serif";
-      destroy.addEventListener("click", () => discard(stackIndex));
+      destroy.addEventListener("click", () => confirmDiscard(stackIndex, stack, destroy.title));
       cell.append(slot, destroy);
       return cell;
     };
