@@ -6,27 +6,27 @@ Säännöt: `AGENTS.md`, kohta "Handoff: kontekstiin mahtuva, ei hautausmaa".
 
 ## Nykytila
 
-Päivitetty: 2026-12-02 (Claude, kotikone Windows; pohja `origin/main` `cb23541`)
+Päivitetty: 2026-12-02 (Codex, kotikone Windows; pohja `origin/main` `1cf619c`)
 
-- **Koodiversio v08.16.01** branchissa `claude/corpse-clear-of-rocks` (tarkista merge `git merge-base`illa).
-  Koodi valmis, ei deployattu, omistaja ei ole testannut. Vitest 637/637 `--maxWorkers=4`, tsc, lint ja build läpi.
-  Selaimessa väijytys: 22 koekaatumista pienten kivien ja puiden vieressä sekä lohkareen kolme tapausta,
-  kaikki luut esteiden ulkopuolella; laskenta ≤ 0,8 ms kuolinhetkellä; ei konsolivirheitä. Renderöinti ei muuttunut.
-  v08.16:n markkinat, v08.15.01:n näyttöele, v08.15:n jännitys, v08.14:n kävely ja v08.12:n ruhonuolet ovat
-  yhä omistajan testaamatta.
+- **v08.17.00**, branch `codex/shore-market-trade` (tarkista yhdistys `git merge-base --is-ancestor`illa).
+  Koodi valmis. Ei deployattu. Omistaja ei ole pelitestannut. `bun run test --maxWorkers=4` 646/646,
+  `bun run lint`, `bun run build` ja `git diff --check` läpi. Codex testasi sisäisessä selaimessa
+  kartta- ja paluureitin, kolmella kojulla asioinnin, täyden inventaarion estoineen, pajan nuolet ja varaston
+  uudelleenlatauksen. Markkinat HUDissa 60 FPS (1280 × 720, savutestin näkymä), `renderBench(60)` 4,86 ms/ruutu.
 - **Ruumis ei kaadu esteen sisään (v08.16.01, `src/corpseFall.ts` puhdas).** `fallDown` (melee.ts) kutsuu kerran
   `planFall`ia: jalanjälki `CORPSE_FOOTPRINT` (11 kiekkoa, mitattu makuuasennoista) tarkistetaan `discFree`llä,
   halvin mahtuva voittaa (lyönnin asento → pieni kierto → toinen kaatumissuunta → siirto ≤ 1,05 m). `Actor.fallPlan`
   kiertää ja siirtää hahmoa kaatumisen aikana (`syncVisual`). Alle 0,25 m korkeat esteet ohitetaan. Koskee
   sankaria ja vihollisia, ei villisikoja eikä pudonneita aseita. Uusi makuuasento: tarkista, että jalanjälki peittää sen.
-- **Rantamarkkinat `market` (v08.16; friendly, aloitusvalikko, Esc-oikotie, `?scene=market`; ei karttapaikkaa).**
-  Puhdas `marketLayout.ts`: ranta `marketShoreZ`, laiva `SHIP` + `shipPoint/shipLocal/shipGround` (u sivulle,
-  s perää kohti), kojut `MARKET_STALLS` (etusivu torille, pohjoiseen), tavarat, väen asemat `MARKET_PEOPLE`.
-  `world.ts`: `MARKET` kuuluu `LAKE`en; `bayHalf` leveä; `shipSlipway` muotoilee vetouoman `terrainHeight`in
-  lopussa; `installMarketVisuals` (laiva kallistettuna `YXZ`, asetelineen mountit, koodiviltti),
-  `buildShipWaterMask` (syvyysmaski rungon sisään, `renderOrder` 0,5), `addMarketColliders`, `populateMarketLife`
-  (`installFolkNav` saa alueen; `__world.market`). Dialogit `MARKET_DIALOGUES` (vain tervehdys). Tavarat eivät ole
-  `sceneItem`ejä. Heinää 6 500 (muualla 3 200), ja niitty on sammalpintaa koko alueella.
+- **Rantamarkkinat `market`** (friendly): kartan vasen ranta, ruutu (1,13) nollasta laskien. Uusi
+  rantaniitty oli ennen vettä, joten vanhat arvotut paikat säilyvät. Luoteispolku vie kartalla pohjoiseen.
+  Ensimmäinen luonnos (0,11) hylättiin, koska polku olisi vienyt veteen. Esc-oikotie käyttää samaa varastoa.
+  `marketLayout.ts` määrittelee kojut, laivan ja väen asemat. `world.ts` päivittää esillä olevat keihäät,
+  kilvet, kontin ja pöytäruuan tallennetun varaston mukaan. Ripustetut kalaniput ovat somisteita.
+- **Vaihtokauppa.** `marketTrade.ts` arvioi tarjouksen ja soveltaa koko vaihdon `CampaignStore`n kautta.
+  `marketTradeStock.ts` arpoo siemenestä pienen vaskivaraston kojulle ja tallentaa muuttuneet varastot.
+  Vaski valitaan tavaraksi tarjousikkunassa. Pajan nuolivarasto täydentyy 30 päivän jaksoissa. Markkinat
+  ovat aina auki yhdellä pysyvällä varastolla. `marketTradeLines.ts` sisältää FI/EN-repliikit.
 - **Tavaroiden näyttäminen (v08.15.01, `presentGesture.ts` puhdas).** `presentSide` valitsee telineen puoleisen
   käden (vaihto vasta ±0,25 m keskilinjan yli), `presentPose` laskee ranteen (alas 0,62–1,0 rad, sivulle,
   atsimuutti rajattu −0,2…1,85 rad käden omalle puolelle) ja kämmenen ylös. Vasara oikeassa → aina vasen.
@@ -139,8 +139,10 @@ Päivitetty: 2026-12-02 (Claude, kotikone Windows; pohja `origin/main` `cb23541`
   puhtaassa `map/domain.ts`:ssä (maastot, `minuteCost`, ainoa kuljettava vesiruutu silta (13,11), `bridgeArt.ts`).
 - **Aika ja kylläisyys.** Ei karttavoimaa; piilotettu `worldMinutes` (murto-osat sallittu), kuunkierto 180 yksikköä
   ja 28 päivää. Kulku kohderuudun mukaan (niitty 1/6 päivää … kallio 1/2, silta 0,4); kylläisyys −3,6/päivä, ei tapa.
-- **Kampanjatallennus** (`campaign.ts`, `storage.ts`): skeema 10, avain `laulun-miekka.campaign.v10`; vanhat
-  migroidaan. **Uusi aikakenttä tarkistetaan `validWorldTime`illa**, ei kokonaislukuna.
+- **Kampanjatallennus** (`campaign.ts`, `storage.ts`): skeema 11 paketoi vanhat kalat ja lihat kymmenen
+  pinoihin lajeittain. Kala käyttää vanhaa `dried_fish`-tunnistetta. V7-tallenne ilman
+  asepikavalintoja luetaan oikein. **Uusi aikakenttä tarkistetaan
+  `validWorldTime`illa**, ei kokonaislukuna.
 - **Matkan asetukset.** Esc-dialogissa ovat FI/GB-kieli, sukupuoli, vahvistettava uudelleenaloitus
   ja 3D-oikotiet kohtaustyyppeineen.
 - **2D↔3D-sillat.** `transition.ts` vähentää nälkäisessä taistelussa HP- ja staminakattoa 20,
@@ -222,8 +224,7 @@ Päivitetty: 2026-12-02 (Claude, kotikone Windows; pohja `origin/main` `cb23541`
   tähdätessä vasemman alakulman. Nuolet puissa yli 2,2 m:ssä menetetään, samoin maahan jääneet nuolet
   kohtauksesta poistuttaessa. Ruoanlaittoa ei ole. 3D-sivun uudelleenlataus toistaa apajan (nuolet eivät
   enää täyty). Tiheällä kartalla apaja voi jäädä hiljaa syntymättä.
-- Nuolet: neito käskee ostaa nuolet sepältä, mutta seppä ei vielä myy niitä. Kun nuolet loppuvat ja
-  neidon kertalahja on käytetty, uusia ei saa mistään.
+- Markkinakaupan hinnat ja ensimmäisen käynnin tavaramäärät odottavat omistajan pelitestiä.
 - Moottori on v0: ei ajastimia, `unless`-peruutusta eikä efektien ketjureaktioita.
   Tuntematon engine-versionumero luetaan sallivasti; semantiikkamuutos tarvitsee versionhaaran.
 - Hylätty tallennus näkyy pelaajalle vain alapalkin viestinä, joka häviää ensimmäisestä liikkeestä. Talteen
@@ -232,13 +233,9 @@ Päivitetty: 2026-12-02 (Claude, kotikone Windows; pohja `origin/main` `cb23541`
 
 ## Seuraava tehtävä
 
-Omistajan pelitesti (v08.16.00): rantamarkkinat (`?scene=market` tai Esc-oikotie). Katso sommittelu, laiva
-rannassa, kojujen ja väen eleet sekä puhuttelu; päätä, mitä v2:een (kauppa, varkaus, karttapaikka). Sitten v08.15.01: pajassa seppä puhuteltuna eri puolilta (käsi näyttää telinettä
-luontevasti, ei rinnan poikki). Sitten v08.15.00: jousen jännitys erämaassa (kestävyys, tärinä 3 s:n jälkeen, voimien loppuminen,
-mittarin paikka ja siirto). Sitten v08.14.00: pihalla emännän kulku ja puhuttelu kesken kävelyn, urhon halonhakkuu
-(`?scene=yard&site=yard-b` = talo ilman jousineitoa) sekä pajan molemmat kokoonpanot (seppä puhuteltaessa,
-pikkusällin aihiot ja koira). Sen jälkeen polun rauhanomainen kohtaaminen (omistaja 2026-11-30: myöhemmin).
-v08.12:n nuolet ja jousineidon nuoliketju, v08.11:n pikavalinnat ja v08.10:n väijytys odottavat yhä testiä.
+Omistajan pelitesti v08.17.00: vie väijytys- ja metsästyssaalista länsirannan markkinoille. Kokeile
+vasken ja romun vaihtoa, osta nuolet lihalla ja arvioi, ovatko eväät ja kontti sopivan hintaisia.
+Vanhemmat omistajatestit (pajan näyttöele, jousen jännitys ja ruokapihan kävely) ovat yhä avoinna.
 
 ## Ei vielä aloiteta
 
@@ -253,7 +250,7 @@ v08.12:n nuolet ja jousineidon nuoliketju, v08.11:n pikavalinnat ja v08.10:n vä
 - 3D-kohtausten mount/dispose ilman sivun uudelleenlatausta.
 - Git LFS (omistajan päätös 2026-11-10: ei vielä).
 - Isojen skannattujen puiden lataus ja kevennys.
-- Markkinoiden kauppa, vaihto ja varkaus sekä markkinoiden karttapaikka ennen v08.16:n omistajatestiä.
+- Eestiläisen kauppiaan omat tuotteet ja ostotarpeet, markkinakalenteri, tinkiminen ja varkaus.
 - Kylä ja vihollisten pako. Jousi ihmisvihollisia vastaan, hirvi (pakenee aina, verijälki
   valmiina sialla), muut riistalajit ja ruoanlaitto.
 - Aseiden laatuerot ja vahingon hajonta.

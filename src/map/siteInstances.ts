@@ -7,18 +7,18 @@ import {
   placeSmithyInstance, placeYardInstances, type PlacementContext,
 } from "./placement";
 import { PROTOTYPE_MAP, PROTOTYPE_START } from "./prototype";
-import { LEGACY_SHORE_POSITIONS, LEGACY_YARD_POSITION, SHORE_SITE_IDS } from "./sites";
+import { LEGACY_SHORE_POSITIONS, LEGACY_YARD_POSITION, MARKET_POSITION, SHORE_SITE_IDS } from "./sites";
 
-/** Kartta ja aloitus ilman jo sijoitettuja paikkoja; `withSites` lisää ne väistettäviksi. */
+/** Kartta, aloitus ja kiinteät karttapaikat; `placementWith` lisää jo sijoitetut instanssit. */
 export const PROTOTYPE_PLACEMENT: PlacementContext = {
   map: PROTOTYPE_MAP,
   start: PROTOTYPE_START,
-  fixedSites: [],
+  fixedSites: [MARKET_POSITION],
 };
 
 /** Sijoittelukonteksti, jossa annetut paikat (esim. mökki ja kalmistot) väistetään. */
 export function placementWith(sites: readonly SiteInstance[]): PlacementContext {
-  return { ...PROTOTYPE_PLACEMENT, fixedSites: sites.map((site) => ({ x: site.x, y: site.y })) };
+  return { ...PROTOTYPE_PLACEMENT, fixedSites: [...PROTOTYPE_PLACEMENT.fixedSites, ...sites] };
 }
 
 /** Uuden matkan pihat annettujen rantapaikkojen ympärille: molemmat arvotaan, toisessa on jousineito. */

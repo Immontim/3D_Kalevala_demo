@@ -48,6 +48,7 @@ import { addFoliageFade } from "./engine/foliageFade";
 import { AMBUSH_RX, AMBUSH_RZ, ambushRim, ambushShape, entrySpawn, sceneLayout, walkableDepth, type Vec2 } from "./sceneLayout";
 import { SMITHY_TRADE_SPOTS, planSmithyLife, type SmithyLifePlan } from "./smithyLife";
 import { bellowsMotion, hammerMotion } from "./smithyMotion";
+import { TRADE_GOODS, type StockItem, type TradeStock } from "./marketTradeStock";
 import {
   SMITHY_ANGLE, SMITHY_RADIUS, SMITHY_TABLE_LOCAL, SMITHY_TRADE_SMITH_LOCAL,
   SMITHY_WORK_LOCAL, smithyPoint,
@@ -1648,11 +1649,12 @@ function populate(
     }
   } else if (MARKET) {
     // Kojut, pöytä ja turkisteline instansseina; aseteline ja laiva rakentuvat installMarketVisualsissa
-    // (kiinnityspisteet ja kallistus). Tavarat ovat koristeita, eivät vielä otettavia esineitä.
+    // (kiinnityspisteet ja kallistus). Myytävät tavarat saavat omat varaston mukaan näkyvät mallit.
     for (const s of MARKET_STALLS) if (s.model !== "aseteline") put(`${s.model}@near`, s.x, s.z, 1, s.yaw, 0);
     put("myyntipoyta@near", FOOD_TABLE.x, FOOD_TABLE.z, 1, FOOD_TABLE.yaw, 0);
     put("maavaate@near", TRADER_CLOTH.x, TRADER_CLOTH.z, 1, TRADER_CLOTH.yaw, 0, 0, { y: groundHeight(TRADER_CLOTH.x, TRADER_CLOTH.z) });
     for (const g of [...MARKET_GOODS, ...SHIP_CARGO]) {
+      if (Object.hasOwn(MARKET_DISPLAY_GOODS, g.model)) continue;
       const y = groundHeight(g.x, g.z) + (g.lift ?? -0.005);
       put(`${g.model}@near`, g.x, g.z, g.scale ?? 1, g.yaw, 0, 0, { y });
     }
@@ -2341,6 +2343,22 @@ function populateLakeLife(scene: THREE.Scene, collision: CollisionWorld) {
 /** Savutesteille: markkinaväen aloituspaikat (`__world.market`). */
 export const marketDebug: { people: Record<string, string>; waterMask: number } = { people: {}, waterMask: 0 };
 
+type MarketDisplaySeller = "smith" | "housewife" | "maid";
+const MARKET_DISPLAY_GOODS: Record<string, { seller: MarketDisplaySeller; item: StockItem }> = {
+  rieska: { seller: "housewife", item: "barley_flatbread" },
+  kuivakalat: { seller: "housewife", item: "dried_fish" },
+  tuohikontti: { seller: "maid", item: "birch_bark_pack" },
+};
+const marketDisplay: { object: THREE.Object3D; seller: MarketDisplaySeller; item: StockItem; position: number }[] = [];
+let marketDisplayStock: Readonly<Record<MarketDisplaySeller, TradeStock>> = TRADE_GOODS;
+
+export function setMarketDisplayStock(stock: typeof marketDisplayStock) {
+  marketDisplayStock = stock;
+  for (const { object, seller, item, position } of marketDisplay) {
+    object.visible = (stock[seller][item] ?? 0) >= position;
+  }
+}
+
 /**
  * Markkinaväki (marketLayout.ts): neljä myyjää kojuillaan ja kaksi ostajaa, jotka kiertävät kojuja ja
  * näyttävät kädellä tavaroita (tinkiminen). Kaikki kulkevat asemalta toiselle reitinhaulla ja pysähtyvät
@@ -2676,6 +2694,7 @@ function mountClone(scene: THREE.Scene, mount: THREE.Object3D | undefined, sourc
   prepareRawModel(clone);
   holder.add(clone);
   scene.add(holder);
+  return holder;
 }
 
 /**
@@ -2768,12 +2787,34 @@ function installMarketVisuals(
     scene.add(rack);
     rack.updateMatrixWorld(true);
     const from = (gltf: GLTF, name: string) => gltf.scene.getObjectByName(name);
-    for (const i of [1, 2, 3]) mountClone(scene, rack.getObjectByName(`mount_keihas_${i}`), from(charactersGltf, "spear"), `keihäs ${i}`);
-    mountClone(scene, rack.getObjectByName("mount_kilpi_1"), from(charactersGltf, "shield_urho"), "kilpi 1");
-    mountClone(scene, rack.getObjectByName("mount_kilpi_2"), from(charactersGltf, "shield_pohja"), "kilpi 2");
+    for (const i of [1, 2]) {
+      const spear = mountClone(scene, rack.getObjectByName(`mount_keihas_${i}`), from(charactersGltf, "spear"), `keihäs ${i}`);
+      const shield = mountClone(scene, rack.getObjectByName(`mount_kilpi_${i}`), from(charactersGltf, i === 1 ? "shield_urho" : "shield_pohja"), `kilpi ${i}`);
+      if (spear) marketDisplay.push({ object: spear, seller: "smith", item: "spear", position: i });
+      if (shield) marketDisplay.push({ object: shield, seller: "smith", item: "round_shield", position: i });
+    }
     mountClone(scene, rack.getObjectByName("mount_kirves_1"), from(axesGltf, "kirves_parta"), "kirves 1");
     mountClone(scene, rack.getObjectByName("mount_kirves_2"), from(axesGltf, "kirves_karjala"), "kirves 2");
   } else console.warn("Aseteline puuttuu market.glb:stä");
+
+  for (const good of MARKET_GOODS) {
+    if (!Object.hasOwn(MARKET_DISPLAY_GOODS, good.model)) continue;
+    const parts = protos.get(good.model);
+    if (!parts?.length) { console.warn("Markkinatavaran malli puuttuu:", good.model); continue; }
+    const object = new THREE.Group();
+    object.position.set(good.x, groundHeight(good.x, good.z) + (good.lift ?? 0), good.z);
+    object.rotation.y = good.yaw;
+    object.scale.setScalar(good.scale ?? 1);
+    for (const { geometry, material } of parts) {
+      const mesh = new THREE.Mesh(geometry, material);
+      mesh.castShadow = true;
+      mesh.receiveShadow = true;
+      object.add(mesh);
+    }
+    scene.add(object);
+    marketDisplay.push({ object, ...MARKET_DISPLAY_GOODS[good.model], position: 1 });
+  }
+  setMarketDisplayStock(marketDisplayStock);
 
   // Tuohikojun viltti: maavaatteen villakangas tasolle, jonka reunoilla on pieniä ryppyjä. Sävy on hieman
   // tummempi, jottei se näytä samalta kankaalta kuin kauppamiehen maavaate.

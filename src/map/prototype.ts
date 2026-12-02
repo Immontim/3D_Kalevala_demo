@@ -1,5 +1,5 @@
 import { MAP_HEIGHT, MAP_WIDTH, createWorldMap, type MapCell, type TerrainId } from "./domain";
-import { LEGACY_SHORE_POSITIONS, LEGACY_YARD_POSITION } from "./sites";
+import { LEGACY_SHORE_POSITIONS, LEGACY_YARD_POSITION, MARKET_POSITION, MARKET_SITE_ID } from "./sites";
 
 export const PROTOTYPE_MAP_ID = "kalevala-prototype";
 export const PROTOTYPE_START = { x: 10, y: 14 } as const;
@@ -60,9 +60,13 @@ if (ROWS.length !== MAP_HEIGHT || ROWS.some((row) => row.length !== MAP_WIDTH)) 
   throw new Error("Prototyyppikartan ruudukko ei ole 20 × 20.");
 }
 
-const cells: MapCell[] = ROWS.flatMap((row, y) => [...row].map((symbol, x) => ({
-  terrainId: RIVER_CELLS.has(`${x},${y}`) ? "river" : LEGEND[symbol],
-  ...(x === BRIDGE_POSITION.x && y === BRIDGE_POSITION.y ? { crossingId: "bridge" as const } : {}),
-})));
+const cells: MapCell[] = ROWS.flatMap((row, y) => [...row].map((symbol, x) => {
+  // Uusi rantaniitty oli aiemmin vettä, joten vanhat paikkainstanssit eivät voi peittyä sen alle.
+  if (x === MARKET_POSITION.x && y === MARKET_POSITION.y) return { terrainId: "meadow", siteId: MARKET_SITE_ID };
+  return {
+    terrainId: RIVER_CELLS.has(`${x},${y}`) ? "river" : LEGEND[symbol],
+    ...(x === BRIDGE_POSITION.x && y === BRIDGE_POSITION.y ? { crossingId: "bridge" as const } : {}),
+  };
+}));
 
 export const PROTOTYPE_MAP = createWorldMap(cells);

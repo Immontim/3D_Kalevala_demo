@@ -97,7 +97,7 @@ export function initInput() {
       else if (performance.now() - pausedAt > 400) resume();
       return;
     }
-    if (lootOpen) return;
+    if (lootOpen || dialogueOpen) return;
     if (e.code === "KeyB") {
       if (!paused) pause("inventory");
       return;
