@@ -18,7 +18,21 @@ type PropsOfUnion<T> = T extends T ? keyof T : never;
 type TradeGood = PropsOfUnion<(typeof TRADE_GOODS)[TradeSeller]>;
 export type StockItem = TradeGood | ChangeItem;
 export type TradeStock = Partial<Record<StockItem, number>>;
-export type MarketStockSave = Partial<Record<TradeSeller, { cycle: number; items: TradeStock }>>;
+export const MAX_HAGGLE_REFUSALS = 2;
+export interface BargainingState {
+  round: number;
+  attempts: number;
+  refusals: number;
+  banned: boolean;
+}
+export type MarketStockSave = Partial<Record<TradeSeller, { cycle: number; items: TradeStock; bargaining?: BargainingState }>>;
+
+export function sellerBargaining(state: CampaignState, seller: TradeSeller): BargainingState {
+  // Kojut pysyvät auki, mutta myyjä aloittaa uudet neuvottelut seuraavalla markkinakerralla.
+  const round = Math.floor(state.world.worldMinutes / (45 * WORLD_MINUTES_PER_DAY));
+  const saved = state.marketStock?.[seller]?.bargaining;
+  return saved?.round === round ? saved : { round, attempts: 0, refusals: 0, banned: false };
+}
 
 export function stockItems(seller: TradeSeller): StockItem[] {
   const goods = Object.keys(TRADE_GOODS[seller]) as TradeGood[];
@@ -51,6 +65,16 @@ function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
 }
 
+function parseBargaining(value: unknown): BargainingState | undefined {
+  if (!isRecord(value)) return undefined;
+  const { round, attempts, refusals, banned } = value;
+  if (typeof round !== "number" || !Number.isSafeInteger(round) || round < 0
+    || typeof attempts !== "number" || !Number.isSafeInteger(attempts) || attempts < 0
+    || typeof refusals !== "number" || !Number.isInteger(refusals) || refusals < 0 || refusals > MAX_HAGGLE_REFUSALS
+    || typeof banned !== "boolean") return undefined;
+  return { round, attempts, refusals, banned };
+}
+
 /** Puuttuva tai vioittunut kauppasäästö ei estä kampanjan lukemista. */
 export function parseMarketStock(value: unknown): MarketStockSave | undefined {
   if (!isRecord(value)) return undefined;
@@ -68,7 +92,8 @@ export function parseMarketStock(value: unknown): MarketStockSave | undefined {
         || (item === "arrow" && quantity % 5 !== 0)) continue;
       items[item] = quantity;
     }
-    result[seller] = { cycle: entry.cycle, items };
+    const bargaining = seller === "forge" ? undefined : parseBargaining(entry.bargaining);
+    result[seller] = { cycle: entry.cycle, items, ...(bargaining && { bargaining }) };
   }
   return result;
 }
