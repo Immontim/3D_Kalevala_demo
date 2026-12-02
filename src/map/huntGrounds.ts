@@ -47,6 +47,10 @@ export interface HuntPlacementContext {
 /** Ruudut, joihin apajan voi arpoa. Järjestys on rivi kerrallaan, joten arvonta on deterministinen. */
 export function huntCandidates(context: HuntPlacementContext): MapPosition[] {
   const minutes = travelMinutes(context.map, context.start);
+  const fixedSites = context.map.cells.flatMap((cell, index) => cell.siteId
+    ? [{ x: index % context.map.width, y: Math.floor(index / context.map.width) }]
+    : []);
+  const occupiedSites = [...context.sites, ...fixedSites];
   const out: MapPosition[] = [];
   for (let y = 0; y < context.map.height; y++) {
     for (let x = 0; x < context.map.width; x++) {
@@ -56,14 +60,14 @@ export function huntCandidates(context: HuntPlacementContext): MapPosition[] {
       if (!Number.isFinite(minutes[mapIndex(context.map, x, y)])) continue;
       const p = { x, y };
       if (chebyshev(p, context.hero) < HUNT_RULES.minHeroDistance) continue;
-      if (context.sites.some((site) => chebyshev(p, site) < HUNT_RULES.minSiteDistance)) continue;
+      if (occupiedSites.some((site) => chebyshev(p, site) < HUNT_RULES.minSiteDistance)) continue;
       out.push(p);
     }
   }
   return out;
 }
 
-/** Kaikkien 3D-paikkojen sijainnit tilasta (kaikki paikat ovat instansseja, myös mökki ja kalmistot). */
+/** Kampanjan paikkainstanssien sijainnit. Kiinteät karttapaikat luetaan suoraan kartalta. */
 function sitePositions(state: CampaignState): MapPosition[] {
   return state.world.siteInstances.map((instance) => ({ x: instance.x, y: instance.y }));
 }

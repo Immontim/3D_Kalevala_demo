@@ -4,6 +4,8 @@ import {
   EARLIEST_CAMPAIGN_STORE,
   LEGACY_CAMPAIGN_STORE,
   PREVIOUS_CAMPAIGN_STORE,
+  VERSION9_CAMPAIGN_STORE,
+  VERSION8_CAMPAIGN_STORE,
   VERSION7_CAMPAIGN_STORE,
   VERSION6_CAMPAIGN_STORE,
   VERSION5_CAMPAIGN_STORE,
@@ -203,17 +205,66 @@ describe("kampanjan selainvarasto", () => {
     const storage = memoryStorage();
     const legacy = JSON.parse(JSON.stringify(loadCampaign(storage)));
     legacy.schemaVersion = 7;
+    delete legacy.player.weaponQuickSlots;
+    legacy.player.inventory.stacks = [{ itemId: "dried_fish", quantity: 4 }, { itemId: "dried_fish", quantity: 3 }];
     legacy.player.inventory.stacks.push({ itemId: "spear", quantity: 1 });
     legacy.player.equipment.legs = "iron_greaves";
     storage.data.delete(CAMPAIGN_STORE);
     storage.data.set(VERSION7_CAMPAIGN_STORE, JSON.stringify(legacy));
 
-    const migrated = loadCampaign(storage);
+    const { campaign: migrated, rejected } = loadCampaignReport(storage);
+    expect(rejected).toBe(false);
     expect(migrated.schemaVersion).toBe(CAMPAIGN_SCHEMA_VERSION);
+    expect(migrated.player.inventory.stacks[0]).toEqual({ itemId: "dried_fish", quantity: 7 });
+    expect(migrated.player.weaponQuickSlots).toEqual(["sword", null, null, null, "bow"]);
     expect(migrated.player.inventory.stacks.some((stack) => stack.itemId === "spear")).toBe(false);
     expect(migrated.player.equipment.legs).toBeNull();
     expect(storage.data.has(CAMPAIGN_STORE)).toBe(true);
     expect(storage.data.has(VERSION7_CAMPAIGN_STORE)).toBe(false);
+  });
+
+  it("pakkaa v10-tallennuksen ruuat uudelleen ja säilyttää kalapaikan historian sekä loppuneet nuolet", () => {
+    const storage = memoryStorage();
+    const legacy = JSON.parse(JSON.stringify(loadCampaign(storage)));
+    legacy.schemaVersion = 10;
+    legacy.player.inventory.stacks = [
+      { itemId: "bow", quantity: 1 },
+      { itemId: "dried_fish", quantity: 4 },
+      { itemId: "hare_meat", quantity: 4 },
+      { itemId: "broken_sword", quantity: 1 },
+      { itemId: "dried_fish", quantity: 4 },
+      { itemId: "boar_meat", quantity: 6 },
+      { itemId: "hare_meat", quantity: 2 },
+      { itemId: "dried_fish", quantity: 4 },
+      { itemId: "boar_meat", quantity: 6 },
+    ];
+    const fishDish = "yard.table-dried-fish";
+    legacy.world.sceneItems.takenInstanceIds = [fishDish];
+    legacy.world.sceneItems.takeModeOverrides = [{ instanceId: fishDish, takeMode: "allowed" }];
+    legacy.world.sceneItems.thefts = [{
+      type: "theft", instanceId: fishDish, siteId: "yard", itemId: "dried_fish", quantity: 3, atWorldMinutes: 0,
+    }];
+    legacy.world.sceneItems.droppedItems = [{
+      instanceId: "drop.1", siteId: "yard", itemId: "dried_fish", quantity: 1,
+      x: 0, y: 0, z: 0, yaw: 0, takeMode: "allowed",
+    }];
+    storage.data.set(PREVIOUS_CAMPAIGN_STORE, JSON.stringify(legacy));
+
+    const report = loadCampaignReport(storage);
+    expect(report.rejected).toBe(false);
+    expect(report.campaign.schemaVersion).toBe(CAMPAIGN_SCHEMA_VERSION);
+    expect(report.campaign.player.inventory.stacks).toEqual([
+      { itemId: "bow", quantity: 1 },
+      { itemId: "dried_fish", quantity: 10 },
+      { itemId: "hare_meat", quantity: 6 },
+      { itemId: "broken_sword", quantity: 1 },
+      { itemId: "boar_meat", quantity: 10 },
+      { itemId: "dried_fish", quantity: 2 },
+      { itemId: "boar_meat", quantity: 2 },
+    ]);
+    expect(report.campaign.world.sceneItems).toEqual(legacy.world.sceneItems);
+    expect(storage.data.has(PREVIOUS_CAMPAIGN_STORE)).toBe(false);
+    expect(loadCampaign(storage)).toEqual(report.campaign);
   });
 
   it("migroi v8-avaimen asepikavalintoihin", () => {
@@ -222,12 +273,12 @@ describe("kampanjan selainvarasto", () => {
     legacy.schemaVersion = 8;
     delete legacy.player.weaponQuickSlots;
     storage.data.delete(CAMPAIGN_STORE);
-    storage.data.set(PREVIOUS_CAMPAIGN_STORE, JSON.stringify(legacy));
+    storage.data.set(VERSION8_CAMPAIGN_STORE, JSON.stringify(legacy));
 
     const migrated = loadCampaign(storage);
     expect(migrated.player.weaponQuickSlots).toEqual(["sword", null, null, null, "bow"]);
     expect(storage.data.has(CAMPAIGN_STORE)).toBe(true);
-    expect(storage.data.has(PREVIOUS_CAMPAIGN_STORE)).toBe(false);
+    expect(storage.data.has(VERSION8_CAMPAIGN_STORE)).toBe(false);
   });
 
   it("migroi v6-avaimen tuohikontin erilliseen reppupaikkaan", () => {
@@ -288,6 +339,7 @@ describe("kampanjan selainvarasto", () => {
     const storage = memoryStorage("saved");
     storage.data.set(LEGACY_CAMPAIGN_STORE, "old");
     storage.data.set(PREVIOUS_CAMPAIGN_STORE, "previous");
+    storage.data.set(VERSION9_CAMPAIGN_STORE, "version9");
     storage.data.set(VERSION6_CAMPAIGN_STORE, "version6");
     storage.data.set(VERSION5_CAMPAIGN_STORE, "version5");
     storage.data.set(VERSION4_CAMPAIGN_STORE, "version4");
@@ -297,6 +349,7 @@ describe("kampanjan selainvarasto", () => {
     expect(clearCampaign(storage)).toBe(true);
     expect(storage.data.get(CAMPAIGN_STORE)).toBeUndefined();
     expect(storage.data.get(PREVIOUS_CAMPAIGN_STORE)).toBeUndefined();
+    expect(storage.data.get(VERSION9_CAMPAIGN_STORE)).toBeUndefined();
     expect(storage.data.get(VERSION6_CAMPAIGN_STORE)).toBeUndefined();
     expect(storage.data.get(VERSION5_CAMPAIGN_STORE)).toBeUndefined();
     expect(storage.data.get(VERSION4_CAMPAIGN_STORE)).toBeUndefined();

@@ -4,8 +4,9 @@ import type { Loadout } from "../combat";
 import type { TextKey } from "../i18n";
 import { createEngineState, parseEngineState, type EngineState } from "../world/state";
 import { parseLongEffects, type ActiveLongEffect } from "./longEffects";
+import { parseMarketStock, type MarketStockSave } from "../marketTradeStock";
 
-export const CAMPAIGN_SCHEMA_VERSION = 10 as const;
+export const CAMPAIGN_SCHEMA_VERSION = 11 as const;
 /** Nuolia mahtuu yhteen pinoon näin monta, ja uusi matka alkaa täydellä pinolla (omistaja 2026-11-29). */
 export const ARROW_STACK = 15;
 export const BASE_INVENTORY_CAPACITY = 6;
@@ -15,6 +16,10 @@ export const MAX_INVENTORY_CAPACITY = BASE_INVENTORY_CAPACITY + MAX_BACKPACK_CAP
 export const INVENTORY_CAPACITY = MAX_INVENTORY_CAPACITY;
 const VERSION6_INVENTORY_CAPACITY = 12;
 const LEGACY_INVENTORY_CAPACITY = 8;
+const FOOD_STACK = 10;
+const LEGACY_FOOD_STACK_LIMITS: ReadonlyMap<ItemId, number> = new Map([
+  ["dried_fish", 4], ["hare_meat", 4], ["boar_meat", 6],
+]);
 export const SATIETY_MAX = 100;
 
 export type PlayerGender = "male" | "female";
@@ -66,17 +71,18 @@ export const ITEMS: Record<ItemId, ItemDefinition> = {
     stackMax: 6,
     satietyGain: 24,
   },
+  // Kaikki kalalähteet käyttävät tätä samaa esine-ID:tä. Vanha tunniste säilyy tallennusten takia.
   dried_fish: {
     id: "dried_fish",
     nameKey: "map.item.driedFish",
-    stackMax: 4,
+    stackMax: FOOD_STACK,
     satietyGain: 38,
   },
   // Metsästyssaalis (jänis). Syötävä sellaisenaan, kunnes ruoanlaittoa on.
   hare_meat: {
     id: "hare_meat",
     nameKey: "map.item.hareMeat",
-    stackMax: 4,
+    stackMax: FOOD_STACK,
     satietyGain: 30,
     tags: ["meat"],
   },
@@ -84,7 +90,7 @@ export const ITEMS: Record<ItemId, ItemDefinition> = {
   boar_meat: {
     id: "boar_meat",
     nameKey: "map.item.boarMeat",
-    stackMax: 6,
+    stackMax: FOOD_STACK,
     satietyGain: 36,
     tags: ["meat"],
   },
@@ -293,6 +299,7 @@ export interface CampaignState {
   player: CampaignPlayer;
   /** Maailmamoottorin liput ja laskurit: oma versioitu lohkonsa, luetaan sallivasti. */
   engine: EngineState;
+  marketStock?: MarketStockSave;
 }
 
 export interface CampaignStart {
@@ -705,7 +712,32 @@ export function parseCampaign(value: unknown): CampaignState | null {
     return cloneCampaign(data as unknown as ParsedCampaign);
   }
   const legacy = parseLegacyCampaign(data as Record<string, unknown> & { world: ParsedCampaignWorld });
-  return legacy ? withArcheryKit(legacy) : null;
+  if (!legacy) return null;
+  const repacked = {
+    ...legacy,
+    player: { ...legacy.player, inventory: repackStoredFood(legacy.player.inventory) },
+  };
+  return data.schemaVersion === 10 ? repacked : withArcheryKit(repacked);
+}
+
+/** Täyttää ruokalajin vanhan vajaan pinon ennen uutta paikkaa. Muiden esineiden järjestys säilyy. */
+function repackStoredFood(inventory: Inventory): Inventory {
+  const stacks: ItemStack[] = [];
+  const latestFoodStack = new Map<ItemId, ItemStack>();
+  for (const stack of inventory.stacks) {
+    if (!LEGACY_FOOD_STACK_LIMITS.has(stack.itemId)) {
+      stacks.push(stack);
+      continue;
+    }
+    const previous = latestFoodStack.get(stack.itemId);
+    const added = previous ? Math.min(FOOD_STACK - previous.quantity, stack.quantity) : 0;
+    if (previous) previous.quantity += added;
+    if (added === stack.quantity) continue;
+    const next = { ...stack, quantity: stack.quantity - added };
+    stacks.push(next);
+    latestFoodStack.set(stack.itemId, next);
+  }
+  return { backpack: inventory.backpack, stacks };
 }
 
 /**
@@ -721,10 +753,10 @@ function withArcheryKit(state: CampaignState): CampaignState {
 }
 
 function parseLegacyCampaign(data: Record<string, unknown> & { world: ParsedCampaignWorld }): CampaignState | null {
-  if (data.schemaVersion === 9
+  if ((data.schemaVersion === 10 || data.schemaVersion === 9)
     && validKnownSiteIds(data.world.knownSiteIds)
     && validSceneItemState(data.world.sceneItems)
-    && validPlayer(data.player)) {
+    && validPlayer(data.player, true)) {
     return cloneCampaign(data as unknown as ParsedCampaign);
   }
   if (data.schemaVersion === 8
@@ -736,7 +768,7 @@ function parseLegacyCampaign(data: Record<string, unknown> & { world: ParsedCamp
   if (data.schemaVersion === 7
     && validKnownSiteIds(data.world.knownSiteIds)
     && validSceneItemState(data.world.sceneItems)
-    && validPlayer(data.player)) {
+    && validVersion8Player(data.player)) {
     return migrateLegacyStartingSmithyGear(cloneCampaign(data as unknown as ParsedCampaign));
   }
   if (data.schemaVersion === 6
@@ -837,7 +869,7 @@ function migrateLegacyStartingSmithyGear(state: CampaignState): CampaignState {
 
   return {
     ...state,
-    player: { ...state.player, inventory, equipment },
+    player: { ...state.player, inventory, equipment, weaponQuickSlots: defaultWeaponQuickSlots(equipment.mainHand) },
   };
 }
 
@@ -927,11 +959,11 @@ function validSceneItemState(value: unknown): value is SceneItemState {
   return true;
 }
 
-function validPlayer(value: unknown): value is CampaignPlayer {
+function validPlayer(value: unknown, legacy = false): value is CampaignPlayer {
   if (!isRecord(value) || !isPlayerGender(value.gender)
     || typeof value.satiety !== "number" || !Number.isFinite(value.satiety)
     || value.satiety < 0 || value.satiety > SATIETY_MAX) return false;
-  if (!validInventory(value.inventory) || !validEquipment(value.equipment) || !validWeaponQuickSlots(value.weaponQuickSlots)) return false;
+  if (!validInventory(value.inventory, legacy) || !validEquipment(value.equipment) || !validWeaponQuickSlots(value.weaponQuickSlots)) return false;
   return true;
 }
 
@@ -941,7 +973,7 @@ function validVersion8Player(value: unknown): value is Version8CampaignPlayer {
   if (!isRecord(value) || !isPlayerGender(value.gender)
     || typeof value.satiety !== "number" || !Number.isFinite(value.satiety)
     || value.satiety < 0 || value.satiety > SATIETY_MAX) return false;
-  return validInventory(value.inventory) && validEquipment(value.equipment);
+  return validInventory(value.inventory, true) && validEquipment(value.equipment);
 }
 
 interface LegacyInventory {
@@ -1008,13 +1040,13 @@ function validVersion1Player(value: unknown): value is Version1CampaignPlayer {
   return validLegacyInventory(value.inventory) && validLegacyEquipment(value.equipment);
 }
 
-function validInventory(value: unknown): value is Inventory {
+function validInventory(value: unknown, legacy: boolean): value is Inventory {
   if (!isRecord(value) || !(value.backpack === null || isStorageItemId(value.backpack))
     || !Array.isArray(value.stacks) || value.stacks.length > MAX_INVENTORY_CAPACITY) return false;
   for (const stack of value.stacks) {
     if (!isRecord(stack) || !isItemId(stack.itemId) || !Number.isInteger(stack.quantity)) return false;
     const quantity = stack.quantity as number;
-    if (quantity < 1 || quantity > ITEMS[stack.itemId].stackMax) return false;
+    if (quantity < 1 || quantity > (legacy ? legacyStackLimit(stack.itemId) : ITEMS[stack.itemId].stackMax)) return false;
   }
   return true;
 }
@@ -1025,7 +1057,7 @@ function validVersion6Inventory(value: unknown): value is Version6Inventory {
   for (const stack of value.stacks) {
     if (!isRecord(stack) || !isItemId(stack.itemId) || !Number.isInteger(stack.quantity)) return false;
     const quantity = stack.quantity as number;
-    if (quantity < 1 || quantity > ITEMS[stack.itemId].stackMax) return false;
+    if (quantity < 1 || quantity > legacyStackLimit(stack.itemId)) return false;
   }
   return true;
 }
@@ -1036,9 +1068,13 @@ function validLegacyInventory(value: unknown): value is LegacyInventory {
   for (const stack of value.stacks) {
     if (!isRecord(stack) || !isItemId(stack.itemId) || !Number.isInteger(stack.quantity)) return false;
     const quantity = stack.quantity as number;
-    if (quantity < 1 || quantity > ITEMS[stack.itemId].stackMax) return false;
+    if (quantity < 1 || quantity > legacyStackLimit(stack.itemId)) return false;
   }
   return true;
+}
+
+function legacyStackLimit(itemId: ItemId): number {
+  return LEGACY_FOOD_STACK_LIMITS.get(itemId) ?? ITEMS[itemId].stackMax;
 }
 
 function validEquipment(value: unknown): value is Equipment {
@@ -1149,8 +1185,9 @@ function migrateLegacyPlayer(player: LegacyCampaignPlayer): CampaignPlayer {
  * Jäsennetty kampanja ennen sallivaa lukua: moottoriosiota ja paikkainstansseja ei ole vanhoissa
  * tallennuksissa, ja ne luetaan aina sallivasti (virheellinen osa pudotetaan, tallennus säilyy).
  */
-type ParsedCampaign = Omit<CampaignState, "engine" | "world" | "player"> & {
+type ParsedCampaign = Omit<CampaignState, "engine" | "world" | "player" | "marketStock"> & {
   engine?: unknown;
+  marketStock?: unknown;
   world: Omit<CampaignWorld, SiteGenerationFields> & { worldSeed?: unknown; siteInstances?: unknown; huntCycle?: unknown };
   player: Omit<CampaignPlayer, "weaponQuickSlots"> & { weaponQuickSlots?: unknown };
 };
@@ -1174,8 +1211,10 @@ export function parseSiteInstances(value: unknown, width: number, height: number
 }
 
 function cloneCampaign(state: ParsedCampaign): CampaignState {
+  const marketStock = parseMarketStock(state.marketStock);
   return {
     schemaVersion: CAMPAIGN_SCHEMA_VERSION,
+    ...(marketStock && { marketStock }),
     world: {
       ...state.world,
       discovered: [...state.world.discovered],

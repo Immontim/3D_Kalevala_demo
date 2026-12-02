@@ -153,9 +153,22 @@ describe("kampanjatila", () => {
 
   it("lisää vain koko määrän eikä muuta täyttä inventaariota", () => {
     const inventory = createCampaign().player.inventory;
-    inventory.stacks = Array.from({ length: BASE_INVENTORY_CAPACITY }, () => ({ itemId: "dried_fish" as const, quantity: 4 }));
+    inventory.stacks = Array.from({ length: BASE_INVENTORY_CAPACITY }, () => ({ itemId: "dried_fish" as const, quantity: 10 }));
     expect(tryAddItem(inventory, "dried_fish", 1)).toBeNull();
     expect(inventory.stacks).toHaveLength(BASE_INVENTORY_CAPACITY);
+  });
+
+  it("pinoaa kalat ja kummankin lihalajin omiin kymmenen kappaleen pinoihin", () => {
+    const empty = { backpack: "birch_bark_pack" as const, stacks: [] };
+    const fish = tryAddItem(empty, "dried_fish", 11)!;
+    const hare = tryAddItem(fish, "hare_meat", 11)!;
+    const boar = tryAddItem(hare, "boar_meat", 11)!;
+    expect(boar.stacks).toEqual([
+      { itemId: "dried_fish", quantity: 10 }, { itemId: "dried_fish", quantity: 1 },
+      { itemId: "hare_meat", quantity: 10 }, { itemId: "hare_meat", quantity: 1 },
+      { itemId: "boar_meat", quantity: 10 }, { itemId: "boar_meat", quantity: 1 },
+    ]);
+    expect(taggedItemCount(boar, "meat")).toBe(22);
   });
 
   it("asettaa tuohikontin erilliseen reppupaikkaan ja avaa kuusi lisäpaikkaa", () => {
@@ -312,7 +325,7 @@ describe("maailmanesineet", () => {
 
   it("jättää esineen ja kampanjan koskematta, jos koko määrä ei mahdu", () => {
     const state = createCampaign();
-    state.player.inventory.stacks = Array.from({ length: BASE_INVENTORY_CAPACITY }, () => ({ itemId: "dried_fish" as const, quantity: 4 }));
+    state.player.inventory.stacks = Array.from({ length: BASE_INVENTORY_CAPACITY }, () => ({ itemId: "dried_fish" as const, quantity: 10 }));
     const food: SceneItemDefinition = {
       instanceId: "yard.table-fish", siteId: "yard", itemId: "dried_fish", quantity: 3,
       takeMode: "theft", ownerId: "yard-household",
@@ -454,7 +467,10 @@ describe("kampanjatallennus", () => {
     legacy.schemaVersion = 6;
     legacy.player.inventory = {
       capacity: 12,
-      stacks: Array.from({ length: 12 }, () => ({ itemId: "dried_fish", quantity: 1 })),
+      stacks: [
+        { itemId: "dried_fish", quantity: 1 },
+        ...Array.from({ length: 11 }, () => ({ itemId: "broken_sword", quantity: 1 })),
+      ],
     };
     const migrated = parseCampaign(legacy)!;
     expect(migrated.player.inventory.backpack).toBeNull();

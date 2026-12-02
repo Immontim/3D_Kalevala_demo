@@ -11,12 +11,12 @@ import { frame, initLoop } from "./engine/loop";
 import { initPauseMenu, loadSavedTuning } from "./ui/pauseMenu";
 import { skirmish } from "./engine/skirmish";
 import { cairnfieldVisit, lakeruinVisit, lakesideVisit, marketVisit, smithyVisit, visit, wildsVisit } from "./engine/encounter";
-import { ARENA, ARENA_PEACEFUL, cairnState, sceneLoadout, setSiteInstance, yardState } from "./world";
+import { ARENA, ARENA_PEACEFUL, cairnState, sceneLoadout, setMarketDisplayStock, setSiteInstance, yardState } from "./world";
 import { g } from "./engine/state";
 import { initStartMenu } from "./ui/startMenu";
 import { initDebug } from "./debug";
-import { combatLoadout, isSkyIron } from "./map/campaign";
-import { loadCampaign } from "./map/storage";
+import { combatLoadout, isSkyIron, type CampaignState } from "./map/campaign";
+import { CAMPAIGN_STORE, loadCampaign, saveCampaign } from "./map/storage";
 import { sceneKind } from "./app/route";
 import {
   campaignSatiety,
@@ -32,12 +32,17 @@ import { configureLouhiEncounter, louhiEncounter } from "./engine/louhi";
 import { ambush, ambushCorpsePickables, ambushExitMapDir, configureAmbush, setAmbushCorpseLootHandler } from "./engine/ambush";
 import { setExitMapDir } from "./engine/exit";
 import { initLoot, openAmbushLoot } from "./engine/loot";
+import { sellerStock } from "./marketTradeStock";
 
 export function initScene3d(route: Extract<AppRoute, { mode: "scene" }>) {
   document.body.classList.add("mode-scene");
   document.body.classList.toggle("from-map", route.returnToMap);
   $("ver").textContent = VERSION;
   const campaign = loadCampaign();
+  if (route.scene === "market" && !route.returnToMap) {
+    // Suorakin markkina-URL tarvitsee saman siemenen uudelleenlatauksen jälkeen.
+    try { if (localStorage.getItem(CAMPAIGN_STORE) === null) saveCampaign(campaign); } catch { /* esikatselu toimii myös ilman tallennusta */ }
+  }
   const satiety = campaignSatiety(campaign.player);
   const mapTransition = route.returnToMap
     ? createMapToSceneTransition(route.scene, sceneKind(route.scene), satiety)
@@ -71,6 +76,17 @@ export function initScene3d(route: Extract<AppRoute, { mode: "scene" }>) {
   }
   initView();
   initCampaignStore(campaign);
+  if (route.scene === "market") {
+    const refreshMarketDisplay = (state: CampaignState) => setMarketDisplayStock({
+      smith: sellerStock(state, "smith"),
+      housewife: sellerStock(state, "housewife"),
+      maid: sellerStock(state, "maid"),
+    });
+    refreshMarketDisplay(campaign);
+    campaignStore().subscribe((next, previous) => {
+      if (next.marketStock !== previous.marketStock) refreshMarketDisplay(next);
+    });
+  }
   configureSceneItems();
   initEffects();
   spawnHero();

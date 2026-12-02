@@ -163,7 +163,7 @@ describe("efektit", () => {
     const base = createCampaign();
     const full: CampaignState = {
       ...base,
-      player: { ...base.player, inventory: { ...base.player.inventory, stacks: Array.from({ length: BASE_INVENTORY_CAPACITY }, () => ({ itemId: "dried_fish" as const, quantity: 4 })) } },
+      player: { ...base.player, inventory: { ...base.player.inventory, stacks: Array.from({ length: BASE_INVENTORY_CAPACITY }, () => ({ itemId: "dried_fish" as const, quantity: 10 })) } },
     };
     const r = applyEffects(full, [{ kind: "giveItem", itemId: "dried_fish", quantity: 1 }], TEST_WORLD);
     expect(r.ok).toBe(false);

@@ -16,6 +16,8 @@ import { SONGS, type SongId } from "../songLogic";
 import { g } from "./state";
 import { worldRuntime } from "./store";
 import { provokeLouhi } from "./louhi";
+import { mountTrade } from "./trade";
+import type { TradeSeller } from "../marketTradeStock";
 
 export let dialogueOpen = false;
 let active: ActiveDialogue | null = null;
@@ -23,6 +25,14 @@ let speaker = "";
 /** Näytettävä muunnelma nykyisestä solmusta (arvotaan solmuun tullessa, ei joka piirrolla). */
 let shownText: TextKey | null = null;
 let shownChoices: TextKey[] = [];
+let tradeSeller: TradeSeller | null = null;
+let tradeEntry: string | null = null;
+let tradeOpen = false;
+const MARKET_SELLERS: Partial<Record<string, TradeSeller>> = {
+  seppa_markkina: "smith",
+  emanta_markkina: "housewife",
+  nainen_arki: "maid",
+};
 /** Viimeksi näytetty muunnelma solmua kohti: sama repliikki ei toistu kahdesti peräkkäin. */
 const lastVariant = new Map<string, TextKey>();
 
@@ -58,17 +68,42 @@ function render() {
   $("dialogueName").textContent = speaker;
   $("dialogueText").textContent = t(shownText ?? view.text);
   const box = $("dialogueChoices");
+  box.classList.remove("trade-panel");
+  $("dialogueHint").hidden = false;
   box.replaceChildren();
+  const canTrade = tradeSeller !== null && tradeEntry === view.nodeId;
+  if (canTrade) {
+    const button = document.createElement("button");
+    button.type = "button";
+    const key = document.createElement("kbd");
+    key.textContent = "1";
+    button.append(key, t("trade.open"));
+    button.addEventListener("click", openTrade);
+    box.appendChild(button);
+  }
   view.choices.forEach((choice, i) => {
     const button = document.createElement("button");
     button.type = "button";
     const key = document.createElement("kbd");
-    key.textContent = String(i + 1);
+    key.textContent = String(i + (canTrade ? 2 : 1));
     button.append(key, t(shownChoices[i] ?? choice.text));
     button.addEventListener("click", () => choose(i));
     box.appendChild(button);
   });
   (box.firstElementChild as HTMLButtonElement | null)?.focus({ preventScroll: true });
+}
+
+function openTrade() {
+  if (!tradeSeller) return;
+  tradeOpen = true;
+  $("dialogueText").textContent = "";
+  $("dialogueHint").hidden = true;
+  const box = $("dialogueChoices");
+  box.classList.add("trade-panel");
+  mountTrade(tradeSeller, box, () => {
+    tradeOpen = false;
+    render();
+  });
 }
 
 function failureText(reason: string): TextKey {
@@ -92,6 +127,10 @@ export function talkTo(npcId: string, name: string, runtime: WorldRuntime = worl
     return false;
   }
   active = start;
+  tradeSeller = ARENA === "market" ? MARKET_SELLERS[npcId] ?? null
+    : ARENA === "smithy" && npcId === "seppa" ? "forge" : null;
+  tradeEntry = start.view.nodeId;
+  tradeOpen = false;
   shownText = pickVariant(start.view);
   shownChoices = pickChoiceVariants(start.view);
   speaker = name;
@@ -141,6 +180,9 @@ export function closeDialogue(silent = false) {
   active = null;
   shownText = null;
   shownChoices = [];
+  tradeSeller = null;
+  tradeEntry = null;
+  tradeOpen = false;
   $("dialogue").classList.add("hidden");
   $("dialogueChoices").replaceChildren();
   clearInputs();
@@ -150,10 +192,14 @@ export function closeDialogue(silent = false) {
 /** Numeronäppäimet valitsevat vaihtoehdon. Esc käsitellään `input.ts`:ssä. */
 export function initDialogue() {
   window.addEventListener("keydown", (e) => {
-    if (!dialogueOpen || e.repeat) return;
+    if (!active || tradeOpen || e.repeat) return;
     const match = /^(?:Digit|Numpad)([1-9])$/.exec(e.code);
     if (!match) return;
     e.preventDefault();
-    choose(Number(match[1]) - 1);
+    const index = Number(match[1]) - 1;
+    if (tradeSeller && tradeEntry === active.view.nodeId) {
+      if (index === 0) openTrade();
+      else choose(index - 1);
+    } else choose(index);
   });
 }

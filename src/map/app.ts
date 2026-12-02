@@ -4,6 +4,7 @@ import femaleMapHeroUrl from "../../assets/map/map-hero-female.png?url";
 import cairnSiteUrl from "../../assets/map/cairn-site.png?url";
 import cairnSiteEmptyUrl from "../../assets/map/cairn-site-empty.png?url";
 import huntSiteUrl from "../../assets/map/hunt-site.png?url";
+import marketSiteUrl from "../../assets/map/market-site.png?url";
 import redHandUrl from "../../assets/map/red-hand-site.png?url";
 import femaleSatietyFacesUrl from "../../assets/map/satiety-faces.png?url";
 import maleSatietyFacesUrl from "../../assets/map/satiety-faces-male.png?url";
@@ -247,6 +248,7 @@ function siteMessage(siteId: string | undefined, fallback: string) {
   if (scene === "lakeside") return t("map.lakesideFound");
   if (scene === "clearing") return t("map.campfireFound");
   if (scene === "cairnfield") return t("map.cairnfieldFound");
+  if (scene === "market") return t("map.marketFound");
   if (scene === "wilds") return t("map.huntFound");
   return fallback;
 }
@@ -254,7 +256,7 @@ function siteMessage(siteId: string | undefined, fallback: string) {
 function enterSite() {
   const siteId = siteIdAt(journeyMap, campaign.world.siteInstances, campaign.world.x, campaign.world.y);
   const scene = sceneForMapSite(siteId, campaign.world.siteInstances, campaign.engine.flags);
-  // Instanssin tunniste välitetään 3D:lle, jotta sama pihakohtaus saa instanssin omat parametrit.
+  // Paikan tunniste välitetään 3D:lle, jotta kohtaus saa paikan omat parametrit.
   const instance = campaign.world.siteInstances.find((entry) => entry.id === siteId);
   if (!scene) return;
   // Metsästysapaja on kertakäyttöinen: se kuluu jo lähtiessä, joten paluu kartalle (tai
@@ -265,7 +267,7 @@ function enterSite() {
     if (!openScene(scene, instance.id)) { campaign = previous; renderMap(); }
     return;
   }
-  openScene(scene, instance?.id);
+  openScene(scene, siteId);
 }
 
 function openScene(scene: SceneId, site?: string): boolean {
@@ -446,6 +448,9 @@ cairnSiteEmpty.addEventListener("load", renderMap);
 const huntSite = new Image();
 huntSite.src = huntSiteUrl;
 huntSite.addEventListener("load", renderMap);
+const marketSite = new Image();
+marketSite.src = marketSiteUrl;
+marketSite.addEventListener("load", renderMap);
 const femaleMapHero = new Image();
 femaleMapHero.src = femaleMapHeroUrl;
 femaleMapHero.addEventListener("load", renderMap);
@@ -611,6 +616,7 @@ function renderMap() {
         if (sceneId === "clearing") drawRedHand(ctx, vx * TILE, vy * TILE);
         if (sceneId === "cairnfield") drawCairnSite(ctx, vx * TILE, vy * TILE, siteId === LOUHI_CAIRN_ID);
         if (sceneId === "wilds") drawHuntSite(ctx, vx * TILE, vy * TILE);
+        if (sceneId === "market") imageTile(ctx, marketSite, vx * TILE, vy * TILE, 0);
       }
       if (visibility === "remembered") {
         ctx.fillStyle = "rgba(20, 17, 13, 0.44)";

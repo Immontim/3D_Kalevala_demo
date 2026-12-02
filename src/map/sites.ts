@@ -10,6 +10,8 @@ export const LOUHI_CAIRN_ID = "cairnfield";
 /** Toinen kalmisto: kuppikivi ilman Louhta. */
 export const OFFERING_CAIRN_ID = "cairn-b";
 export const SHORE_SITE_IDS = [SAGE_SITE_ID, LOUHI_CAIRN_ID, OFFERING_CAIRN_ID] as const;
+export const MARKET_SITE_ID = "market";
+export const MARKET_POSITION = { x: 1, y: 13 } as const satisfies MapPosition;
 export type MapSiteMovement = "fixed" | "mobile";
 export type MapSiteLifetime = "persistent" | "temporary";
 export type MapSiteDisplay = "hidden" | "normal" | "dimmed";
@@ -72,6 +74,16 @@ export function mapSiteDefinition(
   instances: readonly SiteInstance[] = [],
 ): MapSiteDefinition | undefined {
   if (!siteId) return undefined;
+  if (siteId === MARKET_SITE_ID) {
+    return {
+      id: MARKET_SITE_ID,
+      mapId: "kalevala-prototype",
+      position: MARKET_POSITION,
+      sceneId: "market",
+      movement: "fixed",
+      lifetime: "persistent",
+    };
+  }
   const instance = instances.find((entry) => entry.id === siteId);
   return instance ? instanceSiteDefinition(instance) : undefined;
 }
