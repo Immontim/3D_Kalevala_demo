@@ -6,8 +6,8 @@ Kanoninen Blender-mallien ja asset-putkien nykytila. Pidä tämä alle noin
 
 ## Nykytila
 
-Päivitetty: 2026-12-02 (Claude, Windows; pohja main 1cf619c; metsäjänis branchissa `claude/hare`, tarkista merge-tila
-`git merge-base --is-ancestor`)
+Päivitetty: 2026-12-02 (Claude, Windows; pohja main 1cf619c; hirvet branchissa `claude/moose`, joka sisältää myös
+mergeämättömän `claude/hare`n; tarkista merge-tila `git merge-base --is-ancestor`)
 
 - **Markkinapaikka** (pelissä v08.16:sta, kohtaus `market`; integraatio AGENT_HANDOFF; toteutusohje, solmut, kiinnityspisteet, törmäykset ja hahmojen tiedot:
   `docs/MARKET_INTEGRATION.md`). Viisi uutta skriptiä, kaikki taustalla; rakennelmat tyhjässä tiedostossa, hahmot
@@ -26,21 +26,10 @@ Päivitetty: 2026-12-02 (Claude, Windows; pohja main 1cf619c; metsäjänis branc
   `char_smith_child.py`): pelissä v08.06:sta; sijoitus ja pisteet `docs/SMITHY_INTEGRATION.md`. Riskit: kaukalo
   näyttää hieman laatikolta, vesi on läpinäkymätön tumma pinta.
 
-- **Metsän LOD- ja reuna-assetit** (`assets/forest_lod.glb`, 1,6 Mt; `assets-src/blender/forest_lod.py`;
-  mainissa). Peli lataa tiedoston kaikissa 3D-kohtauksissa v06.00.00:sta alkaen (AGENT_HANDOFF). Skripti lukee
-  valmiin `forest.glb`:n, joten `forest_clearing.blend`iä ei tarvita; ajo taustalla noin 2 min
-  (`blender --background --factory-startup --python ...`, `KALEVALA_PREVIEW=1` kirjoittaa vertailukuvat
-  `assets-src/cards/lod_preview/`, joka ei ole Gitissä). Solmut, mitat ja suunnat ovat skriptin alussa:
-  - `<puu>_lod1` kahdeksalle puulle, 59–92 kolmiota (täydet 1 000–2 800): kevennetty päärunko
-    (`M_BarkLOD`, kaarnan keskiväri verteksiväreinä) + kolme ristikkäistä kuvakorttia 60°:n välein.
-    Kortit ovat valaisemattomia ortokuvia puusta ilman päärunkoa (kalteva runko ei tuplaannu).
-    Atlas 2048², 256 × 512 px korttia kohti (`M_FoliageLOD`, glTF MASK, sama mittakaava ja origo kuin
-    täydellä puulla).
-  - `metsaseina`: 80 × 20 m:n horisonttisuikale samassa atlaksessa (rivi 4), laatoittuu vaakasuunnassa.
-  - `juurakko`: kaatuneen puun juurilevy (2 230 kolmiota, `M_Soil` = maaston dirt-tekstuuri,
-    juuret `M_Log`) ja +Y:hen laskeva runkotynkä kelon (`log`) tyveksi.
-  - **Pelissä (v06.00.00):** valaisematon atlas tekee kaukopuista vaaleampia; peli korjaa sen (`world.ts`
-    `LOD_TINT`, `M_BarkLOD` × 0,62). Erämaa piirtää raskaan juurakon vain alle 60 m:n päähän.
+- **Metsän LOD- ja reuna-assetit** (`assets/forest_lod.glb`, 1,6 Mt; `forest_lod.py`, taustalla noin 2 min, lukee
+  valmiin `forest.glb`:n): `<puu>_lod1` (päärunko + kolme valaisematonta kuvakorttia, atlas 2048², glTF MASK),
+  `metsaseina` ja `juurakko`. Mitat skriptin alussa. Pelissä v06:sta; valaisematon atlas korjataan `world.ts`:n
+  `LOD_TINT`illä (`M_BarkLOD` × 0,62).
 - **Järvenrannan kohtaus** (`assets/lakeside.glb`, 0,9 Mt / 9 300 kolmiota; `lakeside.py`, taustalla, lukee
   `homestead.py`:n ja `household.py`:n; Blender `C:\Program Files (x86)\Blender 5.4.0\blender.exe`): `mokki`
   (ovi −Y), `keittopaikka` (tyhjät `mount_tuli`, `mount_pata`), `istuinhirsi`, `laituri`, `vene`, `mela`,
@@ -89,12 +78,8 @@ Päivitetty: 2026-12-02 (Claude, Windows; pohja main 1cf619c; metsäjänis branc
   säteellä ≥ 1,2 cm tunikan helman ulkopuolella. Tarkistus `char_modular_check.py` (`check_set("hero"|"fem")`, viisi
   asentoa). Ääriasennossa (jalka eteen yli 0,35 rad) tunika pistää rengashelman läpi kuten legacyssa; naisen
   säärisuojat jäävät housujen alle polvessa. Varusteiden vaihto pelissä odottaa omistajan käsisavutestiä.
-- **Taivaanrautamiekka** (`sword_sky_iron`, `characters.glb`, 600 kolmiota): sama origo, suunta, terän pituus (0,74 m)
-  ja kahvan geometria (y -0,05..0,055, säde 1,4 -> 1,3 cm) kuin `sword`illa, joten käsikiinnitystä ei tarvitse
-  muuttaa. Lehtimäinen terä (leveimmillään 6 cm), kuusikulmainen poikkileikkaus, tumma siniharmaa meteoriittirauta
-  verteksiväreinä (kerroslinjat, kiillotetut terät, satunnaisia kuoppia), kaareva pronssiristikahva, kuusikulmainen
-  nuppi ja kierretty nahkakahva. Ei hohtoa. `Fighter.build` valitsee mallin, kun `look.skyIron` on tosi;
-  vanhoille asseteille jää värjätty perusmiekka varapoluksi.
+- **Taivaanrautamiekka** (`sword_sky_iron`, `characters.glb`, 600 kolmiota): sama origo, suunta, terä 0,74 m ja kahva
+  kuin `sword`illa; pelissä `look.skyIron`. Ei hohtoa.
 - **Pihapiiri** tehdään skriptillä `assets-src/blender/homestead.py` →
   `build_homestead()`: `talo`, `kuoppatalo`, `aitta`, `katos`, `aita`,
   `portinpieli`, `pino`, `polkky`, `haasia` ja `ruukku`. Kuoppatalon
@@ -154,6 +139,17 @@ Päivitetty: 2026-12-02 (Claude, Windows; pohja main 1cf619c; metsäjänis branc
   1,1 s (kyljelleen +X, pidä viimeinen ruutu). Ehdotus: `hitRadius` 0,20–0,22. Ammuttu nuoli kannattaa kiinnittää
   luuhun (`hips`/`chest`). Riskit: kuolemassa jalat jäykät; laukan selkävenytys (`chest` 3,5 cm) tarkistamatta
   three.js:ssä.
+- **Hirvet** (`assets/animals/hirvi_uros.glb` 0,93 Mt / 5 600 kolmiota, sarvet samassa verkossa `head`-luuhun;
+  `hirvi_naaras.glb` 0,83 Mt / 4 470; `moose.py`, taustalla noin 3 min, `KALEVALA_SEX=uros|naaras` ajaa vain toisen;
+  ei vielä pelissä). Juurisolmut `hirvi_uros` / `hirvi_naaras`, verkot `<nimi>_mesh`, **samat 29 luuta ja leikkeiden
+  nimet**. Uros säkä 1,85 m, kuono–peppu 2,74 m, sarvien kärkiväli 1,14 m; naaras säkä 1,69 m, 2,52 m. Origo maassa,
+  kuono −Y. Turkkitekstuuri 512² × verteksivärit (vaaleat sääret). Leikkeet 30 fps paikallaan: `idle` 3,6 s,
+  `graze` 3,0 s (syö pensaasta, turpa noin 0,85 m: hirvi ei ylety maahan), `alert` 1,5 s (pidä viimeinen ruutu) →
+  `alert_loop` 2,4 s, `walk` 1,0 s (uros 1,45 m/s, naaras 1,33), `trot` 0,6 s (pakoravi: uros 5,5 m/s, naaras
+  5,06; timeScale = nopeus / tämä), `hit` 0,4 s, `death` 1,8 s (kyljelleen +X, pidä viimeinen ruutu). Ehdotus
+  osuma-alueeksi (uros): runkokapseli y −0,75…+1,15, keskikorkeus 1,4 m, säde 0,32; pää pallo (y −1,2, z 1,55,
+  r 0,28); naaras × 0,92. Riskit: jalkaputkien liitos runkoon näkyy reunana, kupu on jäykkä, kuollut makaa
+  jäykästi, korvat liikkuvat lähellä lapion alapintaa.
 - **Tarkistuksen taso:** Blenderin kuvat; kyläläiset, eläimet, esineet ja rakennelmat myös pelin
   kuvakaappauksista, ei liikkeessä. Eläinten GLB:t on tuotu takaisin Blenderiin ja jokainen leike kuvattu.
 - **Blender-putket** (`assets-src/blender/`): metsä `build_all.py`,

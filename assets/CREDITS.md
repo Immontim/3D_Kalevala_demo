@@ -111,6 +111,13 @@ verteksivärit, luuranko, painot ja kaikki animaatiot. Omistajan antamat valokuv
 (jänis juoksee polulla) olivat vain mittasuhteiden ja laukan ajoituksen viite; niitä ei ole jäljennetty eikä
 käytetty tekstuurina. Ei ulkopuolisia lähteitä, ei CC-BY-velvoitetta.
 
+## `animals/hirvi_uros.glb`, `animals/hirvi_naaras.glb`
+
+Itse tehty Blenderissä (skripti `assets-src/blender/moose.py`): geometria, numpylla laskettu turkkitekstuuri,
+verteksivärit, sarvet, luuranko, painot ja kaikki animaatiot. Omistajan antamat kuvat ja YouTube-video
+(naarashirvi juoksee) olivat vain mittasuhteiden ja liikkeen viite; niitä ei ole jäljennetty eikä käytetty
+tekstuurina. Ei ulkopuolisia lähteitä, ei CC-BY-velvoitetta.
+
 ## `homestead.glb`
 
 | Osa | Lähde (Poly Haven -tunniste) | Käyttö |
