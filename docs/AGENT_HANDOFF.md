@@ -6,13 +6,13 @@ Säännöt: `AGENTS.md`, kohta "Handoff: kontekstiin mahtuva, ei hautausmaa".
 
 ## Nykytila
 
-Päivitetty: 2026-12-02 (Codex, kotikone Windows; pohja `origin/main` `1cf619c`)
+Päivitetty: 2026-12-02 (Codex, kotikone Windows; pohja `origin/main` `10cffc6`)
 
-- **v08.17.00**, branch `codex/shore-market-trade` (tarkista yhdistys `git merge-base --is-ancestor`illa).
-  Koodi valmis. Ei deployattu. Omistaja ei ole pelitestannut. `bun run test --maxWorkers=4` 646/646,
-  `bun run lint`, `bun run build` ja `git diff --check` läpi. Codex testasi sisäisessä selaimessa
-  kartta- ja paluureitin, kolmella kojulla asioinnin, täyden inventaarion estoineen, pajan nuolet ja varaston
-  uudelleenlatauksen. Markkinat HUDissa 60 FPS (1280 × 720, savutestin näkymä), `renderBench(60)` 4,86 ms/ruutu.
+- **v08.17.01**, branch `codex/inventory-discard-dialog` (tarkista yhdistys `git merge-base --is-ancestor`illa).
+  Koodi valmis. Ei deployattu. Omistaja ei ole testannut korjausta. `bun run test --maxWorkers=4` 646/646,
+  `bun run lint`, `bun run build` ja `git diff --check` läpi. Sisäisessä selaimessa peruutus ja tuhoaminen
+  kartalla, Esc 3D-inventaariossa ja saalisikkunan testitilanne, jossa täyteen inventaarioon saatiin tila
+  ja saalis poimittiin. `inventoryView.ts` käyttää samaa vahvistusta kaikissa kolmessa näkymässä.
 - **Ruumis ei kaadu esteen sisään (v08.16.01, `src/corpseFall.ts` puhdas).** `fallDown` (melee.ts) kutsuu kerran
   `planFall`ia: jalanjälki `CORPSE_FOOTPRINT` (11 kiekkoa, mitattu makuuasennoista) tarkistetaan `discFree`llä,
   halvin mahtuva voittaa (lyönnin asento → pieni kierto → toinen kaatumissuunta → siirto ≤ 1,05 m). `Actor.fallPlan`

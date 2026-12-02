@@ -11,7 +11,7 @@ import maleSatietyFacesUrl from "../../assets/map/satiety-faces-male.png?url";
 import { VERSION } from "../version";
 import { getLanguage, setLanguage, t } from "../i18n";
 import { mapUrl, sceneKind, sceneUrl, type SceneId } from "../app/route";
-import { ITEMS, activateWeaponQuickSlot, setPlayerGender, type CampaignState, type PlayerGender } from "./campaign";
+import { activateWeaponQuickSlot, setPlayerGender, type CampaignState, type PlayerGender } from "./campaign";
 import { advanceHuntGrounds, isHuntInstance, removeHuntGround } from "./huntGrounds";
 import { createWorldMapState, mapCell, moveOnMap, type MapDirection } from "./domain";
 import { PROTOTYPE_MAP } from "./prototype";
@@ -110,14 +110,6 @@ function buildUi(root: HTMLElement) {
     getState: () => campaign,
     editable: true,
     allowDiscard: true,
-    confirmDiscard(target) {
-      const item = t(ITEMS[target.itemId].nameKey);
-      return window.confirm(t("loot.discardConfirm", { item, quantity: target.quantity }));
-    },
-    discardLabel(target) {
-      const item = t(ITEMS[target.itemId].nameKey);
-      return t("loot.discardConfirm", { item, quantity: target.quantity });
-    },
     commit(next) {
       if (!saveCampaign(next)) return false;
       campaign = next;

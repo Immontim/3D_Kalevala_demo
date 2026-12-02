@@ -336,6 +336,16 @@ body.mode-scene > #mapRoot { display: none !important; }
   box-shadow: 0 12px 38px #000; }
 .map-modal-card > h2 { margin: 0 42px 20px; color: #8f2f18; text-align: center; font-weight: normal; }
 .map-modal-card .map-close { position: absolute; right: 10px; top: 8px; font-size: 25px; padding: 0 8px; }
+.inventory-confirm { width: min(440px, calc(100vw - 32px)); padding: 22px 26px; }
+.inventory-confirm.panel { color: var(--ink); background: #211a13; }
+.inventory-confirm::backdrop { background: rgba(15, 11, 8, 0.72); }
+.inventory-confirm > h2 { margin: 0 0 12px; }
+.inventory-confirm > p { line-height: 1.45; }
+.inventory-confirm-actions { display: flex; justify-content: flex-end; gap: 10px; }
+.inventory-confirm-actions button { margin: 0; font-size: 16px; }
+.inventory-confirm-actions button[value="cancel"] { color: inherit; background: transparent; border: 1px solid currentColor; }
+.inventory-confirm-actions .inventory-confirm-destroy { color: #fff1cd; background: #8f2f18; border: 1px solid #aa5a43; }
+.inventory-confirm-actions button:focus-visible { outline: 2px solid #b87d35; outline-offset: 3px; }
 /* Loppuruutu: sama pellavapohja, kaksoiskehys ja punasinen kirjontanauha kuin kartan paneeleissa. */
 .ending-card { width: min(780px, 94vw); max-height: 94vh; overflow-y: auto; padding: 18px 28px 14px; text-align: center; }
 .ending-band { height: 14px; margin: 0 -10px; background: repeating-linear-gradient(90deg, #9c351c 0 10px, transparent 10px 14px, #1f4d5a 14px 24px, transparent 24px 28px);
