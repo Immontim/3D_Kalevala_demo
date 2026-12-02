@@ -6,22 +6,16 @@ Kanoninen Blender-mallien ja asset-putkien nykytila. Pidä tämä alle noin
 
 ## Nykytila
 
-Päivitetty: 2026-12-01 (Claude, matkaläppäri ilman Blenderiä; pohja main 1c9bb1c; vain markkinoiden tila päivitetty)
+Päivitetty: 2026-12-02 (Claude, Windows; pohja main 1cf619c; metsäjänis branchissa `claude/hare`, tarkista merge-tila
+`git merge-base --is-ancestor`)
 
 - **Markkinapaikka** (pelissä v08.16:sta, kohtaus `market`; integraatio AGENT_HANDOFF; toteutusohje, solmut, kiinnityspisteet, törmäykset ja hahmojen tiedot:
   `docs/MARKET_INTEGRATION.md`). Viisi uutta skriptiä, kaikki taustalla; rakennelmat tyhjässä tiedostossa, hahmot
   characters.blendin kopiolla. `KALEVALA_TEXDIR` ohjaa välitekstuurit omaan kansioon, jolloin ajot voi tehdä
   rinnakkain (ilman muuttujaa `assets-src/textures`).
-  - `market_boat.py` → `market_boat.glb` (0,91 Mt / 10 300 kolmiota): Salmen laivojen tapainen 11,6 m:n
-    klinkkerilaiva hirvenpääkeulalla, `laiva_masto` / `laiva_masto_laskettu`, `laiva_lasti`, `laiva_telat`, `airo`.
-  - `market.py` → `market.glb` (0,99 Mt / 9 600): `katos_vaate`, `katos_tuohi`, `katos_nahka`, `myyntipoyta`,
-    `turkisteline` (turkit mallissa), `aseteline` (vain tyhjät `mount_keihas/kilpi/kirves_*`, aseet kloonataan).
-  - `market_goods.py` → `market_goods.glb` (0,95 Mt / 6 500): nassakat, tynnyrit, viljakorit, `maavaate`
-    tavaroineen, `kuivakala_nippu`. Vitsavanteet, ei rautaa.
-  - `char_market.py` → `marketfolk.glb` (4,6 Mt): `char_kauppias`, `char_seppa_markkina`, `char_salli_markkina`
-    (vakiomies, `RIG`). `char_market_f.py` → `marketfolk_f.glb` (3,3 Mt): `char_emanta_markkina`,
-    `char_nainen_arki` (`RIG_F` nimellä `RIG`). 25 000–29 000 kolmiota hahmoa kohti.
-  - Orkestroija tarkisti jokaisen mallin kuvista; hylätyt ja korjatut kohdat MARKET_INTEGRATION.md:ssä.
+  - Tiedostot: `market_boat.glb` (laiva, masto pysty/laskettu, lasti, telat, airo), `market.glb` (katokset, pöytä,
+    turkisteline, aseteline tyhjin `mount_*`-pistein), `market_goods.glb` (kimpiastiat, korit, maavaate, kuivakalat),
+    `marketfolk.glb` ja `marketfolk_f.glb` (kauppias, sepän väen ja emännän markkina-asut, arkinen nainen).
   - Pelissä ei tarvittu mallimuutoksia. Toinen viltti on koodilla (maavaatteen villakangas); lisää vilttejä
     varten tyhjä `viltti`-malli olisi hyödyllisin seuraava asset.
 - **Pohjan soturit ja kirveet** (`pohja_tanakka.glb`, `pohja_hoikka.glb`, `kirveet.glb`; `char_pohja.py`):
@@ -150,6 +144,16 @@ Päivitetty: 2026-12-01 (Claude, matkaläppäri ilman Blenderiä; pohja main 1c9
 - **Villisika** (`assets/animals/villisika.glb`, 0,53 Mt; `boar.py`, taustalla; itse mallinnettu): karju 3 430
   kolmiota, verteksivärit, 1,52 m, origo maassa, kärsä −Y. Juurisolmu `villisika` (28 luuta). Leikkeet 30 fps:
   `idle`, `walk`, `run`, `attack` (osuma 0,30–0,45 s), `hit`, `death`. Pelissä v08.04:stä (`engine/boars.ts`).
+- **Metsäjänis** (`assets/animals/janis.glb`, 0,71 Mt; `hare.py`, taustalla 1–2 min, rakenne kuten `boar.py`;
+  ei vielä pelissä, korvaa `src/hunt/models.ts`:n koodijäniksen): 3 320 kolmiota, turkkitekstuuri 512² (numpy) ×
+  verteksivärit, ei alfaa. Kuono–peppu 0,56 m, korkeus korvineen 0,41 m, leveys 0,21 m, vartalon keskikorkeus
+  0,20 m. Origo maassa jalkojen välissä, kuono −Y (pelissä +z). Juurisolmu `janis` (29 luuta, korvissa kaksi luuta),
+  verkko `janis_mesh`. Leikkeet 30 fps paikallaan: `idle` 2,4 s, `graze` 2,0 s, `alert` 1,5 s (pidä viimeinen
+  ruutu) → `alert_loop` 2,0 s, `hop` 0,4 s (askel 0,64 m, liukumaton 1,6 m/s → pelin 2,4 m/s timeScale 1,5),
+  `run` 0,30 s (askel 2,0 m, 6,67 m/s → pako 6,8 m/s timeScale 1,02; vaiheet videosta), `hit` 0,3 s ja `death`
+  1,1 s (kyljelleen +X, pidä viimeinen ruutu). Ehdotus: `hitRadius` 0,20–0,22. Ammuttu nuoli kannattaa kiinnittää
+  luuhun (`hips`/`chest`). Riskit: kuolemassa jalat jäykät; laukan selkävenytys (`chest` 3,5 cm) tarkistamatta
+  three.js:ssä.
 - **Tarkistuksen taso:** Blenderin kuvat; kyläläiset, eläimet, esineet ja rakennelmat myös pelin
   kuvakaappauksista, ei liikkeessä. Eläinten GLB:t on tuotu takaisin Blenderiin ja jokainen leike kuvattu.
 - **Blender-putket** (`assets-src/blender/`): metsä `build_all.py`,
@@ -214,20 +218,20 @@ Päivitetty: 2026-12-01 (Claude, matkaläppäri ilman Blenderiä; pohja main 1c9
 ## Koodin väliaikaiset korvikkeet (odottavat malleja)
 
 - **Metsästys (v06.04, `src/hunt/models.ts`)**: jousi (1,44 m, kahva origossa, lavat ±z, jänne −y käden
-  kehyksessä; jänne on koodin Line, joka seuraa oikeaa kättä), nuoli (0,78 m, perä origossa, kärki +z) ja
-  jänis (noin 0,55 m, origo maassa, kuono +z; yhdistetty vartalo + kaksi korvaa niveltyvinä solmuina,
-  verteksivärit). Blender-versiot samoilla mitoilla, origoilla ja suunnilla; jänikselle loikka-, pako- ja
-  kuolinasento tai luut (peli liikuttaa nyt vain vartaloa ja korvia). Miessankarilla ei ole nuoliviiniä.
+  kehyksessä; jänne on koodin Line, joka seuraa oikeaa kättä) ja nuoli (0,78 m, perä origossa, kärki +z).
+  Blender-versiot samoilla mitoilla, origoilla ja suunnilla. Miessankarilla ei ole nuoliviiniä. Koodijänis odottaa
+  vaihtoa `janis.glb`:hen (pelikoodin työ, ks. Metsäjänis yllä).
 
 - **Loukkaantunut jousineito**: `lying`-asento (kuin kuollut tietäjä), ei jousta. Tarvitaan istuva/kyljellään-asento.
 - **Nuori urho kyläläisenä**: `char_urho` ilman aseita (`spawnVillager`); anna tarvittaessa oma rauhan asento.
 
 ## Seuraava Blender-tehtävä
 
-**Metsäjänis**: korvaa `src/hunt/models.ts`:n jäniksen samoilla mitoilla, origolla ja suunnilla (ks. yllä);
-loikka-, pako- ja kuolinasento tai luut.
+**Rautakautinen jousi ja nuoli** korvaamaan `src/hunt/models.ts`:n korvikkeet samoilla mitoilla (ks. yllä).
+Jäniksen jatko (talviturkki tekstuurinvaihtona, hiotut kuolema- ja kyyhötysasennot) vasta pelissä nähdyn
+palautteen jälkeen.
 
-Muut: rautakautinen jousi, nuoli ja miehen nuoliviini (korvikkeiden mitat yllä); kaukopuiden
+Muut: miehen nuoliviini; kaukopuiden
 valaistu atlas, jos vaihtoraja näkyy; legacy-hahmojen poisto käsisavutestin jälkeen (noin 1,7 Mt kummassakin);
 sormet, koiran kävely, istuva tietäjä, loukkaantuneen jousineidon asento ja sepän pihdit (vasen käsi).
 
