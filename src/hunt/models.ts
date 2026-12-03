@@ -1,5 +1,5 @@
-// Metsästyksen väliaikaiset koodimallit: jousi, nuoli ja jänis. Kevyet (yhteensä muutama sata
-// kolmiota kappaletta kohti) ja korvattavissa myöhemmin Blender-malleilla samoilla mitoilla ja suunnilla.
+// Metsästyksen väliaikaiset koodimallit: jousi ja nuoli (jänis on Blender-malli assets/animals/janis.glb).
+// Kevyet (muutama sata kolmiota) ja korvattavissa myöhemmin Blender-malleilla samoilla mitoilla ja suunnilla.
 import * as THREE from "three";
 
 // ---------- Jousi ----------
@@ -132,70 +132,4 @@ export function buildArrow(): THREE.Mesh {
   m.castShadow = true;
   m.name = "hunt_arrow";
   return m;
-}
-
-// ---------- Jänis ----------
-// Origo maassa jalkojen välissä, kuono +z, mitat metreinä (metsäjänis kesäturkissa, noin 55 cm).
-export interface HareModel {
-  root: THREE.Group;
-  /** Vartalo, joka loikkii ja kaatuu (root pysyy maassa). */
-  body: THREE.Group;
-  ears: THREE.Object3D[];
-}
-
-let hareGeo: { body: THREE.BufferGeometry; ear: THREE.BufferGeometry } | null = null;
-let hareMat: THREE.MeshStandardMaterial | null = null;
-
-/** Yksi muoto vartaloon: pallo skaalattuna, kierrettynä ja siirrettynä, väri verteksiväreinä. */
-function hareBlob(color: number, r: number, sx: number, sy: number, sz: number, x: number, y: number, z: number, rx = 0) {
-  const geo = new THREE.SphereGeometry(r, 9, 7);
-  geo.applyMatrix4(new THREE.Matrix4().compose(
-    new THREE.Vector3(x, y, z), new THREE.Quaternion().setFromEuler(new THREE.Euler(rx, 0, 0)), new THREE.Vector3(sx, sy, sz)));
-  return colored(geo, color);
-}
-
-function buildHareGeometry() {
-  const FUR = 0x8f7d63, BELLY = 0xd9d2c3, DARK = 0x2a2420;
-  const body = mergeGeos([
-    hareBlob(FUR, 0.12, 0.85, 0.85, 1.45, 0, 0.2, -0.02, -0.25),        // runko, takapää korkeampi
-    hareBlob(BELLY, 0.1, 0.75, 0.6, 1.2, 0, 0.15, 0.0, -0.2),           // vaalea vatsa
-    hareBlob(FUR, 0.075, 0.85, 0.9, 1.25, 0, 0.3, 0.16, 0.35),          // pää
-    hareBlob(DARK, 0.012, 1, 1, 1, 0.045, 0.32, 0.215),                  // silmät
-    hareBlob(DARK, 0.012, 1, 1, 1, -0.045, 0.32, 0.215),
-    hareBlob(FUR, 0.07, 0.7, 1.1, 1.5, 0.075, 0.12, -0.1, 0.1),         // takareidet
-    hareBlob(FUR, 0.07, 0.7, 1.1, 1.5, -0.075, 0.12, -0.1, 0.1),
-    hareBlob(FUR, 0.035, 0.8, 0.8, 2.6, 0.06, 0.025, 0.0),              // takakäpälät maassa
-    hareBlob(FUR, 0.035, 0.8, 0.8, 2.6, -0.06, 0.025, 0.0),
-    hareBlob(FUR, 0.028, 0.9, 2.4, 0.9, 0.045, 0.075, 0.13),            // etujalat rinnan alla maahan asti
-    hareBlob(FUR, 0.028, 0.9, 2.4, 0.9, -0.045, 0.075, 0.13),
-    hareBlob(BELLY, 0.04, 1, 1, 1, 0, 0.22, -0.19),                      // valkoinen hännäntupsu
-  ]);
-  // Korva nivelensä ympärillä (origo korvan tyvessä); kärki musta (metsäjäniksen tuntomerkki).
-  const ear = mergeGeos([
-    hareBlob(FUR, 0.06, 0.42, 1.9, 0.22, 0, 0.1, 0),
-    hareBlob(DARK, 0.018, 1.1, 1.5, 0.6, 0, 0.205, 0),
-  ]);
-  return { body, ear };
-}
-
-export function buildHare(): HareModel {
-  hareGeo ??= buildHareGeometry();
-  hareMat ??= new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.95 });
-  const root = new THREE.Group();
-  root.name = "hunt_hare";
-  const body = new THREE.Group();
-  root.add(body);
-  const mesh = new THREE.Mesh(hareGeo.body, hareMat);
-  mesh.castShadow = true;
-  body.add(mesh);
-  const ears: THREE.Object3D[] = [];
-  for (const s of [1, -1]) {
-    const pivot = new THREE.Mesh(hareGeo.ear, hareMat);
-    pivot.castShadow = true;
-    pivot.position.set(0.028 * s, 0.36, 0.13);
-    pivot.rotation.set(-0.5, 0, 0.18 * s);
-    body.add(pivot);
-    ears.push(pivot);
-  }
-  return { root, body, ears };
 }

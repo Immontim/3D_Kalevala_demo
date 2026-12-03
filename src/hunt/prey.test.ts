@@ -57,6 +57,38 @@ describe("jäniksen tilat", () => {
     expect(p.speed).toBeGreaterThan(hare.fleeSpeed * 0.9);
   });
 
+  it("havaintorajan takana näkyvä sankari saa jäniksen tarkkailemaan, ei pakenemaan", () => {
+    const p = spawnPrey("h", "hare", 0, 0, Math.PI);
+    const hero = { kind: "sight" as const, x: 0, z: 15 };
+    expect(updatePrey(p, 0.05, [hero], free)).toBeNull();
+    expect(p.state).toBe("watch");
+    expect(p.yaw).toBeCloseTo(0);
+    run(p, 10, [hero]);
+    expect(p.state).toBe("watch");
+    expect(p.x).toBe(0);
+    expect(p.z).toBe(0);
+    // Lähemmäs tultaessa säikähtää ja pakenee kuten ennenkin.
+    expect(updatePrey(p, 0.05, [{ kind: "sight", x: 0, z: 11 }], free)).toBe("startled");
+    run(p, hare.alertTime + 0.1, []);
+    expect(p.state).toBe("flee");
+  });
+
+  it("sankarin poistuttua tarkkailu päättyy ja laidunnus jatkuu", () => {
+    const p = spawnPrey("h", "hare", 0, 0);
+    updatePrey(p, 0.05, [{ kind: "sight", x: 0, z: 15 }], free);
+    run(p, hare.watch.time[1] + 0.2, [{ kind: "sight", x: 0, z: 40 }]);
+    expect(["graze", "hop"]).toContain(p.state);
+  });
+
+  it("istuu välillä itsekseen tarkkailemassa laidunnuksen lomassa", () => {
+    const p = spawnPrey("h", "hare", 0, 0);
+    const seen = new Set<string>();
+    const env: PreyEnv = { ...free, rng: () => 0.1 };
+    for (let t = 0; t < 20; t += 0.05) { updatePrey(p, 0.05, [], env); seen.add(p.state); }
+    expect(seen.has("watch")).toBe(true);
+    expect(seen.has("flee")).toBe(false);
+  });
+
   it("pakenee nuolen iskun äänestä", () => {
     const p = spawnPrey("h", "hare", 0, 0);
     updatePrey(p, 0.05, [{ kind: "sound", x: 2, z: 0, loudness: 5 }], free);

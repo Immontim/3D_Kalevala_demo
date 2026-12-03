@@ -6,8 +6,7 @@ Kanoninen Blender-mallien ja asset-putkien nykytila. Pidä tämä alle noin
 
 ## Nykytila
 
-Päivitetty: 2026-12-02 (Claude, Windows; pohja main 1cf619c; hirvet branchissa `claude/moose`, joka sisältää myös
-mergeämättömän `claude/hare`n; tarkista merge-tila `git merge-base --is-ancestor`)
+Päivitetty: 2026-12-03 (Claude, matkaläppäri ilman Blenderiä; pohja main 88f798b; vain jäniksen pelitila päivitetty)
 
 - **Markkinapaikka** (pelissä v08.16:sta, kohtaus `market`; integraatio AGENT_HANDOFF; toteutusohje, solmut, kiinnityspisteet, törmäykset ja hahmojen tiedot:
   `docs/MARKET_INTEGRATION.md`). Viisi uutta skriptiä, kaikki taustalla; rakennelmat tyhjässä tiedostossa, hahmot
@@ -130,15 +129,14 @@ mergeämättömän `claude/hare`n; tarkista merge-tila `git merge-base --is-ance
   kolmiota, verteksivärit, 1,52 m, origo maassa, kärsä −Y. Juurisolmu `villisika` (28 luuta). Leikkeet 30 fps:
   `idle`, `walk`, `run`, `attack` (osuma 0,30–0,45 s), `hit`, `death`. Pelissä v08.04:stä (`engine/boars.ts`).
 - **Metsäjänis** (`assets/animals/janis.glb`, 0,71 Mt; `hare.py`, taustalla 1–2 min, rakenne kuten `boar.py`;
-  ei vielä pelissä, korvaa `src/hunt/models.ts`:n koodijäniksen): 3 320 kolmiota, turkkitekstuuri 512² (numpy) ×
+  pelissä v08.19:stä, `engine/hunt.ts`; integraatio AGENT_HANDOFF): 3 320 kolmiota, turkkitekstuuri 512² (numpy) ×
   verteksivärit, ei alfaa. Kuono–peppu 0,56 m, korkeus korvineen 0,41 m, leveys 0,21 m, vartalon keskikorkeus
   0,20 m. Origo maassa jalkojen välissä, kuono −Y (pelissä +z). Juurisolmu `janis` (29 luuta, korvissa kaksi luuta),
   verkko `janis_mesh`. Leikkeet 30 fps paikallaan: `idle` 2,4 s, `graze` 2,0 s, `alert` 1,5 s (pidä viimeinen
   ruutu) → `alert_loop` 2,0 s, `hop` 0,4 s (askel 0,64 m, liukumaton 1,6 m/s → pelin 2,4 m/s timeScale 1,5),
   `run` 0,30 s (askel 2,0 m, 6,67 m/s → pako 6,8 m/s timeScale 1,02; vaiheet videosta), `hit` 0,3 s ja `death`
-  1,1 s (kyljelleen +X, pidä viimeinen ruutu). Ehdotus: `hitRadius` 0,20–0,22. Ammuttu nuoli kannattaa kiinnittää
-  luuhun (`hips`/`chest`). Riskit: kuolemassa jalat jäykät; laukan selkävenytys (`chest` 3,5 cm) tarkistamatta
-  three.js:ssä.
+  1,1 s (kyljelleen +X, pidä viimeinen ruutu; ruhon keskikohta +0,12 m X). `hit` ei ole pelissä käytössä (jänis kuolee
+  yhdestä nuolesta). Riskit: kuolemassa jalat jäykät; laukan selkävenytys näkyy pelissä vain kaukaa (ei lähikuvaa).
 - **Hirvet** (`assets/animals/hirvi_uros.glb` 0,93 Mt / 5 600 kolmiota, sarvet samassa verkossa `head`-luuhun;
   `hirvi_naaras.glb` 0,83 Mt / 4 470; `moose.py`, taustalla noin 3 min, `KALEVALA_SEX=uros|naaras` ajaa vain toisen;
   ei vielä pelissä). Juurisolmut `hirvi_uros` / `hirvi_naaras`, verkot `<nimi>_mesh`, **samat 29 luuta ja leikkeiden
@@ -215,8 +213,7 @@ mergeämättömän `claude/hare`n; tarkista merge-tila `git merge-base --is-ance
 
 - **Metsästys (v06.04, `src/hunt/models.ts`)**: jousi (1,44 m, kahva origossa, lavat ±z, jänne −y käden
   kehyksessä; jänne on koodin Line, joka seuraa oikeaa kättä) ja nuoli (0,78 m, perä origossa, kärki +z).
-  Blender-versiot samoilla mitoilla, origoilla ja suunnilla. Miessankarilla ei ole nuoliviiniä. Koodijänis odottaa
-  vaihtoa `janis.glb`:hen (pelikoodin työ, ks. Metsäjänis yllä).
+  Blender-versiot samoilla mitoilla, origoilla ja suunnilla. Miessankarilla ei ole nuoliviiniä.
 
 - **Loukkaantunut jousineito**: `lying`-asento (kuin kuollut tietäjä), ei jousta. Tarvitaan istuva/kyljellään-asento.
 - **Nuori urho kyläläisenä**: `char_urho` ilman aseita (`spawnVillager`); anna tarvittaessa oma rauhan asento.

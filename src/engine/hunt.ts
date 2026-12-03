@@ -8,7 +8,10 @@ import {
   ARCHERY, BOW_TENSION, type ArrowTraceWorld, type Vec3, arrowBreaks, launchSpeed, launchVelocity,
   recoverArrows, stepArrow, traceSegment,
 } from "../hunt/archery";
-import { ARROW_LEN, buildArrow, buildBow, buildHare, type BowModel, type HareModel } from "../hunt/models";
+import * as SkeletonUtils from "three/examples/jsm/utils/SkeletonUtils.js";
+import hareUrl from "../../assets/animals/janis.glb?url";
+import { loadGltf } from "../folk";
+import { ARROW_LEN, buildArrow, buildBow, type BowModel } from "../hunt/models";
 import { SPECIES, type Prey, type Stimulus, killPrey, meatToTake, spawnPrey, updatePrey } from "../hunt/prey";
 import { pickHareSpots } from "../hunt/spawns";
 import { boarArrowHit, boarBodies, boarPickables, boarRoot, initBoars, isBoarBody, updateBoars } from "./boars";
@@ -40,7 +43,76 @@ const HARE_DRAW_RANGE = 75;
 
 interface FlyingArrow { mesh: THREE.Mesh; p: Vec3; v: Vec3; t: number; draw: number; from: { x: number; z: number } }
 interface StuckArrow { id: string; mesh: THREE.Mesh; pickable: boolean; preyId?: string }
-interface Game { prey: Prey; model: HareModel; hopPhase: number }
+/**
+ * Jäniksen malli (assets/animals/janis.glb) ja sen leikkeet. Leikkeet ovat paikallaan: peli liikuttaa juurta.
+ * `clip` on soiva leike, `grazeClip` laidunnusjakson leike (laidunnus tai istuskelu), `bones` nuolen kiinnitys.
+ */
+interface HareView {
+  root: THREE.Group;
+  model: THREE.Object3D | null;
+  mixer: THREE.AnimationMixer | null;
+  actions: Map<string, THREE.AnimationAction>;
+  clip: string;
+  grazeClip: "graze" | "idle";
+  bones: THREE.Object3D[];
+}
+interface Game { prey: Prey; view: HareView; lastState: Prey["state"] }
+
+/** Leikkeiden omat nopeudet (hare.py, m/s): loikka ja pako skaalataan pelin vauhtiin. */
+const HOP_CLIP_SPEED = 1.6;
+const RUN_CLIP_SPEED = 6.67;
+/** Luut, joihin osunut nuoli kiinnitetään (lähin osumakohtaa), jotta nuoli seuraa kaatuvaa ruhoa. */
+const ARROW_BONES = ["hips", "spine", "chest", "neck", "head"];
+/** Kaatuneen jäniksen vartalon keskikohta sivulla (m, mallin +x): mitattu death-leikkeen viimeisestä ruudusta. */
+const DEAD_HARE_SIDE = 0.12;
+/** Nuolen kiinnitysluuksi kelpaa luu, joka on enintään näin syvällä osumapallon pinnasta nuolen suunnassa (m). */
+const PREY_MAX_DEPTH = 0.4;
+
+function buildHareView(): HareView {
+  const root = new THREE.Group();
+  root.name = "hunt_hare";
+  const view: HareView = { root, model: null, mixer: null, actions: new Map(), clip: "", grazeClip: "graze", bones: [] };
+  loadGltf(hareUrl).then((gltf) => {
+    const model = SkeletonUtils.clone(gltf.scene);
+    model.traverse((o) => {
+      const mesh = o as THREE.Mesh;
+      if (mesh.isMesh) {
+        mesh.castShadow = true;
+        mesh.receiveShadow = true;
+        // Luurangon liikuttama verkko: rajauslaatikko ei seuraa asentoa.
+        mesh.frustumCulled = false;
+      }
+      if (ARROW_BONES.includes(o.name)) view.bones.push(o);
+    });
+    root.add(model);
+    view.model = model;
+    view.mixer = new THREE.AnimationMixer(model);
+    for (const clip of gltf.animations) view.actions.set(clip.name, view.mixer.clipAction(clip));
+  }).catch((err) => console.warn("Jäniksen malli ei latautunut:", err));
+  return view;
+}
+
+function playHare(v: HareView, name: string, fade = 0.25, loop = true, timeScale = 1) {
+  const a = v.actions.get(name);
+  if (!a) return;
+  a.timeScale = timeScale;
+  if (v.clip === name) return;
+  const prev = v.actions.get(v.clip);
+  a.reset();
+  a.setLoop(loop ? THREE.LoopRepeat : THREE.LoopOnce, Infinity);
+  a.clampWhenFinished = !loop;
+  a.setEffectiveWeight(1);
+  if (fade > 0) a.fadeIn(fade);
+  a.play();
+  if (prev && prev !== a) { if (fade > 0) prev.fadeOut(fade); else prev.stop(); }
+  v.clip = name;
+}
+
+/** Soivan leikkeen kulunut aika (s), tai Infinity, jos leike ei soi. */
+function clipTime(v: HareView, name: string): number {
+  const a = v.actions.get(name);
+  return v.clip === name && a ? a.time : Infinity;
+}
 
 export const hunt = {
   bowOut: false,
@@ -151,9 +223,9 @@ export function initHunt() {
   for (const [i, { x: x0, z: z0 }] of spots.entries()) {
     const free = world.collision.depenetrateDisc(x0, z0, 0.4);
     const p = spawnPrey(`hare-${i + 1}`, "hare", free.x, free.z, rng() * Math.PI * 2);
-    const model = buildHare();
-    scene.add(model.root);
-    game.push({ prey: p, model, hopPhase: rng() });
+    const view = buildHareView();
+    scene.add(view.root);
+    game.push({ prey: p, view, lastState: p.state });
   }
   // Villisiat: 0–2 apajaa kohti (boars.ts).
   initBoars();
@@ -219,7 +291,10 @@ function traceWorld(includeDead = true): ArrowTraceWorld {
     bodies: [...game.filter((e) => includeDead || e.prey.state !== "dead").map((e) => {
       const def = SPECIES[e.prey.species];
       const dead = e.prey.state === "dead";
-      return { id: e.prey.id, x: e.prey.x, y: groundHeight(e.prey.x, e.prey.z) + (dead ? 0.1 : def.hitHeight), z: e.prey.z, radius: dead ? 0.18 : def.hitRadius };
+      // Kuolinleike kaataa jäniksen kyljelleen oman +x:n puolelle: ruhon pallo siirtyy sinne, missä ruho on.
+      const yaw = e.view.root.rotation.y, side = dead ? DEAD_HARE_SIDE : 0;
+      const x = e.prey.x + Math.cos(yaw) * side, z = e.prey.z - Math.sin(yaw) * side;
+      return { id: e.prey.id, x, y: groundHeight(x, z) + (dead ? 0.1 : def.hitHeight), z, radius: dead ? 0.18 : def.hitRadius };
     }), ...boarBodies(includeDead)],
   };
 }
@@ -353,10 +428,23 @@ function stickArrow(f: FlyingArrow, hit: { x: number; y: number; z: number }, pr
     return;
   }
   if (preyGame) {
-    // Nuoli jää eläimeen: se kulkee ruhon mukana ja palaa viiniin, kun saalis poimitaan. Kiinnitys juureen
-    // (ei kaatuvaan vartaloon), jottei kyljelleen kaatuminen käännä nuolta pystyyn.
-    preyGame.model.root.updateMatrixWorld(true);
-    preyGame.model.root.attach(f.mesh);
+    // Nuoli jää eläimeen: se kulkee ruhon mukana ja palaa viiniin, kun saalis poimitaan. Kiinnitys nuolen
+    // linjaa lähimpään selkärangan luuhun, jolloin nuoli seuraa kuolinleikkeessä kyljelleen kaatuvaa vartaloa.
+    // Osumapallo on noin kaksi kertaa vartalon levyinen, joten osunut nuoli voi kulkea vartalon ohi: nuoli
+    // siirretään (suunta ennallaan) niin, että kärki on luun kohdalla vartalon sisällä. Vain ulkonäkö; osuma
+    // ratkesi jo pallosta. Jos GLB ei ole vielä latautunut, kiinnitys juureen tavallisella uppoumalla.
+    const v = preyGame.view;
+    v.root.updateMatrixWorld(true);
+    let host: THREE.Object3D = v.root, best = Infinity;
+    const tip = new THREE.Vector3(hit.x, hit.y, hit.z).addScaledVector(dir, ARCHERY.stickDepth);
+    for (const b of v.bones) {
+      const rel = b.getWorldPosition(v2).sub(v1.set(hit.x, hit.y, hit.z));
+      const along = THREE.MathUtils.clamp(rel.dot(dir), 0, PREY_MAX_DEPTH);
+      const d = rel.addScaledVector(dir, -along).lengthSq();
+      if (d < best) { best = d; host = b; tip.copy(b.getWorldPosition(v2)).addScaledVector(dir, 0.03); }
+    }
+    placeArrow(f.mesh, tip, f.v);
+    host.attach(f.mesh);
     stuck.push({ id, mesh: f.mesh, pickable: false, preyId: preyGame.prey.id });
     return;
   }
@@ -426,40 +514,54 @@ function updateGame(dt: number) {
     },
   };
   for (const e of game) {
-    const was = e.prey.state;
     updatePrey(e.prey, dt, stimuli, env);
-    const p = e.prey, m = e.model;
-    // Kaukana (sumussa) oleva eläin ei piirry: säästää piirtokutsuja ja varjoja.
-    m.root.visible = Math.hypot(p.x - hero.x, p.z - hero.z) < HARE_DRAW_RANGE;
-    const y = groundHeight(p.x, p.z);
-    m.root.position.set(p.x, y, p.z);
-    if (p.state === "dead") {
-      // Kaatunut: kyljelleen (pehmeästi), korvat lappeelleen.
-      if (was !== "dead") e.hopPhase = 0;
-      e.hopPhase = Math.min(1, e.hopPhase + dt * 5);
-      m.body.rotation.z = (Math.PI / 2) * e.hopPhase;
-      m.body.position.y = 0.08 * e.hopPhase - 0.02;
-      for (const ear of m.ears) ear.rotation.x = -1.2;
-      continue;
+    const p = e.prey, v = e.view;
+    const entered = p.state !== e.lastState;
+    e.lastState = p.state;
+    // Kaukana (sumussa) oleva eläin ei piirry eikä animoidu: säästää piirtokutsuja, varjoja ja luurankoja.
+    v.root.visible = Math.hypot(p.x - hero.x, p.z - hero.z) < HARE_DRAW_RANGE;
+    v.root.position.set(p.x, groundHeight(p.x, p.z), p.z);
+    if (p.state !== "dead") {
+      // Kääntyminen pehmeästi kohti liikesuuntaa; istuallaan tarkkaileva kääntyy hitaammin.
+      const dy = Math.atan2(Math.sin(p.yaw - v.root.rotation.y), Math.cos(p.yaw - v.root.rotation.y));
+      v.root.rotation.y += dy * (1 - Math.exp(-(p.state === "watch" ? 4 : 14) * dt));
     }
-    // Kääntyminen pehmeästi kohti liikesuuntaa.
-    const dy = Math.atan2(Math.sin(p.yaw - m.root.rotation.y), Math.cos(p.yaw - m.root.rotation.y));
-    m.root.rotation.y += dy * (1 - Math.exp(-14 * dt));
-    // Loikat: kaari, jonka tiheys seuraa vauhtia. Pakeneva jänis venyy pitkäksi.
-    const fleeing = p.state === "flee";
-    const stride = fleeing ? 1.4 : 0.45;
-    if (p.speed > 0.1) e.hopPhase = (e.hopPhase + (p.speed / stride) * dt) % 1;
-    else e.hopPhase = 0;
-    const arc = Math.sin(e.hopPhase * Math.PI);
-    m.body.position.y = arc * (fleeing ? 0.22 : 0.09);
-    m.body.rotation.x = p.speed > 0.1 ? (0.5 - e.hopPhase) * (fleeing ? 0.5 : 0.3) : 0;
-    m.body.scale.z = 1 + (fleeing ? 0.15 * arc : 0);
-    // Korvat: säikähtänyt nostaa korvat pystyyn, laiduntava pitää ne rennosti, pakeneva painaa taakse.
-    const earX = p.state === "alert" ? -0.05 : fleeing ? -1.05 : -0.5;
-    for (const ear of m.ears) ear.rotation.x += (earX - ear.rotation.x) * (1 - Math.exp(-12 * dt));
-    // Laiduntaessa pää painuu välillä alas (koko vartalon pieni nyökkäys).
-    if (p.state === "graze") m.body.rotation.x = Math.max(0, Math.sin(p.stateTime * 1.7 + e.hopPhase * 6)) * 0.18;
+    if (entered && p.state === "graze") v.grazeClip = rng() < 0.7 ? "graze" : "idle";
+    animateHare(v, p, dt);
   }
+}
+
+/** Leike jäniksen tilan mukaan. Leikkeet ovat hare.py:stä (30 fps, paikallaan). */
+function animateHare(v: HareView, p: Prey, dt: number) {
+  if (!v.mixer) return;
+  switch (p.state) {
+    case "dead":
+      // Kuolinleike kaataa kyljelleen ja jää viimeiseen ruutuun.
+      playHare(v, "death", 0.1, false);
+      break;
+    case "flee":
+      // Pakolaukka: leikkeen askel 2,0 m / 0,30 s; tahti seuraa todellista vauhtia (myös esteeseen hidastuessa).
+      playHare(v, "run", 0.12, true, Math.max(0.6, p.speed / RUN_CLIP_SPEED));
+      break;
+    case "alert":
+      // Säikähdys: jähmettyy ja nousee korvat pystyyn (0,18 s ennen pakoa, joten vain leikkeen alku näkyy).
+      playHare(v, "alert", 0.08, false, 1.6);
+      break;
+    case "watch":
+      // Tarkkailu: nousee istumaan (alert, pidä viimeinen ruutu) ja jää kuulostelemaan (alert_loop).
+      if (v.clip !== "alert" && v.clip !== "alert_loop") playHare(v, "alert", 0.3, false);
+      else if (clipTime(v, "alert") >= (v.actions.get("alert")?.getClip().duration ?? 1.5) - 0.01) playHare(v, "alert_loop", 0.2);
+      break;
+    case "hop":
+      // Rauhallinen loikka: leikkeen 1,6 m/s pelin vauhtiin (2,4 m/s → 1,5×). Este edessä: istahtaa.
+      if (p.speed > 0.1) playHare(v, "hop", 0.15, true, Math.max(0.5, p.speed / HOP_CLIP_SPEED));
+      else playHare(v, "idle", 0.3);
+      break;
+    case "graze":
+      playHare(v, v.grazeClip, 0.35);
+      break;
+  }
+  if (v.root.visible) v.mixer.update(dt);
 }
 
 /** Kuoleman jälkeinen paluu kartalle (reaaliaikaa) ja sen toteuttava kutsu (loop.toStartMenu). */
@@ -567,7 +669,7 @@ export function huntPickables(): Pickable[] {
         e.prey.meat -= count;
         const arrows = salvagePreyArrows(e.prey.id);
         if (e.prey.meat <= 0) {
-          e.model.root.removeFromParent();
+          e.view.root.removeFromParent();
           game.splice(game.indexOf(e), 1);
         }
         const name = count > 1 ? `${t(item.nameKey)} ×${count}` : t(item.nameKey);
@@ -588,6 +690,6 @@ export function huntDebug() {
     lastShot, bowOut: hunt.bowOut, aiming: hunt.aiming, draw: +hunt.draw.toFixed(2), tremor: +bowTension.tremor.toFixed(2),
     spent: hunt.spent, stamina: +g.player.stamina.toFixed(1), exerting: g.player.exerting, arrows: arrowsLeft(), bag: hunt.bag,
     flying: flying.length, stuck: stuck.map((s) => ({ id: s.id, pickable: s.pickable, prey: s.preyId ?? null, at: s.mesh.getWorldPosition(new THREE.Vector3()).toArray().map((v) => +v.toFixed(2)) })),
-    prey: game.map((e) => ({ id: e.prey.id, state: e.prey.state, x: +e.prey.x.toFixed(1), z: +e.prey.z.toFixed(1) })),
+    prey: game.map((e) => ({ id: e.prey.id, state: e.prey.state, clip: e.view.clip, x: +e.prey.x.toFixed(1), z: +e.prey.z.toFixed(1) })),
   };
 }
