@@ -6,13 +6,13 @@ Säännöt: `AGENTS.md`, kohta "Handoff: kontekstiin mahtuva, ei hautausmaa".
 
 ## Nykytila
 
-Päivitetty: 2026-12-02 (Codex, kotikone Windows; pohja `origin/main` `10cffc6`)
+Päivitetty: 2026-12-02 (Codex, kotikone Windows; pohja `origin/main` `941a058`)
 
-- **v08.17.01**, branch `codex/inventory-discard-dialog` (tarkista yhdistys `git merge-base --is-ancestor`illa).
-  Koodi valmis. Ei deployattu. Omistaja ei ole testannut korjausta. `bun run test --maxWorkers=4` 646/646,
-  `bun run lint`, `bun run build` ja `git diff --check` läpi. Sisäisessä selaimessa peruutus ja tuhoaminen
-  kartalla, Esc 3D-inventaariossa ja saalisikkunan testitilanne, jossa täyteen inventaarioon saatiin tila
-  ja saalis poimittiin. `inventoryView.ts` käyttää samaa vahvistusta kaikissa kolmessa näkymässä.
+- **v08.18.00**, branch `codex/market-haggling` (tarkista yhdistys `git merge-base --is-ancestor`illa).
+  Koodi valmis. Ei deployattu. Omistaja on hyväksynyt peruskaupan, tinkiminen odottaa pelitestiä.
+  `bun run test --maxWorkers=4` 653/653, `bun run lint`, `bun run build` ja `git diff --check` läpi.
+  Sisäisessä selaimessa alitarjouksen hyväksyntä, hylkäys, jatkaminen uudelleenlatauksesta,
+  tiukka hintavaatimus, varkauden torjunta ja myyjän porttikielto. Ei konsolivirheitä.
 - **Ruumis ei kaadu esteen sisään (v08.16.01, `src/corpseFall.ts` puhdas).** `fallDown` (melee.ts) kutsuu kerran
   `planFall`ia: jalanjälki `CORPSE_FOOTPRINT` (11 kiekkoa, mitattu makuuasennoista) tarkistetaan `discFree`llä,
   halvin mahtuva voittaa (lyönnin asento → pieni kierto → toinen kaatumissuunta → siirto ≤ 1,05 m). `Actor.fallPlan`
@@ -26,7 +26,10 @@ Päivitetty: 2026-12-02 (Codex, kotikone Windows; pohja `origin/main` `10cffc6`)
 - **Vaihtokauppa.** `marketTrade.ts` arvioi tarjouksen ja soveltaa koko vaihdon `CampaignStore`n kautta.
   `marketTradeStock.ts` arpoo siemenestä pienen vaskivaraston kojulle ja tallentaa muuttuneet varastot.
   Vaski valitaan tavaraksi tarjousikkunassa. Pajan nuolivarasto täydentyy 30 päivän jaksoissa. Markkinat
-  ovat aina auki yhdellä pysyvällä varastolla. `marketTradeLines.ts` sisältää FI/EN-repliikit.
+  ovat aina auki yhdellä pysyvällä varastolla. Myyjäkohtainen tinkimissieto (2 hylkäystä) ja porttikielto
+  nollautuvat 45 pelipäivän jakson vaihtuessa. Arvonta on siemenestä ja tallennetusta yritysnumerosta.
+  Katselmoinnissa korjattiin saman tavaran edestakainen laskenta, joka olisi voinut tehdä
+  kohtuullisesta ehdotuksesta röyhkeän. `marketTradeLines.ts` sisältää FI/EN-repliikit.
 - **Tavaroiden näyttäminen (v08.15.01, `presentGesture.ts` puhdas).** `presentSide` valitsee telineen puoleisen
   käden (vaihto vasta ±0,25 m keskilinjan yli), `presentPose` laskee ranteen (alas 0,62–1,0 rad, sivulle,
   atsimuutti rajattu −0,2…1,85 rad käden omalle puolelle) ja kämmenen ylös. Vasara oikeassa → aina vasen.
@@ -233,8 +236,8 @@ Päivitetty: 2026-12-02 (Codex, kotikone Windows; pohja `origin/main` `10cffc6`)
 
 ## Seuraava tehtävä
 
-Omistajan pelitesti v08.17.00: vie väijytys- ja metsästyssaalista länsirannan markkinoille. Kokeile
-vasken ja romun vaihtoa, osta nuolet lihalla ja arvioi, ovatko eväät ja kontti sopivan hintaisia.
+Omistajan pelitesti v08.18.00: tingi väijytys- ja metsästyssaaliilla länsirannalla. Arvioi, kertovatko
+myyjän vastaukset riittävän selvästi milloin voi vielä yrittää ja milloin myyjä vaatii paremman kaupan.
 Vanhemmat omistajatestit (pajan näyttöele, jousen jännitys ja ruokapihan kävely) ovat yhä avoinna.
 
 ## Ei vielä aloiteta
@@ -250,7 +253,7 @@ Vanhemmat omistajatestit (pajan näyttöele, jousen jännitys ja ruokapihan käv
 - 3D-kohtausten mount/dispose ilman sivun uudelleenlatausta.
 - Git LFS (omistajan päätös 2026-11-10: ei vielä).
 - Isojen skannattujen puiden lataus ja kevennys.
-- Eestiläisen kauppiaan omat tuotteet ja ostotarpeet, markkinakalenteri, tinkiminen ja varkaus.
+- Eestiläisen kauppiaan omat tuotteet ja ostotarpeet, markkinakalenteri ja varkaus.
 - Kylä ja vihollisten pako. Jousi ihmisvihollisia vastaan, hirvi (pakenee aina, verijälki
   valmiina sialla), muut riistalajit ja ruoanlaitto.
 - Aseiden laatuerot ja vahingon hajonta.

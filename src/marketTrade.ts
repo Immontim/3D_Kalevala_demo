@@ -1,5 +1,10 @@
-import { tryAddItem, tryRemoveItem, type CampaignState, type ItemId, type ItemStack } from "./map/campaign";
-import { CHANGE_ITEMS, sellerStock, stockCycle, stockItems, type StockItem, type TradeSeller, type TradeStock } from "./marketTradeStock";
+import { itemHasTag, tryAddItem, tryRemoveItem, type CampaignState, type ItemId, type ItemStack } from "./map/campaign";
+import { rngStream } from "./map/placement";
+import { withFlag } from "./world/state";
+import {
+  CHANGE_ITEMS, MAX_HAGGLE_REFUSALS, sellerBargaining, sellerStock, stockCycle, stockItems,
+  type BargainingState, type StockItem, type TradeSeller, type TradeStock,
+} from "./marketTradeStock";
 
 const ASK_VALUES: Record<StockItem, number> = {
   spear: 55, round_shield: 75, arrow: 3, birch_bark_pack: 20,
@@ -7,7 +12,9 @@ const ASK_VALUES: Record<StockItem, number> = {
   broken_bronze_ring_quarter: 25, broken_bronze_ring_half: 50,
 };
 
-const BRONZE_VALUES = { bronze_ring: 100, broken_bronze_ring_half: 50, broken_bronze_ring_quarter: 25 };
+const BRONZE_VALUES: Partial<Record<ItemId, number>> = {
+  bronze_ring: 100, broken_bronze_ring_half: 50, broken_bronze_ring_quarter: 25,
+};
 const FOOD_VALUES = { hare_meat: 8, boar_meat: 10, dried_fish: 5, barley_flatbread: 3 };
 const SMITH_VALUES = {
   ...BRONZE_VALUES, ...FOOD_VALUES, bronze_spiral_clasp: 55,
@@ -25,9 +32,10 @@ export interface TradeOffer {
   request: readonly ItemStack[];
 }
 
-export type TradeFailure = "empty" | "too-small" | "unwanted" | "sold-out" | "missing" | "full" | "pack-owned";
+export type TradeFailure = "empty" | "too-small" | "unwanted" | "sold-out" | "missing" | "full" | "pack-owned"
+  | "banned" | "strict" | "distrust" | "haggle-refused";
 export type TradeResult =
-  | { ok: false; reason: TradeFailure }
+  | { ok: false; reason: TradeFailure; state?: CampaignState }
   | { ok: true; state: CampaignState; overpay: boolean; changeShortfall: boolean };
 
 export function tradeStep(item: ItemId): number {
@@ -47,13 +55,48 @@ function validSelection(items: readonly ItemStack[]): boolean {
     && items.every(({ quantity }) => Number.isSafeInteger(quantity) && quantity > 0);
 }
 
-/** Hinnoittelu, tilan tarkistus ja kaupan uusi tila samasta kampanjakopiosta. */
-export function evaluateTrade(state: CampaignState, seller: TradeSeller, trade: TradeOffer): TradeResult {
-  if (!trade.offer.length || !trade.request.length) return { ok: false, reason: "empty" };
+function bronzeValue(items: readonly ItemStack[]): number {
+  return items.reduce((total, { itemId, quantity }) => total + (BRONZE_VALUES[itemId] ?? 0) * quantity, 0);
+}
+
+function netSelection(items: readonly ItemStack[], opposite: readonly ItemStack[]): ItemStack[] {
+  return items.flatMap(({ itemId, quantity }) => {
+    const net = quantity - (opposite.find((item) => item.itemId === itemId)?.quantity ?? 0);
+    return net > 0 ? [{ itemId, quantity: net }] : [];
+  });
+}
+
+function saveBargain(state: CampaignState, seller: TradeSeller, bargaining: BargainingState): CampaignState {
+  return {
+    ...state,
+    marketStock: { ...state.marketStock, [seller]: {
+      cycle: stockCycle(state, seller), items: sellerStock(state, seller), bargaining,
+    } },
+  };
+}
+
+/** Reilu alitarjous saa uuden arvonnan vain, kun edellinen yritys on tallennettu. */
+export function haggleAcceptanceChance(state: CampaignState, spread: () => number): number {
+  const flags = state.engine.flags;
+  let chance = 0.5;
+  if (flags["archer.healed"]) chance += 0.10 + 0.05 * spread();
+  if (flags["smithy.tradeMade"] || flags["trade.smithMeat"]) chance += 0.05 + 0.05 * spread();
+  if (flags["offering.made"]) chance += 0.05 + 0.05 * spread();
+  return chance;
+}
+
+/** Hinnoittelu ja uusi tila samasta kampanjakopiosta. Arvonta tehdään vain lähetetylle ehdotukselle. */
+export function evaluateTrade(state: CampaignState, seller: TradeSeller, trade: TradeOffer, mode: "direct" | "proposal" = "direct"): TradeResult {
+  const bargaining = seller === "forge" ? undefined : sellerBargaining(state, seller);
+  if (bargaining?.banned) return { ok: false, reason: "banned" };
   if (!validSelection(trade.offer) || !validSelection(trade.request)) return { ok: false, reason: "missing" };
+  // Saman tavaran edestakainen siirtäminen ei muuta hintaa eikä kauppiaan varastoa.
+  const offered = netSelection(trade.offer, trade.request);
+  const requested = netSelection(trade.request, trade.offer);
+  if (!offered.length || !requested.length) return { ok: false, reason: "empty" };
   const stock = sellerStock(state, seller);
   const goods = stockItems(seller);
-  const incoming = trade.request as readonly { itemId: StockItem; quantity: number }[];
+  const incoming = requested as readonly { itemId: StockItem; quantity: number }[];
   let cost = 0;
   for (const { itemId, quantity } of incoming) {
     if (!goods.includes(itemId) || quantity > (stock[itemId] ?? 0) || quantity % tradeStep(itemId) !== 0) {
@@ -65,7 +108,7 @@ export function evaluateTrade(state: CampaignState, seller: TradeSeller, trade: 
   const prices = BUY_VALUES[seller];
   let value = 0;
   let inventory = state.player.inventory;
-  for (const { itemId, quantity } of trade.offer) {
+  for (const { itemId, quantity } of offered) {
     const price = prices[itemId];
     if (!Object.hasOwn(prices, itemId) || !price) return { ok: false, reason: "unwanted" };
     const next = tryRemoveItem(inventory, itemId, quantity);
@@ -73,7 +116,8 @@ export function evaluateTrade(state: CampaignState, seller: TradeSeller, trade: 
     inventory = next;
     value += price * quantity;
   }
-  if (value < cost) return { ok: false, reason: "too-small" };
+  if (bargaining?.refusals === MAX_HAGGLE_REFUSALS && value <= cost) return { ok: false, reason: "strict" };
+  if (value < cost && !bargaining) return { ok: false, reason: "too-small" };
 
   // Kontti avaa uusille tavaroille tilaa tässä samassa vaihdossa.
   if (incoming.some(({ itemId }) => itemId === "birch_bark_pack")) {
@@ -92,24 +136,53 @@ export function evaluateTrade(state: CampaignState, seller: TradeSeller, trade: 
     if (!remaining[itemId]) delete remaining[itemId];
   }
   const surplus = value - cost;
+  let nextBargaining = bargaining;
+  if (bargaining && surplus < 0) {
+    if (mode === "direct") return { ok: false, reason: "too-small" };
+    const attempt = { ...bargaining, attempts: bargaining.attempts + 1 };
+    // Sama vaskiarvo eri nimellisarvoina ei laimenna tinkimisen suuruutta.
+    const sharedBronze = Math.min(bronzeValue(offered), bronzeValue(requested));
+    if ((value - sharedBronze) * 3 < (cost - sharedBronze) * 2) {
+      return { ok: false, reason: "banned", state: saveBargain(state, seller, {
+        ...attempt, refusals: MAX_HAGGLE_REFUSALS, banned: true,
+      }) };
+    }
+    if (state.world.sceneItems.thefts.length || state.engine.counters["thefts.noticed"] > 0) {
+      return { ok: false, reason: "distrust" };
+    }
+    const random = rngStream(state.world.worldSeed, `haggle:${seller}:${bargaining.round}:${bargaining.attempts}`);
+    const roll = random();
+    if (roll >= haggleAcceptanceChance(state, random)) {
+      const refusals = bargaining.refusals + 1;
+      return { ok: false, reason: refusals === MAX_HAGGLE_REFUSALS ? "strict" : "haggle-refused",
+        state: saveBargain(state, seller, { ...attempt, refusals }) };
+    }
+    nextBargaining = attempt;
+  }
   const changeShortfall = seller !== "forge" && surplus >= ASK_VALUES.broken_bronze_ring_quarter
-    && trade.offer.some(({ itemId }) => Object.hasOwn(BRONZE_VALUES, itemId))
+    && offered.some(({ itemId }) => Object.hasOwn(BRONZE_VALUES, itemId))
     && !CHANGE_ITEMS.some((piece) => (remaining[piece] ?? 0) > 0 && ASK_VALUES[piece] <= surplus);
   if (seller !== "forge") {
     // Myyjän saamat vaskenkappaleet käyvät vastineeksi myöhemmissä kaupoissa.
     for (const piece of CHANGE_ITEMS) {
-      const paid = trade.offer.find(({ itemId }) => itemId === piece)?.quantity ?? 0;
+      const paid = offered.find(({ itemId }) => itemId === piece)?.quantity ?? 0;
       if (paid) remaining[piece] = (remaining[piece] ?? 0) + paid;
     }
   }
+  const soldMeatToSmith = (seller === "smith" || seller === "forge")
+    && offered.some(({ itemId }) => itemHasTag(itemId, "meat"));
   return {
     ok: true,
     overpay: surplus > 0,
     changeShortfall,
     state: {
       ...state,
+      engine: soldMeatToSmith ? withFlag(state.engine, "trade.smithMeat", true) : state.engine,
       player: { ...state.player, inventory },
-      marketStock: { ...state.marketStock, [seller]: { cycle: stockCycle(state, seller), items: remaining } },
+      marketStock: { ...state.marketStock, [seller]: {
+        cycle: stockCycle(state, seller), items: remaining,
+        ...(nextBargaining?.attempts && { bargaining: nextBargaining }),
+      } },
     },
   };
 }

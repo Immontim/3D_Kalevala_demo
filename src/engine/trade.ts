@@ -2,7 +2,7 @@ import { t, type TextKey } from "../i18n";
 import { ITEMS, type ItemId, type ItemStack } from "../map/campaign";
 import { evaluateTrade, offerableItems, tradeStep, type TradeFailure, type TradeOffer } from "../marketTrade";
 import { marketTradeLineKeys } from "../marketTradeLines";
-import { sellerStock, stockItems, type TradeSeller } from "../marketTradeStock";
+import { MAX_HAGGLE_REFUSALS, sellerBargaining, sellerStock, stockItems, type TradeSeller } from "../marketTradeStock";
 import { campaignStore } from "./store";
 
 type Situation = Parameters<typeof marketTradeLineKeys>[1];
@@ -16,6 +16,7 @@ const PRODUCT_LINES: Partial<Record<ItemId, Situation>> = {
 const FAILURE_STATUS: Record<TradeFailure, Status> = {
   empty: "empty", "too-small": "tooSmall", unwanted: "unwanted", "sold-out": "soldOut",
   missing: "missing", full: "full", "pack-owned": "pack-owned",
+  banned: "banned", strict: "strict", distrust: "distrust", "haggle-refused": "haggleRefused",
 };
 
 type GenericStatus = Exclude<Status, Situation | "empty">;
@@ -24,7 +25,7 @@ const GENERIC_STATUS: Record<GenericStatus, TextKey> = {
   missing: "trade.unavailable", "save-failed": "dialogue.saveFailed",
 };
 
-function button(text: string, callback: () => void): HTMLButtonElement {
+function button(text: string, callback: (event: MouseEvent) => void): HTMLButtonElement {
   const control = document.createElement("button");
   control.type = "button";
   control.textContent = text;
@@ -123,9 +124,12 @@ export function mountTrade(seller: TradeSeller, host: HTMLElement, back: () => v
     const goods = stockItems(seller)
       .map((itemId) => ({ itemId, quantity: stock[itemId] ?? 0 }))
       .filter(({ quantity }) => quantity > 0);
+    const strict = seller !== "forge" && sellerBargaining(state, seller).refusals === MAX_HAGGLE_REFUSALS;
     const status = statusOverride ?? (result.ok
       ? (result.changeShortfall ? "noChange" : "ready")
-      : goods.length ? FAILURE_STATUS[result.reason] : "soldOut");
+      : result.reason === "banned" ? "banned"
+        : !goods.length ? "soldOut"
+          : strict && result.reason === "empty" ? "strict" : FAILURE_STATUS[result.reason]);
     const inventory = offerableItems(state);
     const layout = document.createElement("div");
     layout.className = "trade-columns";
@@ -138,25 +142,37 @@ export function mountTrade(seller: TradeSeller, host: HTMLElement, back: () => v
     if (status === "ready" && overpay) voice.append(" ", t("trade.overpay"));
     const actions = document.createElement("div");
     actions.className = "trade-actions";
-    const confirm = button(t("trade.confirm"), () => {
+    function submit(mode: "direct" | "proposal") {
       let failure: TradeFailure | undefined;
       const update = store.update((current) => {
-        const checked = evaluateTrade(current, seller, offer);
+        const checked = evaluateTrade(current, seller, offer, mode);
         if (checked.ok) return checked.state;
         failure = checked.reason;
-        return current;
+        return checked.state ?? current;
       });
       if (!update.ok) render("save-failed");
       else if (failure) render(FAILURE_STATUS[failure]);
       else if (update.changed) {
         offered.clear();
         requested.clear();
-        render("accepted");
+        render(mode === "proposal" ? "haggleAccepted" : "accepted");
       }
-    });
+    }
+    const confirm = button(t("trade.confirm"), () => submit("direct"));
     confirm.disabled = !result.ok;
     const leave = button(t("trade.back"), back);
-    actions.append(leave, confirm);
+    const exchange = document.createElement("div");
+    exchange.className = "trade-exchange";
+    if (seller !== "forge") {
+      const propose = button(t("trade.propose"), (event) => {
+        if (event.detail <= 1) submit("proposal");
+      });
+      propose.disabled = result.ok || result.reason !== "too-small";
+      propose.title = t("trade.proposeHint");
+      exchange.append(propose);
+    }
+    exchange.append(confirm);
+    actions.append(leave, exchange);
     const scrollTops = [...host.querySelectorAll("ul")].map((list) => list.scrollTop);
     host.replaceChildren(layout, voice, actions);
     host.querySelectorAll("ul").forEach((list, i) => { list.scrollTop = scrollTops[i] ?? 0; });

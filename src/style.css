@@ -55,6 +55,7 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: #1a1714; col
 #dialogueChoices.trade-panel button:disabled { opacity: 0.38; cursor: default; }
 .trade-response { min-height: 2.8em; margin: 0; font-size: 16px; }
 .trade-actions { display: flex; justify-content: space-between; gap: 8px; }
+.trade-exchange { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; }
 .bars { display: flex; justify-content: space-between; padding: 16px; gap: 16px; }
 .bar-wrap { width: min(460px, 44vw); }
 /* Vain erikseen vapautetut mittarit nousevat taukoikkunan päälle ja niitä voi raahata. */
