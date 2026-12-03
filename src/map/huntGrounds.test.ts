@@ -18,6 +18,23 @@ function otherSites(state: CampaignState, exceptId: string) {
   return [...state.world.siteInstances.filter((i) => i.id !== exceptId), MARKET_POSITION];
 }
 
+describe("hirviapajat (harju)", () => {
+  it("noin kolmannes apajoista on hirviapajoja, ei koskaan suolla; ne avaavat harjun ja kuluvat", () => {
+    let all = 0, esker = 0;
+    for (let seed = 1; seed <= 300; seed++) {
+      for (const h of hunts(newCampaign(seed))) {
+        all++;
+        if (h.kind !== "esker") continue;
+        esker++;
+        expect(mapCell(PROTOTYPE_MAP, h.x, h.y)?.terrainId).not.toBe("bog");
+        expect(mapSiteDefinition(h.id, [h])).toMatchObject({ sceneId: "esker", lifetime: "temporary" });
+      }
+    }
+    expect(esker / all).toBeGreaterThan(0.2);
+    expect(esker / all).toBeLessThan(0.45);
+  });
+});
+
 describe("metsästysapajat uudella matkalla", () => {
   it("200 siementä: 2–4 apajaa, kelvollisessa maastossa eikä toisen paikan vieressä", () => {
     const counts = new Set<number>();

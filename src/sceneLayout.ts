@@ -291,6 +291,16 @@ export const SCENE_LAYOUTS: Record<SceneId, SceneLayout> = {
       { id: "south", x: -36, z: 97, yaw: 0, width: 3, mapDir: "s" },
     ],
   },
+  // Harju (hirviapaja, esker.ts): sama 200 × 200 m:n alue. Polunsuut laen polun päissä ja koivikon itälaidalla.
+  esker: {
+    bounds: WILDS_BOUNDS,
+    arena: { x: 0, z: 0, radius: 14 },
+    exits: [
+      { id: "north", x: 14, z: -97, yaw: Math.PI, width: 3, mapDir: "n" },
+      { id: "east", x: 97, z: 18, yaw: Math.PI / 2, width: 3, mapDir: "e" },
+      { id: "south", x: -36, z: 97, yaw: 0, width: 3, mapDir: "s" },
+    ],
+  },
   ambush: ambushScene(),
   market: marketScene(),
 };

@@ -6,7 +6,7 @@ Kanoninen Blender-mallien ja asset-putkien nykytila. Pidä tämä alle noin
 
 ## Nykytila
 
-Päivitetty: 2026-12-03 (Claude, matkaläppäri ilman Blenderiä; pohja main 88f798b; vain jäniksen pelitila päivitetty)
+Päivitetty: 2026-12-03 (Claude, matkaläppäri ilman Blenderiä; pohja main d6bef17; hirvien pelitila ja seuraava asset päivitetty)
 
 - **Markkinapaikka** (pelissä v08.16:sta, kohtaus `market`; integraatio AGENT_HANDOFF; toteutusohje, solmut, kiinnityspisteet, törmäykset ja hahmojen tiedot:
   `docs/MARKET_INTEGRATION.md`). Viisi uutta skriptiä, kaikki taustalla; rakennelmat tyhjässä tiedostossa, hahmot
@@ -139,14 +139,14 @@ Päivitetty: 2026-12-03 (Claude, matkaläppäri ilman Blenderiä; pohja main 88f
   yhdestä nuolesta). Riskit: kuolemassa jalat jäykät; laukan selkävenytys näkyy pelissä vain kaukaa (ei lähikuvaa).
 - **Hirvet** (`assets/animals/hirvi_uros.glb` 0,93 Mt / 5 600 kolmiota, sarvet samassa verkossa `head`-luuhun;
   `hirvi_naaras.glb` 0,83 Mt / 4 470; `moose.py`, taustalla noin 3 min, `KALEVALA_SEX=uros|naaras` ajaa vain toisen;
-  ei vielä pelissä). Juurisolmut `hirvi_uros` / `hirvi_naaras`, verkot `<nimi>_mesh`, **samat 29 luuta ja leikkeiden
+  pelissä v08.20:stä harjulla, `engine/moose.ts`). Juurisolmut `hirvi_uros` / `hirvi_naaras`, verkot `<nimi>_mesh`, **samat 29 luuta ja leikkeiden
   nimet**. Uros säkä 1,85 m, kuono–peppu 2,74 m, sarvien kärkiväli 1,14 m; naaras säkä 1,69 m, 2,52 m. Origo maassa,
   kuono −Y. Turkkitekstuuri 512² × verteksivärit (vaaleat sääret). Leikkeet 30 fps paikallaan: `idle` 3,6 s,
   `graze` 3,0 s (syö pensaasta, turpa noin 0,85 m: hirvi ei ylety maahan), `alert` 1,5 s (pidä viimeinen ruutu) →
   `alert_loop` 2,4 s, `walk` 1,0 s (uros 1,45 m/s, naaras 1,33), `trot` 0,6 s (pakoravi: uros 5,5 m/s, naaras
   5,06; timeScale = nopeus / tämä), `hit` 0,4 s, `death` 1,8 s (kyljelleen +X, pidä viimeinen ruutu). Ehdotus
-  osuma-alueeksi (uros): runkokapseli y −0,75…+1,15, keskikorkeus 1,4 m, säde 0,32; pää pallo (y −1,2, z 1,55,
-  r 0,28); naaras × 0,92. Riskit: jalkaputkien liitos runkoon näkyy reunana, kupu on jäykkä, kuollut makaa
+  osuma-alueeksi on pelissä toteutettu luista (selkärangan luut noin 1,4–1,5 m:ssä, pää `head`→`jaw`); lepoasento
+  ja skinnaus tarkistettu three.js:ssä. `hit`-leikettä käytetään vain paikallaan osuttaessa. Riskit: jalkaputkien liitos runkoon näkyy reunana, kupu on jäykkä, kuollut makaa
   jäykästi, korvat liikkuvat lähellä lapion alapintaa.
 - **Tarkistuksen taso:** Blenderin kuvat; kyläläiset, eläimet, esineet ja rakennelmat myös pelin
   kuvakaappauksista, ei liikkeessä. Eläinten GLB:t on tuotu takaisin Blenderiin ja jokainen leike kuvattu.
@@ -220,7 +220,8 @@ Päivitetty: 2026-12-03 (Claude, matkaläppäri ilman Blenderiä; pohja main 88f
 
 ## Seuraava Blender-tehtävä
 
-**Rautakautinen jousi ja nuoli** korvaamaan `src/hunt/models.ts`:n korvikkeet samoilla mitoilla (ks. yllä).
+**Harjun pensaat**: oikea vesakko- tai pajupensas ja kataja (nyt koivun pienennöksiä 0,15–0,26 ja pieniä kuusia),
+hirven syöntikorkeus noin 0,85–1,8 m; mieluiten kevyitä instansseja. Sen jälkeen **rautakautinen jousi ja nuoli** korvaamaan `src/hunt/models.ts`:n korvikkeet samoilla mitoilla (ks. yllä).
 Jäniksen jatko (talviturkki tekstuurinvaihtona, hiotut kuolema- ja kyyhötysasennot) vasta pelissä nähdyn
 palautteen jälkeen.
 

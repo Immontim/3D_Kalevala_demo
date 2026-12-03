@@ -29,6 +29,8 @@ const PIVOT_UP = 1.5;
 const PULL_PAD = 0.25;
 const PULL_MARGIN = 0.3;
 const PULL_MIN = 1.1;
+/** Kameran puomin vähimmäiskorkeus maaston yläpuolella (m). */
+const TERRAIN_CLEARANCE = 0.45;
 // Savutestien ja kuvakaappausten vapaa kamera: { pos: [x,y,z], look: [x,y,z] } tai null.
 
 export function updateCamera(dt: number) {
@@ -63,6 +65,13 @@ export function updateCamera(dt: number) {
   // Puiden rungot ja rakennukset: vedä kamera pivotista (sankarin pää) kohti sankaria, jos
   // väliin jää este. Pehmennetään puomin pituutta, ei sijaintia, jottei kamera heilu sivuun.
   const pivot = g.player.pos.clone().setY(g.player.pos.y + PIVOT_UP);
+  // Maasto (harjun rinne) ei saa jäädä sankarin ja kameran väliin: puomi nostetaan, jos se painuisi
+  // maan alle. Tasaisessa kohtauksessa ehto ei koskaan täyty.
+  for (const t of [0.35, 0.7, 1]) {
+    const px = pivot.x + (desired.x - pivot.x) * t, pz = pivot.z + (desired.z - pivot.z) * t;
+    const need = groundHeight(px, pz) + TERRAIN_CLEARANCE;
+    if (pivot.y + (desired.y - pivot.y) * t < need) desired.y = pivot.y + (need - pivot.y) / t;
+  }
   const boomX = desired.x - pivot.x, boomZ = desired.z - pivot.z;
   const boomLen = Math.hypot(boomX, boomZ);
   let target = 1;

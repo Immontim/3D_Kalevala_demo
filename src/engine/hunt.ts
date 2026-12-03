@@ -15,6 +15,7 @@ import { ARROW_LEN, buildArrow, buildBow, type BowModel } from "../hunt/models";
 import { SPECIES, type Prey, type Stimulus, killPrey, meatToTake, spawnPrey, updatePrey } from "../hunt/prey";
 import { pickHareSpots } from "../hunt/spawns";
 import { boarArrowHit, boarBodies, boarPickables, boarRoot, initBoars, isBoarBody, updateBoars } from "./boars";
+import { initMoose, isMooseBody, mooseArrowHit, mooseArrowHost, mooseBodies, mooseDebug, moosePickables, updateMoose } from "./moose";
 import { ITEMS, addUpTo, hasBow, itemCount, tryAddItem, tryRemoveItem } from "../map/campaign";
 import { t } from "../i18n";
 import { clampToWalkable, sceneLayout, walkableDepth } from "../sceneLayout";
@@ -29,8 +30,8 @@ import { TensionHold } from "./tension";
 import { campaignStore } from "./store";
 import { camera, scene, world } from "./view";
 
-/** Kohtaukset, joissa jousi on käytössä. Alkuun vain erämaa (testikohtaus). */
-export const HUNTING = ARENA === "wilds";
+/** Kohtaukset, joissa jousi on käytössä: erämaa (jänikset ja villisiat) ja harju (hirvet). */
+export const HUNTING = ARENA === "wilds" || ARENA === "esker";
 
 /** Jänikset eivät synny näin lähelle saapumispaikkaa (m): muuten ensimmäinen pakenisi heti. */
 const HARE_AVOID_SPAWN = 22;
@@ -207,6 +208,9 @@ export function initHunt() {
   nocked = buildArrow();
   nocked.visible = false;
   scene.add(nocked);
+  hunt.bowOut = false;
+  // Harjulla on vain hirvilauma (moose.ts).
+  if (ARENA === "esker") { initMoose(); return; }
   // Jokainen käynti arpoo eläimet uusiin paikkoihin (tasapainon luvut: hunt/spawns.ts).
   const spots = pickHareSpots({
     rng: Math.random,
@@ -229,7 +233,6 @@ export function initHunt() {
   }
   // Villisiat: 0–2 apajaa kohti (boars.ts).
   initBoars();
-  hunt.bowOut = false;
 }
 
 /** Sankari on luotu uudelleen (uusi yritys tai varustevaihto): jousi uudelle hahmolle. */
@@ -295,7 +298,7 @@ function traceWorld(includeDead = true): ArrowTraceWorld {
       const yaw = e.view.root.rotation.y, side = dead ? DEAD_HARE_SIDE : 0;
       const x = e.prey.x + Math.cos(yaw) * side, z = e.prey.z - Math.sin(yaw) * side;
       return { id: e.prey.id, x, y: groundHeight(x, z) + (dead ? 0.1 : def.hitHeight), z, radius: dead ? 0.18 : def.hitRadius };
-    }), ...boarBodies(includeDead)],
+    }), ...boarBodies(includeDead), ...mooseBodies(includeDead)],
   };
 }
 
@@ -465,10 +468,17 @@ function updateArrows(dt: number) {
       if (hit) {
         done = true;
         const boar = hit.kind === "body" && isBoarBody(hit.id) ? boarRoot(hit.id!) : null;
-        const e = hit.kind === "body" && !boar ? game.find((x) => x.prey.id === hit.id) ?? null : null;
-        stickArrow(f, hit, e, boar);
+        // Hirvi: nuoli kiinnittyy osumaa lähimpään luuhun, jolloin se seuraa ravia ja kaatumista.
+        const moose = hit.kind === "body" && isMooseBody(hit.id) ? mooseArrowHost(hit.id!, hit) : null;
+        const e = hit.kind === "body" && !boar && !moose ? game.find((x) => x.prey.id === hit.id) ?? null : null;
+        stickArrow(f, hit, e, boar ?? (moose ? { id: moose.id, root: moose.host } : null));
         sfx.arrowImpact(hit.kind === "static");
-        if (boar) {
+        if (moose) {
+          // Hirvi kaatuu arvotulla 3–5 osumalla ruhoon tai päähän (moose.ts); jalat eivät ole osuma-aluetta.
+          const result = mooseArrowHit(hit.id!, hit, f.from);
+          if (result === "dead") hunt.bag++;
+          g.events.push(`pelaaja:nuoli:hirvi:${result}`);
+        } else if (boar) {
           // Villisika ei kaadu yhdestä nuolesta: vahinko jännityksen mukaan (boar.ts).
           const result = boarArrowHit(hit.id!, f.draw, hit, f.from);
           if (result === "dead") hunt.bag++;
@@ -504,7 +514,9 @@ function updateArrows(dt: number) {
 function updateGame(dt: number) {
   const hero = g.player.pos;
   const stimuli: Stimulus[] = [{ kind: "sight", x: hero.x, z: hero.z }, ...sounds];
-  updateBoars(dt, sounds.flatMap((s) => (s.kind === "sound" ? [{ x: s.x, z: s.z, loudness: s.loudness }] : [])), hunt.bowOut);
+  const heard = sounds.flatMap((s) => (s.kind === "sound" ? [{ x: s.x, z: s.z, loudness: s.loudness }] : []));
+  updateBoars(dt, heard, hunt.bowOut);
+  updateMoose(dt, heard);
   sounds = [];
   const env = {
     rng,
@@ -681,6 +693,8 @@ export function huntPickables(): Pickable[] {
   }
   // Villisian ruho: liha ja ruhoon jääneet nuolet.
   out.push(...boarPickables(salvagePreyArrows, gutMessage, () => {}));
+  // Hirven ruho: liha ja ruhoon jääneet nuolet.
+  out.push(...moosePickables(salvagePreyArrows, gutMessage));
   return out;
 }
 
@@ -691,5 +705,6 @@ export function huntDebug() {
     spent: hunt.spent, stamina: +g.player.stamina.toFixed(1), exerting: g.player.exerting, arrows: arrowsLeft(), bag: hunt.bag,
     flying: flying.length, stuck: stuck.map((s) => ({ id: s.id, pickable: s.pickable, prey: s.preyId ?? null, at: s.mesh.getWorldPosition(new THREE.Vector3()).toArray().map((v) => +v.toFixed(2)) })),
     prey: game.map((e) => ({ id: e.prey.id, state: e.prey.state, clip: e.view.clip, x: +e.prey.x.toFixed(1), z: +e.prey.z.toFixed(1) })),
+    moose: mooseDebug(),
   };
 }

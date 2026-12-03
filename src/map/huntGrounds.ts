@@ -22,12 +22,16 @@ export const HUNT_RULES = {
   minSiteDistance: 2,
   /** Ei sankarin näkökentässä syntyessään, jotta apaja löydetään eikä se ilmesty silmien eteen. */
   minHeroDistance: 2,
+  /** Osuus apajoista, jotka ovat hirviapajoja harjulla (v08.20); suoruudussa aina jänisapaja. */
+  eskerShare: 1 / 3,
+  eskerTerrains: ["meadow", "forest", "deepForest"] as readonly TerrainId[],
 } as const;
 
 export const HUNT_INSTANCE_PREFIX = "hunt-";
 
+/** Metsästysapaja: jänis- ja villisika-apaja (erämaa) tai hirviapaja (harju). */
 export function isHuntInstance(instance: Pick<SiteInstance, "kind">): boolean {
-  return instance.kind === "hunt";
+  return instance.kind === "hunt" || instance.kind === "esker";
 }
 
 /** Kuinka mones 20 päivän jakso on menossa (0 = ensimmäiset 20 päivää). */
@@ -81,7 +85,11 @@ function placeOne(state: CampaignState, map: WorldMapDefinition, id: string, rng
   // Täysi kartta ei kaada peliä: apaja vain jää tältä kerralta syntymättä.
   if (candidates.length === 0) return state;
   const pick = candidates[Math.floor(rng() * candidates.length)];
-  const instance: SiteInstance = { id, kind: "hunt", x: pick.x, y: pick.y, archer: false };
+  // Apajan laji omasta virrastaan, jottei paikkojen arvonta muutu vanhoilla siemenillä.
+  const terrain = mapCell(map, pick.x, pick.y)?.terrainId;
+  const esker = !!terrain && HUNT_RULES.eskerTerrains.includes(terrain)
+    && rngStream(state.world.worldSeed, `${id}-kind`)() < HUNT_RULES.eskerShare;
+  const instance: SiteInstance = { id, kind: esker ? "esker" : "hunt", x: pick.x, y: pick.y, archer: false };
   return { ...state, world: { ...state.world, siteInstances: [...state.world.siteInstances, instance] } };
 }
 

@@ -6,41 +6,38 @@ Säännöt: `AGENTS.md`, kohta "Handoff: kontekstiin mahtuva, ei hautausmaa".
 
 ## Nykytila
 
-Päivitetty: 2026-12-03 (Claude, matkaläppäri Windows; pohja `origin/main` `88f798b`)
+Päivitetty: 2026-12-03 (Claude, matkaläppäri Windows; pohja `origin/main` `d6bef17`)
 
-- **v08.19.00**, branch `claude/hare-model-ingame` (tarkista yhdistys `git merge-base --is-ancestor`illa).
-  Koodi valmis. Ei deployattu. Ei omistajan käsin testaamaa. `bun run test --maxWorkers=4` 656/656 (oletusajossa
-  matkaläppärillä `birds`- ja `yardMeadows`-testit aikakatkeavat kuormasta), `lint`, `build` läpi. Sisäisessä
-  selaimessa (piilotettu paneeli, `__game.tick`) osumat edestä, sivulta ja takaa, ruhon otto ja kaikki leikkeet.
-- **Metsäjänis GLB:nä (v08.19, `engine/hunt.ts`).** `buildHareView` lataa `janis.glb`:n (`SkeletonUtils.clone`,
-  oma mixer, ei päivitystä yli 75 m:ssä). Tila → leike `animateHare`issa: graze → `graze`/`idle` (70/30 per jakso),
-  hop → `hop` (timeScale vauhti/1,6), watch → `alert` → `alert_loop`, alert → `alert`, flee → `run` (vauhti/6,67),
-  dead → `death` (clamp). Uusi tila `watch` (`hunt/prey.ts`, `SPECIES.hare.watch`): 30 % laidunnusjaksoista ja aina,
-  kun sankari on 12–18 m:ssä (`waryRange`); ei pakoa, kääntyy sankariin. Osumapallo ennallaan (0,24 / 0,2 m);
-  kaatuneen pallo `DEAD_HARE_SIDE` 0,12 m mallin +x:ään. Ruhon nuoli: lähin luu (`ARROW_BONES`) nuolen linjaan,
-  kärki luun kohdalle (siirto vain ulkonäköä). Koodijänis poistettu `hunt/models.ts`:stä. Lähiase ei osu jänikseen.
+- **v08.20.00**, branch `claude/moose-esker` (tarkista yhdistys `git merge-base --is-ancestor`illa).
+  Koodi valmis. Ei deployattu. Ei omistajan käsin testaamaa. `bun run test --maxWorkers=4` 676 läpi (`birds`- ja
+  `yardMeadows`-testit aikakatkeavat kuormassa, erikseen läpi), `lint`, `build` läpi. Sisäisessä selaimessa
+  näkyvä paneeli: harju, lauma ravissa ja syömässä, ei konsolivirheitä. `__game.tick`-ajoin: huomaaminen,
+  ihmettely, pako, jalan ohi, ruho- ja pääosumat, kaato 4/4, verijälki, ruhon otto. **Piilotetussa paneelissa
+  käsin piirretyt (renderer.render) skinnatut eläimet näkyvät rikki; älä päättele siitä mallivikaa.**
+- **Harju ja hirvet (v08.20).** Puhdas `src/esker.ts` (laki `ridgeX(z)`, kovera profiili `ridgeMix`, suppa,
+  polut, vesakot `ESKER_BROWSE`, `terrainLineOfSight`) ja `src/hunt/moose.ts` (lauma `MooseHerd`: calm/wary/flee,
+  luvut `MOOSE`). `engine/moose.ts`: mallit, leikkeet, osumapallot luista (`computeSpheres`, legs pois),
+  kiinnitys luuhun, ruho. `world.ts`: `ESKER`, `HUNT_LAND = WILDS || ESKER` (koko, metsä, sumu, linnut),
+  `placeEsker`, `eskerCover`; `put(..., { solid: false })` taimille. Kartta: `SiteInstanceKind` `esker`
+  (`HUNT_RULES.eskerShare` 1/3 omasta rng-virrasta, ei suolle), `isHuntInstance` kattaa molemmat. Kamera:
+  puomi pysyy 0,45 m maaston yllä (`camera.ts`). `noise.ts` jakaa `rand`/`noise2`.
+- **Metsäjänis GLB:nä (v08.19, `engine/hunt.ts`).** `buildHareView` + `animateHare` (tila → leike, tahti vauhdista);
+  tila `watch` (`SPECIES.hare.watch`, 12–18 m). Osumapallo 0,24 / 0,2 m, kaatuneen `DEAD_HARE_SIDE`; nuoli luuhun.
 - **Ruumis ei kaadu esteen sisään (v08.16.01, `src/corpseFall.ts`).** `fallDown` kutsuu kerran `planFall`ia
   (`CORPSE_FOOTPRINT`, `discFree`; alle 0,25 m esteet ohitetaan). Ei villisioille. Uusi makuuasento: tarkista jalanjälki.
 - **Rantamarkkinat `market`** (friendly): kartan vasen ranta, ruutu (1,13) nollasta laskien; luoteispolku
   vie kartalla pohjoiseen. Esc-oikotie käyttää samaa varastoa. `marketLayout.ts`: kojut, laiva ja väen asemat;
   `world.ts` näyttää keihäät, kilvet, kontin ja pöytäruuan tallennetun varaston mukaan.
-- **Vaihtokauppa.** `marketTrade.ts` arvioi tarjouksen ja soveltaa koko vaihdon `CampaignStore`n kautta.
-  `marketTradeStock.ts` arpoo siemenestä pienen vaskivaraston kojulle ja tallentaa muuttuneet varastot.
-  Vaski valitaan tavaraksi tarjousikkunassa. Pajan nuolivarasto täydentyy 30 päivän jaksoissa. Markkinat
-  ovat aina auki yhdellä pysyvällä varastolla. Myyjäkohtainen tinkimissieto (2 hylkäystä) ja porttikielto
-  nollautuvat 45 pelipäivän jakson vaihtuessa. Arvonta on siemenestä ja tallennetusta yritysnumerosta.
-  Katselmoinnissa korjattiin saman tavaran edestakainen laskenta, joka olisi voinut tehdä
-  kohtuullisesta ehdotuksesta röyhkeän. `marketTradeLines.ts` sisältää FI/EN-repliikit.
+- **Vaihtokauppa.** `marketTrade.ts` (arvio ja vaihto `CampaignStore`n kautta), `marketTradeStock.ts` (siemenestä,
+  pysyvä varasto; pajan nuolet 30 päivän jaksoissa), tinkimissieto 2 hylkäystä ja porttikielto nollautuvat 45 päivän
+  jaksossa. Repliikit `marketTradeLines.ts`.
 - **Tavaroiden näyttäminen (v08.15.01, `presentGesture.ts`).** `presentSide` (telineen puoli, vaihto ±0,25 m)
   ja `presentPose`; vasara oikeassa → aina vasen käsi.
 - **Jännitys (v08.15, `src/tension.ts` + `engine/tension.ts`).** `TensionSpec` + `TensionHold` (`begin/hold/end/shake`)
   kuluttaa kestävyyttä (`Actor.exerting`) ja ajaa mittaria `#meterTension`. Jousi: `BOW_TENSION` (`hunt/archery.ts`).
   Heittokeihäs/kivi = oma spec + oma `TensionHold`.
-- **Kävelevä väki (v08.14).** Puhtaat `navGrid.ts` (0,7 m, A*), `folkGait.ts` (askelkäyrä `fighter.ts`:n GAITista),
-  `folkRoutine.ts` (asemat, `next`-ketjut, `onArrive/onLeave`, `talk`), `chopMotion.ts`. `folk.ts`: `VillagerDef.routine`
-  ym., jalat ja kädet IK:lla (`solveTwoBone`), toiminnat `chop|present|pet|bend`, `carry`. `collision.ts` `addDynamic`,
-  `discFree`; `world.ts` `installFolkNav`, `walkerPresence`; `yardChores.ts` `WoodChopping`, `SmithyBlanks`.
-  Debug `__world.folk()`, `__world.folkBody(id)`. Työtoiminnassa vartalo kääntyy silti asemalle.
+- **Kävelevä väki (v08.14).** `navGrid.ts` (A*), `folkGait.ts`, `folkRoutine.ts`, `chopMotion.ts`; `folk.ts` IK (`solveTwoBone`),
+  `world.ts` `installFolkNav`/`walkerPresence`, `yardChores.ts`. Debug `__world.folk()`, `__world.folkBody(id)`.
 - **Nuolet kuluvana resurssina (v08.12).** `bow` (essential: ei tuhottavissa) ja `arrow` (pino 15) ovat
   inventaarioesineitä. Skeema 10: `withArcheryKit` antaa v1–v9-matkalle jousen ja 15 nuolta.
   3D: `arrowsLeft()` lukee inventaariota, `spendArrow()` tallentaa laukauksen heti.
@@ -232,8 +229,8 @@ Päivitetty: 2026-12-03 (Claude, matkaläppäri Windows; pohja `origin/main` `88
 
 ## Seuraava tehtävä
 
-Omistajan pelitesti v08.19.00: jänisten liike ja tarkkailu erämaassa (näkyykö tarkkailu 12–18 m:stä vihjeenä,
-näyttääkö nuoli ruhossa uskottavalta). Lisäksi v08.18.00: tingi väijytys- ja metsästyssaaliilla länsirannalla. Arvioi, kertovatko
+Omistajan pelitesti v08.20.00 harjulla: rinteiden jyrkkyys, näkyvyys ja ampumamatkat, hirvien ihmettelyn
+pituus ja pakomatka, 3–5 nuolen kaato ja verijäljen seurattavuus. Myös v08.19 (jänikset) ja v08.18.00: tingi väijytys- ja metsästyssaaliilla länsirannalla. Arvioi, kertovatko
 myyjän vastaukset riittävän selvästi milloin voi vielä yrittää ja milloin myyjä vaatii paremman kaupan.
 Vanhemmat omistajatestit (pajan näyttöele, jousen jännitys ja ruokapihan kävely) ovat yhä avoinna.
 
@@ -251,8 +248,8 @@ Vanhemmat omistajatestit (pajan näyttöele, jousen jännitys ja ruokapihan käv
 - Git LFS (omistajan päätös 2026-11-10: ei vielä).
 - Isojen skannattujen puiden lataus ja kevennys.
 - Eestiläisen kauppiaan omat tuotteet ja ostotarpeet, markkinakalenteri ja varkaus.
-- Kylä ja vihollisten pako. Jousi ihmisvihollisia vastaan, hirvi (pakenee aina, verijälki
-  valmiina sialla), muut riistalajit ja ruoanlaitto.
+- Kylä ja vihollisten pako. Jousi ihmisvihollisia vastaan, muut riistalajit ja ruoanlaitto. Hirven
+  osumakohtien painotus ja heittokeihäs vasta harjun pelitestin jälkeen.
 - Aseiden laatuerot ja vahingon hajonta.
 
 ## Pysyvät päätökset
@@ -312,6 +309,9 @@ Vanhemmat omistajatestit (pajan näyttöele, jousen jännitys ja ruokapihan käv
   luvan ottaa rieskat ja kalat.
 - Riista: alkuun pako 12 m:stä, mutta näkö ja kuulo pidetään erillisinä; jänis ei ole ainoa riista.
   Saalis poimitaan kaadetusta eläimestä lihana, joka on toistaiseksi syötävää (2026-11-21).
+- Hirvet (2026-12-03): oma apaja harjulla (kuiva soraharju, itään koivikko ja vesakko, länteen kuusikko, harva
+  kasvusto). 1–3 lehmää ja 0–1 sarvipää laumana; huomaavat kaukaa, ihmettelevät hetken, sitten koko lauma pakenee ja
+  rauhoittuu syömään. Osuma ruhoon tai päähän (ei jalkoihin), kaato arvotulla 3–5 nuolella, haavoittunut vuotaa.
 - Vertailukone on vanha peliläppäri (i5, 8 Gt, GTX 16 -sarja), mutta se on vain referenssi: omistaja
   pelaa ja kehittää tehokkaammalla koneella (2026-11-21).
 - Väijytys (2026-11-26, saalis ja tauko 2026-11-29): 5 % jokaisella karttasiirrolla, joka ei pääty 3D-paikkaan,

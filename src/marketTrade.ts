@@ -15,7 +15,7 @@ const ASK_VALUES: Record<StockItem, number> = {
 const BRONZE_VALUES: Partial<Record<ItemId, number>> = {
   bronze_ring: 100, broken_bronze_ring_half: 50, broken_bronze_ring_quarter: 25,
 };
-const FOOD_VALUES = { hare_meat: 8, boar_meat: 10, dried_fish: 5, barley_flatbread: 3 };
+const FOOD_VALUES = { hare_meat: 8, boar_meat: 10, moose_meat: 10, dried_fish: 5, barley_flatbread: 3 };
 const SMITH_VALUES = {
   ...BRONZE_VALUES, ...FOOD_VALUES, bronze_spiral_clasp: 55,
   sword: 60, broken_sword: 35, axe: 80, broken_axe: 40, spear: 45, broken_spear: 20, round_shield: 45,
@@ -23,7 +23,7 @@ const SMITH_VALUES = {
 const BUY_VALUES: Record<TradeSeller, Partial<Record<ItemId, number>>> = {
   smith: SMITH_VALUES,
   forge: SMITH_VALUES,
-  housewife: { ...BRONZE_VALUES, hare_meat: 11, boar_meat: 13 },
+  housewife: { ...BRONZE_VALUES, hare_meat: 11, boar_meat: 13, moose_meat: 13 },
   maid: { ...BRONZE_VALUES, ...FOOD_VALUES, bronze_spiral_clasp: 45 },
 };
 

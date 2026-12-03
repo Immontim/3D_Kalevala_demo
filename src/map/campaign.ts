@@ -23,7 +23,7 @@ const LEGACY_FOOD_STACK_LIMITS: ReadonlyMap<ItemId, number> = new Map([
 export const SATIETY_MAX = 100;
 
 export type PlayerGender = "male" | "female";
-export type FoodId = "barley_flatbread" | "dried_fish" | "hare_meat" | "boar_meat";
+export type FoodId = "barley_flatbread" | "dried_fish" | "hare_meat" | "boar_meat" | "moose_meat";
 export type TreasureItemId =
   | "bronze_ring"
   | "bronze_spiral_clasp"
@@ -92,6 +92,14 @@ export const ITEMS: Record<ItemId, ItemDefinition> = {
     nameKey: "map.item.boarMeat",
     stackMax: FOOD_STACK,
     satietyGain: 36,
+    tags: ["meat"],
+  },
+  // Hirvenliha (v08.20): hirviapajan saalis, täyttävin liha; kelpaa uhriksi kuten muukin liha.
+  moose_meat: {
+    id: "moose_meat",
+    nameKey: "map.item.mooseMeat",
+    stackMax: FOOD_STACK,
+    satietyGain: 38,
     tags: ["meat"],
   },
   birch_bark_pack: {
@@ -230,8 +238,9 @@ export interface SceneItemState {
 /** "hunt" = kertakäyttöinen metsästysapaja (erämaakohtaus), joka katoaa kartalta, kun sinne mennään. */
 /** "lakeside" = tietäjän rantamökki, "cairn" = kalmisto (Louhi vain `cairnfield`-instanssissa). */
 /** "smithy" = pysyvä sepän pihapiiri omassa rauhallisessa 3D-kohtauksessaan. */
-export type SiteInstanceKind = "yard" | "smithy" | "camp" | "hunt" | "lakeside" | "cairn";
-export const SITE_INSTANCE_KINDS: readonly SiteInstanceKind[] = ["yard", "smithy", "camp", "hunt", "lakeside", "cairn"];
+/** "esker" = kertakäyttöinen hirviapaja harjulla (v08.20); kuluu kuten "hunt". */
+export type SiteInstanceKind = "yard" | "smithy" | "camp" | "hunt" | "esker" | "lakeside" | "cairn";
+export const SITE_INSTANCE_KINDS: readonly SiteInstanceKind[] = ["yard", "smithy", "camp", "hunt", "esker", "lakeside", "cairn"];
 
 export interface SiteInstance {
   /**
