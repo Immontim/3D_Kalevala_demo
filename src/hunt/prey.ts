@@ -23,6 +23,12 @@ export interface SpeciesDef {
     /** Kuulo: ääni kuuluu, kun etäisyys <= äänen kantama × herkkyys. */
     hearing: { acuity: number };
   };
+  /**
+   * Tarkkailu: rauhallinen eläin nousee välillä istumaan ja katselee ympärilleen (todennäköisyys laidunnuksen
+   * päättyessä, kesto s). Sankari havaintorajan takana mutta varovaisuusrajan (m) sisällä saa eläimen nousemaan
+   * tarkkailemaan häntä pakenematta: vihje siitä, että lähemmäs ei pääse huomaamatta.
+   */
+  watch: { chance: number; time: [number, number]; waryRange: number };
   /** Säikähdyksen jähmettyminen ennen pakoa (s). */
   alertTime: number;
   fleeSpeed: number;
@@ -51,6 +57,7 @@ export const SPECIES: Record<SpeciesId, SpeciesDef> = {
     hitHeight: 0.2,
     // Omistajan päätös 2026-11-21: alkuun pako 12 m:stä. Näkö ja kuulo ovat silti erillisiä.
     senses: { sight: { range: 12, fovDeg: 360 }, hearing: { acuity: 1 } },
+    watch: { chance: 0.3, time: [2.5, 5], waryRange: 18 },
     alertTime: 0.18,
     // Omistajan pelitesti 2026-11-21: pako 20 % hitaammaksi (8,5 → 6,8 m/s), jotta pakenevaan ehtii tähdätä.
     fleeSpeed: 6.8,
@@ -65,7 +72,8 @@ export const SPECIES: Record<SpeciesId, SpeciesDef> = {
   },
 };
 
-export type PreyState = "graze" | "hop" | "alert" | "flee" | "dead";
+/** watch = rauhallinen tarkkailu istuallaan (ei pakoa); alert = säikähdys juuri ennen pakoa. */
+export type PreyState = "graze" | "hop" | "watch" | "alert" | "flee" | "dead";
 
 export interface Prey {
   id: string;
@@ -118,9 +126,28 @@ export function perceives(def: SpeciesDef, prey: Prey, s: Stimulus): boolean {
   const dist = Math.hypot(dx, dz);
   if (s.kind === "sound") return dist <= s.loudness * def.senses.hearing.acuity;
   if (dist > def.senses.sight.range) return false;
-  if (def.senses.sight.fovDeg >= 360 || dist < 1e-6) return true;
+  return inView(def, prey, dx, dz);
+}
+
+/** Onko suunta (dx, dz) eläimen näkökentässä (etäisyydestä riippumatta). */
+function inView(def: SpeciesDef, prey: Prey, dx: number, dz: number): boolean {
+  if (def.senses.sight.fovDeg >= 360 || Math.hypot(dx, dz) < 1e-6) return true;
   const off = Math.abs(wrap(Math.atan2(dx, dz) - prey.yaw));
   return off <= (def.senses.sight.fovDeg * Math.PI) / 360;
+}
+
+/** Lähin näkökentässä oleva hahmo varovaisuusrajan sisällä (tarkkailun kohde), tai null. */
+function waryOf(def: SpeciesDef, prey: Prey, stimuli: readonly Stimulus[]): { x: number; z: number } | null {
+  let out: { x: number; z: number } | null = null, best = Infinity;
+  for (const s of stimuli) {
+    if (s.kind !== "sight") continue;
+    const dx = s.x - prey.x, dz = s.z - prey.z;
+    const d = Math.hypot(dx, dz);
+    if (d > def.watch.waryRange || d >= best || !inView(def, prey, dx, dz)) continue;
+    best = d;
+    out = { x: s.x, z: s.z };
+  }
+  return out;
 }
 
 function setState(p: Prey, state: PreyState, timer = 0) {
@@ -168,13 +195,24 @@ export function updatePrey(p: Prey, dt: number, stimuli: readonly Stimulus[], en
     const d = Math.hypot(s.x - p.x, s.z - p.z);
     if (d < best) { best = d; seen = { x: s.x, z: s.z }; }
   }
+  const calm = p.state === "graze" || p.state === "hop" || p.state === "watch";
   if (seen) {
     p.threat = seen;
-    if (p.state === "graze" || p.state === "hop") {
+    if (calm) {
       setState(p, "alert", def.alertTime);
       // Pää kohti uhkaa jähmettymisen ajaksi.
       p.yaw = Math.atan2(seen.x - p.x, seen.z - p.z);
       event = "startled";
+    }
+  } else if (calm) {
+    // Sankari näkyy havaintorajan takaa: eläin nousee istumaan ja tarkkailee häntä mutta ei vielä pakene.
+    const wary = waryOf(def, p, stimuli);
+    if (wary) {
+      p.yaw = Math.atan2(wary.x - p.x, wary.z - p.z);
+      if (p.state !== "watch") {
+        p.target = null;
+        setState(p, "watch", between(env, def.watch.time));
+      } else p.timer = Math.max(p.timer, p.stateTime + 1);
     }
   }
 
@@ -182,6 +220,8 @@ export function updatePrey(p: Prey, dt: number, stimuli: readonly Stimulus[], en
     case "graze": {
       p.speed = 0;
       if (p.stateTime < p.timer) break;
+      // Välillä istumaan katselemaan ympärilleen, muuten lyhyt loikka.
+      if (env.rng() < def.watch.chance) { setState(p, "watch", between(env, def.watch.time)); break; }
       // Lyhyt loikka satunnaiseen suuntaan; kauas kotoa harhautunut palaa sitä kohti.
       const away = Math.hypot(p.x - p.home.x, p.z - p.home.z);
       const dir = away > def.homeRadius
@@ -207,6 +247,11 @@ export function updatePrey(p: Prey, dt: number, stimuli: readonly Stimulus[], en
       const moved = env.move(p.x, p.z, (dx / d) * step, (dz / d) * step, def.radius);
       p.speed = dt > 0 ? Math.hypot(moved.x - p.x, moved.z - p.z) / dt : 0;
       p.x = moved.x; p.z = moved.z;
+      break;
+    }
+    case "watch": {
+      p.speed = 0;
+      if (p.stateTime >= p.timer) setState(p, "graze", between(env, def.grazeTime));
       break;
     }
     case "alert": {

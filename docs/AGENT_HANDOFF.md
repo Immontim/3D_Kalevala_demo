@@ -6,23 +6,24 @@ Säännöt: `AGENTS.md`, kohta "Handoff: kontekstiin mahtuva, ei hautausmaa".
 
 ## Nykytila
 
-Päivitetty: 2026-12-02 (Codex, kotikone Windows; pohja `origin/main` `941a058`)
+Päivitetty: 2026-12-03 (Claude, matkaläppäri Windows; pohja `origin/main` `88f798b`)
 
-- **v08.18.00**, branch `codex/market-haggling` (tarkista yhdistys `git merge-base --is-ancestor`illa).
-  Koodi valmis. Ei deployattu. Omistaja on hyväksynyt peruskaupan, tinkiminen odottaa pelitestiä.
-  `bun run test --maxWorkers=4` 653/653, `bun run lint`, `bun run build` ja `git diff --check` läpi.
-  Sisäisessä selaimessa alitarjouksen hyväksyntä, hylkäys, jatkaminen uudelleenlatauksesta,
-  tiukka hintavaatimus, varkauden torjunta ja myyjän porttikielto. Ei konsolivirheitä.
-- **Ruumis ei kaadu esteen sisään (v08.16.01, `src/corpseFall.ts` puhdas).** `fallDown` (melee.ts) kutsuu kerran
-  `planFall`ia: jalanjälki `CORPSE_FOOTPRINT` (11 kiekkoa, mitattu makuuasennoista) tarkistetaan `discFree`llä,
-  halvin mahtuva voittaa (lyönnin asento → pieni kierto → toinen kaatumissuunta → siirto ≤ 1,05 m). `Actor.fallPlan`
-  kiertää ja siirtää hahmoa kaatumisen aikana (`syncVisual`). Alle 0,25 m korkeat esteet ohitetaan. Koskee
-  sankaria ja vihollisia, ei villisikoja eikä pudonneita aseita. Uusi makuuasento: tarkista, että jalanjälki peittää sen.
-- **Rantamarkkinat `market`** (friendly): kartan vasen ranta, ruutu (1,13) nollasta laskien. Uusi
-  rantaniitty oli ennen vettä, joten vanhat arvotut paikat säilyvät. Luoteispolku vie kartalla pohjoiseen.
-  Ensimmäinen luonnos (0,11) hylättiin, koska polku olisi vienyt veteen. Esc-oikotie käyttää samaa varastoa.
-  `marketLayout.ts` määrittelee kojut, laivan ja väen asemat. `world.ts` päivittää esillä olevat keihäät,
-  kilvet, kontin ja pöytäruuan tallennetun varaston mukaan. Ripustetut kalaniput ovat somisteita.
+- **v08.19.00**, branch `claude/hare-model-ingame` (tarkista yhdistys `git merge-base --is-ancestor`illa).
+  Koodi valmis. Ei deployattu. Ei omistajan käsin testaamaa. `bun run test --maxWorkers=4` 656/656 (oletusajossa
+  matkaläppärillä `birds`- ja `yardMeadows`-testit aikakatkeavat kuormasta), `lint`, `build` läpi. Sisäisessä
+  selaimessa (piilotettu paneeli, `__game.tick`) osumat edestä, sivulta ja takaa, ruhon otto ja kaikki leikkeet.
+- **Metsäjänis GLB:nä (v08.19, `engine/hunt.ts`).** `buildHareView` lataa `janis.glb`:n (`SkeletonUtils.clone`,
+  oma mixer, ei päivitystä yli 75 m:ssä). Tila → leike `animateHare`issa: graze → `graze`/`idle` (70/30 per jakso),
+  hop → `hop` (timeScale vauhti/1,6), watch → `alert` → `alert_loop`, alert → `alert`, flee → `run` (vauhti/6,67),
+  dead → `death` (clamp). Uusi tila `watch` (`hunt/prey.ts`, `SPECIES.hare.watch`): 30 % laidunnusjaksoista ja aina,
+  kun sankari on 12–18 m:ssä (`waryRange`); ei pakoa, kääntyy sankariin. Osumapallo ennallaan (0,24 / 0,2 m);
+  kaatuneen pallo `DEAD_HARE_SIDE` 0,12 m mallin +x:ään. Ruhon nuoli: lähin luu (`ARROW_BONES`) nuolen linjaan,
+  kärki luun kohdalle (siirto vain ulkonäköä). Koodijänis poistettu `hunt/models.ts`:stä. Lähiase ei osu jänikseen.
+- **Ruumis ei kaadu esteen sisään (v08.16.01, `src/corpseFall.ts`).** `fallDown` kutsuu kerran `planFall`ia
+  (`CORPSE_FOOTPRINT`, `discFree`; alle 0,25 m esteet ohitetaan). Ei villisioille. Uusi makuuasento: tarkista jalanjälki.
+- **Rantamarkkinat `market`** (friendly): kartan vasen ranta, ruutu (1,13) nollasta laskien; luoteispolku
+  vie kartalla pohjoiseen. Esc-oikotie käyttää samaa varastoa. `marketLayout.ts`: kojut, laiva ja väen asemat;
+  `world.ts` näyttää keihäät, kilvet, kontin ja pöytäruuan tallennetun varaston mukaan.
 - **Vaihtokauppa.** `marketTrade.ts` arvioi tarjouksen ja soveltaa koko vaihdon `CampaignStore`n kautta.
   `marketTradeStock.ts` arpoo siemenestä pienen vaskivaraston kojulle ja tallentaa muuttuneet varastot.
   Vaski valitaan tavaraksi tarjousikkunassa. Pajan nuolivarasto täydentyy 30 päivän jaksoissa. Markkinat
@@ -30,21 +31,16 @@ Päivitetty: 2026-12-02 (Codex, kotikone Windows; pohja `origin/main` `941a058`)
   nollautuvat 45 pelipäivän jakson vaihtuessa. Arvonta on siemenestä ja tallennetusta yritysnumerosta.
   Katselmoinnissa korjattiin saman tavaran edestakainen laskenta, joka olisi voinut tehdä
   kohtuullisesta ehdotuksesta röyhkeän. `marketTradeLines.ts` sisältää FI/EN-repliikit.
-- **Tavaroiden näyttäminen (v08.15.01, `presentGesture.ts` puhdas).** `presentSide` valitsee telineen puoleisen
-  käden (vaihto vasta ±0,25 m keskilinjan yli), `presentPose` laskee ranteen (alas 0,62–1,0 rad, sivulle,
-  atsimuutti rajattu −0,2…1,85 rad käden omalle puolelle) ja kämmenen ylös. Vasara oikeassa → aina vasen.
-- **Jännitys (v08.15, `src/tension.ts` puhdas + `engine/tension.ts`).** `TensionSpec` (täyttöaika, täyden hinta,
-  pito/s, tärinän alku ja kasvu, vaellus- ja värinäasteet) ja `TensionHold` (`begin/hold/end/shake`): kuluttaa
-  hahmon kestävyyttä, asettaa `Actor.exerting` (melee.ts: ei palautumista), lisää vaelluksen `aim`iin muutoksena
-  ja ajaa mittaria `#meterTension` (`pauseMenu.meterOff`, raahattava). Jousi: `BOW_TENSION` (`hunt/archery.ts`,
-  tuning-polku `bowTension.*`), `hunt.spent` vaatii napin noston. Heittokeihäs/kivi = oma spec + oma `TensionHold`.
+- **Tavaroiden näyttäminen (v08.15.01, `presentGesture.ts`).** `presentSide` (telineen puoli, vaihto ±0,25 m)
+  ja `presentPose`; vasara oikeassa → aina vasen käsi.
+- **Jännitys (v08.15, `src/tension.ts` + `engine/tension.ts`).** `TensionSpec` + `TensionHold` (`begin/hold/end/shake`)
+  kuluttaa kestävyyttä (`Actor.exerting`) ja ajaa mittaria `#meterTension`. Jousi: `BOW_TENSION` (`hunt/archery.ts`).
+  Heittokeihäs/kivi = oma spec + oma `TensionHold`.
 - **Kävelevä väki (v08.14).** Puhtaat `navGrid.ts` (0,7 m, A*), `folkGait.ts` (askelkäyrä `fighter.ts`:n GAITista),
   `folkRoutine.ts` (asemat, `next`-ketjut, `onArrive/onLeave`, `talk`), `chopMotion.ts`. `folk.ts`: `VillagerDef.routine`
   ym., jalat ja kädet IK:lla (`solveTwoBone`), toiminnat `chop|present|pet|bend`, `carry`. `collision.ts` `addDynamic`,
   `discFree`; `world.ts` `installFolkNav`, `walkerPresence`; `yardChores.ts` `WoodChopping`, `SmithyBlanks`.
   Debug `__world.folk()`, `__world.folkBody(id)`. Työtoiminnassa vartalo kääntyy silti asemalle.
-- **Kyläläisten kääntyminen (v08.13, `npcTurn.ts`).** `talkTo` → `turnVillagerToward`; rutiinihahmolla
-  `engageTurn` + `Routine.onTalk`. Yli `headReach` 0,9 rad → pikkuaskelin; paluu, kun pelaaja > 3,5 m 2,5 s.
 - **Nuolet kuluvana resurssina (v08.12).** `bow` (essential: ei tuhottavissa) ja `arrow` (pino 15) ovat
   inventaarioesineitä. Skeema 10: `withArcheryKit` antaa v1–v9-matkalle jousen ja 15 nuolta.
   3D: `arrowsLeft()` lukee inventaariota, `spendArrow()` tallentaa laukauksen heti.
@@ -236,7 +232,8 @@ Päivitetty: 2026-12-02 (Codex, kotikone Windows; pohja `origin/main` `941a058`)
 
 ## Seuraava tehtävä
 
-Omistajan pelitesti v08.18.00: tingi väijytys- ja metsästyssaaliilla länsirannalla. Arvioi, kertovatko
+Omistajan pelitesti v08.19.00: jänisten liike ja tarkkailu erämaassa (näkyykö tarkkailu 12–18 m:stä vihjeenä,
+näyttääkö nuoli ruhossa uskottavalta). Lisäksi v08.18.00: tingi väijytys- ja metsästyssaaliilla länsirannalla. Arvioi, kertovatko
 myyjän vastaukset riittävän selvästi milloin voi vielä yrittää ja milloin myyjä vaatii paremman kaupan.
 Vanhemmat omistajatestit (pajan näyttöele, jousen jännitys ja ruokapihan kävely) ovat yhä avoinna.
 
