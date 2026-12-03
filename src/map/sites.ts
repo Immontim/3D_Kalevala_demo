@@ -60,11 +60,11 @@ export function instanceSiteDefinition(instance: SiteInstance): MapSiteDefinitio
     id: instance.id,
     mapId: "kalevala-prototype",
     position: { x: instance.x, y: instance.y },
-    sceneId: instance.kind === "camp" ? "clearing" : instance.kind === "hunt" ? "wilds"
+    sceneId: instance.kind === "camp" ? "clearing" : instance.kind === "hunt" ? "wilds" : instance.kind === "esker" ? "esker"
       : instance.kind === "smithy" ? "smithy"
       : instance.kind === "lakeside" ? "lakeside" : instance.kind === "cairn" ? "cairnfield" : "yard",
     movement: "fixed",
-    lifetime: instance.kind === "hunt" ? "temporary" : "persistent",
+    lifetime: instance.kind === "hunt" || instance.kind === "esker" ? "temporary" : "persistent",
     ...(instance.kind === "camp" ? { requiresFlag: CAMP_REQUIRES_FLAG } : {}),
   };
 }

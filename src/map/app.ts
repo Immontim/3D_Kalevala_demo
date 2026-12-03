@@ -38,7 +38,7 @@ import { drawBridge } from "./bridgeArt";
 const TILE = 48;
 const VIEW_COLS = 17;
 const VIEW_ROWS = 13;
-const SCENE_SHORTCUTS = ["yard", "smithy", "lakeside", "lakeruin", "cairnfield", "clearing", "homestead", "wilds", "ambush", "market"] as const satisfies readonly SceneId[];
+const SCENE_SHORTCUTS = ["yard", "smithy", "lakeside", "lakeruin", "cairnfield", "clearing", "homestead", "wilds", "esker", "ambush", "market"] as const satisfies readonly SceneId[];
 
 const HERO_FRAME: Record<MapDirection, [number, number]> = {
   up: [0, 2], right: [1, 2], down: [2, 2], left: [3, 2],
@@ -242,6 +242,7 @@ function siteMessage(siteId: string | undefined, fallback: string) {
   if (scene === "cairnfield") return t("map.cairnfieldFound");
   if (scene === "market") return t("map.marketFound");
   if (scene === "wilds") return t("map.huntFound");
+  if (scene === "esker") return t("map.eskerFound");
   return fallback;
 }
 
@@ -537,9 +538,11 @@ function drawCairnSite(ctx: CanvasRenderingContext2D, x: number, y: number, louh
   ctx.restore();
 }
 
-function drawHuntSite(ctx: CanvasRenderingContext2D, x: number, y: number) {
+/** Metsästysapaja; hirviapajalla (harju) kulmassa hirven sarvet erottamaan sen jänisapajasta. */
+function drawHuntSite(ctx: CanvasRenderingContext2D, x: number, y: number, moose = false) {
   if (huntSite.complete && huntSite.naturalWidth > 0) {
     ctx.drawImage(huntSite, x, y, TILE, TILE);
+    if (moose) drawAntlers(ctx, x, y);
     return;
   }
   // Varakuva: punainen jousi kalpealla pohjalla.
@@ -551,6 +554,31 @@ function drawHuntSite(ctx: CanvasRenderingContext2D, x: number, y: number) {
   ctx.beginPath();
   ctx.arc(x + 30, y + 24, 14, Math.PI * 0.6, Math.PI * 1.4);
   ctx.stroke();
+  ctx.restore();
+}
+
+/** Pieni lapiosarvi apajan oikeaan yläkulmaan (piirretään koodilla, ei kuvaa). */
+function drawAntlers(ctx: CanvasRenderingContext2D, x: number, y: number) {
+  ctx.save();
+  ctx.strokeStyle = "#3b2a1a";
+  ctx.fillStyle = "#e8d6b0";
+  ctx.lineWidth = 2;
+  ctx.lineCap = "round";
+  const cx = x + TILE - 13, cy = y + 13;
+  ctx.beginPath();
+  ctx.arc(cx, cy + 1, 10, 0, Math.PI * 2);
+  ctx.fill();
+  for (const s of [-1, 1]) {
+    ctx.beginPath();
+    ctx.moveTo(cx + s * 1.5, cy + 6);
+    ctx.lineTo(cx + s * 4, cy + 1);
+    ctx.lineTo(cx + s * 8, cy - 1);
+    for (const [tx, ty] of [[3.5, -5], [6, -5.5], [8.5, -4]]) {
+      ctx.moveTo(cx + s * (tx - 0.5), cy + (s > 0 ? 0.5 : 0.5));
+      ctx.lineTo(cx + s * tx, cy + ty);
+    }
+    ctx.stroke();
+  }
   ctx.restore();
 }
 
@@ -608,6 +636,7 @@ function renderMap() {
         if (sceneId === "clearing") drawRedHand(ctx, vx * TILE, vy * TILE);
         if (sceneId === "cairnfield") drawCairnSite(ctx, vx * TILE, vy * TILE, siteId === LOUHI_CAIRN_ID);
         if (sceneId === "wilds") drawHuntSite(ctx, vx * TILE, vy * TILE);
+        if (sceneId === "esker") drawHuntSite(ctx, vx * TILE, vy * TILE, true);
         if (sceneId === "market") imageTile(ctx, marketSite, vx * TILE, vy * TILE, 0);
       }
       if (visibility === "remembered") {

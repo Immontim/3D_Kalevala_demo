@@ -1,0 +1,327 @@
+// Hirvet harjulla (hirviapaja): mallit ja leikkeet (assets/animals/hirvi_naaras.glb ja hirvi_uros.glb),
+// lauman arvonta, osumapallot mallin luista, verijälki ja ruhon poiminta. Käytös on puhtaassa
+// moduulissa src/hunt/moose.ts; tämä tiedosto kytkee sen 3D-maailmaan (kuten boars.ts villisian).
+import * as THREE from "three";
+import * as SkeletonUtils from "three/examples/jsm/utils/SkeletonUtils.js";
+import cowUrl from "../../assets/animals/hirvi_naaras.glb?url";
+import bullUrl from "../../assets/animals/hirvi_uros.glb?url";
+import { ESKER_BROWSE, browseNear, terrainLineOfSight } from "../esker";
+import { loadGltf } from "../folk";
+import type { ArrowBody, Vec3 } from "../hunt/archery";
+import {
+  MOOSE, type Moose, type MooseEvent, type MooseHerd, type MooseSound, hitMoose, mooseFallbackSpheres, mooseMeatToTake,
+  spawnHerd, updateHerd,
+} from "../hunt/moose";
+import { t } from "../i18n";
+import { ITEMS, tryAddItem } from "../map/campaign";
+import { clampToWalkable, sceneLayout, walkableDepth } from "../sceneLayout";
+import { ARENA, SPAWN, groundHeight } from "../world";
+import { dropBlood, ensureBlood } from "./boars";
+import { emitBlood } from "./effects";
+import { showMsg } from "./hud";
+import type { Pickable } from "./sceneItems";
+import { g } from "./state";
+import { campaignStore } from "./store";
+import { scene, world } from "./view";
+
+/** Lauma arvotaan vähintään näin kauas saapumispaikasta (m) vesakon luo. */
+const HERD_AVOID_SPAWN = 80;
+/** Piirtoetäisyys (m): iso eläin erottuu sumussa kauempaa kuin sika. */
+const MOOSE_DRAW_RANGE = 115;
+/** Silmien korkeus näkölinjaan (m): hirvi ja sankari. */
+const MOOSE_EYE = 2.0, HERO_EYE = 1.6;
+/** Kävely- ja ravileikkeen omat nopeudet (moose.py, m/s). */
+const CLIP_SPEED = { walk: { cow: 1.33, bull: 1.45 }, trot: { cow: 5.06, bull: 5.5 } } as const;
+/** Kallistus rinteessä: maaston korkeus näin kaukaa edestä ja takaa (m). */
+const PITCH_REACH = 1.1;
+
+/** Luut, joista osumapallot lasketaan ja joihin nuoli kiinnittyy. */
+const BONES = ["hips", "spine", "chest", "neck1", "neck2", "head", "jaw"] as const;
+type BoneName = (typeof BONES)[number];
+
+interface MooseView {
+  moose: Moose;
+  root: THREE.Group;
+  model: THREE.Object3D | null;
+  mixer: THREE.AnimationMixer | null;
+  actions: Map<string, THREE.AnimationAction>;
+  clip: string;
+  /** Kertaleike (hit) kesken: sekunteja jäljellä. */
+  oneShot: number;
+  yawVis: number;
+  bones: Partial<Record<BoneName, THREE.Object3D>>;
+  /** Tämän ruudun osumapallot maailmassa (luista); viimeinen on pää. */
+  spheres: { x: number; y: number; z: number; r: number }[];
+}
+
+const views: MooseView[] = [];
+let herd: MooseHerd | null = null;
+const layout = sceneLayout(ARENA);
+const tmp = [new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3()];
+
+/** Arpoo lauman vesakon luo kauas saapumispaikasta ja aloittaa mallien latauksen (initHunt). */
+export function initMoose(rng: () => number = Math.random) {
+  ensureBlood();
+  const spots = ESKER_BROWSE.filter((c) => Math.hypot(c.x - SPAWN.x, c.z - SPAWN.z) >= HERD_AVOID_SPAWN && walkableDepth(layout, c.x, c.z) > 12);
+  const center = spots.length ? spots[Math.floor(rng() * spots.length)] : { x: 40, z: 20 };
+  herd = spawnHerd("moose", { x: center.x, z: center.z }, rng);
+  for (const m of herd.members) {
+    const free = world.collision.depenetrateDisc(m.x, m.z, MOOSE.radius);
+    const p = clampToWalkable(layout, free.x, free.z, MOOSE.radius);
+    m.x = p.x;
+    m.z = p.z;
+    addView(m);
+  }
+}
+
+function addView(m: Moose) {
+  const root = new THREE.Group();
+  root.name = "hunt_moose";
+  // Kallistus (rotation.x) hirven omassa kehyksessä: ensin suunta, sitten rinteen kaltevuus.
+  root.rotation.order = "YXZ";
+  scene.add(root);
+  const view: MooseView = { moose: m, root, model: null, mixer: null, actions: new Map(), clip: "", oneShot: 0, yawVis: m.yaw, bones: {}, spheres: [] };
+  views.push(view);
+  loadGltf(m.sex === "bull" ? bullUrl : cowUrl).then((gltf) => {
+    const model = SkeletonUtils.clone(gltf.scene);
+    model.traverse((o) => {
+      const mesh = o as THREE.Mesh;
+      if (mesh.isMesh) {
+        mesh.castShadow = true;
+        mesh.receiveShadow = true;
+        // Luurangon liikuttama verkko: rajauslaatikko ei seuraa asentoa.
+        mesh.frustumCulled = false;
+      }
+      if ((BONES as readonly string[]).includes(o.name)) view.bones[o.name as BoneName] = o;
+    });
+    root.add(model);
+    view.model = model;
+    view.mixer = new THREE.AnimationMixer(model);
+    for (const clip of gltf.animations) view.actions.set(clip.name, view.mixer.clipAction(clip));
+  }).catch((err) => console.warn("Hirven malli ei latautunut:", err));
+}
+
+function play(v: MooseView, name: string, fade = 0.3, loop = true, timeScale = 1) {
+  const a = v.actions.get(name);
+  if (!a) return;
+  a.timeScale = timeScale;
+  if (v.clip === name) return;
+  const prev = v.actions.get(v.clip);
+  a.reset();
+  a.setLoop(loop ? THREE.LoopRepeat : THREE.LoopOnce, Infinity);
+  a.clampWhenFinished = !loop;
+  a.setEffectiveWeight(1);
+  if (fade > 0) a.fadeIn(fade);
+  a.play();
+  if (prev && prev !== a) { if (fade > 0) prev.fadeOut(fade); else prev.stop(); }
+  v.clip = name;
+}
+
+function clipDone(v: MooseView, name: string): boolean {
+  const a = v.actions.get(name);
+  return v.clip === name && !!a && a.time >= a.getClip().duration - 0.02;
+}
+
+/**
+ * Osumapallot luista: runko viitenä pallona lantiosta rintaan, kaula ja pää. Jalat (alle noin 1 m:n)
+ * jäävät pallojen alle, joten jalkaan osunut nuoli menee ohi. Pallot seuraavat syöntiä, ravia ja kaatumista.
+ */
+function computeSpheres(v: MooseView) {
+  const b = v.bones;
+  if (!v.model || !b.hips || !b.spine || !b.chest || !b.neck1 || !b.neck2 || !b.head || !b.jaw) {
+    v.spheres = mooseFallbackSpheres(v.moose, groundHeight(v.moose.x, v.moose.z));
+    return;
+  }
+  const k = v.moose.sex === "bull" ? 1 : 0.93;
+  const [hips, spine, chest, n1] = tmp;
+  b.hips.getWorldPosition(hips);
+  b.spine.getWorldPosition(spine);
+  b.chest.getWorldPosition(chest);
+  const out: MooseView["spheres"] = [];
+  const at = (p: THREE.Vector3, r: number) => out.push({ x: p.x, y: p.y, z: p.z, r: r * k });
+  at(hips.clone().lerp(spine, -0.5), 0.4);                 // takapää
+  at(hips, 0.43);
+  at(spine, 0.45);
+  at(chest, 0.45);
+  at(chest.clone().lerp(spine, -0.8), 0.37);               // rinta lapojen edessä
+  b.neck1.getWorldPosition(n1);
+  at(n1.lerp(b.neck2.getWorldPosition(new THREE.Vector3()), 0.5), 0.26);
+  // Pää: päänluusta turvan suuntaan (kaulan tyvestä leukaan).
+  const head = b.head.getWorldPosition(new THREE.Vector3());
+  const dir = b.jaw.getWorldPosition(new THREE.Vector3()).sub(b.neck2.getWorldPosition(new THREE.Vector3())).normalize();
+  at(head.addScaledVector(dir, 0.22 * k), 0.26);
+  v.spheres = out;
+}
+
+/** Osumapallot nuolille ja tähtäykselle; tunniste "hirven-id#pallo". */
+export function mooseBodies(includeDead = true): ArrowBody[] {
+  const out: ArrowBody[] = [];
+  for (const v of views) {
+    if (!includeDead && v.moose.state === "dead") continue;
+    v.spheres.forEach((s, i) => out.push({ id: `${v.moose.id}#${i}`, x: s.x, y: s.y, z: s.z, radius: s.r }));
+  }
+  return out;
+}
+
+export function isMooseBody(id: string | undefined): boolean { return !!id && id.startsWith("moose-") && id.includes("#"); }
+
+/** Nuolen kiinnitysluu: osumaa lähin (nuoli seuraa ruhoa kaatuessa), tai juuri, jos malli puuttuu. */
+export function mooseArrowHost(bodyId: string, at: Vec3): { id: string; host: THREE.Object3D } | null {
+  const v = views.find((x) => bodyId.startsWith(`${x.moose.id}#`));
+  if (!v) return null;
+  v.root.updateMatrixWorld(true);
+  let host: THREE.Object3D = v.root, best = Infinity;
+  const p = tmp[3].set(at.x, at.y, at.z);
+  for (const name of BONES) {
+    const bone = v.bones[name];
+    if (!bone || name === "jaw") continue;
+    const d = bone.getWorldPosition(tmp[0]).distanceToSquared(p);
+    if (d < best) { best = d; host = bone; }
+  }
+  return { id: v.moose.id, host };
+}
+
+/** Nuoli osui hirveen (ruho tai pää): palauttaa "dead", "hurt" tai "none". */
+export function mooseArrowHit(bodyId: string, at: Vec3, from: { x: number; z: number }): "dead" | "hurt" | "none" {
+  const v = views.find((x) => bodyId.startsWith(`${x.moose.id}#`));
+  if (!v || !herd) return "none";
+  const { result, events } = hitMoose(herd, v.moose, from);
+  if (result === "none") return result;
+  emitBlood(new THREE.Vector3(at.x, at.y, at.z), 16, 2.2);
+  for (const e of events) handleEvent(e);
+  if (result === "dead") {
+    play(v, "death", 0.15, false);
+    showMsg(t("hunt.killed", { animal: t(MOOSE.nameKey[v.moose.sex]) }), t("hunt.killedSub"), 2.6);
+  } else if (v.moose.speed < 1.5) {
+    // Paikallaan osuttu hätkähtää ennen kuin lähtee ravaamaan.
+    play(v, "hit", 0.06, false);
+    v.oneShot = 0.4;
+  }
+  return result;
+}
+
+function handleEvent(e: MooseEvent) {
+  switch (e.kind) {
+    case "blood": dropBlood(e.x, e.z, 0.7); break;
+    case "noticed": g.events.push(`hirvet:huomasivat:${e.id}`); break;
+    case "flee": g.events.push(`hirvet:pakenevat:${e.reason}`); break;
+    case "calm": g.events.push("hirvet:rauhoittuivat"); break;
+  }
+  if (g.events.length > 30) g.events.shift();
+}
+
+/** Päivitys joka ruudulla (hunt.ts): käytös, mallit ja osumapallot. */
+export function updateMoose(dt: number, sounds: readonly MooseSound[]) {
+  if (!herd) return;
+  const p = g.player;
+  const env = {
+    rng: Math.random,
+    move: (x: number, z: number, dx: number, dz: number, radius: number) => {
+      const m = world.collision.moveDisc(x, z, dx, dz, radius, "slide");
+      return clampToWalkable(layout, m.x, m.z, radius);
+    },
+    sees: (x: number, z: number, hx: number, hz: number) => terrainLineOfSight(groundHeight, x, z, MOOSE_EYE, hx, hz, HERO_EYE),
+    browse: browseNear,
+  };
+  const events = updateHerd(herd, dt, { x: p.pos.x, z: p.pos.z, alive: p.state !== "dead" }, sounds, env);
+  for (const e of events) handleEvent(e);
+  for (const v of views) animate(v, dt);
+}
+
+function animate(v: MooseView, dt: number) {
+  const m = v.moose, hero = g.player.pos;
+  v.root.visible = Math.hypot(m.x - hero.x, m.z - hero.z) < MOOSE_DRAW_RANGE;
+  v.root.position.set(m.x, groundHeight(m.x, m.z), m.z);
+  if (m.state !== "dead") {
+    const dy = Math.atan2(Math.sin(m.yaw - v.yawVis), Math.cos(m.yaw - v.yawVis));
+    v.yawVis += dy * (1 - Math.exp(-(m.state === "flee" ? 5 : 3) * dt));
+    v.root.rotation.y = v.yawVis;
+    // Rinteessä runko kallistuu maaston mukaan (nokka ylös ylämäessä).
+    const sx = Math.sin(v.yawVis), sz = Math.cos(v.yawVis);
+    const front = groundHeight(m.x + sx * PITCH_REACH, m.z + sz * PITCH_REACH), back = groundHeight(m.x - sx * PITCH_REACH, m.z - sz * PITCH_REACH);
+    const pitch = -Math.atan2(front - back, PITCH_REACH * 2);
+    v.root.rotation.x += (pitch - v.root.rotation.x) * (1 - Math.exp(-6 * dt));
+  }
+  if (!v.mixer) { computeSpheres(v); return; }
+  pickClip(v, dt);
+  if (v.root.visible) {
+    v.mixer.update(dt);
+    v.root.updateMatrixWorld(true);
+  }
+  computeSpheres(v);
+}
+
+function pickClip(v: MooseView, dt: number) {
+  const m = v.moose;
+  if (m.state === "dead") { play(v, "death", 0.15, false); return; }
+  if (v.oneShot > 0) { v.oneShot -= dt; return; }
+  const walk = CLIP_SPEED.walk[m.sex], trot = CLIP_SPEED.trot[m.sex];
+  switch (m.state) {
+    case "wary":
+      // Ihmettely: pää pystyyn (alert, pidä viimeinen ruutu), sitten kuulostelu (alert_loop).
+      if (v.clip !== "alert" && v.clip !== "alert_loop") play(v, "alert", 0.3, false);
+      else if (clipDone(v, "alert")) play(v, "alert_loop", 0.25);
+      return;
+    case "browse": play(v, "graze", 0.4); return;
+    case "look": play(v, "idle", 0.4); return;
+  }
+  // Liikkuvat tilat: ravi kovassa vauhdissa, muuten kävely; tahti seuraa todellista vauhtia.
+  if (m.speed > 2.6) play(v, "trot", 0.25, true, Math.max(0.6, m.speed / trot));
+  else if (m.speed > 0.2) play(v, "walk", 0.3, true, Math.max(0.5, m.speed / walk));
+  else play(v, "idle", 0.4);
+}
+
+/** Kaadettujen hirvien ruhot poimittaviksi (liha ja ruhon nuolet), kuten villisialla. */
+export function moosePickables(
+  salvageArrows: (preyId: string) => { kept: number; broken: number },
+  announce: (item: string, arrows: { kept: number; broken: number }) => void,
+): Pickable[] {
+  const out: Pickable[] = [];
+  for (const v of views) {
+    const m = v.moose;
+    if (m.state !== "dead") continue;
+    const itemId = MOOSE.meat.itemId;
+    const fits = (n: number) => tryAddItem(campaignStore().get().player.inventory, itemId, n) !== null;
+    const body = v.spheres[2] ?? { x: m.x, y: groundHeight(m.x, m.z) + 0.6, z: m.z };
+    out.push({
+      id: `hunt:${m.id}`, x: body.x, y: Math.max(body.y, groundHeight(body.x, body.z) + 0.5), z: body.z, radius: 1.3,
+      label: t("hunt.carcass", { animal: t(MOOSE.nameKey[m.sex]) }),
+      room: () => mooseMeatToTake(m, fits) > 0,
+      fullText: t("interact.inventoryFull"),
+      take: () => {
+        const count = mooseMeatToTake(m, fits);
+        if (count === 0) return false;
+        const update = campaignStore().update((state) => {
+          const inventory = tryAddItem(state.player.inventory, itemId, count);
+          return inventory ? { ...state, player: { ...state.player, inventory } } : state;
+        });
+        if (!update.ok) { showMsg(t("interact.saveFailed"), "", 1.6); return false; }
+        m.meat -= count;
+        const arrows = salvageArrows(m.id);
+        if (m.meat <= 0) {
+          v.root.removeFromParent();
+          views.splice(views.indexOf(v), 1);
+          if (herd) herd.members = herd.members.filter((x) => x !== m);
+        }
+        const item = t(ITEMS[itemId].nameKey);
+        announce(count > 1 ? `${item} ×${count}` : item, arrows);
+        g.events.push(`pelaaja:otti:${m.id}:${itemId}`);
+        if (g.events.length > 30) g.events.shift();
+        return true;
+      },
+    });
+  }
+  return out;
+}
+
+/** Savutestit: lauman tila, hirvien tilat ja leikkeet (`__game.moose`). */
+export function mooseDebug() {
+  return {
+    mode: herd?.mode ?? null, timer: herd ? +herd.timer.toFixed(1) : null, spooked: herd?.spooked ?? 0,
+    members: views.map((v) => ({
+      id: v.moose.id, sex: v.moose.sex, state: v.moose.state, clip: v.clip, x: +v.moose.x.toFixed(1), z: +v.moose.z.toFixed(1),
+      speed: +v.moose.speed.toFixed(1), hits: v.moose.hits, toKill: v.moose.arrowsToKill, meat: v.moose.meat, loaded: !!v.model,
+      spheres: v.spheres.map((s) => [+s.x.toFixed(2), +s.y.toFixed(2), +s.z.toFixed(2), +s.r.toFixed(2)]),
+    })),
+  };
+}

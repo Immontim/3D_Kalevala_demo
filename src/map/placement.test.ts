@@ -173,7 +173,7 @@ describe("paikkainstanssit kampanjassa", () => {
     const done = completeSiteInstances(old, 4242);
     const a = done.world.siteInstances.find((i) => i.id === "yard")!;
     const b = done.world.siteInstances.find((i) => i.id === "yard-b")!;
-    expect(done.world.siteInstances.filter((i) => i.kind !== "hunt").map((i) => i.id))
+    expect(done.world.siteInstances.filter((i) => i.kind !== "hunt" && i.kind !== "esker").map((i) => i.id))
       .toEqual(["yard", "lakeside", "cairnfield", "yard-b", "smithy", "camp", "cairn-b"]);
     // Ennen v08:aa kiinteät paikat säilyvät entisillä ruuduillaan.
     expect(done.world.siteInstances.find((i) => i.id === "lakeside")).toMatchObject({ kind: "lakeside", ...LEGACY_SHORE_POSITIONS.lakeside });
@@ -194,7 +194,7 @@ describe("paikkainstanssit kampanjassa", () => {
     const partial = createCampaign({ worldSeed: 31, siteInstances: [{ id: "yard-b", kind: "yard", x: 8, y: 9, archer: true }] });
     const done = completeSiteInstances(partial, 1);
     expect(done.world.worldSeed).toBe(31);
-    expect(done.world.siteInstances.filter((i) => i.kind !== "hunt").map((i) => i.id).sort())
+    expect(done.world.siteInstances.filter((i) => i.kind !== "hunt" && i.kind !== "esker").map((i) => i.id).sort())
       .toEqual(["cairn-b", "cairnfield", "camp", "lakeside", "smithy", "yard", "yard-b"]);
     expect(done.world.siteInstances.find((i) => i.id === "yard-b")).toEqual({ id: "yard-b", kind: "yard", x: 8, y: 9, archer: true });
     expect(done.world.siteInstances.filter((i) => i.archer)).toHaveLength(1);

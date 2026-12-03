@@ -40,7 +40,7 @@ const WALK_CLIP_SPEED = 1.2;
 /** Rynnäkön osuma työntää sankaria (m) ja horjuttaa koko horjahduksen ajan. */
 const CHARGE_PUSH = 1.4;
 /** Verijäljen tippojen enimmäismäärä (vanhimmat korvautuvat). */
-const BLOOD_MAX = 400;
+const BLOOD_MAX = 1200;
 const BLOOD_LIFT = 0.07;
 
 interface BoarView {
@@ -136,7 +136,7 @@ function play(v: BoarView, name: string, fade = 0.25, loop = true, timeScale = 1
   return true;
 }
 
-function ensureBlood() {
+export function ensureBlood() {
   if (blood) return;
   const geo = new THREE.CircleGeometry(0.1, 7);
   // Kirkas, kostea punainen ja hieman omaa valoa, jotta jälki erottuu varvikossa ja varjossa.
