@@ -9,14 +9,14 @@ import { ESKER_BROWSE, browseNear, terrainLineOfSight } from "../esker";
 import { loadGltf } from "../folk";
 import type { ArrowBody, Vec3 } from "../hunt/archery";
 import {
-  MOOSE, type Moose, type MooseEvent, type MooseHerd, type MooseSound, hitMoose, mooseCarcassEmpty, mooseFallbackSpheres, takeMooseCarcass,
-  spawnHerd, updateHerd,
+  MOOSE, type Moose, type MooseEvent, type MooseHerd, type MooseSound, hitMoose, mooseCarcassEmpty, mooseFallbackSpheres, mooseTurning,
+  mooseWounded, takeMooseCarcass, spawnHerd, updateHerd,
 } from "../hunt/moose";
 import { t } from "../i18n";
 import { ITEMS, tryAddItem, type ItemId } from "../map/campaign";
 import { clampToWalkable, sceneLayout, walkableDepth } from "../sceneLayout";
 import { ARENA, SPAWN, groundHeight } from "../world";
-import { dropBlood, ensureBlood } from "./boars";
+import { dropTrail, ensureBlood } from "./boars";
 import { emitBlood } from "./effects";
 import { showMsg } from "./hud";
 import type { Pickable } from "./sceneItems";
@@ -34,6 +34,12 @@ const MOOSE_EYE = 2.0, HERO_EYE = 1.6;
 const CLIP_SPEED = { walk: { cow: 1.33, bull: 1.45 }, trot: { cow: 5.06, bull: 5.5 } } as const;
 /** Kallistus rinteessä: maaston korkeus näin kaukaa edestä ja takaa (m). */
 const PITCH_REACH = 1.1;
+/**
+ * Pään painuminen (rad) lepäävällä haavoittuneella: kaula ja pää taivutetaan leikkeen päälle hirven
+ * sivuakselin ympäri. Kävelevällä haavoittuneella osa tästä. Etumerkki tarkistettu selaimessa: pää alas.
+ */
+const DROOP = [["neck1", 0.42], ["neck2", 0.3], ["head", 0.22]] as const;
+const DROOP_SIGN = 1;
 
 /** Luut, joista osumapallot lasketaan ja joihin nuoli kiinnittyy. */
 const BONES = ["hips", "spine", "chest", "neck1", "neck2", "head", "jaw"] as const;
@@ -49,6 +55,8 @@ interface MooseView {
   /** Kertaleike (hit) kesken: sekunteja jäljellä. */
   oneShot: number;
   yawVis: number;
+  /** Pään painuma 0..1 (lepo). */
+  droop: number;
   bones: Partial<Record<BoneName, THREE.Object3D>>;
   /** Tämän ruudun osumapallot maailmassa (luista); viimeinen on pää. */
   spheres: { x: number; y: number; z: number; r: number }[];
@@ -80,7 +88,7 @@ function addView(m: Moose) {
   // Kallistus (rotation.x) hirven omassa kehyksessä: ensin suunta, sitten rinteen kaltevuus.
   root.rotation.order = "YXZ";
   scene.add(root);
-  const view: MooseView = { moose: m, root, model: null, mixer: null, actions: new Map(), clip: "", oneShot: 0, yawVis: m.yaw, bones: {}, spheres: [] };
+  const view: MooseView = { moose: m, root, model: null, mixer: null, actions: new Map(), clip: "", oneShot: 0, yawVis: m.yaw, droop: 0, bones: {}, spheres: [] };
   views.push(view);
   loadGltf(m.sex === "bull" ? bullUrl : cowUrl).then((gltf) => {
     const model = SkeletonUtils.clone(gltf.scene);
@@ -202,8 +210,8 @@ export function mooseArrowHit(bodyId: string, at: Vec3, from: { x: number; z: nu
 
 function handleEvent(e: MooseEvent) {
   switch (e.kind) {
-    // Jäljen tippa on yksittäinen ja pieni (harva jälki).
-    case "blood": dropBlood(e.x, e.z, 0.4); break;
+    // Jäljen tippakohta: arvottu ryväs (yksi tippa, muutama pienempi, roiske tai läikkä).
+    case "blood": dropTrail(e.x, e.z, e.yaw); break;
     case "noticed": g.events.push(`hirvet:huomasivat:${e.id}`); break;
     case "flee": g.events.push(`hirvet:pakenevat:${e.reason}`); break;
     case "calm": g.events.push("hirvet:rauhoittuivat"); break;
@@ -223,6 +231,8 @@ export function updateMoose(dt: number, sounds: readonly MooseSound[]) {
     },
     sees: (x: number, z: number, hx: number, hz: number) => terrainLineOfSight(groundHeight, x, z, MOOSE_EYE, hx, hz, HERO_EYE),
     browse: browseNear,
+    // Hirvenaisti: syvyys alueen sisällä, jotta lauma pysyy erossa reunan tiheiköstä.
+    depth: (x: number, z: number) => walkableDepth(layout, x, z),
   };
   const events = updateHerd(herd, dt, { x: p.pos.x, z: p.pos.z, alive: p.state !== "dead" }, sounds, env);
   for (const e of events) handleEvent(e);
@@ -245,11 +255,28 @@ function animate(v: MooseView, dt: number) {
   }
   if (!v.mixer) { computeSpheres(v); return; }
   pickClip(v, dt);
+  const droopWant = m.state === "rest" ? 1 : mooseWounded(m) && m.state !== "flee" && m.state !== "wary" ? 0.35 : 0;
+  v.droop += (droopWant - v.droop) * (1 - Math.exp(-(droopWant > v.droop ? 0.8 : 2.5) * dt));
   if (v.root.visible) {
     v.mixer.update(dt);
     v.root.updateMatrixWorld(true);
+    droopNeck(v);
   }
   computeSpheres(v);
+}
+
+/** Painaa kaulaa ja päätä alas leikkeen päälle (mixer kirjoittaa luut joka ruudulla uudelleen). */
+const droopQ = new THREE.Quaternion(), parentQ = new THREE.Quaternion(), axis = new THREE.Vector3();
+function droopNeck(v: MooseView) {
+  if (v.droop < 0.01) return;
+  for (const [name, angle] of DROOP) {
+    const bone = v.bones[name];
+    if (!bone?.parent) continue;
+    // Hirven sivuakseli maailmassa vanhemman luun koordinaatteihin.
+    axis.set(Math.cos(v.yawVis), 0, -Math.sin(v.yawVis)).applyQuaternion(bone.parent.getWorldQuaternion(parentQ).invert());
+    bone.quaternion.premultiply(droopQ.setFromAxisAngle(axis, angle * v.droop * DROOP_SIGN));
+    bone.updateMatrixWorld(true);
+  }
 }
 
 function pickClip(v: MooseView, dt: number) {
@@ -257,6 +284,8 @@ function pickClip(v: MooseView, dt: number) {
   if (m.state === "dead") { play(v, "death", 0.15, false); return; }
   if (v.oneShot > 0) { v.oneShot -= dt; return; }
   const walk = CLIP_SPEED.walk[m.sex], trot = CLIP_SPEED.trot[m.sex];
+  // Paikallaan kääntyvä astelee hitaasti ympäri (ei liu'u pyörien kuin pahvitaulu).
+  if (mooseTurning(m)) { play(v, "walk", 0.3, true, 0.55); return; }
   switch (m.state) {
     case "wary":
       // Ihmettely: pää pystyyn (alert, pidä viimeinen ruutu), sitten kuulostelu (alert_loop).
@@ -265,6 +294,8 @@ function pickClip(v: MooseView, dt: number) {
       return;
     case "browse": play(v, "graze", 0.4); return;
     case "look": play(v, "idle", 0.4); return;
+    // Lepäävä haavoittunut: hidas hengitys, pää painuu (droopNeck).
+    case "rest": play(v, "idle", 0.6, true, 0.5); return;
   }
   // Liikkuvat tilat: ravi kovassa vauhdissa, muuten kävely; tahti seuraa todellista vauhtia.
   if (m.speed > 2.6) play(v, "trot", 0.25, true, Math.max(0.6, m.speed / trot));
@@ -324,6 +355,7 @@ export function mooseDebug() {
     mode: herd?.mode ?? null, timer: herd ? +herd.timer.toFixed(1) : null, spooked: herd?.spooked ?? 0,
     members: views.map((v) => ({
       id: v.moose.id, sex: v.moose.sex, state: v.moose.state, clip: v.clip, x: +v.moose.x.toFixed(1), z: +v.moose.z.toFixed(1),
+      yaw: +v.moose.yaw.toFixed(2), yawVis: +v.yawVis.toFixed(2), droop: +v.droop.toFixed(2),
       speed: +v.moose.speed.toFixed(1), hits: v.moose.hits, toKill: v.moose.arrowsToKill, meat: v.moose.meat, antlers: v.moose.antlers, hide: v.moose.hide, loaded: !!v.model,
       spheres: v.spheres.map((s) => [+s.x.toFixed(2), +s.y.toFixed(2), +s.z.toFixed(2), +s.r.toFixed(2)]),
     })),
