@@ -9,11 +9,11 @@ import { ESKER_BROWSE, browseNear, terrainLineOfSight } from "../esker";
 import { loadGltf } from "../folk";
 import type { ArrowBody, Vec3 } from "../hunt/archery";
 import {
-  MOOSE, type Moose, type MooseEvent, type MooseHerd, type MooseSound, hitMoose, mooseFallbackSpheres, mooseMeatToTake,
+  MOOSE, type Moose, type MooseEvent, type MooseHerd, type MooseSound, hitMoose, mooseCarcassEmpty, mooseFallbackSpheres, takeMooseCarcass,
   spawnHerd, updateHerd,
 } from "../hunt/moose";
 import { t } from "../i18n";
-import { ITEMS, tryAddItem } from "../map/campaign";
+import { ITEMS, tryAddItem, type ItemId } from "../map/campaign";
 import { clampToWalkable, sceneLayout, walkableDepth } from "../sceneLayout";
 import { ARENA, SPAWN, groundHeight } from "../world";
 import { dropBlood, ensureBlood } from "./boars";
@@ -202,7 +202,8 @@ export function mooseArrowHit(bodyId: string, at: Vec3, from: { x: number; z: nu
 
 function handleEvent(e: MooseEvent) {
   switch (e.kind) {
-    case "blood": dropBlood(e.x, e.z, 0.7); break;
+    // Jäljen tippa on yksittäinen ja pieni (harva jälki).
+    case "blood": dropBlood(e.x, e.z, 0.4); break;
     case "noticed": g.events.push(`hirvet:huomasivat:${e.id}`); break;
     case "flee": g.events.push(`hirvet:pakenevat:${e.reason}`); break;
     case "calm": g.events.push("hirvet:rauhoittuivat"); break;
@@ -280,32 +281,35 @@ export function moosePickables(
   for (const v of views) {
     const m = v.moose;
     if (m.state !== "dead") continue;
-    const itemId = MOOSE.meat.itemId;
-    const fits = (n: number) => tryAddItem(campaignStore().get().player.inventory, itemId, n) !== null;
     const body = v.spheres[2] ?? { x: m.x, y: groundHeight(m.x, m.z) + 0.6, z: m.z };
     out.push({
       id: `hunt:${m.id}`, x: body.x, y: Math.max(body.y, groundHeight(body.x, body.z) + 0.5), z: body.z, radius: 1.3,
       label: t("hunt.carcass", { animal: t(MOOSE.nameKey[m.sex]) }),
-      room: () => mooseMeatToTake(m, fits) > 0,
+      room: () => takeMooseCarcass(m, campaignStore().get().player.inventory, tryAddItem) !== null,
       fullText: t("interact.inventoryFull"),
       take: () => {
-        const count = mooseMeatToTake(m, fits);
-        if (count === 0) return false;
+        // Liha, sarvet (sarvipää) ja nahka (70 %) samalla eleellä; mahtumaton jää ruhoon.
+        let taken: { itemId: ItemId; count: number }[] = [];
         const update = campaignStore().update((state) => {
-          const inventory = tryAddItem(state.player.inventory, itemId, count);
-          return inventory ? { ...state, player: { ...state.player, inventory } } : state;
+          const plan = takeMooseCarcass(m, state.player.inventory, tryAddItem);
+          taken = plan?.taken ?? [];
+          return plan ? { ...state, player: { ...state.player, inventory: plan.inventory } } : state;
         });
         if (!update.ok) { showMsg(t("interact.saveFailed"), "", 1.6); return false; }
-        m.meat -= count;
+        if (!taken.length) return false;
+        for (const { itemId, count } of taken) {
+          if (itemId === "moose_antlers") m.antlers -= count;
+          else if (itemId === "moose_hide") m.hide -= count;
+          else m.meat -= count;
+        }
         const arrows = salvageArrows(m.id);
-        if (m.meat <= 0) {
+        if (mooseCarcassEmpty(m)) {
           v.root.removeFromParent();
           views.splice(views.indexOf(v), 1);
           if (herd) herd.members = herd.members.filter((x) => x !== m);
         }
-        const item = t(ITEMS[itemId].nameKey);
-        announce(count > 1 ? `${item} ×${count}` : item, arrows);
-        g.events.push(`pelaaja:otti:${m.id}:${itemId}`);
+        announce(taken.map(({ itemId, count }) => count > 1 ? `${t(ITEMS[itemId].nameKey)} ×${count}` : t(ITEMS[itemId].nameKey)).join(", "), arrows);
+        g.events.push(`pelaaja:otti:${m.id}:${taken.map((x) => x.itemId).join("+")}`);
         if (g.events.length > 30) g.events.shift();
         return true;
       },
@@ -320,7 +324,7 @@ export function mooseDebug() {
     mode: herd?.mode ?? null, timer: herd ? +herd.timer.toFixed(1) : null, spooked: herd?.spooked ?? 0,
     members: views.map((v) => ({
       id: v.moose.id, sex: v.moose.sex, state: v.moose.state, clip: v.clip, x: +v.moose.x.toFixed(1), z: +v.moose.z.toFixed(1),
-      speed: +v.moose.speed.toFixed(1), hits: v.moose.hits, toKill: v.moose.arrowsToKill, meat: v.moose.meat, loaded: !!v.model,
+      speed: +v.moose.speed.toFixed(1), hits: v.moose.hits, toKill: v.moose.arrowsToKill, meat: v.moose.meat, antlers: v.moose.antlers, hide: v.moose.hide, loaded: !!v.model,
       spheres: v.spheres.map((s) => [+s.x.toFixed(2), +s.y.toFixed(2), +s.z.toFixed(2), +s.r.toFixed(2)]),
     })),
   };

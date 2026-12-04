@@ -144,7 +144,12 @@ describe("haavoittuminen ja pako", () => {
     expect(b.fleeGoal).toBeGreaterThanOrEqual(BOAR.woundedFleeDistance[0]);
     const events = run(b, 6, hero(0, -10), free(0.5));
     const blood = events.filter((e) => e.kind === "blood");
-    expect(blood.length).toBeGreaterThan(10);
+    // Harva jälki: tippoja on, mutta niiden väli on vähintään BOAR.bloodGap[0].
+    expect(blood.length).toBeGreaterThan(3);
+    for (let i = 1; i < blood.length; i++) {
+      const a = blood[i - 1] as { x: number; z: number }, c = blood[i] as { x: number; z: number };
+      expect(Math.hypot(c.x - a.x, c.z - a.z)).toBeGreaterThan(BOAR.bloodGap[0] - 0.5);
+    }
     expect(b.z).toBeGreaterThan(25);
   });
 

@@ -31,6 +31,8 @@ export type TreasureItemId =
   | "broken_bronze_ring_quarter";
 /** Väijyjiltä nostetut aseet, joita sankari ei (vielä) voi käyttää: ehjä kirves ja rikkinäiset aseet. */
 export type SalvageItemId = "axe" | "broken_sword" | "broken_axe" | "broken_spear";
+/** Riistan muut saaliit kuin liha (v08.21): sarvipään sarvet ja hirvennahka. */
+export type TrophyItemId = "moose_antlers" | "moose_hide";
 export type EquipmentSlot = "head" | "torso" | "hands" | "legs" | "feet" | "mainHand" | "offHand";
 export type EquipmentItemId =
   | "iron_helmet"
@@ -44,7 +46,7 @@ export type EquipmentItemId =
   | "round_shield";
 /** Metsästysjousi ja sen nuolet: jousi on pikavalinnan 5 ase, nuolet kuluvat ammuttaessa. */
 export type HuntingItemId = "bow" | "arrow";
-export type ItemId = FoodId | TreasureItemId | SalvageItemId | HuntingItemId | EquipmentItemId | "birch_bark_pack";
+export type ItemId = FoodId | TreasureItemId | SalvageItemId | TrophyItemId | HuntingItemId | EquipmentItemId | "birch_bark_pack";
 /**
  * Esineen tyyppi tehtäviä varten: esim. uhriksi kelpaa mikä tahansa liha. Uudet lihalajit (hirvi,
  * vasa) saavat saman tyypin, jolloin uhri ja muut tyyppiä kysyvät ehdot toimivat niillä suoraan.
@@ -102,6 +104,9 @@ export const ITEMS: Record<ItemId, ItemDefinition> = {
     satietyGain: 38,
     tags: ["meat"],
   },
+  // Hirven sarvet ja nahka (v08.21): kookkaita, eivät pinoudu; kelpaavat vaihtokauppaan.
+  moose_antlers: { id: "moose_antlers", nameKey: "map.item.mooseAntlers", stackMax: 1 },
+  moose_hide: { id: "moose_hide", nameKey: "map.item.mooseHide", stackMax: 1 },
   birch_bark_pack: {
     id: "birch_bark_pack",
     nameKey: "map.item.birchBarkPack",

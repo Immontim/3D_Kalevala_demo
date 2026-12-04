@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { MOOSE, type MooseEnv, type MooseEvent, type MooseHero, herdCenter, herdMakeup, hitMoose, mooseMeatToTake, spawnHerd, updateHerd } from "./moose";
+import { MOOSE, type MooseEnv, type MooseEvent, type MooseHero, herdCenter, herdMakeup, hitMoose, mooseCarcassEmpty, mooseMeatToTake, spawnHerd, takeMooseCarcass, updateHerd } from "./moose";
 
 function seq(values: number[]) { let i = 0; return () => values[i++ % values.length]; }
 const SHRUBS = [{ x: 3, z: 2 }, { x: -4, z: 5 }, { x: 6, z: -5 }, { x: -2, z: -7 }];
@@ -108,8 +108,10 @@ describe("hirvien käytös", () => {
     const first = hitMoose(h, m, from, () => 0.5);
     expect(first.result).toBe("hurt");
     expect(h.mode).toBe("flee");
-    const ev = run(h, 4, null);
-    expect(ev.filter((e) => e.kind === "blood").length).toBeGreaterThan(5);
+    const ev = run(h, 8, null);
+    const blood = ev.filter((e) => e.kind === "blood") as { x: number; z: number }[];
+    expect(blood.length).toBeGreaterThan(2);
+    for (let i = 1; i < blood.length; i++) expect(Math.hypot(blood[i].x - blood[i - 1].x, blood[i].z - blood[i - 1].z)).toBeGreaterThan(MOOSE.bloodGap[0] - 0.5);
     // Vain haavoittunut vuotaa: tipat ovat sen reitillä.
     const healthy = h.members[1];
     expect(healthy.hits).toBe(0);
@@ -132,6 +134,46 @@ describe("hirvien käytös", () => {
     expect({ x: m.x, z: m.z }).toEqual(at);
     expect(mooseMeatToTake(m, (n) => n <= 4)).toBe(4);
     expect(mooseMeatToTake(m, () => false)).toBe(0);
+  });
+
+  it("sarvipäästä saa aina sarvet, lehmästä ei; nahka 70 %:lla", () => {
+    let hides = 0;
+    const N = 400;
+    for (let i = 0; i < N; i++) {
+      const h = spawnHerd("m", { x: 0, z: 0 }, Math.random, ["cow", "bull"]);
+      for (const m of h.members) {
+        m.arrowsToKill = 1;
+        hitMoose(h, m, { x: 0, z: -40 });
+        expect(m.antlers).toBe(m.sex === "bull" ? 1 : 0);
+        hides += m.hide;
+      }
+    }
+    expect(hides / (2 * N)).toBeGreaterThan(0.62);
+    expect(hides / (2 * N)).toBeLessThan(0.78);
+    const h = spawnHerd("m", { x: 0, z: 0 }, Math.random, ["bull"]);
+    h.members[0].arrowsToKill = 1;
+    hitMoose(h, h.members[0], { x: 0, z: -40 }, () => 0.1);
+    expect(h.members[0].hide).toBe(1);
+  });
+
+  it("ruhosta otetaan liha, sarvet ja nahka; mahtumaton jää ruhoon", () => {
+    const h = spawnHerd("m", { x: 0, z: 0 }, Math.random, ["bull"]);
+    const m = h.members[0];
+    m.arrowsToKill = 1;
+    hitMoose(h, m, { x: 0, z: -40 }, () => 0.1);
+    expect([m.meat, m.antlers, m.hide]).toEqual([MOOSE.meat.bull[0], 1, 1]);
+    // Inventaario lukulistana: tilaa 10 lihalle ja yhdelle muulle esineelle.
+    type Inv = { items: string[]; room: number };
+    const add = (inv: Inv, itemId: string, n: number): Inv | null => {
+      const need = itemId === "moose_meat" ? 1 : n;
+      return inv.room >= need ? { items: [...inv.items, `${itemId}x${n}`], room: inv.room - need } : null;
+    };
+    const plan = takeMooseCarcass(m, { items: [], room: 2 }, add)!;
+    expect(plan.taken).toEqual([{ itemId: "moose_meat", count: m.meat }, { itemId: "moose_antlers", count: 1 }]);
+    m.meat = 0; m.antlers = 0;
+    expect(mooseCarcassEmpty(m)).toBe(false);
+    expect(takeMooseCarcass(m, { items: [], room: 0 }, add)).toBeNull();
+    expect(takeMooseCarcass(m, { items: [], room: 1 }, add)!.taken).toEqual([{ itemId: "moose_hide", count: 1 }]);
   });
 
   it("jo paennut lauma ihmettelee harvemmin", () => {

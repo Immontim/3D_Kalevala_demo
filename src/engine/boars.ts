@@ -316,7 +316,8 @@ function handleEvent(v: BoarView, e: BoarEvent) {
       g.events.push(`villisika:törmäsi:${b.id}`);
       break;
     case "flee": g.events.push(`villisika:pakenee:${b.id}`); break;
-    case "blood": dropBlood(e.x, e.z, 0.8); break;
+    // Jäljen tippa on yksittäinen ja pieni (harva jälki); osumakohdassa roiske on isompi.
+    case "blood": dropBlood(e.x, e.z, 0.35); break;
   }
   if (g.events.length > 30) g.events.shift();
 }
