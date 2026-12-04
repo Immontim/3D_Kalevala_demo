@@ -61,13 +61,14 @@ describe("hirvien käytös", () => {
     expect(h.mode).toBe("wary");
     expect(h.timer).toBeGreaterThanOrEqual(MOOSE.wonderTime[0]);
     // Ihmettelyn aikana voi edetä lähemmäs.
-    run(h, h.timer - 0.3, { x: 0, z: -(MOOSE.flushDistance + 3), alive: true }, e);
+    const closer = { x: 0, z: -(MOOSE.flushDistance + 9), alive: true };
+    run(h, h.timer - 0.3, closer, e);
     expect(h.mode).toBe("wary");
     expect(h.members.every((m) => m.state === "wary")).toBe(true);
-    const ev = run(h, 0.5, { x: 0, z: -(MOOSE.flushDistance + 3), alive: true }, e);
+    const ev = run(h, 1.2, closer, e);
     expect(ev).toContainEqual({ kind: "flee", reason: "wonder" });
     expect(h.members.every((m) => m.state === "flee")).toBe(true);
-    run(h, 3, { x: 0, z: -(MOOSE.flushDistance + 3), alive: true }, e);
+    run(h, 4, closer, e);
     // Kaikki pakenevat poispäin sankarista.
     for (const m of h.members) expect(m.z).toBeGreaterThan(5);
   });
@@ -243,7 +244,7 @@ describe("hirvenaisti ja pako", () => {
         prev[i] = m.yaw;
       });
     }
-    expect(maxRate).toBeLessThanOrEqual(MOOSE.turnRate.trot * 1.8 + 1e-6);
+    expect(maxRate).toBeLessThanOrEqual(MOOSE.turnRate.trot * MOOSE.turnSpread[1] * 1.8 + 1e-6);
   });
 
   it("paniikki talttuu nopeasti", () => {
@@ -262,7 +263,7 @@ describe("hirvenaisti ja pako", () => {
     m.arrowsToKill = 5;
     hitMoose(h, m, { x: 0, z: -25 }, () => 0.5);
     const start = { x: m.x, z: m.z };
-    for (let t = 0; t < MOOSE.woundedRun[1] + 4; t += 0.05) updateHerd(h, 0.05, null, [], e);
+    for (let t = 0; t < MOOSE.woundedRun[1] + MOOSE.splitWalk[1] + 1; t += 0.05) updateHerd(h, 0.05, null, [], e);
     expect(m.state).toBe("rest");
     const others = h.members.slice(1);
     expect(others.every((o) => o.state !== "rest")).toBe(true);
@@ -273,18 +274,57 @@ describe("hirvenaisti ja pako", () => {
     const ev = run(h, 15, null, e);
     expect(m.state).toBe("rest");
     expect(ev.filter((x) => x.kind === "blood").length).toBeGreaterThanOrEqual(1);
+    // Jää selvästi omilleen: kääntyi sivuun, eikä palaa laumaan levon jälkeenkään.
+    expect(m.alone).toBe(true);
+    const herdNow = herdCenter(h);
+    expect(Math.hypot(m.x - herdNow.x, m.z - herdNow.z)).toBeGreaterThan(15);
+    run(h, MOOSE.restTime[1] + 40, null, e);
+    expect(m.alone).toBe(true);
+    const later = herdCenter(h);
+    expect(Math.hypot(m.x - later.x, m.z - later.z)).toBeGreaterThan(25);
   });
 
-  it("lepäävä haavoittunut huomaa sankarin vasta läheltä", () => {
-    const h = spawnHerd("m", { x: 0, z: 0 }, seq([0.4, 0.2]), ["cow"]);
-    const m = h.members[0];
+  it("laumasta jäänyt lepäävä haavoittunut huomaa sankarin vasta läheltä ja pakenee yksin", () => {
+    const h = spawnHerd("m", { x: 0, z: 0 }, seq([0.4, 0.2]), ["cow", "cow"]);
+    const [m, other] = h.members;
     m.hits = 1;
+    m.alone = true;
     m.state = "rest";
     m.timer = 60;
+    other.x = 70;
     updateHerd(h, 0.05, { x: 0, z: -(MOOSE.restSight + 4), alive: true }, [], env());
-    expect(h.mode).toBe("calm");
+    expect(m.state).toBe("rest");
     updateHerd(h, 0.05, { x: 0, z: -(MOOSE.restSight - 3), alive: true }, [], env());
-    expect(h.mode).not.toBe("calm");
+    expect(m.state).toBe("flee");
+    // Kaukana syövä lauma ei lähde mukaan.
+    expect(h.mode).toBe("calm");
+    expect(other.state).not.toBe("flee");
+  });
+
+  it("lauma on yksilöitä: päät nousevat ja pako alkaa peräkkäin, ja ravitahti vaihtelee", () => {
+    let seed = 5;
+    const rng = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
+    const h = spawnHerd("m", { x: 0, z: 0 }, rng, ["cow", "cow", "cow", "bull"]);
+    const e = boxEnv();
+    const hero = { x: 0, z: -(MOOSE.sight - 2), alive: true };
+    const waryAt = new Map<string, number>(), fleeAt = new Map<string, number>();
+    for (let t = 0; t < 12; t += 0.05) {
+      updateHerd(h, 0.05, hero, [], e);
+      for (const m of h.members) {
+        if (m.state === "wary" && !waryAt.has(m.id)) waryAt.set(m.id, t);
+        if (m.state === "flee" && !fleeAt.has(m.id)) fleeAt.set(m.id, t);
+      }
+      if (fleeAt.size === 4) break;
+    }
+    const spread = (xs: number[]) => Math.max(...xs) - Math.min(...xs);
+    expect(new Set([...waryAt.values()].map((x) => x.toFixed(2))).size).toBeGreaterThan(2);
+    expect(spread([...waryAt.values()])).toBeGreaterThan(0.3);
+    expect(fleeAt.size).toBe(4);
+    expect(spread([...fleeAt.values()])).toBeGreaterThan(0.1);
+    expect(spread([...fleeAt.values()])).toBeLessThan(1.2);
+    run(h, 3, hero, e);
+    const speeds = h.members.map((m) => m.speed.toFixed(2));
+    expect(new Set(speeds).size).toBeGreaterThan(1);
   });
 });
 

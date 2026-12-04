@@ -3,9 +3,10 @@
 // peitä, jää yleensä hetkeksi ihmettelemään (silloin voi vielä edetä lähemmäs) ja lähtee sitten koko
 // laumana pakoon. Liian lähelle tultaessa, äänestä tai osumasta pako alkaa heti. Pako suuntautuu avoimen
 // maan kautta kohti aluetta, jossa on tilaa juosta, vaikka uhan ohi; hirvenaisti pitää lauman kaukana
-// alueen reunasta. Paniikki talttuu nopeasti. Osuman saanut vuotaa verta (jälki), jää laumasta ja jää
-// lepäämään pää alhaalla. Kaatuu 3–5 nuolella (arvotaan; osumakohtaa ei painoteta). Omistajan päätökset
-// 2026-12-03 ja pelitesti 2026-12-04.
+// alueen reunasta. Paniikki talttuu nopeasti. Lauma on yksilöitä: kukin reagoi omalla viiveellään ja
+// ravaa omaan tahtiinsa. Osuman saanut vuotaa verta (jälki), jää laumasta omille teilleen ja lepää pää
+// alhaalla. Kaatuu 3–5 nuolella (arvotaan; osumakohtaa ei painoteta). Omistajan päätökset 2026-12-03 ja
+// pelitestit 2026-12-04.
 
 import type { FoodId, ItemId } from "../map/campaign";
 import { nextBloodGap } from "./blood";
@@ -31,8 +32,9 @@ export const MOOSE = {
    * (50 m oli liikaa, omistajan pelitesti 2026-12-04), mutta ei jäniksen etäisyydelle.
    */
   sight: 32,
-  /** Lepäävä haavoittunut huomaa vain lähempää (m). */
+  /** Lepäävä haavoittunut huomaa vain lähempää (m); laumasta erillään liikkuva haavoittunut näin kaukaa. */
   restSight: 18,
+  aloneSight: 24,
   /** Lähempänä (m) lauma ei enää ihmettele vaan pakenee heti. */
   flushDistance: 13,
   /** Kuulo: ääni kuuluu, kun etäisyys <= äänen kantama × tämä. */
@@ -43,9 +45,22 @@ export const MOOSE = {
   /** Ihmettelyn kesto (s) ja jähmettyminen ilman ihmettelyä (s). */
   wonderTime: [3, 7] as const,
   startleTime: 0.5,
+  /**
+   * Yksilöt (omistajan pelitesti 2026-12-04: lauma toimi täsmälleen tahdissa). Ensin huomannut reagoi heti,
+   * muut omalla viiveellään (s): pää nousee yksi kerrallaan, ja pakoon lähdetään peräkkäin. Tuijottava
+   * lähtee nopeammin kuin syövä.
+   */
+  noticeDelay: [0.25, 1.4] as const,
+  fleeDelay: [0.15, 0.8] as const,
+  /** Oma ravitahti (± osuus) ja sen hidas aaltoilu; oma katseen ja pakosuunnan poikkeama (rad). */
+  gaitSpread: 0.05,
+  gaitWobble: 0.04,
+  lookSpread: 0.25,
   walkSpeed: { cow: 1.33, bull: 1.45 } as const,
   /** Pakoravi (m/s): lauma kulkee hitaimman tahdissa. */
   trotSpeed: { cow: 5.06, bull: 5.5 } as const,
+  /** Haavoittunut ravaa tällä osuudella lauman tahdista: jää jälkeen jo ennen kuin erkanee. */
+  woundedTrot: 0.86,
   /** Kiihtyvyys (m/s²): paikaltaan lähtevä hirvi ei ponnista heti täyteen raviin. */
   accel: 3.5,
   /**
@@ -70,13 +85,26 @@ export const MOOSE = {
   lookAhead: 9,
   /** Kääntymisnopeus (rad/s): iso eläin kääntyy kaarella eikä pyöri paikallaan kuin pahvitaulu. */
   turnRate: { walk: 1.4, trot: 1.6, still: 1.0 } as const,
+  /** Yksilön kääntymisnopeuden kerroin arvotaan väliltä. */
+  turnSpread: [0.85, 1.1] as const,
   /** Siksak pakosuunnassa (rad) ja vaihtoväli (s): loiva. */
   zigAngle: 0.2,
   zigEvery: [1.5, 3.2] as const,
   /** Pakoravin jälkeinen kävely (s) ennen syömistä. */
   settleTime: [3, 5] as const,
-  /** Haavoittunut jää laumasta näin monen sekunnin pakoravin jälkeen ja lepää sitten (s). */
-  woundedRun: [4, 8] as const,
+  /**
+   * Haavoittunut jää laumasta näin monen sekunnin pakoravin jälkeen: kääntyy lauman suunnasta sivuun (rad),
+   * kävelee erilleen (s) ja lepää (s). Se ei palaa laumaan, vaan pysyy omillaan (omistaja 2026-12-04).
+   */
+  woundedRun: [3, 6] as const,
+  splitTurn: [0.9, 1.5] as const,
+  splitWalk: [4, 6] as const,
+  /** Erkaneva haavoittunut kulkee kiireistä käyntiä (m/s); lauma jatkaa pakoa vielä vähintään (s). */
+  splitSpeed: 2.2,
+  herdRunOn: 4,
+  /** Lauma asettuu ja syö vähintään näin kaukana (m) laumasta jääneestä haavoittuneesta. */
+  splitDistance: 40,
+  shunDistance: 25,
   restTime: [30, 50] as const,
   browseTime: [6, 14] as const,
   lookTime: [2.5, 5] as const,
@@ -92,6 +120,8 @@ export const MOOSE = {
   hideChance: 0.7,
 };
 
+type Point = { x: number; z: number };
+
 export interface Moose {
   id: string;
   sex: MooseSex;
@@ -104,9 +134,9 @@ export interface Moose {
   state: MooseState;
   stateTime: number;
   timer: number;
-  target: { x: number; z: number } | null;
+  target: Point | null;
   /** Pensas, jota kohti hirvi on menossa tai josta se syö. */
-  shrub: { x: number; z: number } | null;
+  shrub: Point | null;
   speed: number;
   /** Saadut osumat ja kaatumiseen tarvittavat. */
   hits: number;
@@ -121,8 +151,21 @@ export interface Moose {
   detourTime: number;
   /** Väistön puoli (±1): pysyy samana, jottei hirvi heilu esteen edessä puolelta toiselle. */
   detourSide: number;
-  /** Haavoittunut: pakoravin kesto (s), jonka jälkeen se jää laumasta. */
+  /** Haavoittunut: pakoravin kesto (s), jonka jälkeen se jää laumasta tai pysähtyy. */
   runOut: number;
+  /** Yksilö: ravitahdin kerroin, aaltoilun vaihe, katseen poikkeama (rad) ja kääntymisen kerroin. */
+  gait: number;
+  phase: number;
+  look: number;
+  turnMul: number;
+  /** Tuleva reaktio (lauman huomio tai pako) ja sen viive (s). */
+  pending: "wary" | "flee" | null;
+  delay: number;
+  /** Laumasta jäänyt haavoittunut: oma kotipaikka, uhka ja pakokohde. */
+  alone: boolean;
+  ownHome: Point | null;
+  soloThreat: Point | null;
+  soloTarget: Point | null;
   bloodAcc: number;
   /** Seuraavan veritipan etäisyys (m) tai seisovan aika (s) suhteessa bloodAcc-kertymään. */
   bloodGap: number;
@@ -133,12 +176,12 @@ export interface MooseHerd {
   mode: HerdMode;
   modeTime: number;
   timer: number;
-  home: { x: number; z: number };
+  home: Point;
   /** Mistä lauma pakenee tai mitä se tuijottaa. */
-  threat: { x: number; z: number } | null;
+  threat: Point | null;
   heading: number;
   /** Pakokohde avoimen maan päässä ja aika seuraavaan tarkistukseen (s). */
-  target: { x: number; z: number } | null;
+  target: Point | null;
   retarget: number;
   zig: number;
   zigTimer: number;
@@ -148,11 +191,11 @@ export interface MooseHerd {
 
 export interface MooseEnv {
   rng(): number;
-  move(x: number, z: number, dx: number, dz: number, radius: number): { x: number; z: number };
+  move(x: number, z: number, dx: number, dz: number, radius: number): Point;
   /** Näkyykö sankari hirven silmistä: maasto (harju) voi peittää. */
   sees(x: number, z: number, hx: number, hz: number): boolean;
   /** Syötävät pensaat (vesakko) säteellä pisteestä. */
-  browse(x: number, z: number, radius: number): readonly { x: number; z: number }[];
+  browse(x: number, z: number, radius: number): readonly Point[];
   /** Hirvenaisti: kuinka syvällä alueen sisällä piste on (m, negatiivinen = ulkona). Puuttuu = rajaton. */
   depth?(x: number, z: number): number;
 }
@@ -170,7 +213,9 @@ const between = (rng: () => number, [a, b]: readonly [number, number]) => a + (b
 const intIn = (rng: () => number, [a, b]: readonly [number, number]) => a + Math.min(b - a, Math.floor(rng() * (b - a + 1)));
 const wrap = (a: number) => Math.atan2(Math.sin(a), Math.cos(a));
 const alive = (m: Moose) => m.state !== "dead";
+const inHerd = (m: Moose) => alive(m) && !m.alone;
 const depthAt = (env: MooseEnv, x: number, z: number) => (env.depth ? env.depth(x, z) : Infinity);
+const dist = (a: Point, b: Point) => Math.hypot(a.x - b.x, a.z - b.z);
 
 function setState(m: Moose, state: MooseState, timer = 0) {
   m.state = state;
@@ -183,6 +228,9 @@ export function spawnMoose(id: string, sex: MooseSex, x: number, z: number, yaw:
     id, sex, x, z, yaw, face: null, state: "browse", stateTime: 0, timer: between(rng, MOOSE.browseTime) * rng(),
     target: null, shrub: null, speed: 0, hits: 0, arrowsToKill: intIn(rng, MOOSE.arrowsToKill), meat: 0, antlers: 0, hide: 0,
     fleeBias: (rng() - 0.5) * 0.3, detour: 0, detourTime: 0, detourSide: rng() < 0.5 ? 1 : -1, runOut: Infinity,
+    gait: 1 + (rng() - 0.5) * 2 * MOOSE.gaitSpread, phase: rng() * Math.PI * 2, look: (rng() - 0.5) * 2 * MOOSE.lookSpread,
+    turnMul: between(rng, MOOSE.turnSpread), pending: null, delay: 0,
+    alone: false, ownHome: null, soloThreat: null, soloTarget: null,
     bloodAcc: 0, bloodGap: MOOSE.bloodGap[0],
   };
 }
@@ -194,7 +242,7 @@ export function herdMakeup(rng: () => number): MooseSex[] {
   return [...Array<MooseSex>(cows).fill("cow"), ...(bull ? ["bull" as const] : [])];
 }
 
-export function spawnHerd(prefix: string, center: { x: number; z: number }, rng: () => number, sexes = herdMakeup(rng)): MooseHerd {
+export function spawnHerd(prefix: string, center: Point, rng: () => number, sexes = herdMakeup(rng)): MooseHerd {
   const members = sexes.map((sex, i) => {
     const a = rng() * Math.PI * 2, d = i === 0 ? 0 : 4 + rng() * 6;
     return spawnMoose(`${prefix}-${i + 1}`, sex, center.x + Math.sin(a) * d, center.z + Math.cos(a) * d, rng() * Math.PI * 2, rng);
@@ -205,13 +253,16 @@ export function spawnHerd(prefix: string, center: { x: number; z: number }, rng:
   };
 }
 
-function centerOf(list: readonly Moose[]): { x: number; z: number } {
+function centerOf(list: readonly Moose[]): Point {
   let x = 0, z = 0;
   for (const m of list) { x += m.x; z += m.z; }
   return { x: x / list.length, z: z / list.length };
 }
 
-export function herdCenter(h: MooseHerd): { x: number; z: number } {
+/** Lauman keskipiste (laumasta jäänyt haavoittunut ei kuulu siihen, ellei muita ole). */
+export function herdCenter(h: MooseHerd): Point {
+  const herd = h.members.filter(inHerd);
+  if (herd.length) return centerOf(herd);
   const live = h.members.filter(alive);
   return centerOf(live.length ? live : h.members);
 }
@@ -224,13 +275,30 @@ export function mooseTurning(m: Moose): boolean {
   return m.speed < 0.3 && m.face !== null && Math.abs(wrap(m.face - m.yaw)) > 0.12;
 }
 
-/** Lauma lähtee pakoon (kaikki elävät jäsenet). Pakokohde valitaan seuraavassa päivityksessä. */
-function startFlee(h: MooseHerd, threat: { x: number; z: number }, rng: () => number, events: MooseEvent[], reason: Extract<MooseEvent, { kind: "flee" }>["reason"]) {
+function nearestTo(list: readonly Moose[], p: Point): Moose | null {
+  let best: Moose | null = null, bd = Infinity;
+  for (const m of list) { const d = dist(m, p); if (d < bd) { bd = d; best = m; } }
+  return best;
+}
+
+/**
+ * Lauma lähtee pakoon. Ensimmäinen (osuman saanut tai uhkaa lähin) lähtee heti, muut omalla viiveellään;
+ * tuijottava reagoi nopeammin kuin syövä. Pakokohde valitaan seuraavassa päivityksessä.
+ */
+function startFlee(h: MooseHerd, threat: Point, rng: () => number, events: MooseEvent[], reason: Extract<MooseEvent, { kind: "flee" }>["reason"], first?: Moose) {
   h.threat = { ...threat };
+  const herd = h.members.filter(inHerd);
+  const lead = first && inHerd(first) ? first : nearestTo(herd, threat);
+  const queue = (m: Moose) => {
+    if (m.state === "flee" || m.pending === "flee") return;
+    if (m === lead) { enterFlee(m, rng); return; }
+    m.pending = "flee";
+    m.delay = between(rng, MOOSE.fleeDelay) * (m.state === "wary" ? 0.6 : 1);
+  };
   if (h.mode === "flee") {
     // Uusi säikähdys kesken paon: suunta tarkistetaan heti.
     h.retarget = 0;
-    for (const m of h.members) if (alive(m) && m.state !== "flee") enterFlee(m, rng);
+    for (const m of herd) queue(m);
     return;
   }
   h.mode = "flee";
@@ -243,7 +311,7 @@ function startFlee(h: MooseHerd, threat: { x: number; z: number }, rng: () => nu
   h.zig = (rng() - 0.5) * 2 * MOOSE.zigAngle;
   h.zigTimer = between(rng, MOOSE.zigEvery);
   h.spooked++;
-  for (const m of h.members) if (alive(m)) enterFlee(m, rng);
+  for (const m of herd) queue(m);
   events.push({ kind: "flee", reason });
 }
 
@@ -252,15 +320,24 @@ function enterFlee(m: Moose, rng: () => number) {
   m.shrub = null;
   m.face = null;
   m.detour = 0;
+  m.pending = null;
   m.runOut = mooseWounded(m) ? between(rng, MOOSE.woundedRun) : Infinity;
   setState(m, "flee");
 }
 
+/** Laumasta jäänyt haavoittunut pakenee omin päin. */
+function soloFlee(m: Moose, threat: Point, rng: () => number) {
+  m.soloThreat = { ...threat };
+  m.soloTarget = null;
+  enterFlee(m, rng);
+}
+
 /**
- * Nuoli osui hirveen (ruho tai pää). Palauttaa "dead" tai "hurt". Lauma pakenee ampujasta poispäin.
+ * Nuoli osui hirveen (ruho tai pää). Palauttaa "dead" tai "hurt". Lauma pakenee ampujasta poispäin;
+ * laumasta jo jäänyt haavoittunut pakenee yksin (lauma kuulee iskun äänenä, ks. updateHerd).
  * Osumakohtaa ei painoteta: jokainen osuma on yksi kohti arvottua 3–5:tä.
  */
-export function hitMoose(h: MooseHerd, m: Moose, from: { x: number; z: number }, rng: () => number = Math.random): { result: "dead" | "hurt" | "none"; events: MooseEvent[] } {
+export function hitMoose(h: MooseHerd, m: Moose, from: Point, rng: () => number = Math.random): { result: "dead" | "hurt" | "none"; events: MooseEvent[] } {
   const events: MooseEvent[] = [];
   if (!alive(m)) return { result: "none", events };
   m.hits++;
@@ -269,13 +346,19 @@ export function hitMoose(h: MooseHerd, m: Moose, from: { x: number; z: number },
     setState(m, "dead");
     m.speed = 0;
     m.target = null;
+    m.pending = null;
     m.meat = intIn(rng, MOOSE.meat[m.sex]);
     m.antlers = m.sex === "bull" ? 1 : 0;
     m.hide = rng() < MOOSE.hideChance ? 1 : 0;
+    if (!m.alone) startFlee(h, from, rng, events, "hit");
+  } else if (m.alone) {
+    soloFlee(m, from, rng);
+    events.push({ kind: "flee", reason: "hit" });
+  } else {
+    // Uusi osuma kesken paon: haavoittunut juoksee taas täyden matkan ennen kuin hyytyy.
+    enterFlee(m, rng);
+    startFlee(h, from, rng, events, "hit", m);
   }
-  // Uusi osuma kesken paon: haavoittunut juoksee taas täyden matkan ennen kuin hyytyy.
-  if (h.mode === "flee" && alive(m)) enterFlee(m, rng);
-  startFlee(h, from, rng, events, "hit");
   return { result: m.state === "dead" ? "dead" : "hurt", events };
 }
 
@@ -311,28 +394,35 @@ export function takeMooseCarcass<I>(
 }
 
 /** Uusi pensas syötäväksi kotipaikan läheltä, mieluiten sellainen, jota toinen jäsen ei jo syö. */
-function pickShrub(h: MooseHerd, m: Moose, env: MooseEnv): { x: number; z: number } | null {
-  const spots = env.browse(h.home.x, h.home.z, MOOSE.herdRadius)
-    .filter((s) => Math.hypot(s.x - h.home.x, s.z - h.home.z) <= MOOSE.herdRadius);
+function pickShrub(h: MooseHerd, m: Moose, home: Point, env: MooseEnv): Point | null {
+  const spots = env.browse(home.x, home.z, MOOSE.herdRadius)
+    .filter((s) => Math.hypot(s.x - home.x, s.z - home.z) <= MOOSE.herdRadius);
   const taken = h.members.filter((o) => o !== m && o.shrub).map((o) => o.shrub!);
-  const free = spots.filter((s) => !taken.some((t) => Math.hypot(t.x - s.x, t.z - s.z) < 2));
-  const list = free.length ? free : spots;
+  // Lauma ei hakeudu syömään laumasta jääneen haavoittuneen viereen.
+  const loners = m.alone ? [] : h.members.filter((o) => o.alone && alive(o));
+  const apart = spots.filter((s) => loners.every((o) => dist(o, s) >= MOOSE.shunDistance));
+  const pool = apart.length ? apart : spots;
+  const free = pool.filter((s) => !taken.some((t) => Math.hypot(t.x - s.x, t.z - s.z) < 2));
+  const list = free.length ? free : pool;
   if (!list.length) return null;
   return list[Math.floor(env.rng() * list.length)];
 }
 
 function goBrowse(h: MooseHerd, m: Moose, env: MooseEnv) {
-  const shrub = pickShrub(h, m, env);
+  // Laumasta jäänyt syö oman lepopaikkansa lähellä eikä palaa laumaan.
+  const home = m.alone ? (m.ownHome ?? { x: m.x, z: m.z }) : h.home;
+  const shrub = pickShrub(h, m, home, env);
   if (shrub) {
     const a = Math.atan2(m.x - shrub.x, m.z - shrub.z) + (env.rng() - 0.5) * 1.2;
     m.shrub = shrub;
     m.target = { x: shrub.x + Math.sin(a) * MOOSE.browseReach, z: shrub.z + Math.cos(a) * MOOSE.browseReach };
   } else {
     // Kotipaikan lähellä, mutta ei reunan tuntumassa.
-    let best = { x: h.home.x, z: h.home.z }, bestDepth = -Infinity;
+    let best = { x: home.x, z: home.z }, bestDepth = -Infinity;
+    const r = m.alone ? MOOSE.herdRadius * 0.6 : MOOSE.herdRadius;
     for (let i = 0; i < 4; i++) {
-      const a = env.rng() * Math.PI * 2, d = env.rng() * MOOSE.herdRadius;
-      const p = { x: h.home.x + Math.sin(a) * d, z: h.home.z + Math.cos(a) * d };
+      const a = env.rng() * Math.PI * 2, d = env.rng() * r;
+      const p = { x: home.x + Math.sin(a) * d, z: home.z + Math.cos(a) * d };
       const dp = Math.min(MOOSE.edgeMargin, depthAt(env, p.x, p.z));
       if (dp > bestDepth) { best = p; bestDepth = dp; }
     }
@@ -340,13 +430,12 @@ function goBrowse(h: MooseHerd, m: Moose, env: MooseEnv) {
     m.target = best;
   }
   m.face = null;
-  // Kauas (laumaan palaava haavoittunut) saa kävellä perille asti.
   const d = Math.hypot(m.target.x - m.x, m.target.z - m.z);
   setState(m, "walk", Math.max(30, d / MOOSE.walkSpeed[m.sex] + 10));
 }
 
 /** Etäisyys pisteestä p janaan a–b. */
-function segDist(p: { x: number; z: number }, a: { x: number; z: number }, b: { x: number; z: number }): number {
+function segDist(p: Point, a: Point, b: Point): number {
   const ax = b.x - a.x, az = b.z - a.z;
   const len2 = ax * ax + az * az;
   const t = len2 > 1e-9 ? Math.max(0, Math.min(1, ((p.x - a.x) * ax + (p.z - a.z) * az) / len2)) : 0;
@@ -356,14 +445,14 @@ function segDist(p: { x: number; z: number }, a: { x: number; z: number }, b: { 
 /**
  * Pakokohde: suunta, jossa on pitkä avoin juoksu ennen alueen reunaa ja joka vie kauemmas uhasta. Uhan
  * ohi saa juosta (tilaa pitäen), joten nurkkaan ajettu lauma kääntyy sankarin ohi harjun toiselle puolelle
- * eikä nuole reunaa.
+ * eikä nuole reunaa. `prev` on nykyinen pakosuunta (pysytään mieluiten siinä) tai null.
  */
-function pickFleeTarget(h: MooseHerd, from: { x: number; z: number }, threat: { x: number; z: number }, env: MooseEnv): { x: number; z: number } {
+function pickFleeTarget(from: Point, threat: Point, env: MooseEnv, prev: number | null): Point {
   const reach = between(env.rng, MOOSE.fleeReach);
-  const d0 = Math.hypot(from.x - threat.x, from.z - threat.z);
+  const d0 = dist(from, threat);
   const keep = Math.min(MOOSE.passDistance, d0 * 0.85);
   const N = 24;
-  let best: { x: number; z: number } | null = null, bestScore = -Infinity;
+  let best: Point | null = null, bestScore = -Infinity;
   for (let i = 0; i < N; i++) {
     const a = ((i + env.rng() * 0.5) / N) * Math.PI * 2;
     const sx = Math.sin(a), sz = Math.cos(a);
@@ -374,9 +463,9 @@ function pickFleeTarget(h: MooseHerd, from: { x: number; z: number }, threat: { 
     }
     if (open < 10) continue;
     const p = { x: from.x + sx * open, z: from.z + sz * open };
-    const gain = Math.hypot(p.x - threat.x, p.z - threat.z) - d0;
+    const gain = dist(p, threat) - d0;
     const pass = Math.max(0, keep - segDist(threat, from, p));
-    const turn = h.target ? Math.abs(wrap(a - h.heading)) : 0;
+    const turn = prev === null ? 0 : Math.abs(wrap(a - prev));
     // Mieluiten syvälle alueen sisään: lauma ei kierrä kehää reunan tuntumassa.
     const inner = Math.min(40, depthAt(env, p.x, p.z));
     const score = gain + open * 0.4 + inner * 0.35 - pass * 6 - turn * 4 + env.rng() * 6;
@@ -386,6 +475,23 @@ function pickFleeTarget(h: MooseHerd, from: { x: number; z: number }, threat: { 
   // Ei avointa suuntaa (testit, ahdas paikka): suoraan poispäin uhasta.
   const a = Math.atan2(from.x - threat.x, from.z - threat.z);
   return { x: from.x + Math.sin(a) * 30, z: from.z + Math.cos(a) * 30 };
+}
+
+/**
+ * Lauman uusi kotipaikka: pakon päätepiste, mutta vähintään splitDistance päässä laumasta jääneestä
+ * haavoittuneesta (siitä poispäin, mieluiten avoimeen maastoon). Näin haavoittunut jää selvästi omilleen.
+ */
+function awayFromLoners(c: Point, loners: readonly Moose[], heading: number, env: MooseEnv): Point {
+  const near = loners.filter((o) => dist(o, c) < MOOSE.splitDistance);
+  if (!near.length) return c;
+  const o = nearestTo(near, c)!;
+  const base = dist(o, c) > 0.5 ? Math.atan2(c.x - o.x, c.z - o.z) : heading;
+  for (const turn of [0, 0.4, -0.4, 0.8, -0.8, 1.2, -1.2]) {
+    const a = base + turn;
+    const p = { x: o.x + Math.sin(a) * MOOSE.splitDistance, z: o.z + Math.cos(a) * MOOSE.splitDistance };
+    if (depthAt(env, p.x, p.z) >= MOOSE.edgeMargin) return p;
+  }
+  return c;
 }
 
 /** Hirvenaisti: jos edessä on alueen reuna, suunta kääntyy kohti sisämaata ennen reunatiheikköä. */
@@ -413,11 +519,11 @@ function turnToward(m: Moose, goal: number, maxStep: number) {
  */
 function stride(m: Moose, heading: number, want: number, dt: number, env: MooseEnv): number {
   const goal = heading + m.detour;
-  const rate = (m.speed > 2.6 ? MOOSE.turnRate.trot : MOOSE.turnRate.walk) * (m.detourTime > 0 ? 1.8 : 1);
+  const rate = (m.speed > 2.6 ? MOOSE.turnRate.trot : MOOSE.turnRate.walk) * m.turnMul * (m.detourTime > 0 ? 1.8 : 1);
   turnToward(m, goal, rate * dt);
   const off = Math.abs(wrap(goal - m.yaw));
   const cap = off > 1.2 ? Math.min(want, Math.max(0.6, want * 0.4)) : want;
-  m.speed += Math.max(-MOOSE.accel * 2 * dt, Math.min(MOOSE.accel * dt, cap - m.speed));
+  m.speed += Math.max(-MOOSE.accel * 2 * dt, Math.min(MOOSE.accel * m.gait * dt, cap - m.speed));
   const step = m.speed * dt;
   const moved = env.move(m.x, m.z, Math.sin(m.yaw) * step, Math.cos(m.yaw) * step, MOOSE.radius);
   const d = Math.hypot(moved.x - m.x, moved.z - m.z);
@@ -441,7 +547,7 @@ function stride(m: Moose, heading: number, want: number, dt: number, env: MooseE
 /** Paikallaan: käänny hitaasti kohti m.face-suuntaa. */
 function turnInPlace(m: Moose, dt: number) {
   if (m.face === null) return;
-  turnToward(m, m.face, MOOSE.turnRate.still * dt);
+  turnToward(m, m.face, MOOSE.turnRate.still * m.turnMul * dt);
   if (Math.abs(wrap(m.face - m.yaw)) < 0.02) m.face = null;
 }
 
@@ -453,52 +559,66 @@ export function updateHerd(h: MooseHerd, dt: number, hero: MooseHero | null, sou
   const events: MooseEvent[] = [];
   const live = h.members.filter(alive);
   if (!live.length) return events;
+  const herd = live.filter((m) => !m.alone);
   h.modeTime += dt;
+  const heroOk = !!hero && hero.alive;
 
-  // Äänet: kuultu isku lähellä säikäyttää koko lauman pakoon.
-  if (h.mode !== "flee") {
-    for (const s of sounds) {
-      if (live.some((m) => Math.hypot(s.x - m.x, s.z - m.z) <= s.loudness * MOOSE.hearing)) {
-        startFlee(h, hero && hero.alive ? hero : s, env.rng, events, "sound");
-        break;
+  if (herd.length) {
+    // Äänet: kuultu isku lähellä säikäyttää koko lauman pakoon.
+    if (h.mode !== "flee") {
+      for (const s of sounds) {
+        if (herd.some((m) => dist(s, m) <= s.loudness * MOOSE.hearing)) {
+          startFlee(h, heroOk ? hero! : s, env.rng, events, "sound");
+          break;
+        }
       }
     }
-  }
-  // Näkö: lähin jäsen, joka näkee sankarin. Lepäävä haavoittunut huomaa vain lähempää.
-  if (hero && hero.alive && h.mode !== "flee") {
-    let nearest = Infinity, seen = false;
-    for (const m of live) {
-      const d = Math.hypot(hero.x - m.x, hero.z - m.z);
-      if (d > (m.state === "rest" ? MOOSE.restSight : MOOSE.sight) || !env.sees(m.x, m.z, hero.x, hero.z)) continue;
-      seen = true;
-      nearest = Math.min(nearest, d);
+    // Näkö: lähin jäsen, joka näkee sankarin. Se huomaa ensin, muut nostavat päänsä omalla viiveellään.
+    if (heroOk && h.mode !== "flee") {
+      let nearest = Infinity, first: Moose | null = null;
+      for (const m of herd) {
+        const d = dist(hero!, m);
+        if (d > (m.state === "rest" ? MOOSE.restSight : MOOSE.sight) || !env.sees(m.x, m.z, hero!.x, hero!.z)) continue;
+        if (d < nearest) { nearest = d; first = m; }
+      }
+      if (first && nearest < MOOSE.flushDistance) startFlee(h, hero!, env.rng, events, "near", first);
+      else if (first && h.mode === "calm") {
+        h.mode = "wary";
+        h.modeTime = 0;
+        h.threat = { x: hero!.x, z: hero!.z };
+        const chance = h.spooked > 0 ? MOOSE.spookedWonderChance : MOOSE.wonderChance;
+        h.timer = env.rng() < chance ? between(env.rng, MOOSE.wonderTime) : MOOSE.startleTime;
+        for (const m of herd) {
+          if (m === first) { m.target = null; m.pending = null; setState(m, "wary"); }
+          else { m.pending = "wary"; m.delay = between(env.rng, MOOSE.noticeDelay); }
+        }
+        events.push({ kind: "noticed", id: first.id });
+      }
+      if (h.mode === "wary" && first) h.threat = { x: hero!.x, z: hero!.z };
     }
-    if (seen && nearest < MOOSE.flushDistance) startFlee(h, hero, env.rng, events, "near");
-    else if (seen && h.mode === "calm") {
-      h.mode = "wary";
-      h.modeTime = 0;
-      h.threat = { x: hero.x, z: hero.z };
-      const chance = h.spooked > 0 ? MOOSE.spookedWonderChance : MOOSE.wonderChance;
-      h.timer = env.rng() < chance ? between(env.rng, MOOSE.wonderTime) : MOOSE.startleTime;
-      for (const m of live) { m.target = null; setState(m, "wary"); }
-      events.push({ kind: "noticed", id: live[0].id });
-    }
-    if (h.mode === "wary" && seen) h.threat = { x: hero.x, z: hero.z };
+    if (h.mode === "wary" && h.modeTime >= h.timer) startFlee(h, h.threat ?? herdCenter(h), env.rng, events, h.timer > MOOSE.startleTime ? "wonder" : "startle");
+  } else if (h.mode !== "calm") {
+    h.mode = "calm";
+    h.threat = null;
+    h.target = null;
   }
-  if (h.mode === "wary" && h.modeTime >= h.timer) startFlee(h, h.threat ?? herdCenter(h), env.rng, events, h.timer > MOOSE.startleTime ? "wonder" : "startle");
 
-  // Pakoravissa olevat; laumasta jäänyt haavoittunut ei enää vedä laumaa puoleensa.
-  let runners = live.filter((m) => m.state === "flee");
-  if (h.mode === "flee") {
+  // Pakoravissa olevat; laumasta jäänyt ei kuulu laumaan.
+  let runners = herd.filter((m) => m.state === "flee");
+  if (h.mode === "flee" && herd.length) {
     const c = runners.length ? centerOf(runners) : herdCenter(h);
-    const threatDist = h.threat ? Math.hypot(c.x - h.threat.x, c.z - h.threat.z) : Infinity;
-    if (!runners.length || (h.modeTime >= h.timer && threatDist >= MOOSE.safeDistance) || h.modeTime >= MOOSE.fleeMaxTime) {
+    const threatDist = h.threat ? dist(c, h.threat) : Infinity;
+    const waiting = herd.some((m) => m.pending === "flee");
+    if ((!runners.length && !waiting) || (h.modeTime >= h.timer && threatDist >= MOOSE.safeDistance) || h.modeTime >= MOOSE.fleeMaxTime) {
       h.mode = "calm";
       h.modeTime = 0;
-      h.home = c;
+      h.home = awayFromLoners(c, live.filter((m) => m.alone), h.heading, env);
       h.threat = null;
       h.target = null;
-      for (const m of runners) setState(m, "settle", between(env.rng, MOOSE.settleTime));
+      for (const m of herd) {
+        if (m.pending === "flee") m.pending = null;
+        if (m.state === "flee") setState(m, "settle", between(env.rng, MOOSE.settleTime));
+      }
       runners = [];
       events.push({ kind: "calm" });
     } else {
@@ -510,51 +630,101 @@ export function updateHerd(h: MooseHerd, dt: number, hero: MooseHero | null, sou
       // Pakokohde: valitaan alussa ja perillä; uhan siirtyessä reitille tarkistetaan uudelleen.
       h.retarget -= dt;
       const threat = h.threat ?? c;
-      const reached = !h.target || Math.hypot(h.target.x - c.x, h.target.z - c.z) < 8;
+      const reached = !h.target || dist(h.target, c) < 8;
       const blocked = h.retarget <= 0 && !!h.target && segDist(threat, c, h.target) < MOOSE.passDistance * 0.6
-        && Math.hypot(threat.x - c.x, threat.z - c.z) > MOOSE.passDistance * 0.6;
+        && dist(threat, c) > MOOSE.passDistance * 0.6;
       if (reached || blocked) {
-        h.target = pickFleeTarget(h, c, threat, env);
+        h.target = pickFleeTarget(c, threat, env, h.target ? h.heading : null);
         h.retarget = 2;
       }
       h.heading = Math.atan2(h.target!.x - c.x, h.target!.z - c.z);
     }
   }
 
-  const trot = Math.min(...live.map((m) => MOOSE.trotSpeed[m.sex]));
+  const trot = Math.min(...(herd.length ? herd : live).map((m) => MOOSE.trotSpeed[m.sex]));
   const center = runners.length ? centerOf(runners) : herdCenter(h);
   for (const m of live) {
     m.stateTime += dt;
     m.detourTime -= dt;
     if (m.detourTime <= 0) m.detour = 0;
+
+    // Yksilön viivästetty reaktio laumaan.
+    if (m.pending && !m.alone) {
+      m.delay -= dt;
+      if (m.pending === "wary" && h.mode !== "wary") m.pending = null;
+      else if (m.delay <= 0) {
+        if (m.pending === "flee") enterFlee(m, env.rng);
+        else { m.target = null; m.pending = null; setState(m, "wary"); }
+      }
+    }
+    // Laumasta jäänyt haavoittunut vahtii itse: lepäävä huomaa vain läheltä.
+    if (m.alone && m.state !== "flee") {
+      const range = m.state === "rest" ? MOOSE.restSight : MOOSE.aloneSight;
+      const seen = heroOk && dist(hero!, m) <= range && env.sees(m.x, m.z, hero!.x, hero!.z);
+      const heard = sounds.find((s) => dist(s, m) <= s.loudness * MOOSE.hearing);
+      if (seen || heard) {
+        soloFlee(m, seen ? hero! : heard!, env.rng);
+        events.push({ kind: "flee", reason: seen ? "near" : "sound" });
+      }
+    }
+
     let moved = 0;
+    const wounded = mooseWounded(m);
     switch (m.state) {
       case "flee": {
-        // Haavoittunut hyytyy ennen muita: jää laumasta, hidastaa kävelyyn ja jää lepäämään.
         if (m.stateTime >= m.runOut) {
           m.runOut = Infinity;
-          setState(m, "settle", between(env.rng, [1.5, 3]));
+          if (!m.alone) {
+            // Haavoittunut hyytyy ja jää laumasta: kääntyy sivuun ja kävelee erilleen omille teilleen.
+            m.alone = true;
+            // Sivuun lauman suunnasta: sille puolelle, joka vie kauemmas uhasta (muuten omalle puolelleen).
+            const turn = between(env.rng, MOOSE.splitTurn);
+            const own = Math.sign(Math.sin(Math.atan2(m.x - center.x, m.z - center.z) - h.heading)) || (env.rng() < 0.5 ? 1 : -1);
+            const end = (side: number) => ({ x: m.x + Math.sin(h.heading + side * turn) * 30, z: m.z + Math.cos(h.heading + side * turn) * 30 });
+            const side = h.threat ? (dist(end(1), h.threat) >= dist(end(-1), h.threat) ? 1 : -1) : own;
+            m.target = end(side);
+            setState(m, "settle", between(env.rng, MOOSE.splitWalk));
+            h.timer = Math.max(h.timer, h.modeTime + MOOSE.herdRunOn);
+          } else {
+            m.target = null;
+            setState(m, "settle", between(env.rng, [1.5, 3]));
+          }
           break;
         }
-        // Lauman suunta, oma pieni poikkeama ja koossapysyminen: kaukana keskeltä ohjautuu sitä kohti.
-        let heading = h.heading + h.zig + m.fleeBias;
-        const dc = Math.hypot(center.x - m.x, center.z - m.z);
+        const wobble = 1 + MOOSE.gaitWobble * Math.sin(m.stateTime * 1.7 + m.phase);
+        if (m.alone) {
+          const threat = m.soloThreat ?? { x: m.x - Math.sin(m.yaw), z: m.z - Math.cos(m.yaw) };
+          if (!m.soloTarget || dist(m.soloTarget, m) < 6) m.soloTarget = pickFleeTarget(m, threat, env, m.soloTarget ? m.yaw : null);
+          const heading = Math.atan2(m.soloTarget.x - m.x, m.soloTarget.z - m.z);
+          moved = stride(m, edgeSteer(m.x, m.z, heading, env), MOOSE.trotSpeed[m.sex] * MOOSE.woundedTrot * wobble, dt, env);
+          break;
+        }
+        // Lauman suunta, oma poikkeama ja hidas huojunta sekä koossapysyminen.
+        let heading = h.heading + h.zig + m.fleeBias + 0.08 * Math.sin(m.stateTime * 0.9 + m.phase);
+        const dc = dist(center, m);
         if (dc > 10) heading += wrap(Math.atan2(center.x - m.x, center.z - m.z) - heading) * 0.35;
-        moved = stride(m, edgeSteer(m.x, m.z, heading, env), trot, dt, env);
+        const want = trot * m.gait * wobble * (wounded ? MOOSE.woundedTrot : 1);
+        moved = stride(m, edgeSteer(m.x, m.z, heading, env), want, dt, env);
         break;
       }
       case "wary": {
         m.speed = Math.max(0, m.speed - MOOSE.accel * 2 * dt);
-        if (h.threat) m.face = Math.atan2(h.threat.x - m.x, h.threat.z - m.z);
+        if (h.threat) m.face = Math.atan2(h.threat.x - m.x, h.threat.z - m.z) + m.look;
         turnInPlace(m, dt);
         break;
       }
       case "settle": {
-        moved = stride(m, edgeSteer(m.x, m.z, m.yaw, env), MOOSE.walkSpeed[m.sex] * (mooseWounded(m) ? 0.7 : 1), dt, env);
+        const toward = m.target ? Math.atan2(m.target.x - m.x, m.target.z - m.z) : m.yaw;
+        // Laumasta erkaneva (kohde asetettu) kulkee kiireistä käyntiä, muut hiljentävät kävelyyn.
+        const pace = m.target ? MOOSE.splitSpeed : MOOSE.walkSpeed[m.sex] * (wounded ? 0.7 : 1);
+        moved = stride(m, edgeSteer(m.x, m.z, toward, env), pace * m.gait, dt, env);
         if (m.stateTime >= m.timer) {
           m.speed = 0;
-          if (mooseWounded(m)) setState(m, "rest", between(env.rng, MOOSE.restTime));
-          else goBrowse(h, m, env);
+          m.target = null;
+          if (wounded) {
+            m.ownHome = { x: m.x, z: m.z };
+            setState(m, "rest", between(env.rng, MOOSE.restTime));
+          } else goBrowse(h, m, env);
         }
         break;
       }
@@ -566,7 +736,7 @@ export function updateHerd(h: MooseHerd, dt: number, hero: MooseHero | null, sou
       }
       case "walk": {
         const t = m.target;
-        const d = t ? Math.hypot(t.x - m.x, t.z - m.z) : 0;
+        const d = t ? dist(t, m) : 0;
         if (!t || d < 0.5 || m.stateTime > m.timer) {
           m.speed = 0;
           m.target = null;
@@ -575,7 +745,7 @@ export function updateHerd(h: MooseHerd, dt: number, hero: MooseHero | null, sou
           break;
         }
         // Lähellä kohdetta hidastetaan, jottei kävely pysähdy töksähtäen eikä kierrä kohdetta.
-        const want = MOOSE.walkSpeed[m.sex] * (mooseWounded(m) ? 0.7 : 1);
+        const want = MOOSE.walkSpeed[m.sex] * m.gait * (wounded ? 0.7 : 1);
         moved = stride(m, edgeSteer(m.x, m.z, Math.atan2(t.x - m.x, t.z - m.z), env), Math.min(want, d * 1.2 + 0.25), dt, env);
         break;
       }
@@ -591,7 +761,7 @@ export function updateHerd(h: MooseHerd, dt: number, hero: MooseHero | null, sou
       }
     }
     // Verijälki: haavoittunut tiputtaa kuljetun matkan mukaan, seisova harvakseltaan.
-    if (mooseWounded(m)) {
+    if (wounded) {
       // Kertymä metreinä; seisova kerryttää ajan mukaan niin, että tippa tulee bloodIdleEvery-välein.
       m.bloodAcc += moved > 0.001 ? moved : (dt / MOOSE.bloodIdleEvery) * m.bloodGap;
       if (m.bloodAcc >= m.bloodGap) {
