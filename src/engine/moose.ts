@@ -116,6 +116,8 @@ function play(v: MooseView, name: string, fade = 0.3, loop = true, timeScale = 1
   if (v.clip === name) return;
   const prev = v.actions.get(v.clip);
   a.reset();
+  // Silmukka alkaa satunnaisesta kohdasta: lauman askeleet ja syönti eivät käy tahdissa.
+  if (loop) a.time = Math.random() * a.getClip().duration;
   a.setLoop(loop ? THREE.LoopRepeat : THREE.LoopOnce, Infinity);
   a.clampWhenFinished = !loop;
   a.setEffectiveWeight(1);
@@ -355,7 +357,7 @@ export function mooseDebug() {
     mode: herd?.mode ?? null, timer: herd ? +herd.timer.toFixed(1) : null, spooked: herd?.spooked ?? 0,
     members: views.map((v) => ({
       id: v.moose.id, sex: v.moose.sex, state: v.moose.state, clip: v.clip, x: +v.moose.x.toFixed(1), z: +v.moose.z.toFixed(1),
-      yaw: +v.moose.yaw.toFixed(2), yawVis: +v.yawVis.toFixed(2), droop: +v.droop.toFixed(2),
+      yaw: +v.moose.yaw.toFixed(2), yawVis: +v.yawVis.toFixed(2), droop: +v.droop.toFixed(2), alone: v.moose.alone, pending: v.moose.pending,
       speed: +v.moose.speed.toFixed(1), hits: v.moose.hits, toKill: v.moose.arrowsToKill, meat: v.moose.meat, antlers: v.moose.antlers, hide: v.moose.hide, loaded: !!v.model,
       spheres: v.spheres.map((s) => [+s.x.toFixed(2), +s.y.toFixed(2), +s.z.toFixed(2), +s.r.toFixed(2)]),
     })),

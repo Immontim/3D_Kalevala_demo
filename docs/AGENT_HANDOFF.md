@@ -6,20 +6,23 @@ Säännöt: `AGENTS.md`, kohta "Handoff: kontekstiin mahtuva, ei hautausmaa".
 
 ## Nykytila
 
-Päivitetty: 2026-12-04 (Claude, matkaläppäri Windows; pohja `origin/main` `eba542b`)
+Päivitetty: 2026-12-04 (Claude, matkaläppäri Windows; pohja `origin/main` `afc2744`)
 
-- **v08.22.00**, branch `claude/moose-tuning` (tarkista `git merge-base --is-ancestor`illa); worktreessä, koska
-  Codexin `codex/map-generator-30` on pääkansiossa commitoimatta (yhteisiä vain versio ja handoff). Koodi valmis.
-  Ei deployattu eikä käsin testattu. Testit 682/686 (`birds`, `placement`, `yardMeadows` aikakatkeavat kuormassa,
-  erikseen `--testTimeout=60000` läpi), `lint`, `build` läpi. Selaimessa simuloitu jahti (`__game.tick`): huomaa
-  28–37 m, kukaan ei alle 13 m:n reunasta, haavoittunut lepää pää alhaalla, lehmä kaatui 3–4 osumalla.
+- **v08.22.01**, branch `claude/moose-herd-individuals` (tarkista `git merge-base --is-ancestor`illa);
+  worktreessä, koska Codexin `codex/map-generator-30` on pääkansiossa commitoimatta (yhteisiä vain versio ja
+  handoff). v08.22.00 on mainissa. Koodi valmis. Ei deployattu eikä käsin testattu. Testit 683/687 (`birds`,
+  `placement`, `yardMeadows` aikakatkeavat kuormassa, erikseen `--testTimeout=60000` läpi), `lint`, `build` läpi.
+  Selaimessa simuloitu jahti (`__game.tick`): reaktiot porrastuvat, haavoittunut lepää 33–39 m:n päässä laumasta.
   **Piilotetussa paneelissa käsin piirretyt (renderer.render) skinnatut eläimet näkyvät rikki; älä päättele
   siitä mallivikaa.**
 - **Hirven käytös (v08.22, `hunt/moose.ts`).** Näkö 32 m, pako heti alle 13 m. `env.depth` = hirvenaisti
   (`walkableDepth`): `edgeSteer` kääntää sisämaahan, kun 9 m edessä on alle `edgeMargin` 14 m. `pickFleeTarget`
   (24 suuntaa: avoin juoksu, etäisyyden kasvu, syvyys, ohitusväli `passDistance` 18 m). Kääntyminen rajattu
   (`turnRate`), liike katseen suuntaan; paikallaan kääntyvä soittaa askelleikettä (`mooseTurning`). Haavoittunut:
-  `runOut` 4–8 s → settle → `rest` 30–50 s, `restSight` 18 m; moottori painaa kaulaa (`droopNeck`, `DROOP`).
+  `runOut` 3–6 s → `alone` (erkanee sivuun uhasta poispäin, oma `ownHome`, oma vahti `aloneSight`/`restSight`,
+  `soloFlee`; ei palaa laumaan) → `rest` 30–50 s; lauma asettuu `splitDistance` 40 m:n päähän (`awayFromLoners`).
+  Yksilöt (v08.22.01): `pending`/`delay` (`noticeDelay`, `fleeDelay`), `gait`, `phase`, `look`, `turnMul`; moottori
+  aloittaa silmukkaleikkeet satunnaisesta kohdasta. Kaula painuu (`droopNeck`, `DROOP`).
 - **Harju ja hirvet (v08.20).** Puhdas `src/esker.ts` (laki `ridgeX(z)`, kovera profiili `ridgeMix`, suppa,
   polut, vesakot `ESKER_BROWSE`, `terrainLineOfSight`) ja `src/hunt/moose.ts` (lauma `MooseHerd`: calm/wary/flee,
   luvut `MOOSE`). `engine/moose.ts`: mallit, leikkeet, osumapallot luista (`computeSpheres`, legs pois),
@@ -225,7 +228,7 @@ Päivitetty: 2026-12-04 (Claude, matkaläppäri Windows; pohja `origin/main` `eb
 
 ## Seuraava tehtävä
 
-Omistajan pelitesti v08.22.00 harjulla: lähestymismatka (huomaa noin 30 m:stä), pako avoimen maan kautta
+Omistajan pelitesti v08.22.01 harjulla: lauman yksilöllisyys ja haavoittuneen erkaneminen sekä lähestymismatka (huomaa noin 30 m:stä), pako avoimen maan kautta
 ilman reunan nuolemista, kääntymisen luonnollisuus, haavoittuneen lepo ja verijäljen tiheys. Jos lähestyminen on
 yhä vaikeaa, ehdotettu jatko: liike paljastaa (paikallaan seisova huomataan lähempää). Vanhemmat omistajatestit
 (tinkiminen, pajan näyttöele, jousen jännitys, ruokapihan kävely) ovat yhä avoinna.
