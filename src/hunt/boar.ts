@@ -61,8 +61,11 @@ export const BOAR = {
   bedSight: 9,
   /** Makaavan haavoittuneen todennäköisyys rynnätä, kun sankari tulee lähelle ("ahdistettu"). */
   bedCharge: 0.5,
-  /** Verijälki: tippa näin monen kuljetun metrin välein haavoittuneesta. */
-  bloodEvery: 1.4,
+  /**
+   * Verijäljen tippojen väli (m) arvotaan tältä väliltä (omistajan pelitesti 2026-12-04: tasainen 1,4 m:n
+   * vana oli liian helppo seurata). Harvassa ja epätasaisessa jäljessä seuraavaa tippaa saa etsiä.
+   */
+  bloodGap: [3, 6.5] as const,
 };
 
 export interface Boar {
@@ -89,6 +92,8 @@ export interface Boar {
   /** Rynnäkön jälkeen suuttunut: seuraava varoitus on lyhyempi. */
   angry: boolean;
   bloodAcc: number;
+  /** Seuraavan veritipan etäisyys (m), arvotaan BOAR.bloodGap-väliltä. */
+  bloodGap: number;
   /** Pakoreitin kierto esteen ohi: sekunteja, joina sika pitää uuden suuntansa. */
   detour: number;
   /** Kaadetussa jäljellä olevat lihapalat. */
@@ -118,7 +123,7 @@ export function spawnBoar(id: string, x: number, z: number, yaw = 0): Boar {
   return {
     id, x, z, yaw, state: "root", stateTime: 0, timer: 2 + (id.length % 3), home: { x, z }, target: null,
     hp: BOAR.maxHp, speed: 0, threat: null, chargeHit: false, passed: false, travelled: 0, fleeGoal: 0,
-    angry: false, bloodAcc: 0, detour: 0, meat: 0,
+    angry: false, bloodAcc: 0, bloodGap: BOAR.bloodGap[0], detour: 0, meat: 0,
   };
 }
 
@@ -360,8 +365,9 @@ export function updateBoar(b: Boar, dt: number, hero: BoarHero | null, sounds: r
   // Verijälki: haavoittunut tiputtaa verta liikkuessaan, joten paennutta voi seurata.
   if (boarWounded(b) && moved > 0) {
     b.bloodAcc += moved;
-    if (b.bloodAcc >= BOAR.bloodEvery) {
+    if (b.bloodAcc >= b.bloodGap) {
       b.bloodAcc = 0;
+      b.bloodGap = between(env.rng, BOAR.bloodGap);
       events.push({ kind: "blood", x: b.x, z: b.z });
     }
   }

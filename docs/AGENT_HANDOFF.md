@@ -6,23 +6,22 @@ Säännöt: `AGENTS.md`, kohta "Handoff: kontekstiin mahtuva, ei hautausmaa".
 
 ## Nykytila
 
-Päivitetty: 2026-12-03 (Claude, matkaläppäri Windows; pohja `origin/main` `d6bef17`)
+Päivitetty: 2026-12-04 (Claude, matkaläppäri Windows; pohja `origin/main` `368145b`)
 
-- **v08.20.00**, branch `claude/moose-esker` (tarkista yhdistys `git merge-base --is-ancestor`illa).
-  Koodi valmis. Ei deployattu. Ei omistajan käsin testaamaa. `bun run test --maxWorkers=4` 676 läpi (`birds`- ja
-  `yardMeadows`-testit aikakatkeavat kuormassa, erikseen läpi), `lint`, `build` läpi. Sisäisessä selaimessa
-  näkyvä paneeli: harju, lauma ravissa ja syömässä, ei konsolivirheitä. `__game.tick`-ajoin: huomaaminen,
-  ihmettely, pako, jalan ohi, ruho- ja pääosumat, kaato 4/4, verijälki, ruhon otto. **Piilotetussa paneelissa
+- **v08.21.00**, branch `claude/moose-loot-blood` (tarkista yhdistys `git merge-base --is-ancestor`illa).
+  Koodi valmis. Ei deployattu. Ei omistajan käsin testaamaa. `bun run test --maxWorkers=4` 676/678 (`birds`- ja
+  `yardMeadows`-testit aikakatkeavat kuormassa, erikseen 13/13 läpi), `lint`, `build` läpi. Selaimessa: harva
+  verijälki (10 tippaa / 51 m), lehmän ruhosta liha ja nahka, sarvien ja nahan kuvakkeet inventaariossa.
+  v08.20 (harju) on mainissa. **Piilotetussa paneelissa
   käsin piirretyt (renderer.render) skinnatut eläimet näkyvät rikki; älä päättele siitä mallivikaa.**
 - **Harju ja hirvet (v08.20).** Puhdas `src/esker.ts` (laki `ridgeX(z)`, kovera profiili `ridgeMix`, suppa,
   polut, vesakot `ESKER_BROWSE`, `terrainLineOfSight`) ja `src/hunt/moose.ts` (lauma `MooseHerd`: calm/wary/flee,
   luvut `MOOSE`). `engine/moose.ts`: mallit, leikkeet, osumapallot luista (`computeSpheres`, legs pois),
-  kiinnitys luuhun, ruho. `world.ts`: `ESKER`, `HUNT_LAND = WILDS || ESKER` (koko, metsä, sumu, linnut),
+  kiinnitys luuhun, ruho (`takeMooseCarcass`: liha, `moose_antlers` sarvipäältä, `moose_hide` 70 %). Verijälki
+  harva: `BOAR.bloodGap`, `MOOSE.bloodGap` (arvottu väli), jäljen tippa `dropBlood(…, 0.35–0.4)`. `world.ts`: `ESKER`, `HUNT_LAND = WILDS || ESKER` (koko, metsä, sumu, linnut),
   `placeEsker`, `eskerCover`; `put(..., { solid: false })` taimille. Kartta: `SiteInstanceKind` `esker`
   (`HUNT_RULES.eskerShare` 1/3 omasta rng-virrasta, ei suolle), `isHuntInstance` kattaa molemmat. Kamera:
   puomi pysyy 0,45 m maaston yllä (`camera.ts`). `noise.ts` jakaa `rand`/`noise2`.
-- **Metsäjänis GLB:nä (v08.19, `engine/hunt.ts`).** `buildHareView` + `animateHare` (tila → leike, tahti vauhdista);
-  tila `watch` (`SPECIES.hare.watch`, 12–18 m). Osumapallo 0,24 / 0,2 m, kaatuneen `DEAD_HARE_SIDE`; nuoli luuhun.
 - **Ruumis ei kaadu esteen sisään (v08.16.01, `src/corpseFall.ts`).** `fallDown` kutsuu kerran `planFall`ia
   (`CORPSE_FOOTPRINT`, `discFree`; alle 0,25 m esteet ohitetaan). Ei villisioille. Uusi makuuasento: tarkista jalanjälki.
 - **Rantamarkkinat `market`** (friendly): kartan vasen ranta, ruutu (1,13) nollasta laskien; luoteispolku
@@ -312,6 +311,8 @@ Vanhemmat omistajatestit (pajan näyttöele, jousen jännitys ja ruokapihan käv
 - Hirvet (2026-12-03): oma apaja harjulla (kuiva soraharju, itään koivikko ja vesakko, länteen kuusikko, harva
   kasvusto). 1–3 lehmää ja 0–1 sarvipää laumana; huomaavat kaukaa, ihmettelevät hetken, sitten koko lauma pakenee ja
   rauhoittuu syömään. Osuma ruhoon tai päähän (ei jalkoihin), kaato arvotulla 3–5 nuolella, haavoittunut vuotaa.
+  Saalis (2026-12-04): liha (lehmä 6–9, sarvipää 8–12), sarvipäältä aina sarvet, nahka 70 %. Verijälki on
+  harva ja epätasainen (sika ja hirvi), jottei vanaa voi seurata vaivatta.
 - Vertailukone on vanha peliläppäri (i5, 8 Gt, GTX 16 -sarja), mutta se on vain referenssi: omistaja
   pelaa ja kehittää tehokkaammalla koneella (2026-11-21).
 - Väijytys (2026-11-26, saalis ja tauko 2026-11-29): 5 % jokaisella karttasiirrolla, joka ei pääty 3D-paikkaan,

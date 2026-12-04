@@ -19,12 +19,14 @@ const FOOD_VALUES = { hare_meat: 8, boar_meat: 10, moose_meat: 10, dried_fish: 5
 const SMITH_VALUES = {
   ...BRONZE_VALUES, ...FOOD_VALUES, bronze_spiral_clasp: 55,
   sword: 60, broken_sword: 35, axe: 80, broken_axe: 40, spear: 45, broken_spear: 20, round_shield: 45,
+  // Sarvi kahvoiksi ja nahka palkeisiin ja hihnoihin.
+  moose_antlers: 30, moose_hide: 40,
 };
 const BUY_VALUES: Record<TradeSeller, Partial<Record<ItemId, number>>> = {
   smith: SMITH_VALUES,
   forge: SMITH_VALUES,
   housewife: { ...BRONZE_VALUES, hare_meat: 11, boar_meat: 13, moose_meat: 13 },
-  maid: { ...BRONZE_VALUES, ...FOOD_VALUES, bronze_spiral_clasp: 45 },
+  maid: { ...BRONZE_VALUES, ...FOOD_VALUES, bronze_spiral_clasp: 45, moose_hide: 35 },
 };
 
 export interface TradeOffer {

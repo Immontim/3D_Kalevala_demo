@@ -5,7 +5,7 @@
 // kävelyksi, ja lauma asettuu syömään uuteen paikkaan. Osuman saanut vuotaa verta (jälki). Kaatuu 3–5
 // nuolella (arvotaan hirvikohtaisesti; osumakohtaa ei vielä painoteta). Omistajan päätökset 2026-12-03.
 
-import type { FoodId } from "../map/campaign";
+import type { FoodId, ItemId } from "../map/campaign";
 
 export type MooseSex = "cow" | "bull";
 /**
@@ -55,9 +55,14 @@ export const MOOSE = {
   herdRadius: 14,
   /** Pensaan keskeltä näin kauas jäädään seisomaan (m): turpa ylettyy oksiin. */
   browseReach: 1.3,
-  /** Verijälki: tippa näin monen kuljetun metrin välein, seisovalta näin monen sekunnin välein. */
-  bloodEvery: 1.6,
-  bloodIdleEvery: 2.5,
+  /**
+   * Verijälki: tippojen väli (m) arvotaan väliltä, seisova tiputtaa näin monen sekunnin välein. Harva ja
+   * epätasainen jälki (omistajan pelitesti 2026-12-04): seuraavaa tippaa saa etsiä.
+   */
+  bloodGap: [3.5, 7.5] as const,
+  bloodIdleEvery: 6,
+  /** Nahan todennäköisyys ruhosta; sarvipäästä saa aina sarvet (omistajan päätös 2026-12-04). */
+  hideChance: 0.7,
 };
 
 export interface Moose {
@@ -77,13 +82,17 @@ export interface Moose {
   /** Saadut osumat ja kaatumiseen tarvittavat. */
   hits: number;
   arrowsToKill: number;
-  /** Ruhossa jäljellä olevat lihapalat (arvotaan kaadossa). */
+  /** Ruhossa jäljellä olevat lihapalat, sarvet (sarvipää) ja nahka; arvotaan kaadossa. */
   meat: number;
+  antlers: number;
+  hide: number;
   /** Oma poikkeama laumen pakosuunnasta (rad) ja hetkellinen väistökulma esteen takia. */
   fleeBias: number;
   detour: number;
   detourTime: number;
   bloodAcc: number;
+  /** Seuraavan veritipan etäisyys (m) tai seisovan aika (s) suhteessa bloodAcc-kertymään. */
+  bloodGap: number;
 }
 
 export interface MooseHerd {
@@ -133,8 +142,8 @@ function setState(m: Moose, state: MooseState, timer = 0) {
 export function spawnMoose(id: string, sex: MooseSex, x: number, z: number, yaw: number, rng: () => number): Moose {
   return {
     id, sex, x, z, yaw, state: "browse", stateTime: 0, timer: between(rng, MOOSE.browseTime) * rng(),
-    target: null, shrub: null, speed: 0, hits: 0, arrowsToKill: intIn(rng, MOOSE.arrowsToKill), meat: 0,
-    fleeBias: (rng() - 0.5) * 0.3, detour: 0, detourTime: 0, bloodAcc: 0,
+    target: null, shrub: null, speed: 0, hits: 0, arrowsToKill: intIn(rng, MOOSE.arrowsToKill), meat: 0, antlers: 0, hide: 0,
+    fleeBias: (rng() - 0.5) * 0.3, detour: 0, detourTime: 0, bloodAcc: 0, bloodGap: MOOSE.bloodGap[0],
   };
 }
 
@@ -194,6 +203,8 @@ export function hitMoose(h: MooseHerd, m: Moose, from: { x: number; z: number },
     m.speed = 0;
     m.target = null;
     m.meat = intIn(rng, MOOSE.meat[m.sex]);
+    m.antlers = m.sex === "bull" ? 1 : 0;
+    m.hide = rng() < MOOSE.hideChance ? 1 : 0;
   }
   startFlee(h, from, rng, events, "hit");
   return { result: m.state === "dead" ? "dead" : "hurt", events };
@@ -203,6 +214,31 @@ export function hitMoose(h: MooseHerd, m: Moose, from: { x: number; z: number },
 export function mooseMeatToTake(m: Moose, fits: (n: number) => boolean): number {
   for (let n = m.meat; n > 0; n--) if (fits(n)) return n;
   return 0;
+}
+
+/** Onko ruhossa vielä jotain otettavaa (liha, sarvet tai nahka). */
+export function mooseCarcassEmpty(m: Moose): boolean { return m.meat <= 0 && m.antlers <= 0 && m.hide <= 0; }
+
+/**
+ * Ruhon otto yhdellä eleellä: lihaa niin monta kuin mahtuu, sitten sarvet ja nahka, jos ne mahtuvat.
+ * Mahtumaton jää ruhoon seuraavaa kertaa varten. Palauttaa uuden inventaarion ja otetut, tai null, jos
+ * mitään ei mahdu. Ei muuta hirveä: kutsuja vähentää otetut vasta onnistuneen tallennuksen jälkeen.
+ */
+export function takeMooseCarcass<I>(
+  m: Moose, inventory: I, add: (inventory: I, itemId: ItemId, n: number) => I | null,
+): { inventory: I; taken: { itemId: ItemId; count: number }[] } | null {
+  let inv = inventory;
+  const taken: { itemId: ItemId; count: number }[] = [];
+  for (let n = m.meat; n > 0; n--) {
+    const next = add(inv, MOOSE.meat.itemId, n);
+    if (next) { inv = next; taken.push({ itemId: MOOSE.meat.itemId, count: n }); break; }
+  }
+  for (const [itemId, count] of [["moose_antlers", m.antlers], ["moose_hide", m.hide]] as const) {
+    if (count <= 0) continue;
+    const next = add(inv, itemId, count);
+    if (next) { inv = next; taken.push({ itemId, count }); }
+  }
+  return taken.length ? { inventory: inv, taken } : null;
 }
 
 /** Uusi pensas syötäväksi kotipaikan läheltä, mieluiten sellainen, jota toinen jäsen ei jo syö. */
@@ -364,8 +400,13 @@ export function updateHerd(h: MooseHerd, dt: number, hero: MooseHero | null, sou
     }
     // Verijälki: haavoittunut tiputtaa kuljetun matkan mukaan, seisova harvakseltaan.
     if (mooseWounded(m)) {
-      m.bloodAcc += moved > 0.001 ? moved / MOOSE.bloodEvery : dt / MOOSE.bloodIdleEvery;
-      if (m.bloodAcc >= 1) { m.bloodAcc -= 1; events.push({ kind: "blood", x: m.x, z: m.z }); }
+      // Kertymä metreinä; seisova kerryttää ajan mukaan niin, että tippa tulee bloodIdleEvery-välein.
+      m.bloodAcc += moved > 0.001 ? moved : (dt / MOOSE.bloodIdleEvery) * m.bloodGap;
+      if (m.bloodAcc >= m.bloodGap) {
+        m.bloodAcc = 0;
+        m.bloodGap = between(env.rng, MOOSE.bloodGap);
+        events.push({ kind: "blood", x: m.x, z: m.z });
+      }
     }
   }
   return events;
