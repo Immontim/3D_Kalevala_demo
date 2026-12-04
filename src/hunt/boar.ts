@@ -5,6 +5,7 @@
 // lopulta makuulle. Omistajan päätökset 2026-11-22.
 
 import type { FoodId } from "../map/campaign";
+import { BLOOD_TRAIL, nextBloodGap } from "./blood";
 
 export type BoarState =
   | "root" | "walk" | "alert" | "threat" | "charge" | "recover" | "flinch" | "flee" | "bed" | "dead";
@@ -61,11 +62,8 @@ export const BOAR = {
   bedSight: 9,
   /** Makaavan haavoittuneen todennäköisyys rynnätä, kun sankari tulee lähelle ("ahdistettu"). */
   bedCharge: 0.5,
-  /**
-   * Verijäljen tippojen väli (m) arvotaan tältä väliltä (omistajan pelitesti 2026-12-04: tasainen 1,4 m:n
-   * vana oli liian helppo seurata). Harvassa ja epätasaisessa jäljessä seuraavaa tippaa saa etsiä.
-   */
-  bloodGap: [3, 6.5] as const,
+  /** Verijäljen tippojen väli (m): yhteinen src/hunt/blood.ts:n kanssa, välillä pidempi aukko. */
+  bloodGap: BLOOD_TRAIL.gap,
 };
 
 export interface Boar {
@@ -117,7 +115,7 @@ export type BoarEvent =
   | { kind: "contact"; dirX: number; dirZ: number }
   | { kind: "rammed" }
   | { kind: "flee" }
-  | { kind: "blood"; x: number; z: number };
+  | { kind: "blood"; x: number; z: number; yaw?: number };
 
 export function spawnBoar(id: string, x: number, z: number, yaw = 0): Boar {
   return {
@@ -367,8 +365,8 @@ export function updateBoar(b: Boar, dt: number, hero: BoarHero | null, sounds: r
     b.bloodAcc += moved;
     if (b.bloodAcc >= b.bloodGap) {
       b.bloodAcc = 0;
-      b.bloodGap = between(env.rng, BOAR.bloodGap);
-      events.push({ kind: "blood", x: b.x, z: b.z });
+      b.bloodGap = nextBloodGap(env.rng, BOAR.bloodGap);
+      events.push({ kind: "blood", x: b.x, z: b.z, yaw: b.yaw });
     }
   }
   return events;

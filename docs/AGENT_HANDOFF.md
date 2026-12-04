@@ -6,19 +6,26 @@ Säännöt: `AGENTS.md`, kohta "Handoff: kontekstiin mahtuva, ei hautausmaa".
 
 ## Nykytila
 
-Päivitetty: 2026-12-04 (Claude, matkaläppäri Windows; pohja `origin/main` `368145b`)
+Päivitetty: 2026-12-04 (Claude, matkaläppäri Windows; pohja `origin/main` `eba542b`)
 
-- **v08.21.00**, branch `claude/moose-loot-blood` (tarkista yhdistys `git merge-base --is-ancestor`illa).
-  Koodi valmis. Ei deployattu. Ei omistajan käsin testaamaa. `bun run test --maxWorkers=4` 676/678 (`birds`- ja
-  `yardMeadows`-testit aikakatkeavat kuormassa, erikseen 13/13 läpi), `lint`, `build` läpi. Selaimessa: harva
-  verijälki (10 tippaa / 51 m), lehmän ruhosta liha ja nahka, sarvien ja nahan kuvakkeet inventaariossa.
-  v08.20 (harju) on mainissa. **Piilotetussa paneelissa
-  käsin piirretyt (renderer.render) skinnatut eläimet näkyvät rikki; älä päättele siitä mallivikaa.**
+- **v08.22.00**, branch `claude/moose-tuning` (tarkista `git merge-base --is-ancestor`illa); worktreessä, koska
+  Codexin `codex/map-generator-30` on pääkansiossa commitoimatta (yhteisiä vain versio ja handoff). Koodi valmis.
+  Ei deployattu eikä käsin testattu. Testit 682/686 (`birds`, `placement`, `yardMeadows` aikakatkeavat kuormassa,
+  erikseen `--testTimeout=60000` läpi), `lint`, `build` läpi. Selaimessa simuloitu jahti (`__game.tick`): huomaa
+  28–37 m, kukaan ei alle 13 m:n reunasta, haavoittunut lepää pää alhaalla, lehmä kaatui 3–4 osumalla.
+  **Piilotetussa paneelissa käsin piirretyt (renderer.render) skinnatut eläimet näkyvät rikki; älä päättele
+  siitä mallivikaa.**
+- **Hirven käytös (v08.22, `hunt/moose.ts`).** Näkö 32 m, pako heti alle 13 m. `env.depth` = hirvenaisti
+  (`walkableDepth`): `edgeSteer` kääntää sisämaahan, kun 9 m edessä on alle `edgeMargin` 14 m. `pickFleeTarget`
+  (24 suuntaa: avoin juoksu, etäisyyden kasvu, syvyys, ohitusväli `passDistance` 18 m). Kääntyminen rajattu
+  (`turnRate`), liike katseen suuntaan; paikallaan kääntyvä soittaa askelleikettä (`mooseTurning`). Haavoittunut:
+  `runOut` 4–8 s → settle → `rest` 30–50 s, `restSight` 18 m; moottori painaa kaulaa (`droopNeck`, `DROOP`).
 - **Harju ja hirvet (v08.20).** Puhdas `src/esker.ts` (laki `ridgeX(z)`, kovera profiili `ridgeMix`, suppa,
   polut, vesakot `ESKER_BROWSE`, `terrainLineOfSight`) ja `src/hunt/moose.ts` (lauma `MooseHerd`: calm/wary/flee,
   luvut `MOOSE`). `engine/moose.ts`: mallit, leikkeet, osumapallot luista (`computeSpheres`, legs pois),
   kiinnitys luuhun, ruho (`takeMooseCarcass`: liha, `moose_antlers` sarvipäältä, `moose_hide` 70 %). Verijälki
-  harva: `BOAR.bloodGap`, `MOOSE.bloodGap` (arvottu väli), jäljen tippa `dropBlood(…, 0.35–0.4)`. `world.ts`: `ESKER`, `HUNT_LAND = WILDS || ESKER` (koko, metsä, sumu, linnut),
+  (sika ja hirvi): `hunt/blood.ts` (`nextBloodGap` 1,8–4,2 m, 15 % pidempi aukko; `bloodSplat` ryväs),
+  piirto `dropTrail` (`engine/boars.ts`); osumakohdan roiske yhä `dropBlood`. `world.ts`: `ESKER`, `HUNT_LAND = WILDS || ESKER` (koko, metsä, sumu, linnut),
   `placeEsker`, `eskerCover`; `put(..., { solid: false })` taimille. Kartta: `SiteInstanceKind` `esker`
   (`HUNT_RULES.eskerShare` 1/3 omasta rng-virrasta, ei suolle), `isHuntInstance` kattaa molemmat. Kamera:
   puomi pysyy 0,45 m maaston yllä (`camera.ts`). `noise.ts` jakaa `rand`/`noise2`.
@@ -44,19 +51,16 @@ Päivitetty: 2026-12-04 (Claude, matkaläppäri Windows; pohja `origin/main` `36
   `addUpTo`illa niin monta kuin mahtuu. Pikavalinta 5 ja X vaativat `hasBow`in.
 - **Jousineidon nuoliketju (v08.12, `content.ts` `ARCHER_ARROW_TALK`).** `ask-arrows` (≤ 5 nuolta, kerran,
   `archer.arrowsGiven`) → `ask-smithy` (`revealSite smithy`) → `talk-more` → `fletcher` (`archer.toldFletcher`).
-- **Asepikavalinnat (v08.11).** `CampaignPlayer.weaponQuickSlots`: 1–4 viittaavat omistettuihin pääaseisiin, 5 aina
-  `bow`. 3D:n `weapon-switch` 0,5 s, suojaamaton; jousi vain `wilds`issa. Keihäs/jousi jättää kilven pois käytöstä.
+- **Asepikavalinnat (v08.11).** `weaponQuickSlots` 1–4 pääaseet, 5 `bow`; vaihto 0,5 s suojaamaton.
 - **Väijytyksen tauko ja saalis (v08.09–v08.10).** `ambushCooldownStep` + laskuri `ambush.cooldown` (max 4,
   vain `ambushCanHappen`-askel vähentää). Saalis ruumiskohtainen siemenestä; ase `ambushWeaponKind(look)`, `axe` ja
   `broken_*` ovat `SalvageItemId`-esineitä. Otto `tryTakeSceneItem`illä (atominen); nostamaton katoaa poistuttaessa.
-- **Väijytyksen korjaukset (v08.08.01).** Jokainen uusi kohtaus tarvitsee `world.ts`:n kohtausketjuun oman
-  haaran, muuten pihan näkymätön aita tulee mukaan. Kirveen asento `fighter.ts`:n `AXE_ARM`/`AXE_ROLL`issa.
+- **Uusi kohtaus tarvitsee `world.ts`:n kohtausketjuun oman haaran** (muuten pihan näkymätön aita tulee mukaan).
 - **Väijytys (v08.08; `ambush.ts`, `engine/ambush.ts`, `map/app.ts` `move`).** Paikaton, ei-paluu-siirto →
   `rollsAmbush` (5 %) → `openScene("ambush", "ambush-<siemen>-<suunta>")`; `__map.setAmbushChance(1)`. 3D:
   `configureAmbush`, `back` → lähtöruutu, `forward` → jää. `Encounter`-koukut `keepCorpses`, `onPlayerDeath`.
-- **Pohjan uudet soturit ja kirves (v08.07, `fighter.ts`, `combat.ts`).** `FighterLook`: tanakka/hoikka,
-  nuttu, rengaspaita, kypärä, kaksi `kirveet.glb`-mallia; kirveen arvot `combat.ts`issä. `ai.ts` arpoo vain
-  aseen omista iskuista. Debug `__game.showcase(true, undefined, "pohja")`, `__game.addWarrior(look, x, z)`.
+- **Pohjan soturit (v08.07).** `FighterLook` (`fighter.ts`), kirves `combat.ts`; `ai.ts` arpoo aseen omista iskuista.
+  Debug `__game.addWarrior(look, x, z)`.
 - **Sepän paja (v08.06, `smithyLayout.ts`, `smithyLife.ts`, `world.ts`, `world/content.ts`).** Käynti arpoo
   työn tai kaupan kokoonpanon; assetit latautuvat vain pajassa. `smithy.spear` ja `.greaves` alkavat
   varkautena; kahdeksan `meat`-esinettä avaa yhden, toinen kauppa 30 pelipäivän päästä lähdöstä. Sällin
@@ -170,11 +174,8 @@ Päivitetty: 2026-12-04 (Claude, matkaläppäri Windows; pohja `origin/main` `36
   osoita oikealla olevaa telinettä, vaan ojentaa vasemman kätensä vartalon eteen. Emännän helma pullistuu askeleessa hieman (ei repeämää lähikuvassa).
 - Paperinukke ei kerrostu vaatekappaleittain; hansikkailla ei 3D-meshiä eikä kengillä/hansikkailla
   pelivaikutusta. Rauhassa kypärä on tarkoituksella pois. Naissankari ja pihan jousineito-NPC näyttävät samalta.
-- Jousineito v07.02: välilehden sulkeminen tai 3D-sivun uudelleenlataus ei ole "lähtö", joten neito säilyy
-  silloin hengissä, eikä emäntä myöskään muista tapaamista (`<npc>.met`) (vain polunsuu ja valikon paluu kartalle lähettävät `npc.leftBehind`). Kuollut neito jää
-  samalla käynnillä vuoteelle silmät auki (ei kuolinasentoa). Emännän "kuoli"-vastaus ei erottele, lauloiko
-  pelaaja itse. Kukko ja istuva kana katolla: korkeus `COOP_ROOST` on yard.py:n mitoista, kaltevaa kattoa
-  ei seurata.
+- Jousineito: vain polunsuu ja valikon paluu ovat "lähtö" (`npc.leftBehind`); sivun lataus ei. Kuollut neito
+  jää vuoteelle silmät auki. `COOP_ROOST` ei seuraa kaltevaa kattoa.
 - Emäntien pöytäruoka ei uusiudu (`takenInstanceIds` pysyvä), joten ruokaa saa kerran taloa kohden.
   Kalaonni on siemenestä ja kuunkierrosta, ei käyntikohtainen. Väen paikat on valittu käsin ja
   tarkistettu törmäysmaailmasta; pihan rakennusten siirto vaatii niiden tarkistuksen (`__world.yard.spots`).
@@ -193,18 +194,14 @@ Päivitetty: 2026-12-04 (Claude, matkaläppäri Windows; pohja `origin/main` `36
   v07.01:n jälkeen ryhmät ovat vaarallisempia (aaltojen ja metsästysmaiden ryhmät viritettiin vuorottelulle),
   laulu katkeaa useammin, ja ryhmä uupuu samaan aikaan (yhteinen hiljainen jakso). Älä palauta id- tai
   järjestyspohjaista vuoroa: omistaja haluaa tilannepohjaisen katon.
-- Louhen kahden kilpisoturin lähitaistelu on tarkoituksella vaarallinen: suojaamatta paikallaan seisova
-  testihahmo kaatui noin kahdeksassa sekunnissa. Louhen 18 s:n laulun keskeytys, taistelulaulun rytmi ja
-  vartijoiden lopullinen tasapaino tarvitsevat omistajan käsin pelattavan testin. Vartijat syntyivät
-  savutestissä esteittä ja saapuivat Louhen takaa. Lumihiutalekarkotus puuttuu suunnitellusti.
+- Louhen kilpisoturit ovat tarkoituksella vaarallisia; laulun keskeytys ja tasapaino odottavat omistajan
+  testiä. Lumihiutalekarkotus puuttuu suunnitellusti.
 - Torjunta ratkeaa yhä tilan (`block`) eikä asennon mukaan: hetken vielä nouseva asento torjuu. Keihäsmiehen
   hitaampi torjunta-animaatio (tulossa) tehdään suurentamalla `BLOCK_RAISE.spear`ia, joka hidastaa myös
   keihästä kantavaa sankaria; jos vain vihollisen pitää hidastua, erota arvot silloin.
 - Rauhallisen pihan väki ei reagoi taisteluun. Eläinten ja kyläläisten
   mallikohtaiset avoimet asiat ovat `docs/BLENDER_HANDOFF.md`:ssä.
-- Järven rannan vesi on yksinkertainen: ei rantavaahtoa, syvyysväriä eikä
-  aaltoja laiturin kohdalla. Kaukorannalla ei ole kasvillisuutta kaukaa
-  nähtynä; rantakohtauksen koira ei käyskentele (ei kävelyleikettä).
+- Järven vesi on yksinkertainen (ei vaahtoa, syvyysväriä tai aaltoja); rannan koira ei kävele.
 - **FPS:** omistajan mukaan peliläppärillä v06 on "siedettävä"; tarkkaa lukua ei ole. Laatuasetusta ei ole (pikselitiheys,
   MSAA 4×, hehku, 4096 px:n varjokartta). Vaihtokaistan pikselikuvio voi näkyä liikkeessä; kaukopuiden
   sävy on pikselimittauksella viritetty arvio. Instanssinippuja ei rajata näkökentän mukaan (kaikki
@@ -228,10 +225,10 @@ Päivitetty: 2026-12-04 (Claude, matkaläppäri Windows; pohja `origin/main` `36
 
 ## Seuraava tehtävä
 
-Omistajan pelitesti v08.20.00 harjulla: rinteiden jyrkkyys, näkyvyys ja ampumamatkat, hirvien ihmettelyn
-pituus ja pakomatka, 3–5 nuolen kaato ja verijäljen seurattavuus. Myös v08.19 (jänikset) ja v08.18.00: tingi väijytys- ja metsästyssaaliilla länsirannalla. Arvioi, kertovatko
-myyjän vastaukset riittävän selvästi milloin voi vielä yrittää ja milloin myyjä vaatii paremman kaupan.
-Vanhemmat omistajatestit (pajan näyttöele, jousen jännitys ja ruokapihan kävely) ovat yhä avoinna.
+Omistajan pelitesti v08.22.00 harjulla: lähestymismatka (huomaa noin 30 m:stä), pako avoimen maan kautta
+ilman reunan nuolemista, kääntymisen luonnollisuus, haavoittuneen lepo ja verijäljen tiheys. Jos lähestyminen on
+yhä vaikeaa, ehdotettu jatko: liike paljastaa (paikallaan seisova huomataan lähempää). Vanhemmat omistajatestit
+(tinkiminen, pajan näyttöele, jousen jännitys, ruokapihan kävely) ovat yhä avoinna.
 
 ## Ei vielä aloiteta
 

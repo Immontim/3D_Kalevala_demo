@@ -8,6 +8,7 @@ import { codeLabel } from "../bindings";
 import { angleBetween, damageAfterArmour, hitStaggers, inStrikeZone } from "../combat";
 import { loadGltf } from "../folk";
 import type { ArrowBody, Vec3 } from "../hunt/archery";
+import { bloodSplat } from "../hunt/blood";
 import {
   BOAR, type Boar, type BoarEvent, type BoarSound, WOUNDED_ENGAGE_RANGE, arrowDamage, boarCount, boarDangerous,
   boarHitSpheres, boarMeatToTake, boarWounded, damageBoar, meleeBoarDamage, spawnBoar, updateBoar,
@@ -151,7 +152,24 @@ export function ensureBlood() {
   scene.add(blood);
 }
 
-/** Veritippa maahan (verijälki). Useampi tippa ryppäänä, jotta jälki erottuu maastosta. */
+/** Verijäljen tippakohta: ryväs arvotaan (yksi tippa, muutama pienempi, roiske tai läikkä; blood.ts). */
+export function dropTrail(x: number, z: number, yaw?: number) {
+  if (!blood) return;
+  for (const s of bloodSplat(Math.random, yaw)) placeDrop(x + s.dx, z + s.dz, s.size);
+  blood.count = bloodCount;
+  blood.instanceMatrix.needsUpdate = true;
+}
+
+/** Yksi tippa: size 1 = 0,2 m:n halkaisija, hieman soikea ja satunnaisesti kääntynyt. */
+function placeDrop(px: number, pz: number, size: number) {
+  q.copy(FLAT).premultiply(new THREE.Quaternion().setFromAxisAngle(UP, Math.random() * Math.PI));
+  m4.compose(pos.set(px, groundHeight(px, pz) + BLOOD_LIFT, pz), q, sc.set(size, size * (0.6 + Math.random() * 0.5), 1));
+  blood!.setMatrixAt(bloodNext, m4);
+  bloodNext = (bloodNext + 1) % BLOOD_MAX;
+  bloodCount = Math.min(BLOOD_MAX, bloodCount + 1);
+}
+
+/** Veritippa maahan (osumakohta). Useampi tippa ryppäänä, jotta jälki erottuu maastosta. */
 export function dropBlood(x: number, z: number, amount = 1) {
   if (!blood) return;
   const n = Math.max(1, Math.round(3 * amount));
@@ -317,7 +335,7 @@ function handleEvent(v: BoarView, e: BoarEvent) {
       break;
     case "flee": g.events.push(`villisika:pakenee:${b.id}`); break;
     // Jäljen tippa on yksittäinen ja pieni (harva jälki); osumakohdassa roiske on isompi.
-    case "blood": dropBlood(e.x, e.z, 0.35); break;
+    case "blood": dropTrail(e.x, e.z, e.yaw); break;
   }
   if (g.events.length > 30) g.events.shift();
 }
