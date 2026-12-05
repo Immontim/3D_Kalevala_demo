@@ -3,6 +3,7 @@ import { createCampaign, parseCampaign, serializeCampaign, type CampaignState } 
 import { mapCell } from "./domain";
 import {
   HUNT_RULES, advanceHuntGrounds, ensureHuntGrounds, huntCycleAt, isHuntInstance, removeHuntGround,
+  HEALING_ESKER_ID, huntTipAvailable, revealEsker, revealHuntTip,
 } from "./huntGrounds";
 import { chebyshev } from "./placement";
 import { generateMap } from "./generator";
@@ -10,7 +11,7 @@ import { discoverVisibleSites, mapSiteDefinition, mapSiteDisplay } from "./sites
 import { newCampaign } from "./storage";
 import { WORLD_MINUTES_PER_DAY, mapCellVisibility } from "./uiState";
 
-const hunts = (state: CampaignState) => state.world.siteInstances.filter(isHuntInstance);
+const hunts = (state: CampaignState) => state.world.siteInstances.filter((site) => site.kind === "hunt");
 const days = (n: number) => n * WORLD_MINUTES_PER_DAY;
 
 /** Muut paikkainstanssit, markkina mukaan lukien. */
@@ -19,20 +20,61 @@ function otherSites(state: CampaignState, exceptId: string) {
 }
 
 describe("hirviapajat (harju)", () => {
-  it("noin kolmannes apajoista on hirviapajoja, ei koskaan suolla; ne avaavat harjun ja kuluvat", () => {
-    let all = 0, esker = 0;
+  it("alussa on tasan yksi erillinen hirviapaja, ei koskaan suolla; se avaa harjun", () => {
     for (let seed = 1; seed <= 300; seed++) {
       const generated = generateMap(seed);
-      for (const h of hunts(newCampaign(seed))) {
-        all++;
-        if (h.kind !== "esker") continue;
-        esker++;
+      const state = newCampaign(seed);
+      const eskers = state.world.siteInstances.filter((site) => site.kind === "esker");
+      expect(eskers).toHaveLength(1);
+      for (const h of eskers) {
         expect(mapCell(generated.map, h.x, h.y)?.terrainId).not.toBe("bog");
         expect(mapSiteDefinition(h.id, [h])).toMatchObject({ sceneId: "esker", lifetime: "temporary" });
+        for (const other of otherSites(state, h.id)) expect(chebyshev(h, other)).toBeGreaterThanOrEqual(HUNT_RULES.minSiteDistance);
       }
     }
-    expect(esker / all).toBeGreaterThan(0.2);
-    expect(esker / all).toBeLessThan(0.45);
+  }, 15_000);
+
+  it("tietäjä paljastaa erillisen tehtäväharjun, jonka voi pyytää uudelleen ja joka ei vanhene", () => {
+    const state = newCampaign(42);
+    const natural = state.world.siteInstances.find((site) => site.kind === "esker")!;
+    const next = revealEsker(state, true)!;
+    expect(next.world.siteInstances.filter((site) => site.kind === "esker")).toHaveLength(2);
+    expect(next.world.knownSiteIds).toContain(HEALING_ESKER_ID);
+    expect(revealEsker(next, true)).toEqual(next);
+    const later = advanceHuntGrounds({ ...next, world: { ...next.world, worldMinutes: days(200) } });
+    expect(later.world.siteInstances.some((site) => site.id === natural.id)).toBe(true);
+    expect(later.world.siteInstances.some((site) => site.id === HEALING_ESKER_ID)).toBe(true);
+    expect(hunts(later)).toHaveLength(HUNT_RULES.maxActive);
+    const used = removeHuntGround(later, HEALING_ESKER_ID);
+    const again = revealEsker(used, true)!;
+    expect(again.world.siteInstances.filter((site) => site.id === HEALING_ESKER_ID)).toHaveLength(1);
+    expect(again.world.knownSiteIds).toContain(HEALING_ESKER_ID);
+  });
+
+  it("tavallinen harjuvihje käyttää olemassa olevaa harjua eikä luo toista", () => {
+    const state = newCampaign(20);
+    const next = revealEsker(state)!;
+    expect(next.world.siteInstances).toEqual(state.world.siteInstances);
+    expect(next.world.knownSiteIds).toContain(state.world.siteInstances.find((site) => site.kind === "esker")!.id);
+  });
+
+  it("emännän 25 prosentin kuukausiarpa ja valinnan saatavuus täsmäävät myös ilman vanhoja apajia", () => {
+    const base = newCampaign(11);
+    const empty = { ...base, world: { ...base.world, siteInstances: base.world.siteInstances.filter((site) => !isHuntInstance(site)) } };
+    let created = 0;
+    for (let moon = 0; moon < 100; moon++) {
+      const state = { ...empty, world: { ...empty.world, worldMinutes: days(moon * 28) } };
+      const next = revealHuntTip(state, 0.25);
+      expect(huntTipAvailable(state, 0.25)).toBe(next !== null);
+      // Saatavuusvertailu kattaa jokaisen kuun; determinismin uusinta riittää joka kymmenennellä.
+      if (moon % 10 === 0) expect(revealHuntTip(state, 0.25)).toEqual(next);
+      if (next) {
+        created++;
+        expect(next.world.siteInstances.filter((site) => site.kind === "esker")).toHaveLength(1);
+      }
+    }
+    expect(created).toBeGreaterThan(12);
+    expect(created).toBeLessThan(38);
   }, 15_000);
 });
 

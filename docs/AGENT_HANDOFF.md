@@ -6,11 +6,27 @@ Säännöt: `AGENTS.md`, kohta "Handoff: kontekstiin mahtuva, ei hautausmaa".
 
 ## Nykytila
 
-Päivitetty: 2026-12-05 (Codex, Windows; pohja `origin/main` `9833bd7`)
+Päivitetty: 2026-12-05 (Codex, Windows; pohja `origin/main` `dbfb41a`)
 
-- **v09.00.01**, branch `codex/pages-test-timeout`; koodi valmis, ei deployattu. PR #137:n Pages-ajo ja uusinta
-  kaatuivat 200 siemenen testin 5 s:n rajaan; nyt raja on 15 s ja workflow käyttää `--maxWorkers=4`.
-  Tarkistukset: 60 testitiedostoa / 676 testiä, TypeScript, lint ja build läpi.
+- **v09.01.00**, branch `codex/story-clues-and-healing`; koodi valmis, ei deployattu eikä omistajan käsin testaama.
+  Vainolaisvihjeet: `map/storySites.ts`, `engine/raiderCamp.ts`, `content.ts`. Pysyvät `raider-first/second`
+  käyttävät `clearing`-maastoa omalla kahden soturin Encounterilla; eivät laukaise kampanjavoittoa.
+  `raiders.*` tallentaa antajan, arvan, tyhjän käynnin ja voiton; noitakalu säilyy noudettavana tavaranyytistä.
+  Harjun tehtävä-ID `hunt-healing` säilyy URL:ssa apajan kuluttamisen jälkeen ja takaa uroksen. Uusi sarviretki
+  onnistuu pyytämällä tietäjältä uudelleen. Harjut eivät kuulu jänisapajien neljän paikan kiintiöön.
+  Neito: `archer.wounded` kolmannesta polkuväijytyksestä (`world/progress.ts`, `map/app.ts`),
+  `song.heal.learned` vasta sarvimaksun ja onnistuneen oppitunnin jälkeen. Vanhan v12-matkan jo suoritetut
+  neito-/uhrivaiheet säilyttävät tietonsa `restoreStoryKnowledge`ssa; tallennuksia ei nollata.
+  Tarkistukset: `bun install --frozen-lockfile`, `bun run test --maxWorkers=2` (62 tiedostoa / 693 testiä),
+  `bun run lint`, `bun run build` läpi. Neljällä työntekijällä 691/691 läpi ennen viimeistelyä; myöhempi
+  selain/build-kuormainen ajo aikakatkaisi `birds`, `yardMeadows` ja suuren leiritestin. Kahden työntekijän
+  lopputarkistus läpi; uuden 600 sijoituksen leiritestin aikaraja on rajatusti 90 s CI-kuormaa varten.
+  Selain: oma @Browser / 127.0.0.1:5173, testifixtureilla tyhjä/miehitetty leiri, voitto, saaliin uudelleenlataus
+  ja otto, seisova terve/makaava haavoittunut neito, tietäjän noitakalu- ja sarvihaarat sekä tehtäväharjun uros.
+  Ei konsolivirheitä. HUD noin 67–120 FPS tässä selaimessa; ei vertailuläppärin mittaus. Taistelun voitto
+  simuloitu savutestissä, tasapainoa ja koko matkan rytmiä ei pelattu käsin läpi.
+  Gauntletissa korjattu: pysyvän saaliin harhaanjohtava katoamisohje, epäsuorat kuolemanvaroitukset,
+  vanhat aloituslauluodotukset ja raskaiden karttatestien turhat toistot/aikarajat.
 - **Hirven käytös (v08.22, `hunt/moose.ts`).** Näkö 32 m, pako heti alle 13 m. `env.depth` = hirvenaisti
   (`walkableDepth`): `edgeSteer` kääntää sisämaahan, kun 9 m edessä on alle `edgeMargin` 14 m. `pickFleeTarget`
   (24 suuntaa: avoin juoksu, etäisyyden kasvu, syvyys, ohitusväli `passDistance` 18 m). Kääntyminen rajattu
@@ -39,8 +55,8 @@ Päivitetty: 2026-12-05 (Codex, Windows; pohja `origin/main` `9833bd7`)
   3D: `arrowsLeft()` lukee inventaariota, `spendArrow()` tallentaa laukauksen heti.
   Poiminta (maasta ja ruhosta) arpoo `ARROW_BREAK_CHANCE` 0,25 (`hunt/archery.ts`); ruhon ehjät lisätään
   `addUpTo`illa niin monta kuin mahtuu. Pikavalinta 5 ja X vaativat `hasBow`in.
-- **Jousineidon nuoliketju (v08.12, `content.ts` `ARCHER_ARROW_TALK`).** `ask-arrows` (≤ 5 nuolta, kerran,
-  `archer.arrowsGiven`) → `ask-smithy` (`revealSite smithy`) → `talk-more` → `fletcher` (`archer.toldFletcher`).
+- **Jousineidon arkipuhe (`content.ts`).** Terveenä paja ja harju avautuvat nuolilahjasta riippumatta;
+  nuolia saa kerran viisi, kun omia on ≤ 5. Haavoittuneena vain haava ja viesti kisällille/pajan paikka.
 - **Väijytyksen tauko ja saalis (v08.09–v08.10).** `ambushCooldownStep` + laskuri `ambush.cooldown` (max 4,
   vain `ambushCanHappen`-askel vähentää). Saalis ruumiskohtainen siemenestä; ase `ambushWeaponKind(look)`, `axe` ja
   `broken_*` ovat `SalvageItemId`-esineitä. Otto `tryTakeSceneItem`illä (atominen); nostamaton katoaa poistuttaessa.
@@ -56,13 +72,13 @@ Päivitetty: 2026-12-05 (Codex, Windows; pohja `origin/main` `9833bd7`)
   kertadialogi paljastaa neidon maatilan. Paljemorphit ja kisällin IK lukevat samaa `actionTime`-kelloa.
 - **Villisika (v08.04, `hunt/boar.ts` + `engine/boars.ts`).** 0–2 sikaa, luvut `BOAR`-vakiossa; lyönnit
   `melee.setCreatureStrike`. `g.danger` kumoaa `heroAtPeace`n. Lukitus ei tunne sikaa.
-- **Uhri ennen laulua (v08.02, `content.ts` `ASK_SONG`).** `sage.offeringAsked` + `revealSite cairn-b`;
-  `offering.made` → `songIntro`. Esineillä `tags` (`"meat"`); ehto `hasTagged`, efekti `takeTagged`.
+- **Pohjolan uni (`content.ts` `ASK_SONG`).** Noitakalun näyttö → `sage.charmSeen`; laulupyyntö →
+  `sage.offeringAsked` + `revealSite cairn-b`; vasta sitten kaksi lihaa → `offering.made` → opetus.
 - **Pitkäkestoiset efektit (v08.01, `map/longEffects.ts`)**: kolme paikkaa, `addLongEffect`,
   `transition.applyLongEffects`. **Kuppikivi** (`cupstoneDialogue`): `ukko_blessing` + `markMoon`.
 - **Mökki ja kalmistot ovat instansseja (v08.00, `map/sites.ts`)**, arvotaan rannoille (`placeShoreSites`).
-- **Piha (v07.02–v07.04, `content.ts`, `world.ts`, `yardLife.ts`).** Neito `vuode`lla (`archer.healed`,
-  `archer.died-*`, `engine/leave.ts`). `housewifeDialogue(npc)` (`emanta`, `emanta_b`): huhu, kuukausittainen
+- **Piha (`content.ts`, `world.ts`, `yardLife.ts`).** Neito terveenä/parannettuna seisoo, haavoittuneena
+  makaa vuoteella. `housewifeDialogue(npc)` (`emanta`, `emanta_b`): huhu, kuukausittainen
   apaja, tervehdykset `meetingRules`; ruoka `householdFood`/`theftRule` (`world/instances.ts`).
   Väen ja eläinten paikat arvotaan käynnittäin (`pickSpot`, `planYardAnimals`; `__world.yard`).
 - **Kohtausmalli (`src/sceneLayout.ts`, puhdas).** `SceneLayout`: kuljettava monikulmio `bounds`, `arena`
@@ -219,9 +235,9 @@ Päivitetty: 2026-12-05 (Codex, Windows; pohja `origin/main` `9833bd7`)
 
 ## Seuraava tehtävä
 
-Omistajan karttakatselmus: aloita useita uusia matkoja, arvioi Esc-valikossa karttojen maastoalueet, jokien ja
-siltojen luontevuus, paikkojen löydettävyys sekä eteläisen aloituksen tutkimissuunta ja kopioi arvio-JSON.
-Harjun v08.22.01-pelitesti (lauman yksilöllisyys ja haavoittuneen erkaneminen) on yhä avoinna.
+Omistajan v09.01-juonitesti uudella matkalla: huhu → leiri (tarvittaessa naapurin vihje) → noitakalu →
+tietäjä → pyydetty lihauhri → uni; rinnalla kolmas väijytys → haava → sarvet → parannuslaulu → neito.
+Arvioi kahden soturin vaikeus, kolmen satunnaiskohtaamisen ajoitus ja varoitusten selkeys ennen pihasta lähtöä.
 
 ## Ei vielä aloiteta
 
@@ -274,8 +290,8 @@ Harjun v08.22.01-pelitesti (lauman yksilöllisyys ja haavoittuneen erkaneminen) 
 - Jousi on ensin metsästysase, myöhemmin myös taisteluun. Nuolet ovat kuluva inventaarioresurssi
   (2026-11-29): pino 15, uusi matka alkaa jousella ja 15 nuolella, ammuttu nuoli kuluu, ja maasta tai
   ruhosta poimituista 25 % hajoaa ("Nuoli hajosi!"). Ammutut nuolet saa poimia samassa kohtauksessa.
-- Jousineito (2026-11-29): parannettuna antaa kerran 5 nuolta, kun pelaajalla on niitä enintään 5, ja käskee
-  ostamaan nuolet jatkossa sepältä; sen jälkeen kertoo tuntemattoman pajan paikan ja pikkusällin sulituksesta.
+- Jousineito (2026-12-05): terveenä tai parannettuna antaa kerran 5 nuolta, kun omia on ≤ 5.
+  Terveenä pajan ja harjun vihjeet eivät vaadi nuolilahjaa. Parannettuna vanha sulituskeskustelu säilyy.
 - Jousi: oikea painike tähtää, vasen jännittää, tähdätään aina (ei lonkalta); jousi esiin/pois X,
   sidottavissa Esc-valikossa (2026-11-21). Jännitys (2026-12-01): täysi 12 kestävyyttä, täyden pito 1/s, 3 s:n
   jälkeen tärinä; kestävyyden loppuessa jänne lepää ja nuoli jää. Erillinen raahattava mittari keskellä ylhäällä.
@@ -283,8 +299,9 @@ Harjun v08.22.01-pelitesti (lauman yksilöllisyys ja haavoittuneen erkaneminen) 
 - Villisika: 0–2 apajalla, osa pakenee ja osa ryntää; nuoli suututtaa; 3 nuolta kaataa; kilpi jää leiriin,
   joten väistetään tai lyödään. Haavoittunut pakenee useammin ja kauemmas ja jättää verijäljen. Kuolema
   apajalla palauttaa kartalle saaliin kanssa. X vaihtaa vaarassa jousen ja aseen (2026-11-22).
-- Metsästysapajat: kertakäyttöisiä (kuluvat sisään mentäessä), uudella matkalla 2–4, 20 päivän välein
-  yksi lisää ja enintään 4 (täynnä vanhin väistyy; 2026-11-23). Eivät koskaan valmiiksi näkyvissä: paljastuvat vasta
+- Metsästysapajat: kertakäyttöisiä (kuluvat sisään mentäessä), uudella matkalla 2–4 jänisapajaa + yksi harju.
+  20 päivän välein yksi jänisapaja lisää, enintään 4 (vanhin väistyy). Harjut erillisessä kiintiössä eivät vanhene.
+  Eivät koskaan valmiiksi näkyvissä: paljastuvat vasta
   viereisestä ruudusta, myös tutkitulla alueella, tai kun toisen talon emäntä neuvoo yhden (kerran
   kuunkierrossa, 2026-11-22); eivät toisen 3D-paikan viereen. Jäniksiä 7–9, joista 1–3 suolla ja 1–3
   paloaukealla (2026-11-21).
@@ -292,8 +309,9 @@ Harjun v08.22.01-pelitesti (lauman yksilöllisyys ja haavoittuneen erkaneminen) 
   kalmistoilla; uhri (pala 3) vain avaa laulunopetuksen eikä anna buffia.
 - Tietäjän mökki ja kaksi kalmistoa arvotaan uudella matkalla rannoille (2026-11-22). Kalmistot vain
   rannoille, kunnes kalmiston 3D-kohtauksesta on suo- ja vaaraversiot (järvi näkyy kohtauksessa).
-- Jousineito (2026-11-22): parannus vaatii 6/8 osumaa, kolme yritystä; kuolee myös, jos ensimmäiseltä
-  käynniltä lähdetään parantamatta. Huhun kertoo se emäntä, jolta ensin kysytään (2026-11-22). NPC-repliikeillä on
+- Jousineito (2026-12-05): terve alussa, haavoittuu kolmannen kohdatun satunnaisväijytyksen jälkeen.
+  Hakumatkat eivät tapa. Vasta opitun parannuslaulun kanssa pihasta lähtö parantamatta tappaa; myös kolme
+  alle 6/8-osumaista yritystä tappaa. Uhri ei onnistu ennen tietäjän unilaulupyyntöä. NPC-repliikeillä on
   vähintään kolme samaa tarkoittavaa muunnelmaa; uudet repliikit kirjoitetaan samoin.
 - Emäntien ruoka (2026-11-22): pöydältä kysymättä otettu ruoka suututtaa sen talon emännän heti; kaksi
   jänislihaa lepyttää. Ruokaa pyydettäessä kalaonnen kuulla kalat annetaan, muuten yksi jänis antaa

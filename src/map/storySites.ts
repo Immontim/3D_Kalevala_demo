@@ -1,0 +1,112 @@
+// Vainolaisvihjeiden pysyvä tila ja leiripaikat. Kartta ja dialogit käyttävät samoja ehtoja.
+import type { CampaignState, SiteInstance } from "./campaign";
+import { mapCell, mapCellTravel, mapIndex, type MapPosition, type WorldMapDefinition } from "./domain";
+import { generateMap } from "./generator";
+import { chebyshev, rngStream } from "./placement";
+import { placeMapFeature } from "./features";
+import { revealSiteOnMap } from "./reveal";
+import { withFlag } from "../world/state";
+
+export { revealEsker } from "./huntGrounds";
+export const FIRST_RAIDER_CAMP_ID = "raider-first";
+export const SECOND_RAIDER_CAMP_ID = "raider-second";
+export type RaiderTipNpc = "emanta" | "emanta_b" | "urho";
+
+/** Nelisuuntaisen kuljettavan reitin pituus askelina, ei maaston aikakustannuksena. */
+export function walkingDistances(map: WorldMapDefinition, from: MapPosition): number[] {
+  const steps = Array<number>(map.cells.length).fill(Infinity);
+  if (!mapCell(map, from.x, from.y)) return steps;
+  const queue = [from];
+  steps[mapIndex(map, from.x, from.y)] = 0;
+  for (let i = 0; i < queue.length; i++) {
+    const p = queue[i];
+    for (const [dx, dy] of [[0, -1], [1, 0], [0, 1], [-1, 0]]) {
+      const x = p.x + dx, y = p.y + dy;
+      const cell = mapCell(map, x, y);
+      if (!cell || !mapCellTravel(cell).passable) continue;
+      const index = mapIndex(map, x, y);
+      if (steps[index] !== Infinity) continue;
+      steps[index] = steps[mapIndex(map, p.x, p.y)] + 1;
+      queue.push({ x, y });
+    }
+  }
+  return steps;
+}
+
+function secondSpeaker(state: CampaignState): RaiderTipNpc {
+  if (!state.engine.flags["raiders.firstFromArcher"]) return "emanta";
+  return rngStream(state.world.worldSeed, "raider-second-speaker")() < 0.5 ? "emanta_b" : "urho";
+}
+
+export function raiderTipAvailable(state: CampaignState, npcId: RaiderTipNpc): boolean {
+  const flags = state.engine.flags;
+  if (!flags["rumor.heard"] || flags["raiders.defeated"]) return false;
+  if (!flags["raiders.firstGiven"]) return npcId !== "urho";
+  return !!flags["raiders.emptyVisited"] && !flags["raiders.firstOccupied"] && !flags["raiders.secondGiven"] && npcId === secondSpeaker(state);
+}
+
+/** Ehdokaslista järjestetään 7–8 askeleen tavoitteen mukaan. Varavaihtoehto on lähin vapaa saavutettava ruutu. */
+function campCandidates(state: CampaignState, from: MapPosition): MapPosition[] {
+  const map = generateMap(state.world.worldSeed).map;
+  const distances = walkingDistances(map, from);
+  const sites = state.world.siteInstances;
+  const feature = placeMapFeature(state.world.worldSeed, map, sites.filter((site) => site.kind !== "hunt" && site.kind !== "esker" && site.kind !== "raiderCamp"));
+  const candidates: MapPosition[] = [];
+  for (let y = 0; y < map.height; y++) {
+    for (let x = 0; x < map.width; x++) {
+      const cell = mapCell(map, x, y)!;
+      if (!Number.isFinite(distances[mapIndex(map, x, y)]) || cell.siteId || cell.crossingId) continue;
+      if (!["meadow", "forest", "deepForest", "rock"].includes(cell.terrainId)) continue;
+      const p = { x, y };
+      if (sites.some((site) => chebyshev(site, p) < 2)) continue;
+      if (feature?.parts.some((part) => chebyshev(part, p) < 2)) continue;
+      candidates.push(p);
+    }
+  }
+  const distanceFromTarget = (p: MapPosition) => {
+    const n = distances[mapIndex(map, p.x, p.y)];
+    return n >= 7 && n <= 8 ? 0 : Math.min(Math.abs(n - 7), Math.abs(n - 8));
+  };
+  candidates.sort((a, b) => distanceFromTarget(a) - distanceFromTarget(b));
+  if (!candidates.length) return [];
+  const best = distanceFromTarget(candidates[0]);
+  return candidates.filter((p) => distanceFromTarget(p) === best);
+}
+
+/** Kerran annettu vihje ja sen arpa eivät muutu paluulla tai tallennuksen lataamisella. */
+export function revealRaiderCamp(state: CampaignState, npcId: RaiderTipNpc): CampaignState | null {
+  if (!raiderTipAvailable(state, npcId)) return null;
+  const first = !state.engine.flags["raiders.firstGiven"];
+  const archer = npcId === "emanta";
+  const yard = state.world.siteInstances.find((site) => site.kind === "yard" && site.archer === archer);
+  if (!yard) return null;
+  const candidates = campCandidates(state, yard);
+  if (!candidates.length) return null;
+  const id = first ? FIRST_RAIDER_CAMP_ID : SECOND_RAIDER_CAMP_ID;
+  const rng = rngStream(state.world.worldSeed, `${id}-${yard.id}`);
+  const p = candidates[Math.floor(rng() * candidates.length)];
+  const site: SiteInstance = { id, kind: "raiderCamp", ...p, archer: false };
+  let engine = withFlag(state.engine, first ? "raiders.firstGiven" : "raiders.secondGiven", true);
+  if (first) {
+    engine = withFlag(engine, "raiders.firstFromArcher", archer);
+    engine = withFlag(engine, "raiders.firstOccupied", rng() < 0.5);
+  } else engine = withFlag(engine, "raiders.secondByUrho", npcId === "urho");
+  const next = { ...state, engine, world: { ...state.world, siteInstances: [...state.world.siteInstances, site] } };
+  return revealSiteOnMap(next, id);
+}
+
+export function raiderCampOccupied(state: CampaignState, siteId: string): boolean {
+  return siteId === FIRST_RAIDER_CAMP_ID ? !!state.engine.flags["raiders.firstGiven"] && !!state.engine.flags["raiders.firstOccupied"]
+    : siteId === SECOND_RAIDER_CAMP_ID && !!state.engine.flags["raiders.secondGiven"];
+}
+
+export function markRaiderCampVisited(state: CampaignState, siteId: string): CampaignState {
+  if (siteId !== FIRST_RAIDER_CAMP_ID || !state.engine.flags["raiders.firstGiven"] || state.engine.flags["raiders.firstOccupied"]) return state;
+  const engine = withFlag(state.engine, "raiders.emptyVisited", true);
+  return engine === state.engine ? state : { ...state, engine };
+}
+
+export function markRaiderCampDefeated(state: CampaignState): CampaignState {
+  const engine = withFlag(state.engine, "raiders.defeated", true);
+  return engine === state.engine ? state : { ...state, engine };
+}

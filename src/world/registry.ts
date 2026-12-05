@@ -16,6 +16,19 @@ export interface CounterDef {
 }
 
 export const FLAGS: Record<string, FlagDef> = {
+  "archer.wounded": { label: "jousineito haavoittui kolmannen kohdatun polkuväijytyksen jälkeen" },
+  "archer.toldEsker": { label: "jousineito on neuvonut hirviapajan" },
+  "song.heal.learned": { label: "pelaaja on oppinut verenseisautuslaulun" },
+  "sage.healAsked": { label: "tietäjä on pyytänyt hirvensarvet parannuslaulun vastineeksi" },
+  "sage.healPaid": { label: "parannuslaulun sarvivastike on maksettu" },
+  "sage.charmSeen": { label: "tietäjä on tunnistanut Pohjan noitakalun Louhen puuhiksi" },
+  "raiders.firstGiven": { label: "ensimmäinen vainolaisleirin vihje on annettu" },
+  "raiders.firstFromArcher": { label: "ensimmäinen leirivihje tuli jousineidon talosta" },
+  "raiders.firstOccupied": { label: "ensimmäinen emäntä arvasi oikean vainolaisleirin" },
+  "raiders.emptyVisited": { label: "pelaaja on todennut ensimmäisen leirin tyhjäksi" },
+  "raiders.secondGiven": { label: "toisen talon varma leirivihje on annettu" },
+  "raiders.secondByUrho": { label: "toisen talon leirivihjeen antaa nuori urho" },
+  "raiders.defeated": { label: "vihjeleirin molemmat Pohjan soturit on voitettu" },
   "sage.permission": { label: "tietäjä on antanut luvan ottaa tuohikontin" },
   "sage.robbed": { label: "tietäjä tietää, että tuohikontti vietiin luvatta" },
   "sage.forgiven": { label: "tietäjä on antanut varkauden anteeksi" },
@@ -51,6 +64,7 @@ export const FLAGS: Record<string, FlagDef> = {
 };
 
 export const COUNTERS: Record<string, CounterDef> = {
+  "ambush.encounters": { label: "kohdatut satunnaiset polkuväijytykset", max: 3 },
   "thefts.noticed": { label: "huomatut varkaudet", max: 999 },
   "player.deaths": { label: "sankarin kaatumiset taistelussa", max: 999 },
   /** Loppuruudun tilastot kirjataan voiton hetkellä (`recordVictory`), jotta myöhempi vaeltaminen ei muuta niitä. */

@@ -10,7 +10,7 @@ import { loadGltf } from "../folk";
 import type { ArrowBody, Vec3 } from "../hunt/archery";
 import {
   MOOSE, type Moose, type MooseEvent, type MooseHerd, type MooseSound, hitMoose, mooseCarcassEmpty, mooseFallbackSpheres, mooseTurning,
-  mooseWounded, takeMooseCarcass, spawnHerd, updateHerd,
+  mooseWounded, takeMooseCarcass, spawnHerd, herdMakeup, updateHerd,
 } from "../hunt/moose";
 import { t } from "../i18n";
 import { ITEMS, tryAddItem, type ItemId } from "../map/campaign";
@@ -72,7 +72,10 @@ export function initMoose(rng: () => number = Math.random) {
   ensureBlood();
   const spots = ESKER_BROWSE.filter((c) => Math.hypot(c.x - SPAWN.x, c.z - SPAWN.z) >= HERD_AVOID_SPAWN && walkableDepth(layout, c.x, c.z) > 12);
   const center = spots.length ? spots[Math.floor(rng() * spots.length)] : { x: 40, z: 20 };
-  herd = spawnHerd("moose", { x: center.x, z: center.z }, rng);
+  const healingSite = new URLSearchParams(location.search).get("site") === "hunt-healing";
+  // Tietäjän osoittama tehtäväapaja takaa sarvet myös uuden yrityksen yhteydessä.
+  const sexes = herdMakeup(rng, healingSite);
+  herd = spawnHerd("moose", { x: center.x, z: center.z }, rng, sexes);
   for (const m of herd.members) {
     const free = world.collision.depenetrateDisc(m.x, m.z, MOOSE.radius);
     const p = clampToWalkable(layout, free.x, free.z, MOOSE.radius);

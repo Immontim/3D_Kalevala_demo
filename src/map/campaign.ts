@@ -46,7 +46,7 @@ export type EquipmentItemId =
   | "round_shield";
 /** Metsästysjousi ja sen nuolet: jousi on pikavalinnan 5 ase, nuolet kuluvat ammuttaessa. */
 export type HuntingItemId = "bow" | "arrow";
-export type ItemId = FoodId | TreasureItemId | SalvageItemId | TrophyItemId | HuntingItemId | EquipmentItemId | "birch_bark_pack";
+export type ItemId = FoodId | TreasureItemId | SalvageItemId | TrophyItemId | HuntingItemId | EquipmentItemId | "birch_bark_pack" | "pohja_charm";
 /**
  * Esineen tyyppi tehtäviä varten: esim. uhriksi kelpaa mikä tahansa liha. Uudet lihalajit (hirvi,
  * vasa) saavat saman tyypin, jolloin uhri ja muut tyyppiä kysyvät ehdot toimivat niillä suoraan.
@@ -67,6 +67,7 @@ export interface ItemDefinition {
 }
 
 export const ITEMS: Record<ItemId, ItemDefinition> = {
+  pohja_charm: { id: "pohja_charm", nameKey: "map.item.pohjaCharm", stackMax: 1, essential: true },
   barley_flatbread: {
     id: "barley_flatbread",
     nameKey: "map.item.barleyFlatbread",
@@ -245,9 +246,9 @@ export interface SceneItemState {
 /** "smithy" = pysyvä sepän pihapiiri omassa rauhallisessa 3D-kohtauksessaan. */
 /** "esker" = kertakäyttöinen hirviapaja harjulla (v08.20); kuluu kuten "hunt". */
 /** "market" = suuren ulkovesialueen rannalle sijoitettu pysyvä markkinapaikka. */
-export type SiteInstanceKind = "yard" | "smithy" | "camp" | "hunt" | "esker" | "lakeside" | "cairn" | "market";
+export type SiteInstanceKind = "yard" | "smithy" | "camp" | "hunt" | "esker" | "lakeside" | "cairn" | "market" | "raiderCamp";
 export const SITE_INSTANCE_KINDS: readonly SiteInstanceKind[] = [
-  "yard", "smithy", "camp", "hunt", "esker", "lakeside", "cairn", "market",
+  "yard", "smithy", "camp", "hunt", "esker", "lakeside", "cairn", "market", "raiderCamp",
 ];
 
 export interface SiteInstance {

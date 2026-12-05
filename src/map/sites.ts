@@ -64,6 +64,7 @@ const SITE_KIND_RULES: Record<SiteInstanceKind, {
   yard: { sceneId: "yard", lifetime: "persistent" },
   smithy: { sceneId: "smithy", lifetime: "persistent" },
   camp: { sceneId: "clearing", lifetime: "persistent", requiresFlag: CAMP_REQUIRES_FLAG },
+  raiderCamp: { sceneId: "clearing", lifetime: "persistent" },
   hunt: { sceneId: "wilds", lifetime: "temporary" },
   esker: { sceneId: "esker", lifetime: "temporary" },
   lakeside: { sceneId: "lakeside", lifetime: "persistent" },

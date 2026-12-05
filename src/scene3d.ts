@@ -11,7 +11,7 @@ import { frame, initLoop } from "./engine/loop";
 import { initPauseMenu, loadSavedTuning } from "./ui/pauseMenu";
 import { skirmish } from "./engine/skirmish";
 import { cairnfieldVisit, lakeruinVisit, lakesideVisit, marketVisit, smithyVisit, visit, wildsVisit, eskerVisit } from "./engine/encounter";
-import { ARENA, ARENA_PEACEFUL, cairnState, sceneLoadout, setMarketDisplayStock, setSiteInstance, yardState } from "./world";
+import { ARENA, ARENA_PEACEFUL, cairnState, raiderCampState, sceneLoadout, setMarketDisplayStock, setSiteInstance, yardState } from "./world";
 import { g } from "./engine/state";
 import { initStartMenu } from "./ui/startMenu";
 import { initDebug } from "./debug";
@@ -33,6 +33,7 @@ import { ambush, ambushCorpsePickables, ambushExitMapDir, configureAmbush, setAm
 import { setExitMapDir } from "./engine/exit";
 import { initLoot, openAmbushLoot } from "./engine/loot";
 import { sellerStock } from "./marketTradeStock";
+import { configureRaiderCamp, raiderCamp, raiderCampPickables } from "./engine/raiderCamp";
 
 export function initScene3d(route: Extract<AppRoute, { mode: "scene" }>) {
   document.body.classList.add("mode-scene");
@@ -69,6 +70,8 @@ export function initScene3d(route: Extract<AppRoute, { mode: "scene" }>) {
   configureLouhiEncounter(cairnState.louhiHere && !cairnState.louhiBanished);
   yardState.archerHealed = campaign.engine.flags["archer.healed"] === true;
   yardState.archerDead = campaign.engine.flags["archer.dead"] === true;
+  yardState.archerWounded = campaign.engine.flags["archer.wounded"] === true;
+  configureRaiderCamp(route.scene === "clearing" ? route.site : null, campaign);
   // Väijytys: siemen ja kulkusuunta tunnisteesta; polunsuiden karttasuunta kulkusuunnasta.
   if (route.scene === "ambush") {
     configureAmbush(route.site);
@@ -94,8 +97,9 @@ export function initScene3d(route: Extract<AppRoute, { mode: "scene" }>) {
   campaignStore().subscribe(() => refreshLongEffects());
   initHunt();
   setAmbushCorpseLootHandler(openAmbushLoot);
-  setPickableSource(() => [...huntPickables(), ...ambushCorpsePickables()]);
-  g.encounter = ARENA === "ambush" ? ambush
+  setPickableSource(() => [...huntPickables(), ...ambushCorpsePickables(), ...raiderCampPickables()]);
+  g.encounter = raiderCampState.active ? raiderCamp
+    : ARENA === "ambush" ? ambush
     : !ARENA_PEACEFUL ? skirmish
     : ARENA === "lakeside" ? lakesideVisit
       : ARENA === "lakeruin" ? lakeruinVisit

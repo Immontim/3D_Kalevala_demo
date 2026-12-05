@@ -33,6 +33,7 @@ import {
 } from "../ambush";
 import { endingSummary, isWon, shouldShowEnding } from "./ending";
 import { counterValue, withCounterAdded, withFlag } from "../world/state";
+import { recordAmbushEncounter } from "../world/progress";
 import { mapCalendarTime, mapCellVisibility, satietyBand } from "./uiState";
 import { mountInventoryView, type InventoryView } from "../ui/inventoryView";
 import { drawBridge } from "./bridgeArt";
@@ -76,7 +77,7 @@ function rebuildJourneyMap() {
 }
 
 function refreshMapFeature() {
-  const persistentSites = campaign.world.siteInstances.filter((instance) => !isHuntInstance(instance));
+  const persistentSites = campaign.world.siteInstances.filter((instance) => !isHuntInstance(instance) && instance.kind !== "raiderCamp");
   // Erikoisuus kuuluu generoituun peruskarttaan. Pihojen myöhemmin tekemät
   // niittymuunnokset eivät saa siirtää sitä tallennuksen tai metsästysjakson aikana.
   mapFeature = placeMapFeature(campaign.world.worldSeed, baseJourneyMap, persistentSites);
@@ -205,7 +206,7 @@ function renderMapReviewPreview() {
     const px = site.x * TILE, py = site.y * TILE;
     if (site.kind === "yard" || site.kind === "smithy") sprite(ctx, [2, 1], px, py);
     else if (site.kind === "lakeside") sprite(ctx, [3, 1], px, py);
-    else if (site.kind === "camp") drawRedHand(ctx, px, py);
+    else if (site.kind === "camp" || site.kind === "raiderCamp") drawRedHand(ctx, px, py);
     else if (site.kind === "cairn") drawCairnSite(ctx, px, py, site.id === LOUHI_CAIRN_ID);
     else if (site.kind === "hunt") drawHuntSite(ctx, px, py);
     else if (site.kind === "esker") drawHuntSite(ctx, px, py, true);
@@ -318,6 +319,9 @@ function move(direction: MapDirection, returnStep = false) {
       ...campaign,
       engine: withCounterAdded(campaign.engine, AMBUSH_COOLDOWN_COUNTER, AMBUSH_COOLDOWN_STEPS, AMBUSH_COOLDOWN_STEPS),
     };
+    // Lasketaan kohdatut väijytykset, myös pakenemiset ja tappiot. Tallennus ja epäonnistumisen
+    // palautus tapahtuvat yhdessä itse kohtaamisen avaamisen kanssa.
+    campaign = recordAmbushEncounter(campaign);
     if (!openScene("ambush", ambushSiteId(seed, MAP_TO_EXIT_DIR[direction]))) {
       campaign = previous;
       renderMap();

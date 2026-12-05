@@ -39,6 +39,7 @@ export function describeCondition(cond: Condition, data: WorldData): string {
     case "hasTagged": return `pelaajalla on mukana vähintään ${cond.quantity} × ${TAG_TEXT[cond.tag]} (mitä tahansa lajia)`;
     case "moonChance": return `tämän kuunkierron arpa "${cond.salt}" osuu (${Math.round(cond.chance * 100)} %)`;
     case "unknownHuntGround": return "kartalla on metsästysapaja, jota pelaaja ei vielä tunne";
+    case "raiderTipAvailable": return `hahmo ${cond.npcId} voi antaa vainolaisleirin vihjeen`;
   }
 }
 
@@ -67,6 +68,8 @@ export function describeEffect(effect: Effect, data: WorldData, text: TextLookup
     case "markMoon": return `kirjataan laskuriin "${data.counters[effect.counter]?.label ?? effect.counter}" nykyinen kuunkierto`;
     case "markWorldTime": return `kirjataan laskuriin "${data.counters[effect.counter]?.label ?? effect.counter}" nykyinen maailma-aika`;
     case "revealHuntGround": return "sankaria lähin tuntematon metsästysapaja paljastuu kartalle";
+    case "revealEsker": return `hirviapaja paljastuu kartalle${effect.guaranteedBull ? "; paikalla on varmasti uroshirvi" : ""}`;
+    case "revealRaiderCamp": return `hahmon ${effect.npcId} neuvoma vainolaisleiri paljastuu kartalle`;
     case "addLongEffect": {
       const def = LONG_EFFECTS[effect.effectId];
       const mods = def.modifiers.map((m) => `${m.stat} ${m.add > 0 ? "+" : ""}${m.add}`).join(", ");

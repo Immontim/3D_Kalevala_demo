@@ -30,7 +30,10 @@ function newsChoices(talk: { view: { choices: { id: string }[] } }) {
   return talk.view.choices.map((c) => c.id).filter((id) => !id.startsWith("ask-food"));
 }
 
-function setup() {
+const healReady = { "archer.wounded": true, "song.heal.learned": true };
+const sleepReady = { "sage.charmSeen": true, "offering.made": true };
+
+function setup(flags: Record<string, boolean> = {}) {
   const generated = generateMap(1);
   const store = createCampaignStore(createCampaign({
     mapId: GENERATED_MAP_ID,
@@ -40,6 +43,7 @@ function setup() {
     worldSeed: 1,
     siteInstances: newSiteInstances(1, generated.map, generated.start),
   }), () => true);
+  store.update((s) => ({ ...s, engine: { ...s.engine, flags: { ...s.engine.flags, ...flags } } }));
   const runtime = createWorldRuntime(store, GAME_WORLD);
   return { store, runtime };
 }
@@ -164,8 +168,7 @@ describe("tietäjä ja tuohikontti", () => {
   });
 
   it("laulun opettelu: uhrin jälkeen valinta näkyy kunnes laulu on opittu ja pyytää harjoituksen UI:lta", () => {
-    const { store, runtime } = setup();
-    store.update((s) => ({ ...s, engine: { ...s.engine, flags: { ...s.engine.flags, "offering.made": true } } }));
+    const { store, runtime } = setup(sleepReady);
     const start = runtime.startDialogue("lakeside", "tietaja")!;
     expect(start.view.choices.map((c) => c.id)).toEqual(["ask-pack", "ask-song-taught", "leave"]);
     const intro = runtime.choose(start, "ask-song-taught");
@@ -182,11 +185,11 @@ describe("tietäjä ja tuohikontti", () => {
     const lesson = (success: boolean, context: "lesson" | "cast" = "lesson", sceneId = "lakeside", songId = "sleep") =>
       ({ type: "song.performed", songId, context, success, hits: success ? 6 : 2, sceneId }) as const;
     for (const event of [lesson(false), lesson(true, "cast"), lesson(true, "lesson", "yard"), lesson(true, "lesson", "lakeside", "bog")]) {
-      const { store, runtime } = setup();
+      const { store, runtime } = setup(sleepReady);
       runtime.post(event);
       expect(store.get().engine.flags["song.sleep.learned"], JSON.stringify(event)).toBeUndefined();
     }
-    const { store, runtime } = setup();
+    const { store, runtime } = setup(sleepReady);
     const first = runtime.post(lesson(true));
     expect(first.saved).toBe(true);
     expect(first.result.messages).toHaveLength(1);
@@ -196,7 +199,7 @@ describe("tietäjä ja tuohikontti", () => {
   });
 
   it("opetuksen jälkeen tietäjä puhuu opetetusta laulusta, eikä opettelua enää tarjota", () => {
-    const { runtime } = setup();
+    const { runtime } = setup(sleepReady);
     runtime.post({ type: "song.performed", songId: "sleep", context: "lesson", success: true, hits: 7, sceneId: "lakeside" });
     const talk = runtime.startDialogue("lakeside", "tietaja")!;
     expect(talk.view.nodeId).toBe("taught");
@@ -206,7 +209,7 @@ describe("tietäjä ja tuohikontti", () => {
   });
 
   it("varas voi oppia laulun vasta anteeksiannon jälkeen, ja loukattu tietäjä ei opeta", () => {
-    const { store, runtime } = setup();
+    const { store, runtime } = setup({ "sage.charmSeen": true });
     takePack(store);                                              // luvaton otto
     const robbed = runtime.startDialogue("lakeside", "tietaja")!;
     expect(robbed.view.choices.map((c) => c.id)).toEqual(["apologize", "leave"]);   // ei ask-song
@@ -315,7 +318,7 @@ describe("jousineito, emäntä ja nuori urho (V6)", () => {
   }) as import("./types").GameEvent;
 
   it("onnistunut parannuslaulu jousineidon kuuluvilla parantaa hänet ja pyytää 3D:tä nostamaan hänet seisomaan", () => {
-    const { store, runtime } = setup();
+    const { store, runtime } = setup(healReady);
     const out = runtime.post(heal());
     expect(out.result.fired.map((f) => f.ruleId)).toEqual(["archer.healed"]);
     expect(out.result.actions).toEqual([{ kind: "npcState", npcId: "jousineito", state: "healed" }]);
@@ -326,21 +329,21 @@ describe("jousineito, emäntä ja nuori urho (V6)", () => {
 
   it("epäonnistunut (6 osumaa mutta ei onnistunut), kaukainen tai väärän kohtauksen parannus ei tee mitään; toistuva ei tee mitään", () => {
     for (const event of [heal({ success: false }), heal({ nearNpcId: undefined }), heal({ nearNpcId: "emanta" }), heal({ sceneId: "lakeside" }), heal({ context: "lesson" })]) {
-      const { store, runtime } = setup();
+      const { store, runtime } = setup(healReady);
       const before = store.get();
       expect(runtime.post(event).result.fired, JSON.stringify(event)).toEqual([]);
       expect(store.get()).toBe(before);
     }
-    const { runtime } = setup();
+    const { runtime } = setup(healReady);
     runtime.post(heal());
     expect(runtime.post(heal()).result.fired).toEqual([]);
   });
 
   it("jousineito antaa taivaanrautamiekan vain parannettuna, vain kerran ja vain laulamalla", () => {
-    const { store, runtime } = setup();
+    const { store, runtime } = setup(healReady);
     const wounded = runtime.startDialogue("yard", "jousineito")!;
-    expect(wounded.view.nodeId).toBe("wounded");
-    expect(wounded.view.choices.map((c) => c.id)).toEqual(["ask-story", "leave"]);    // ei miekkaa tarjolla
+    expect(wounded.view.nodeId).toBe("healUrgent");
+    expect(wounded.view.choices.map((c) => c.id)).toEqual(["send-word", "leave"]);
     runtime.post(heal());
     const reward = runtime.startDialogue("yard", "jousineito")!;
     expect(reward.view.nodeId).toBe("reward");
@@ -364,7 +367,7 @@ describe("jousineito, emäntä ja nuori urho (V6)", () => {
       return { ...s, player: { ...s.player, inventory: { ...s.player.inventory, stacks: count ? [...stacks, { itemId: "arrow" as const, quantity: count }] : stacks } } };
     });
     const healed = () => {
-      const ctx = setup();
+      const ctx = setup(healReady);
       ctx.runtime.post(heal());
       ctx.runtime.choose(ctx.runtime.startDialogue("yard", "jousineito")!, "take");
       return ctx;
@@ -421,7 +424,7 @@ describe("jousineito, emäntä ja nuori urho (V6)", () => {
   });
 
   it("täysi inventaario ei hävitä miekkaa: valinta epäonnistuu ja sen voi toistaa", () => {
-    const { store, runtime } = setup();
+    const { store, runtime } = setup(healReady);
     store.update((s) => ({
       ...s,
       player: { ...s.player, inventory: { ...s.player.inventory, stacks: Array.from({ length: BASE_INVENTORY_CAPACITY }, () => ({ itemId: "dried_fish" as const, quantity: 1 })) } },
@@ -442,19 +445,18 @@ describe("jousineito, emäntä ja nuori urho (V6)", () => {
       const asked = runtime.choose(talk, "ask-news");
       expect(asked.saved && asked.next?.view.nodeId).toBe("rumor");
       expect(store.get().engine.flags["rumor.heard"]).toBe(true);
-      expect(store.get().world.knownSiteIds).toContain("lakeside");
+      expect(store.get().world.knownSiteIds).not.toContain("lakeside");
+      expect(asked.saved && asked.next?.view.choices.map((c) => c.id)).toContain("ask-first-camp");
       for (const npc of [first, second]) {
         const again = runtime.startDialogue("yard", npc)!;
-        expect(newsChoices(again)).toEqual(["ask-news-none", "leave"]);       // ei apajia: ei uutta
-        expect(again.view.choices[0].text).toBe(talk.view.choices[0].text);   // sama kysymys
-        const none = runtime.choose(again, "ask-news-none");
-        expect(none.saved && none.next?.view.nodeId).toBe("noNews");
+        expect(newsChoices(again)).not.toContain("ask-news");
+        expect(newsChoices(again)).toContain("ask-first-camp");
       }
     });
   }
 
   it("emäntä tervehtii ensikertalaista, tuttua ja neidon parantajaa eri tavoin", () => {
-    const { store, runtime } = setup();
+    const { store, runtime } = setup({ "archer.wounded": true });
     const greet = (npc: "emanta" | "emanta_b") => {
       runtime.post({ type: "npc.talked", npcId: npc, sceneId: "yard" });   // kuten 3D:n puhe
       return runtime.startDialogue("yard", npc)!.view.nodeId;
@@ -464,7 +466,8 @@ describe("jousineito, emäntä ja nuori urho (V6)", () => {
     expect(greet("emanta")).toBe("greetWounded");
     expect(greet("emanta")).toBe("greetWounded");                         // sama käynti: yhä ensitapaaminen
     expect(greet("emanta_b")).toBe("greet");
-    // Parannus samalla käynnillä: ensitapaamisen tervehdys ei enää puhu ehjistä nahoista.
+    store.update((s) => ({ ...s, engine: { ...s.engine, flags: { ...s.engine.flags, ...healReady } } }));
+    expect(greet("emanta")).toBe("greetUrgent");
     runtime.post(heal());
     expect(greet("emanta")).toBe("greet");
     leave();
@@ -475,7 +478,7 @@ describe("jousineito, emäntä ja nuori urho (V6)", () => {
     other.runtime.post({ type: "npc.leftBehind", npcId: "emanta_b", sceneId: "yard" });
     expect(other.runtime.startDialogue("yard", "emanta_b")!.view.nodeId).toBe("greet");
     // Kuollut neito: tuttu tervehdys ilman parantajaa.
-    const dead = setup();
+    const dead = setup(healReady);
     dead.runtime.post({ type: "npc.talked", npcId: "emanta", sceneId: "yard" });
     dead.runtime.post({ type: "npc.leftBehind", npcId: "jousineito", sceneId: "yard" });
     dead.runtime.post({ type: "npc.leftBehind", npcId: "emanta", sceneId: "yard" });
@@ -487,11 +490,12 @@ describe("jousineito, emäntä ja nuori urho (V6)", () => {
   it("nuorella urholla on dialogi pihassa, mutta tietäjällä ei enää ole (yksi tietäjä, rannalla)", () => {
     const { runtime } = setup();
     expect(runtime.startDialogue("yard", "urho")?.view.nodeId).toBe("greet");
+    expect(runtime.startDialogue("yard", "urho")?.view.choices.map((c) => c.id)).toEqual(["leave"]);
     expect(runtime.startDialogue("yard", "tietaja")).toBeNull();
   });
 
   it("tietäjän opetus merkitsee kalmiston kartalle", () => {
-    const { store, runtime } = setup();
+    const { store, runtime } = setup(sleepReady);
     runtime.post({ type: "song.performed", songId: "sleep", context: "lesson", success: true, hits: 7, sceneId: "lakeside" });
     expect(store.get().world.knownSiteIds).toContain("cairnfield");
   });
@@ -505,7 +509,7 @@ describe("jousineidon parannus: 6/8 osumaa ja kolme yritystä (2026-11-22)", () 
   const fired = (out: { result: { fired: { ruleId: string }[] } }) => out.result.fired.map((f) => f.ruleId);
 
   it("viisi osumaa ei riitä: yritys kirjataan, pelaaja kuulee vaatimuksen ja neito sanoo laulun ei tepsineen", () => {
-    const { store, runtime } = setup();
+    const { store, runtime } = setup(healReady);
     const out = runtime.post(heal(5));
     expect(fired(out)).toEqual(["archer.heal-failed-first"]);
     expect(out.result.messages[0]).toEqual({ text: "world.archer.songFailed", sub: "world.archer.needsHits" });
@@ -515,7 +519,7 @@ describe("jousineidon parannus: 6/8 osumaa ja kolme yritystä (2026-11-22)", () 
   });
 
   it("kuusi osumaa parantaa myös kahden epäonnistumisen jälkeen", () => {
-    const { store, runtime } = setup();
+    const { store, runtime } = setup(healReady);
     runtime.post(heal(2));
     const second = runtime.post(heal(0, { success: false }));
     expect(fired(second)).toEqual(["archer.heal-failed-second"]);
@@ -525,7 +529,7 @@ describe("jousineidon parannus: 6/8 osumaa ja kolme yritystä (2026-11-22)", () 
   });
 
   it("kolmas epäonnistuminen tappaa neidon vuoteelle; sen jälkeen laulu ei tee mitään", () => {
-    const { store, runtime } = setup();
+    const { store, runtime } = setup(healReady);
     runtime.post(heal(5));
     runtime.post(heal(4));
     const third = runtime.post(heal(3));
@@ -537,21 +541,25 @@ describe("jousineidon parannus: 6/8 osumaa ja kolme yritystä (2026-11-22)", () 
     expect(fired(runtime.post(heal(1)))).toEqual([]);
   });
 
-  it("pihasta lähtö parantamatta tappaa neidon; parannetulle lähtö ei tee mitään", () => {
+  it("pihasta lähtö tappaa neidon vain, jos hän on haavoittunut ja pelaaja osaa parannuslaulun", () => {
     const leave = { type: "npc.leftBehind", npcId: "jousineito", sceneId: "yard" } as const;
-    const { store, runtime } = setup();
+    const { store, runtime } = setup(healReady);
     expect(fired(runtime.post({ type: "npc.leftBehind", npcId: "emanta", sceneId: "yard" }))).toEqual([]);
     expect(fired(runtime.post(leave))).toEqual(["archer.died-left"]);
     expect(store.get().engine.flags["archer.dead"]).toBe(true);
 
-    const healed = setup();
+    const stillWounded = setup({ "archer.wounded": true });
+    expect(fired(stillWounded.runtime.post(leave))).toEqual([]);
+    expect(stillWounded.store.get().engine.flags["archer.dead"]).toBeUndefined();
+
+    const healed = setup(healReady);
     healed.runtime.post(heal(7));
     expect(fired(healed.runtime.post(leave))).toEqual([]);
     expect(healed.store.get().engine.flags["archer.dead"]).toBeUndefined();
   });
 
   it("emäntä kertoo kuolleesta neidosta: ei ollut laulajaa eikä rohtojen sitojaa", () => {
-    const { runtime } = setup();
+    const { runtime } = setup(healReady);
     expect(runtime.startDialogue("yard", "emanta")!.view.choices.some((c) => c.id === "ask-maiden")).toBe(false);
     runtime.post({ type: "npc.leftBehind", npcId: "jousineito", sceneId: "yard" });
     const talk = runtime.startDialogue("yard", "emanta")!;
@@ -597,7 +605,14 @@ describe("huhun jälkeen kumpi tahansa emäntä neuvoo metsästysapajan kerran k
     expect(store.get().engine.counters["emanta.huntTipMoon"]).toBe(1);
     // Samalla kuulla ei uutta, vaikka toinen apaja on vielä tuntematon.
     expect(ask(runtime).next?.view.nodeId).toBe("noNews");
-    // Seuraavalla kuulla seuraava apaja.
+    // Tällä siemenellä seuraavan kuun vinkki on uusi harju.
+    store.update((s) => ({ ...s, world: { ...s.world, worldMinutes: s.world.worldMinutes + WORLD_MINUTES_PER_MOON } }));
+    expect(ask(runtime).next?.view.nodeId).toBe("huntTip");
+    const esker = store.get().world.siteInstances.find((site) => site.kind === "esker");
+    expect(esker).toBeDefined();
+    expect(store.get().world.knownSiteIds).toContain(esker?.id);
+    expect(ask(runtime).next?.view.nodeId).toBe("noNews");
+    // Kun harju on jo olemassa, seuraava vinkki paljastaa jäljellä olevan jänisapajan.
     store.update((s) => ({ ...s, world: { ...s.world, worldMinutes: s.world.worldMinutes + WORLD_MINUTES_PER_MOON } }));
     expect(ask(runtime).next?.view.nodeId).toBe("huntTip");
     expect(store.get().world.knownSiteIds).toEqual(expect.arrayContaining(["hunt-a", "hunt-b"]));
@@ -948,7 +963,7 @@ describe("tietäjän uhri ennen laulua ja uhrikalmisto (2026-11-22)", () => {
     runtime.post({ type: "npc.leftBehind", npcId: "tietaja", sceneId: "lakeside" });
 
   it("laulun pyyntö vaatii ensin uhrin ja paljastaa toisen kalmiston, ei Louhen kalmistoa", () => {
-    const { store, runtime } = setup();
+    const { store, runtime } = setup({ "sage.charmSeen": true });
     const out = runtime.choose(sage(runtime), "ask-song");
     if (!out.saved) throw new Error("valinta epäonnistui");
     expect(out.next?.view.nodeId).toBe("offeringDemand");
@@ -963,7 +978,7 @@ describe("tietäjän uhri ennen laulua ja uhrikalmisto (2026-11-22)", () => {
   });
 
   it("seuraavalla käynnillä tietäjä kysyy uhreista; ilman uhria vastaus on, ettei apajaa ole löytynyt", () => {
-    const { runtime } = setup();
+    const { runtime } = setup({ "sage.charmSeen": true });
     runtime.choose(sage(runtime), "ask-song");
     leaveShore(runtime);
     const ask = sage(runtime);
@@ -974,8 +989,9 @@ describe("tietäjän uhri ennen laulua ja uhrikalmisto (2026-11-22)", () => {
   });
 
   it("uhrivalinta näkyy vain uhrikivellä ja vain kahdella lihalla; uhri vie lihat eikä anna siunausta", () => {
-    const { store, runtime } = setup();
+    const { store, runtime } = setup({ "sage.charmSeen": true });
     expect(stone(runtime).view.choices.map((c) => c.id)).toEqual(["remember-ukko", "leave"]);
+    runtime.choose(sage(runtime), "ask-song");
     giveMeat(store, 1);
     expect(stone(runtime).view.choices.map((c) => c.id)).not.toContain("offer");
     giveMeat(store, 2);
@@ -993,7 +1009,8 @@ describe("tietäjän uhri ennen laulua ja uhrikalmisto (2026-11-22)", () => {
   });
 
   it("uhrin voi antaa myös saman kuun siunauksen jälkeen", () => {
-    const { store, runtime } = setup();
+    const { store, runtime } = setup({ "sage.charmSeen": true });
+    runtime.choose(sage(runtime), "ask-song");
     runtime.choose(stone(runtime, "kuppikivi"), "remember-ukko");
     giveMeat(store, 2);
     const silent = stone(runtime);
@@ -1002,7 +1019,7 @@ describe("tietäjän uhri ennen laulua ja uhrikalmisto (2026-11-22)", () => {
   });
 
   it("uhrin jälkeen tietäjä kuulee, että uhrit on toimitettu, ja opettaa laulun", () => {
-    const { store, runtime } = setup();
+    const { store, runtime } = setup({ "sage.charmSeen": true });
     runtime.choose(sage(runtime), "ask-song");
     leaveShore(runtime);
     giveMeat(store, 2);
@@ -1021,10 +1038,11 @@ describe("tietäjän uhri ennen laulua ja uhrikalmisto (2026-11-22)", () => {
     expect(after.view.choices.map((c) => c.id)).toContain("ask-song-taught");
   });
 
-  it("uhrin voi antaa jo ennen tietäjän pyyntöä; silloin tietäjä opettaa heti", () => {
-    const { store, runtime } = setup();
+  it("lihaa ei voi uhrata ennen tietäjän pyyntöä", () => {
+    const { store, runtime } = setup({ "sage.charmSeen": true });
     giveMeat(store, 2);
-    runtime.choose(stone(runtime), "offer");
-    expect(sage(runtime).view.choices.map((c) => c.id)).toEqual(["ask-pack", "ask-song-taught", "leave"]);
+    expect(stone(runtime).view.choices.map((c) => c.id)).not.toContain("offer");
+    expect(itemCount(store.get(), "hare_meat")).toBe(2);
+    expect(sage(runtime).view.choices.map((c) => c.id)).toContain("ask-song");
   });
 });

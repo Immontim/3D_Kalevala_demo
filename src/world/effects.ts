@@ -2,7 +2,8 @@
 // mahdu mukaan), mikään sen vaikutus ei tule voimaan. Efektit eivät kosketa maailma-aikaa
 // (`worldMinutes`): 3D-kohtaus ei kuluta aikaa.
 import { setSceneItemTakeMode, tryAddItem, tryRemoveItem, tryRemoveTagged, type CampaignState } from "../map/campaign";
-import { nearestUnknownHuntGround } from "../map/huntGrounds";
+import { revealHuntTip } from "../map/huntGrounds";
+import { revealEsker, revealRaiderCamp } from "../map/storySites";
 import { tryAddLongEffect } from "../map/longEffects";
 import { revealSiteOnMap } from "../map/reveal";
 import { currentMoonMark, worldTimeCounterMark } from "./conditions";
@@ -111,9 +112,20 @@ export function applyEffects(state: CampaignState, effects: readonly Effect[], d
         break;
       }
       case "revealHuntGround": {
-        const ground = nearestUnknownHuntGround(current);
-        const revealed = ground ? revealSiteOnMap(current, ground.id) : null;
+        const revealed = revealHuntTip(current, effect.eskerChance);
         if (!revealed) return fail(state, "unknown-site", "kartalla ei ole tuntematonta metsästysapajaa");
+        current = revealed;
+        break;
+      }
+      case "revealRaiderCamp": {
+        const revealed = revealRaiderCamp(current, effect.npcId);
+        if (!revealed) return fail(state, "unknown-site", "vainolaisleirin vihjettä ei voi antaa");
+        current = revealed;
+        break;
+      }
+      case "revealEsker": {
+        const revealed = revealEsker(current, effect.guaranteedBull);
+        if (!revealed) return fail(state, "unknown-site", "hirviapajalle ei löydy saavutettavaa paikkaa");
         current = revealed;
         break;
       }

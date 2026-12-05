@@ -236,9 +236,9 @@ export function spawnMoose(id: string, sex: MooseSex, x: number, z: number, yaw:
 }
 
 /** Lauman koko: 1–3 lehmää ja 0–1 sarvipää (omistajan päätös 2026-12-03). */
-export function herdMakeup(rng: () => number): MooseSex[] {
+export function herdMakeup(rng: () => number, guaranteedBull = false): MooseSex[] {
   const cows = 1 + Math.floor(rng() * 3);
-  const bull = rng() < 0.5;
+  const bull = rng() < 0.5 || guaranteedBull;
   return [...Array<MooseSex>(cows).fill("cow"), ...(bull ? ["bull" as const] : [])];
 }
 
