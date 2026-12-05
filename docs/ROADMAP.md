@@ -130,8 +130,10 @@ Sepän paja ja kanteleen veistäjä vasta MVP:n jälkeen.
 
 - **3D-kohtaukset eivät kuluta maailma-aikaa.** Aika kertyy 2D-kartan liikkeestä;
   kohtauksessa vietetty aika voi edistää maailmaa vain nimetyllä efektillä.
-- Karttageneraattoria ei tehdä. Kartta on Codexin kerralla luoma ja saa elää
-  käsin muokaten; satunnaistetaan vain pihapiirien paikat ja jousineidon talo.
+- Jokainen uusi matka saa siemenestä generoidun 30 × 30 -saarikartan. Generaattorin
+  pitää tuottaa yhtenäisiä maastoalueita, eteläinen aloitus, suuri ulkomeri ja
+  riittävästi kelvollisia paikkoja nykyisille sekä tuleville 3D-kohtauksille;
+  riippumaton validaattori hylkää ehdot rikkovat kartat.
 - Louhi karkotetaan MVP:ssä tietäjän opettamalla laululla, ei taistelulla.
 - MVP:ssä on yksi tietäjä.
 - Tallennus pysyy selaimessa (`localStorage`) siihen asti, kunnes jokin

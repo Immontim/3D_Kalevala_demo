@@ -460,6 +460,12 @@ body.mode-scene > #mapRoot { display: none !important; }
 .inventory-note { min-height: 2.5em; margin: 8px 0 0; color: #6d4b35; text-align: center; font-size: 11px; line-height: 1.25; }
 .map-danger { width: 100%; margin: 5px 0 20px; }
 .map-settings-error { min-height: 1.3em; margin: 6px 0; color: #8f2f18; font-weight: bold; text-align: center; }
+.map-review { margin: 12px 0; padding: 10px; text-align: center; border: 2px solid #a16a45; background: rgba(239, 224, 189, 0.48); }
+.map-review h3, .map-review p { margin: 0 0 8px; }
+#mapReviewCanvas { display: block; width: min(100%, 450px); height: auto; margin: 8px auto 12px; border: 3px double #8f2f18; image-rendering: pixelated; }
+.map-review-actions { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; }
+.map-review-actions button.on { box-shadow: inset 0 0 0 3px #e0bd67; filter: brightness(1.15); }
+#mapReviewStatus { min-height: 1.3em; margin: 8px 0 0; color: #6d4b35; }
 .map-setting-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin: 15px 0; }
 .map-setting-group { min-width: 0; padding: 10px; border: 2px solid #a16a45; background: rgba(239, 224, 189, 0.48); }
 .map-setting-group h3 { margin: 0 0 9px; color: #8f2f18; text-align: center; font-weight: normal; }

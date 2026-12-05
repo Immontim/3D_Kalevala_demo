@@ -51,11 +51,11 @@ function legacyPlayer(state: ReturnType<typeof createCampaign>) {
 }
 
 describe("kampanjatila", () => {
-  it("luo 20 × 20 maailman ilman myöhemmin sepältä hankittavia varusteita", () => {
+  it("luo 30 × 30 maailman ilman myöhemmin sepältä hankittavia varusteita", () => {
     const state = createCampaign();
     expect(state.schemaVersion).toBe(CAMPAIGN_SCHEMA_VERSION);
-    expect(state.world).toMatchObject({ width: 20, height: 20, worldMinutes: 0 });
-    expect(state.world.discovered).toHaveLength(400);
+    expect(state.world).toMatchObject({ width: 30, height: 30, worldMinutes: 0 });
+    expect(state.world.discovered).toHaveLength(900);
     expect(state.world.knownSiteIds).toEqual([]);
     expect(state.world.sceneItems).toEqual({
       takenInstanceIds: [], takeModeOverrides: [], thefts: [], droppedItems: [], nextDroppedItemId: 1,

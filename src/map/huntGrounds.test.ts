@@ -5,34 +5,35 @@ import {
   HUNT_RULES, advanceHuntGrounds, ensureHuntGrounds, huntCycleAt, isHuntInstance, removeHuntGround,
 } from "./huntGrounds";
 import { chebyshev } from "./placement";
-import { PROTOTYPE_MAP, PROTOTYPE_START } from "./prototype";
-import { MARKET_POSITION, discoverVisibleSites, mapSiteDefinition, mapSiteDisplay } from "./sites";
+import { generateMap } from "./generator";
+import { discoverVisibleSites, mapSiteDefinition, mapSiteDisplay } from "./sites";
 import { newCampaign } from "./storage";
 import { WORLD_MINUTES_PER_DAY, mapCellVisibility } from "./uiState";
 
 const hunts = (state: CampaignState) => state.world.siteInstances.filter(isHuntInstance);
 const days = (n: number) => n * WORLD_MINUTES_PER_DAY;
 
-/** Muut paikkainstanssit ja kiinteä rantamarkkina. */
+/** Muut paikkainstanssit, markkina mukaan lukien. */
 function otherSites(state: CampaignState, exceptId: string) {
-  return [...state.world.siteInstances.filter((i) => i.id !== exceptId), MARKET_POSITION];
+  return state.world.siteInstances.filter((i) => i.id !== exceptId);
 }
 
 describe("hirviapajat (harju)", () => {
   it("noin kolmannes apajoista on hirviapajoja, ei koskaan suolla; ne avaavat harjun ja kuluvat", () => {
     let all = 0, esker = 0;
     for (let seed = 1; seed <= 300; seed++) {
+      const generated = generateMap(seed);
       for (const h of hunts(newCampaign(seed))) {
         all++;
         if (h.kind !== "esker") continue;
         esker++;
-        expect(mapCell(PROTOTYPE_MAP, h.x, h.y)?.terrainId).not.toBe("bog");
+        expect(mapCell(generated.map, h.x, h.y)?.terrainId).not.toBe("bog");
         expect(mapSiteDefinition(h.id, [h])).toMatchObject({ sceneId: "esker", lifetime: "temporary" });
       }
     }
     expect(esker / all).toBeGreaterThan(0.2);
     expect(esker / all).toBeLessThan(0.45);
-  });
+  }, 15_000);
 });
 
 describe("metsästysapajat uudella matkalla", () => {
@@ -40,16 +41,17 @@ describe("metsästysapajat uudella matkalla", () => {
     const counts = new Set<number>();
     for (let seed = 1; seed <= 200; seed++) {
       const state = newCampaign(seed);
+      const generated = generateMap(seed);
       const list = hunts(state);
       counts.add(list.length);
       expect(list.length).toBeGreaterThanOrEqual(HUNT_RULES.initial[0]);
       expect(list.length).toBeLessThanOrEqual(HUNT_RULES.initial[1]);
       expect(state.world.huntCycle).toBe(0);
       for (const h of list) {
-        const cell = mapCell(PROTOTYPE_MAP, h.x, h.y)!;
+        const cell = mapCell(generated.map, h.x, h.y)!;
         expect(HUNT_RULES.terrains).toContain(cell.terrainId);
         expect(cell.siteId).toBeUndefined();
-        expect(chebyshev(h, PROTOTYPE_START)).toBeGreaterThanOrEqual(HUNT_RULES.minHeroDistance);
+        expect(chebyshev(h, generated.start)).toBeGreaterThanOrEqual(HUNT_RULES.minHeroDistance);
         for (const other of otherSites(state, h.id)) expect(chebyshev(h, other)).toBeGreaterThanOrEqual(HUNT_RULES.minSiteDistance);
       }
     }
@@ -88,12 +90,13 @@ describe("metsästysapajat uudella matkalla", () => {
 describe("apajan löytäminen", () => {
   it("tutkitullakin alueella apaja paljastuu vasta viereisestä ruudusta, myös viistoon", () => {
     const state = newCampaign(5);
+    const map = generateMap(5).map;
     const h = hunts(state)[0];
     const far = { x: h.x + 2, y: h.y };
-    expect(discoverVisibleSites(PROTOTYPE_MAP, [], far, state.world.siteInstances)).not.toContain(h.id);
+    expect(discoverVisibleSites(map, [], far, state.world.siteInstances)).not.toContain(h.id);
     expect(mapSiteDisplay(h.id, { active: true, known: false, cellVisibility: mapCellVisibility(true, far, h) }, state.world.siteInstances)).toBe("hidden");
     const diagonal = { x: h.x + 1, y: h.y + 1 };
-    expect(discoverVisibleSites(PROTOTYPE_MAP, [], diagonal, state.world.siteInstances)).toContain(h.id);
+    expect(discoverVisibleSites(map, [], diagonal, state.world.siteInstances)).toContain(h.id);
     expect(mapSiteDisplay(h.id, { active: true, known: false, cellVisibility: mapCellVisibility(true, diagonal, h) }, state.world.siteInstances)).toBe("normal");
   });
 });

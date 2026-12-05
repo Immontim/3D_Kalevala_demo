@@ -244,8 +244,11 @@ export interface SceneItemState {
 /** "lakeside" = tietäjän rantamökki, "cairn" = kalmisto (Louhi vain `cairnfield`-instanssissa). */
 /** "smithy" = pysyvä sepän pihapiiri omassa rauhallisessa 3D-kohtauksessaan. */
 /** "esker" = kertakäyttöinen hirviapaja harjulla (v08.20); kuluu kuten "hunt". */
-export type SiteInstanceKind = "yard" | "smithy" | "camp" | "hunt" | "esker" | "lakeside" | "cairn";
-export const SITE_INSTANCE_KINDS: readonly SiteInstanceKind[] = ["yard", "smithy", "camp", "hunt", "esker", "lakeside", "cairn"];
+/** "market" = suuren ulkovesialueen rannalle sijoitettu pysyvä markkinapaikka. */
+export type SiteInstanceKind = "yard" | "smithy" | "camp" | "hunt" | "esker" | "lakeside" | "cairn" | "market";
+export const SITE_INSTANCE_KINDS: readonly SiteInstanceKind[] = [
+  "yard", "smithy", "camp", "hunt", "esker", "lakeside", "cairn", "market",
+];
 
 export interface SiteInstance {
   /**
@@ -334,8 +337,8 @@ export interface CampaignStart {
  * hankitaan myöhemmin sepän pajalta.
  */
 export function createCampaign(start: CampaignStart = {}): CampaignState {
-  const width = start.width ?? 20;
-  const height = start.height ?? 20;
+  const width = start.width ?? 30;
+  const height = start.height ?? 30;
   const x = start.x ?? Math.floor(width / 2);
   const y = start.y ?? Math.floor(height / 2);
   const discovered = start.discovered ? [...start.discovered] : Array<boolean>(width * height).fill(false);

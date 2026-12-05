@@ -1,7 +1,8 @@
 import type { SceneId } from "../app/route";
-import type { SiteInstance } from "./campaign";
+import type { SiteInstance, SiteInstanceKind } from "./campaign";
 import { MAP_RULES, mapCell, type MapPosition, type WorldMapDefinition } from "./domain";
 import type { MapCellVisibility } from "./uiState";
+import { GENERATED_MAP_ID } from "./generator";
 
 /** Tietäjän rantamökin instanssi. Tunniste on sama kuin entisellä kiinteällä paikalla (säännöt viittaavat siihen). */
 export const SAGE_SITE_ID = "lakeside";
@@ -11,6 +12,7 @@ export const LOUHI_CAIRN_ID = "cairnfield";
 export const OFFERING_CAIRN_ID = "cairn-b";
 export const SHORE_SITE_IDS = [SAGE_SITE_ID, LOUHI_CAIRN_ID, OFFERING_CAIRN_ID] as const;
 export const MARKET_SITE_ID = "market";
+/** @deprecated 20×20-prototyypin koordinaatti; generoitu peli käyttää market-instanssia. */
 export const MARKET_POSITION = { x: 1, y: 13 } as const satisfies MapPosition;
 export type MapSiteMovement = "fixed" | "mobile";
 export type MapSiteLifetime = "persistent" | "temporary";
@@ -51,21 +53,39 @@ export const LEGACY_SHORE_POSITIONS = {
 export const CAMP_REQUIRES_FLAG = "louhi.banished";
 
 /**
+ * Uusi 3D-paikkalaji liitetään karttaan lisäämällä yksi rivi tähän rekisteriin ja oma
+ * sijoitusvaihe siteInstances.ts:ään. Kartan renderöinti ja sisäänmeno lukevat saman metadatan.
+ */
+const SITE_KIND_RULES: Record<SiteInstanceKind, {
+  sceneId: SceneId;
+  lifetime: MapSiteLifetime;
+  requiresFlag?: string;
+}> = {
+  yard: { sceneId: "yard", lifetime: "persistent" },
+  smithy: { sceneId: "smithy", lifetime: "persistent" },
+  camp: { sceneId: "clearing", lifetime: "persistent", requiresFlag: CAMP_REQUIRES_FLAG },
+  hunt: { sceneId: "wilds", lifetime: "temporary" },
+  esker: { sceneId: "esker", lifetime: "temporary" },
+  lakeside: { sceneId: "lakeside", lifetime: "persistent" },
+  cairn: { sceneId: "cairnfield", lifetime: "persistent" },
+  market: { sceneId: "market", lifetime: "persistent" },
+};
+
+/**
  * Instanssin 2D-metadata: sama kohtaus ajetaan jokaiselle instanssille omilla parametreillaan.
  * Piha avaa `yard`-kohtauksen; vainolaisten leiri (punainen käsi) avaa `clearing`-taistelun ja on lukossa.
  * Metsästysapaja avaa erämaan ja on kertakäyttöinen (huntGrounds.ts).
  */
 export function instanceSiteDefinition(instance: SiteInstance): MapSiteDefinition {
+  const rules = SITE_KIND_RULES[instance.kind];
   return {
     id: instance.id,
-    mapId: "kalevala-prototype",
+    mapId: GENERATED_MAP_ID,
     position: { x: instance.x, y: instance.y },
-    sceneId: instance.kind === "camp" ? "clearing" : instance.kind === "hunt" ? "wilds" : instance.kind === "esker" ? "esker"
-      : instance.kind === "smithy" ? "smithy"
-      : instance.kind === "lakeside" ? "lakeside" : instance.kind === "cairn" ? "cairnfield" : "yard",
+    sceneId: rules.sceneId,
     movement: "fixed",
-    lifetime: instance.kind === "hunt" || instance.kind === "esker" ? "temporary" : "persistent",
-    ...(instance.kind === "camp" ? { requiresFlag: CAMP_REQUIRES_FLAG } : {}),
+    lifetime: rules.lifetime,
+    ...(rules.requiresFlag ? { requiresFlag: rules.requiresFlag } : {}),
   };
 }
 
@@ -74,16 +94,6 @@ export function mapSiteDefinition(
   instances: readonly SiteInstance[] = [],
 ): MapSiteDefinition | undefined {
   if (!siteId) return undefined;
-  if (siteId === MARKET_SITE_ID) {
-    return {
-      id: MARKET_SITE_ID,
-      mapId: "kalevala-prototype",
-      position: MARKET_POSITION,
-      sceneId: "market",
-      movement: "fixed",
-      lifetime: "persistent",
-    };
-  }
   const instance = instances.find((entry) => entry.id === siteId);
   return instance ? instanceSiteDefinition(instance) : undefined;
 }

@@ -9,7 +9,9 @@ import type { SiteInstance } from "./campaign";
 
 /** Pihapiirien sijoittelusäännöt. Luvut ovat ensimmäinen arvio; pelitesti säätää löydettävyyden (V8). */
 export const YARD_PLACEMENT = {
-  /** Kartan keskialue, sisältäen rajat. */
+  /** Kartan keskialue suhteellisina sisämarginaaleina. */
+  centreMargin: 0.2,
+  /** @deprecated 20×20-testien siirtymäarvo; sijoittelu käyttää `centreBounds`ia. */
   centre: { minX: 4, maxX: 15, minY: 4, maxY: 15 },
   /** Sallitut maastot: niitty ja metsä (ei suota, kalliota, umpimetsää eikä vettä). */
   terrains: ["meadow", "forest"] as readonly TerrainId[],
@@ -26,6 +28,7 @@ export const YARD_PLACEMENT = {
 export const YARD_INSTANCE_IDS = ["yard", "yard-b"] as const;
 export const SMITHY_INSTANCE_ID = "smithy";
 export const CAMP_INSTANCE_ID = "camp";
+export const MARKET_INSTANCE_ID = "market";
 
 /**
  * Sepän paja on tavallisella kulkukelpoisella pihamaalla, kohtuullisen matkan päässä alusta ja
@@ -71,6 +74,13 @@ export function rngStream(seed: number, name: string): () => number {
 
 export function chebyshev(a: MapPosition, b: MapPosition): number {
   return Math.max(Math.abs(a.x - b.x), Math.abs(a.y - b.y));
+}
+
+/** Keskialue skaalautuu kartan koon mukana (20×20: 4–15, 30×30: 6–23). */
+export function centreBounds(map: WorldMapDefinition): { minX: number; maxX: number; minY: number; maxY: number } {
+  const marginX = Math.max(2, Math.floor(map.width * YARD_PLACEMENT.centreMargin));
+  const marginY = Math.max(2, Math.floor(map.height * YARD_PLACEMENT.centreMargin));
+  return { minX: marginX, maxX: map.width - 1 - marginX, minY: marginY, maxY: map.height - 1 - marginY };
 }
 
 const travelCache = new WeakMap<WorldMapDefinition, Map<string, number[]>>();
@@ -125,6 +135,27 @@ export interface PlacementContext {
   fixedSites: readonly MapPosition[];
 }
 
+/** Pihan ympärillä pitää olla tilaa vähintään kolmen ruudun yhtenäiselle pihaniitylle. */
+function meadowPatchCapacity(map: WorldMapDefinition, centre: MapPosition): number {
+  const found = new Set<string>();
+  const queue: MapPosition[] = [{ ...centre }];
+  while (queue.length > 0) {
+    const point = queue.shift()!;
+    if (chebyshev(point, centre) > 2) continue;
+    const key = `${point.x},${point.y}`;
+    const cell = mapCell(map, point.x, point.y);
+    if (found.has(key) || !cell || cell.crossingId || cell.siteId
+      || !(["meadow", "forest", "deepForest"] as readonly TerrainId[]).includes(cell.terrainId)) continue;
+    found.add(key);
+    if (found.size >= 3) return found.size;
+    queue.push(
+      { x: point.x + 1, y: point.y }, { x: point.x - 1, y: point.y },
+      { x: point.x, y: point.y + 1 }, { x: point.x, y: point.y - 1 },
+    );
+  }
+  return found.size;
+}
+
 /** Rikkomukset suomeksi; tyhjä lista = sijoittelu kelpaa. Riippumaton generaattorista. */
 export function validateYardPlacement(instances: readonly SiteInstance[], context: PlacementContext): string[] {
   const rules = YARD_PLACEMENT;
@@ -137,7 +168,7 @@ export function validateYardPlacement(instances: readonly SiteInstance[], contex
     ids.add(instance.id);
     const cell = mapCell(context.map, instance.x, instance.y);
     if (!cell) { problems.push(`${label}: ruutu on kartan ulkopuolella`); continue; }
-    const c = rules.centre;
+    const c = centreBounds(context.map);
     if (instance.x < c.minX || instance.x > c.maxX || instance.y < c.minY || instance.y > c.maxY) {
       problems.push(`${label}: ei ole kartan keskialueella`);
     }
@@ -145,6 +176,7 @@ export function validateYardPlacement(instances: readonly SiteInstance[], contex
       problems.push(`${label}: maasto ${cell.terrainId} ei kelpaa pihalle`);
     }
     if (cell.siteId) problems.push(`${label}: ruudussa on jo paikka ${cell.siteId}`);
+    if (meadowPatchCapacity(context.map, instance) < 3) problems.push(`${label}: ympärille ei mahdu pihaniittyä`);
     if (chebyshev(instance, context.start) < rules.minStartDistance) problems.push(`${label}: liian lähellä aloitusta`);
     const cost = minutes[mapIndex(context.map, instance.x, instance.y)];
     if (!Number.isFinite(cost)) problems.push(`${label}: ei saavuteta aloituksesta`);
@@ -183,8 +215,9 @@ export function placeYardInstances(
 
   for (const id of ids) {
     const candidates: MapPosition[] = [];
-    for (let y = rules.centre.minY; y <= rules.centre.maxY; y++) {
-      for (let x = rules.centre.minX; x <= rules.centre.maxX; x++) {
+    const centre = centreBounds(context.map);
+    for (let y = centre.minY; y <= centre.maxY; y++) {
+      for (let x = centre.minX; x <= centre.maxX; x++) {
         const candidate: SiteInstance = { id, kind: "yard", x, y, archer: false };
         if (validateYardPlacement([candidate], context).length > 0) continue;
         if (!Number.isFinite(minutes[mapIndex(context.map, x, y)])) continue;
@@ -219,6 +252,7 @@ export function validateSmithyPlacement(
     problems.push(`${label}: maasto ${cell.terrainId} ei kelpaa pajalle`);
   }
   if (cell.siteId) problems.push(`${label}: ruudussa on jo paikka ${cell.siteId}`);
+  if (meadowPatchCapacity(context.map, smithy) < 3) problems.push(`${label}: ympärille ei mahdu pihaniittyä`);
   if (chebyshev(smithy, context.start) < rules.minStartDistance) problems.push(`${label}: liian lähellä aloitusta`);
   const cost = travelMinutes(context.map, context.start)[mapIndex(context.map, smithy.x, smithy.y)];
   if (!Number.isFinite(cost)) problems.push(`${label}: ei saavuteta aloituksesta`);
@@ -380,4 +414,92 @@ export function placeShoreSites(
     placed.push({ id, kind, x: pick.x, y: pick.y, archer: false });
   }
   return placed;
+}
+
+export const MARKET_PLACEMENT = {
+  terrains: ["meadow", "forest"] as readonly TerrainId[],
+  /** Reunaan liittyvän merialueen vähimmäiskoko suhteessa koko karttaan. */
+  minSeaShare: 0.05,
+  minStartDistance: 5,
+  maxStartMinutes: 720,
+  minOtherDistance: 3,
+} as const;
+
+const seaCache = new WeakMap<WorldMapDefinition, ReadonlySet<number>>();
+
+/** Reunaan liittyvä suuri vesikomponentti. Joki ei kuulu mereen. */
+export function seaCells(map: WorldMapDefinition): ReadonlySet<number> {
+  const cached = seaCache.get(map);
+  if (cached) return cached;
+  const seen = new Set<number>();
+  const components: Set<number>[] = [];
+  for (let y = 0; y < map.height; y++) {
+    for (let x = 0; x < map.width; x++) {
+      const start = mapIndex(map, x, y);
+      if (seen.has(start) || mapCell(map, x, y)?.terrainId !== "water") continue;
+      const component = new Set<number>();
+      const queue: MapPosition[] = [{ x, y }];
+      seen.add(start);
+      let touchesEdge = false;
+      while (queue.length) {
+        const current = queue.shift()!;
+        const index = mapIndex(map, current.x, current.y);
+        component.add(index);
+        touchesEdge ||= current.x === 0 || current.y === 0 || current.x === map.width - 1 || current.y === map.height - 1;
+        for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]] as const) {
+          const nx = current.x + dx, ny = current.y + dy;
+          const ni = mapIndex(map, nx, ny);
+          if (seen.has(ni) || mapCell(map, nx, ny)?.terrainId !== "water") continue;
+          seen.add(ni);
+          queue.push({ x: nx, y: ny });
+        }
+      }
+      if (touchesEdge) components.push(component);
+    }
+  }
+  components.sort((a, b) => b.size - a.size);
+  const sea = components[0] ?? new Set<number>();
+  const result = sea.size >= Math.ceil(map.cells.length * MARKET_PLACEMENT.minSeaShare) ? sea : new Set<number>();
+  seaCache.set(map, result);
+  return result;
+}
+
+export function isSeaShoreCell(map: WorldMapDefinition, x: number, y: number): boolean {
+  const cell = mapCell(map, x, y);
+  if (!cell || !(MARKET_PLACEMENT.terrains as readonly string[]).includes(cell.terrainId) || cell.crossingId || cell.siteId) return false;
+  const sea = seaCells(map);
+  return ([[1, 0], [-1, 0], [0, 1], [0, -1]] as const)
+    .some(([dx, dy]) => sea.has(mapIndex(map, x + dx, y + dy)));
+}
+
+export function validateMarketPlacement(
+  market: SiteInstance,
+  context: PlacementContext,
+  others: readonly SiteInstance[] = [],
+): string[] {
+  const problems: string[] = [];
+  const label = `markkinapaikka (${market.x},${market.y})`;
+  if (!isSeaShoreCell(context.map, market.x, market.y)) problems.push(`${label}: ei ole suuren ulkoveden rannalla`);
+  if (chebyshev(market, context.start) < MARKET_PLACEMENT.minStartDistance) problems.push(`${label}: liian lähellä aloitusta`);
+  const cost = travelMinutes(context.map, context.start)[mapIndex(context.map, market.x, market.y)];
+  if (!Number.isFinite(cost)) problems.push(`${label}: ei saavuteta aloituksesta`);
+  else if (cost > MARKET_PLACEMENT.maxStartMinutes) problems.push(`${label}: matka ${cost} min ylittää rajan ${MARKET_PLACEMENT.maxStartMinutes}`);
+  for (const other of [...context.fixedSites, ...others]) {
+    if (chebyshev(market, other) < MARKET_PLACEMENT.minOtherDistance) problems.push(`${label}: liian lähellä muuta paikkaa`);
+  }
+  return problems;
+}
+
+/** Markkina arvotaan omasta virrastaan suuren ulkoveden rannalle. */
+export function placeMarketInstance(seed: number, context: PlacementContext, others: readonly SiteInstance[] = []): SiteInstance {
+  const candidates: MapPosition[] = [];
+  for (let y = 0; y < context.map.height; y++) {
+    for (let x = 0; x < context.map.width; x++) {
+      const candidate: SiteInstance = { id: MARKET_INSTANCE_ID, kind: "market", x, y, archer: false };
+      if (validateMarketPlacement(candidate, context, others).length === 0) candidates.push({ x, y });
+    }
+  }
+  if (candidates.length === 0) throw new Error(`Markkinapaikalle ei löydy suuren ulkoveden rantaa siemenellä ${seed}`);
+  const pick = candidates[Math.floor(rngStream(seed, "market")() * candidates.length)];
+  return { id: MARKET_INSTANCE_ID, kind: "market", x: pick.x, y: pick.y, archer: false };
 }

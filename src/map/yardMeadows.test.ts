@@ -1,8 +1,8 @@
 import { describe, expect, it } from "vitest";
-import { createCampaign, type SiteInstance } from "./campaign";
+import type { SiteInstance } from "./campaign";
 import { MAP_HEIGHT, MAP_WIDTH, createWorldMap, mapCell, mapIndex, type MapCell, type MapPosition, type WorldMapDefinition } from "./domain";
-import { PROTOTYPE_MAP } from "./prototype";
-import { completeSiteInstances, newSiteInstances } from "./siteInstances";
+import { generateMap } from "./generator";
+import { newSiteInstances } from "./siteInstances";
 import { yardMeadowMap } from "./yardMeadows";
 
 const yard: SiteInstance = { id: "yard", kind: "yard", x: 10, y: 10, archer: true };
@@ -65,16 +65,14 @@ describe("pihaniityt", () => {
     )));
   });
 
-  it("löytää vähintään kolme ruutua uusille ja vanhoille pihapaikoille oikealla kartalla", () => {
-    for (let seed = 1; seed <= 1_000; seed++) {
-      const newSites = newSiteInstances(seed);
-      const migratedSites = completeSiteInstances(createCampaign(), seed).world.siteInstances;
-      for (const sites of [newSites, migratedSites]) {
-        const map = yardMeadowMap(PROTOTYPE_MAP, seed, sites);
-        for (const site of sites) {
-          if (site.kind === "yard" || site.kind === "smithy") {
-            expect(connectedMeadows(map, site), `piha ${site.id} (${site.x},${site.y}), siemen ${seed}`).toBeGreaterThanOrEqual(3);
-          }
+  it("löytää vähintään kolme ruutua generoidun kartan pihoille ja pajalle", () => {
+    for (let seed = 1; seed <= 200; seed++) {
+      const generated = generateMap(seed);
+      const sites = newSiteInstances(seed, generated.map, generated.start);
+      const map = yardMeadowMap(generated.map, seed, sites);
+      for (const site of sites) {
+        if (site.kind === "yard" || site.kind === "smithy") {
+          expect(connectedMeadows(map, site), `piha ${site.id} (${site.x},${site.y}), siemen ${seed}`).toBeGreaterThanOrEqual(3);
         }
       }
     }

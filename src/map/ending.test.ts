@@ -4,10 +4,10 @@ import { endingSummary, isWon, shouldShowEnding } from "./ending";
 import { DAYS_PER_MOON, WORLD_MINUTES_PER_MOON, totalDays } from "./uiState";
 import { GAME_WORLD } from "../world/content";
 import { postEvent } from "../world/engine";
-import { PROTOTYPE_MAP_ID } from "./prototype";
+import { GENERATED_MAP_ID } from "./generator";
 
 function played(over: (s: CampaignState) => CampaignState = (s) => s): CampaignState {
-  return over(createCampaign({ mapId: PROTOTYPE_MAP_ID }));
+  return over(createCampaign({ mapId: GENERATED_MAP_ID }));
 }
 
 const WIN = { type: "battle.won", sceneId: "clearing", wave: 5 } as const;
@@ -40,7 +40,7 @@ describe("voitto ja loppuruutu (V7)", () => {
     expect(won.fired.map((f) => f.ruleId)).toEqual(["campaign.victory"]);
     expect(won.state.engine.flags["campaign.won"]).toBe(true);
     expect(won.state.engine.counters["win.days"]).toBe(totalDays(400));
-    expect(won.state.engine.counters["win.explored"]).toBe(25);
+    expect(won.state.engine.counters["win.explored"]).toBe(11);
     expect(won.state.world.worldMinutes).toBe(400);                      // 3D ei kuluta aikaa
     // Myöhempi vaeltaminen ei muuta voiton hetken tilastoa.
     const later: CampaignState = { ...won.state, world: { ...won.state.world, worldMinutes: 5000 } };

@@ -1,4 +1,5 @@
 import atlasUrl from "../../assets/map/kalevala-map-atlas-v2.png?url";
+import mapFeaturesUrl from "../../assets/map/map-features.png?url";
 import lakeShoreEdgeUrl from "../../assets/map/lake-shore-edge.png?url";
 import femaleMapHeroUrl from "../../assets/map/map-hero-female.png?url";
 import cairnSiteUrl from "../../assets/map/cairn-site.png?url";
@@ -14,7 +15,8 @@ import { mapUrl, sceneKind, sceneUrl, type SceneId } from "../app/route";
 import { activateWeaponQuickSlot, setPlayerGender, type CampaignState, type PlayerGender } from "./campaign";
 import { advanceHuntGrounds, isHuntInstance, removeHuntGround } from "./huntGrounds";
 import { createWorldMapState, mapCell, moveOnMap, type MapDirection } from "./domain";
-import { PROTOTYPE_MAP } from "./prototype";
+import { generateMap } from "./generator";
+import { placeMapFeature, type MapFeatureKind, type MapFeaturePartId, type MapFeaturePlacement } from "./features";
 import { yardMeadowMap } from "./yardMeadows";
 import { LOUHI_CAIRN_ID, discoverVisibleSites, mapSiteDefinition, mapSiteDisplay, sceneForMapSite, siteIdAt } from "./sites";
 import { clearCampaign, loadCampaignReport, newCampaign, saveCampaign } from "./storage";
@@ -34,6 +36,7 @@ import { counterValue, withCounterAdded, withFlag } from "../world/state";
 import { mapCalendarTime, mapCellVisibility, satietyBand } from "./uiState";
 import { mountInventoryView, type InventoryView } from "../ui/inventoryView";
 import { drawBridge } from "./bridgeArt";
+import { mapReviewFor, recordMapReview, serializeMapReviews, type MapReviewVerdict } from "./review";
 
 const TILE = 48;
 const VIEW_COLS = 17;
@@ -48,7 +51,9 @@ const FEMALE_HERO_FRAME: Record<MapDirection, number> = {
 };
 
 let campaign: CampaignState;
-let journeyMap = PROTOTYPE_MAP;
+let baseJourneyMap = generateMap(1).map;
+let journeyMap = baseJourneyMap;
+let mapFeature: MapFeaturePlacement | null = null;
 let facing: MapDirection = "down";
 let settingsOpen = false;
 let settingsReturnFocus: HTMLElement | null = null;
@@ -60,6 +65,21 @@ function h<K extends keyof HTMLElementTagNameMap>(tag: K, cls?: string, text?: s
   if (cls) el.className = cls;
   if (text !== undefined) el.textContent = text;
   return el;
+}
+
+function rebuildJourneyMap() {
+  const generated = generateMap(campaign.world.worldSeed);
+  baseJourneyMap = generated.map;
+  journeyMap = yardMeadowMap(baseJourneyMap, campaign.world.worldSeed, campaign.world.siteInstances);
+  refreshMapFeature();
+  return generated;
+}
+
+function refreshMapFeature() {
+  const persistentSites = campaign.world.siteInstances.filter((instance) => !isHuntInstance(instance));
+  // Erikoisuus kuuluu generoituun peruskarttaan. Pihojen myöhemmin tekemät
+  // niittymuunnokset eivät saa siirtää sitä tallennuksen tai metsästysjakson aikana.
+  mapFeature = placeMapFeature(campaign.world.worldSeed, baseJourneyMap, persistentSites);
 }
 
 function buildUi(root: HTMLElement) {
@@ -97,7 +117,7 @@ function buildUi(root: HTMLElement) {
   }).join("");
   const languageButtons = (["fi", "en"] as const).map((language) => `<button type="button" class="map-choice${language === getLanguage() ? " on" : ""}" data-language="${language}" aria-pressed="${language === getLanguage()}"><span class="language-flag flag-${language}" aria-hidden="true"></span><span>${t(`language.${language}`)}</span></button>`).join("");
   const genderButtons = (["male", "female"] as const).map((gender) => `<button type="button" class="map-choice gender-choice${gender === campaign.player.gender ? " on" : ""}" data-gender="${gender}" aria-pressed="${gender === campaign.player.gender}"><span class="gender-face gender-face-${gender}" aria-hidden="true"></span><span>${t(`map.gender.${gender}`)}</span></button>`).join("");
-  settings.innerHTML = `<div class="map-modal-card map-settings-card"><button id="closeSettings" class="map-close" type="button" aria-label="${t("map.close")}">×</button><h2 id="mapSettingsTitle">${t("map.settings")}</h2><p>${t("map.settingsHelp")}</p><div class="map-setting-grid"><section class="map-setting-group" aria-labelledby="mapLanguageTitle"><h3 id="mapLanguageTitle">${t("language.label")}</h3><div class="map-choice-row">${languageButtons}</div></section><section class="map-setting-group" aria-labelledby="mapGenderTitle"><h3 id="mapGenderTitle">${t("map.gender")}</h3><div class="map-choice-row">${genderButtons}</div></section></div><p id="mapSettingsError" class="map-settings-error" role="status" aria-live="polite"></p><button id="newJourney" class="map-danger" type="button">${t("map.newJourney")}</button><button id="showEnding" class="map-danger hidden" type="button">${t("ending.show")}</button><section class="scene-shortcuts"><h3>${t("map.sceneShortcuts")}</h3>${sceneButtons}</section></div>`;
+  settings.innerHTML = `<div class="map-modal-card map-settings-card"><button id="closeSettings" class="map-close" type="button" aria-label="${t("map.close")}">×</button><h2 id="mapSettingsTitle">${t("map.settings")}</h2><p>${t("map.settingsHelp")}</p><section class="map-review" aria-labelledby="mapReviewTitle"><h3 id="mapReviewTitle">${t("map.review.title")}</h3><p>${t("map.review.help")} <b>${campaign.world.worldSeed}</b></p><canvas id="mapReviewCanvas" aria-label="${t("map.review.preview")}"></canvas><div class="map-review-actions"><button type="button" data-map-review="reject" aria-label="${t("map.review.reject")}">👎 <span>${t("map.review.reject")}</span></button><button type="button" data-map-review="keep" aria-label="${t("map.review.keep")}">👍 <span>${t("map.review.keep")}</span></button><button id="copyMapReviews" type="button">${t("map.review.copy")}</button></div><p id="mapReviewStatus" role="status" aria-live="polite"></p></section><div class="map-setting-grid"><section class="map-setting-group" aria-labelledby="mapLanguageTitle"><h3 id="mapLanguageTitle">${t("language.label")}</h3><div class="map-choice-row">${languageButtons}</div></section><section class="map-setting-group" aria-labelledby="mapGenderTitle"><h3 id="mapGenderTitle">${t("map.gender")}</h3><div class="map-choice-row">${genderButtons}</div></section></div><p id="mapSettingsError" class="map-settings-error" role="status" aria-live="polite"></p><button id="newJourney" class="map-danger" type="button">${t("map.newJourney")}</button><button id="showEnding" class="map-danger hidden" type="button">${t("ending.show")}</button><section class="scene-shortcuts"><h3>${t("map.sceneShortcuts")}</h3>${sceneButtons}</section></div>`;
 
   const ending = h("div", "map-modal hidden");
   ending.id = "mapEnding";
@@ -122,6 +142,10 @@ function buildUi(root: HTMLElement) {
   root.querySelector("#showEnding")?.addEventListener("click", () => { toggleSettings(false); openEnding(); });
   root.querySelector("#closeSettings")!.addEventListener("click", () => toggleSettings(false));
   root.querySelector("#newJourney")!.addEventListener("click", () => restartJourney());
+  root.querySelectorAll<HTMLButtonElement>("[data-map-review]").forEach((button) => {
+    button.addEventListener("click", () => reviewMap(button.dataset.mapReview as MapReviewVerdict));
+  });
+  root.querySelector("#copyMapReviews")!.addEventListener("click", () => copyMapReviews());
   root.querySelectorAll<HTMLButtonElement>("[data-language]").forEach((button) => {
     button.addEventListener("click", () => {
       const language = button.dataset.language as "fi" | "en";
@@ -137,6 +161,74 @@ function buildUi(root: HTMLElement) {
   root.querySelectorAll<HTMLButtonElement>("[data-scene]").forEach((button) => {
     button.addEventListener("click", () => openScene(button.dataset.scene as SceneId));
   });
+}
+
+function renderMapReview() {
+  const review = mapReviewFor(campaign.world.mapId, campaign.world.worldSeed);
+  document.querySelectorAll<HTMLButtonElement>("[data-map-review]").forEach((button) => {
+    const selected = button.dataset.mapReview === review?.verdict;
+    button.classList.toggle("on", selected);
+    button.setAttribute("aria-pressed", String(selected));
+  });
+  const status = document.getElementById("mapReviewStatus");
+  if (status) status.textContent = review ? t(review.verdict === "keep" ? "map.review.kept" : "map.review.rejected") : t("map.review.unrated");
+  renderMapReviewPreview();
+}
+
+function renderMapReviewPreview() {
+  const canvas = document.getElementById("mapReviewCanvas") as HTMLCanvasElement | null;
+  if (!canvas || !atlas.complete || atlas.naturalWidth <= 0) return;
+  const scale = 0.25;
+  canvas.width = journeyMap.width * TILE * scale;
+  canvas.height = journeyMap.height * TILE * scale;
+  const ctx = canvas.getContext("2d")!;
+  ctx.imageSmoothingEnabled = false;
+  ctx.setTransform(scale, 0, 0, scale, 0, 0);
+  for (let y = 0; y < journeyMap.height; y++) {
+    for (let x = 0; x < journeyMap.width; x++) {
+      const cell = mapCell(journeyMap, x, y)!;
+      const px = x * TILE, py = y * TILE;
+      if (cell.terrainId === "river") {
+        const tile = riverTile(journeyMap, x, y);
+        sprite(ctx, tile.frame, px, py, tile.quarterTurns);
+        if (cell.crossingId === "bridge") drawBridge(ctx, px, py, tile.quarterTurns);
+      } else {
+        sprite(ctx, terrainFrame(cell.terrainId, x, y), px, py);
+        if (cell.terrainId === "water") {
+          for (const turns of shoreEdgeTurns(waterShoreMask(journeyMap, x, y))) imageTile(ctx, lakeShoreEdge, px, py, turns);
+        }
+      }
+      drawMapFeature(ctx, x, y, px, py);
+    }
+  }
+  for (const site of campaign.world.siteInstances) {
+    const px = site.x * TILE, py = site.y * TILE;
+    if (site.kind === "yard" || site.kind === "smithy") sprite(ctx, [2, 1], px, py);
+    else if (site.kind === "lakeside") sprite(ctx, [3, 1], px, py);
+    else if (site.kind === "camp") drawRedHand(ctx, px, py);
+    else if (site.kind === "cairn") drawCairnSite(ctx, px, py, site.id === LOUHI_CAIRN_ID);
+    else if (site.kind === "hunt") drawHuntSite(ctx, px, py);
+    else if (site.kind === "esker") drawHuntSite(ctx, px, py, true);
+    else if (site.kind === "market") imageTile(ctx, marketSite, px, py);
+  }
+  drawHero(ctx, campaign.world.x * TILE, campaign.world.y * TILE);
+}
+
+function reviewMap(verdict: MapReviewVerdict) {
+  const saved = recordMapReview(campaign.world.mapId, campaign.world.worldSeed, verdict);
+  document.getElementById("mapReviewStatus")!.textContent = saved
+    ? t(verdict === "keep" ? "map.review.kept" : "map.review.rejected")
+    : t("map.review.failed");
+  renderMapReview();
+}
+
+async function copyMapReviews() {
+  try {
+    await navigator.clipboard.writeText(serializeMapReviews());
+    document.getElementById("mapReviewStatus")!.textContent = t("map.review.copied");
+  } catch {
+    document.getElementById("mapReviewStatus")!.textContent = t("map.review.copyFailed");
+  }
 }
 
 function ensureRevealed() {
@@ -203,7 +295,8 @@ function move(direction: MapDirection, returnStep = false) {
     player: { ...campaign.player, satiety: result.state.satiety },
   };
   // Aika kului: 20 päivän välein uusi (piilossa oleva) metsästysapaja.
-  campaign = advanceHuntGrounds(campaign, journeyMap);
+  campaign = advanceHuntGrounds(campaign, journeyMap, generateMap(campaign.world.worldSeed).start);
+  refreshMapFeature();
   const targetSite = siteIdAt(journeyMap, campaign.world.siteInstances, result.state.x, result.state.y);
   // Väijytyksen tauko: neljä seuraavaa arvontakelpoista askelta eivät voi laukaista uutta väijytystä.
   const cooldownBefore = counterValue(campaign.engine, AMBUSH_COOLDOWN_COUNTER);
@@ -330,6 +423,7 @@ function toggleSettings(open = !settingsOpen) {
     document.getElementById("mapSettingsError")!.textContent = "";
     settingsReturnFocus = document.activeElement instanceof HTMLElement ? document.activeElement : null;
     document.getElementById("closeSettings")!.focus();
+    renderMapReview();
   } else {
     settingsReturnFocus?.focus();
     settingsReturnFocus = null;
@@ -341,7 +435,7 @@ function restartJourney(confirmFirst = true) {
   if (confirmFirst && !confirm(t("map.newJourneyConfirm"))) return;
   clearCampaign();
   campaign = newCampaign();
-  journeyMap = yardMeadowMap(PROTOTYPE_MAP, campaign.world.worldSeed, campaign.world.siteInstances);
+  rebuildJourneyMap();
   ensureRevealed();
   const saved = saveCampaign(campaign);
   toggleSettings(false);
@@ -447,6 +541,25 @@ marketSite.addEventListener("load", renderMap);
 const femaleMapHero = new Image();
 femaleMapHero.src = femaleMapHeroUrl;
 femaleMapHero.addEventListener("load", renderMap);
+const mapFeatures = new Image();
+mapFeatures.src = mapFeaturesUrl;
+mapFeatures.addEventListener("load", () => { renderMap(); renderMapReviewPreview(); });
+
+const FEATURE_FRAME: Record<MapFeatureKind, Record<MapFeaturePartId, number>> = {
+  "boulder-meadow": { single: 0, left: 0, middle: 0, right: 0 },
+  "cave-rock": { single: 1, left: 1, middle: 1, right: 1 },
+  "sleeping-giant": { single: 2, left: 2, middle: 3, right: 4 },
+  "lone-tree-bog": { single: 5, left: 5, middle: 5, right: 5 },
+  "skerry-water": { single: 6, left: 6, middle: 6, right: 6 },
+};
+
+function drawMapFeature(ctx: CanvasRenderingContext2D, mapX: number, mapY: number, x: number, y: number) {
+  if (!mapFeature || !mapFeatures.complete || mapFeatures.naturalWidth <= 0) return;
+  const part = mapFeature.parts.find((candidate) => candidate.x === mapX && candidate.y === mapY);
+  if (!part) return;
+  const frame = FEATURE_FRAME[mapFeature.kind][part.part];
+  ctx.drawImage(mapFeatures, frame * TILE, 0, TILE, TILE, x, y, TILE, TILE);
+}
 
 function sprite(
   ctx: CanvasRenderingContext2D,
@@ -623,6 +736,7 @@ function renderMap() {
           }
         }
       }
+      drawMapFeature(ctx, x, y, vx * TILE, vy * TILE);
       const siteId = siteIdAt(journeyMap, campaign.world.siteInstances, x, y);
       const siteDisplay = mapSiteDisplay(siteId, {
         active: true,
@@ -702,8 +816,9 @@ export function initMap() {
   const sceneReturn = consumeSceneReturn();
   const loaded = loadCampaignReport();
   campaign = loaded.campaign;
-  journeyMap = yardMeadowMap(PROTOTYPE_MAP, campaign.world.worldSeed, campaign.world.siteInstances);
-  campaign = advanceHuntGrounds(campaign, journeyMap);
+  const generated = rebuildJourneyMap();
+  campaign = advanceHuntGrounds(campaign, journeyMap, generated.start);
+  refreshMapFeature();
   ensureRevealed();
   saveCampaign(campaign);
   buildUi(root);
