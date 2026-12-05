@@ -19,6 +19,22 @@ describe("maastolaattojen variaatiot", () => {
     expect(variants).toEqual(new Set([0, 1]));
     expect(terrainFrame("meadow", 7, 9)).toHaveLength(2);
   });
+
+  it("sekoittaa kaksi kuvaa epäsäännöllisesti eikä shakkiruutuna", () => {
+    let checkerboard = 0, total = 0;
+    for (const terrain of ["meadow", "forest", "deepForest", "bog", "rock", "water"] as const) {
+      const origin = terrainVariant(terrain, 0, 0);
+      for (let y = 0; y < MAP_HEIGHT; y++) {
+        for (let x = 0; x < MAP_WIDTH; x++) {
+          total++;
+          if (terrainVariant(terrain, x, y) === (origin ^ ((x + y) & 1))) checkerboard++;
+        }
+      }
+    }
+    // Täysin satunnainen valinta osuu shakkiruutuun noin puolessa ruuduista; vanha kaava osui kaikkiin.
+    expect(checkerboard / total).toBeGreaterThan(0.4);
+    expect(checkerboard / total).toBeLessThan(0.6);
+  });
 });
 
 describe("jokilaattojen yhteydet", () => {

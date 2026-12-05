@@ -6,9 +6,14 @@ Säännöt: `AGENTS.md`, kohta "Handoff: kontekstiin mahtuva, ei hautausmaa".
 
 ## Nykytila
 
-Päivitetty: 2026-12-05 (Codex, Windows; pohja `origin/main` `dbfb41a`)
+Päivitetty: 2026-12-05 (Claude, Windows; pohja `origin/main` `b66565a`)
 
-- **v09.01.00**, branch `codex/story-clues-and-healing`; koodi valmis, ei deployattu eikä omistajan käsin testaama.
+- **v09.02.00 rosoinen karttageneraattori**, branch `claude/rugged-map-generator` (tarkista merge-tila
+  `git merge-base --is-ancestor`). Koodi valmis, ei deployattu eikä omistajan käsin testaama. Kartan tunnus
+  `kalevala-generated-30-v2`: **vanhat matkat hylätään ja uusi alkaa** (myös v09.01-juonitestin matka).
+  `bun run test --maxWorkers=2` (698 testiä), `lint`, `build` läpi; oletustyöntekijöillä `birds` ja `yardMeadows`
+  aikakatkaisevat kuormassa (yksin 2,4 s, ennallaan). Selain 127.0.0.1:5173: Esc-esikatselu, ei konsolivirheitä.
+- **v09.01.00**, mergattu mainiin; ei omistajan käsin testaama.
   Vainolaisvihjeet: `map/storySites.ts`, `engine/raiderCamp.ts`, `content.ts`. Pysyvät `raider-first/second`
   käyttävät `clearing`-maastoa omalla kahden soturin Encounterilla; eivät laukaise kampanjavoittoa.
   `raiders.*` tallentaa antajan, arvan, tyhjän käynnin ja voiton; noitakalu säilyy noudettavana tavaranyytistä.
@@ -16,34 +21,18 @@ Päivitetty: 2026-12-05 (Codex, Windows; pohja `origin/main` `dbfb41a`)
   onnistuu pyytämällä tietäjältä uudelleen. Harjut eivät kuulu jänisapajien neljän paikan kiintiöön.
   Neito: `archer.wounded` kolmannesta polkuväijytyksestä (`world/progress.ts`, `map/app.ts`),
   `song.heal.learned` vasta sarvimaksun ja onnistuneen oppitunnin jälkeen. Vanhan v12-matkan jo suoritetut
-  neito-/uhrivaiheet säilyttävät tietonsa `restoreStoryKnowledge`ssa; tallennuksia ei nollata.
-  Tarkistukset: `bun install --frozen-lockfile`, `bun run test --maxWorkers=2` (62 tiedostoa / 693 testiä),
-  `bun run lint`, `bun run build` läpi. Neljällä työntekijällä 691/691 läpi ennen viimeistelyä; myöhempi
-  selain/build-kuormainen ajo aikakatkaisi `birds`, `yardMeadows` ja suuren leiritestin. Kahden työntekijän
-  lopputarkistus läpi; uuden 600 sijoituksen leiritestin aikaraja on rajatusti 90 s CI-kuormaa varten.
-  Selain: oma @Browser / 127.0.0.1:5173, testifixtureilla tyhjä/miehitetty leiri, voitto, saaliin uudelleenlataus
-  ja otto, seisova terve/makaava haavoittunut neito, tietäjän noitakalu- ja sarvihaarat sekä tehtäväharjun uros.
-  Ei konsolivirheitä. HUD noin 67–120 FPS tässä selaimessa; ei vertailuläppärin mittaus. Taistelun voitto
-  simuloitu savutestissä, tasapainoa ja koko matkan rytmiä ei pelattu käsin läpi.
-  Gauntletissa korjattu: pysyvän saaliin harhaanjohtava katoamisohje, epäsuorat kuolemanvaroitukset,
-  vanhat aloituslauluodotukset ja raskaiden karttatestien turhat toistot/aikarajat.
-- **Hirven käytös (v08.22, `hunt/moose.ts`).** Näkö 32 m, pako heti alle 13 m. `env.depth` = hirvenaisti
-  (`walkableDepth`): `edgeSteer` kääntää sisämaahan, kun 9 m edessä on alle `edgeMargin` 14 m. `pickFleeTarget`
-  (24 suuntaa: avoin juoksu, etäisyyden kasvu, syvyys, ohitusväli `passDistance` 18 m). Kääntyminen rajattu
-  (`turnRate`), liike katseen suuntaan; paikallaan kääntyvä soittaa askelleikettä (`mooseTurning`). Haavoittunut:
-  `runOut` 3–6 s → `alone` (erkanee sivuun uhasta poispäin, oma `ownHome`, oma vahti `aloneSight`/`restSight`,
-  `soloFlee`; ei palaa laumaan) → `rest` 30–50 s; lauma asettuu `splitDistance` 40 m:n päähän (`awayFromLoners`).
-  Yksilöt (v08.22.01): `pending`/`delay` (`noticeDelay`, `fleeDelay`), `gait`, `phase`, `look`, `turnMul`; moottori
-  aloittaa silmukkaleikkeet satunnaisesta kohdasta. Kaula painuu (`droopNeck`, `DROOP`).
-- **Harju ja hirvet (v08.20).** Puhdas `src/esker.ts` (laki `ridgeX(z)`, kovera profiili `ridgeMix`, suppa,
-  polut, vesakot `ESKER_BROWSE`, `terrainLineOfSight`) ja `src/hunt/moose.ts` (lauma `MooseHerd`: calm/wary/flee,
-  luvut `MOOSE`). `engine/moose.ts`: mallit, leikkeet, osumapallot luista (`computeSpheres`, legs pois),
-  kiinnitys luuhun, ruho (`takeMooseCarcass`: liha, `moose_antlers` sarvipäältä, `moose_hide` 70 %). Verijälki
-  (sika ja hirvi): `hunt/blood.ts` (`nextBloodGap` 1,8–4,2 m, 15 % pidempi aukko; `bloodSplat` ryväs),
-  piirto `dropTrail` (`engine/boars.ts`); osumakohdan roiske yhä `dropBlood`. `world.ts`: `ESKER`, `HUNT_LAND = WILDS || ESKER` (koko, metsä, sumu, linnut),
-  `placeEsker`, `eskerCover`; `put(..., { solid: false })` taimille. Kartta: `SiteInstanceKind` `esker`
-  (`HUNT_RULES.eskerShare` 1/3 omasta rng-virrasta, ei suolle), `isHuntInstance` kattaa molemmat. Kamera:
-  puomi pysyy 0,45 m maaston yllä (`camera.ts`). `noise.ts` jakaa `rand`/`noise2`.
+  neito-/uhrivaiheet säilyttävät tietonsa `restoreStoryKnowledge`ssa (v09.02:n karttatunnus hylkää ne silti).
+  Taistelun voitto simuloitu savutestissä; tasapainoa ja koko matkan rytmiä ei ole pelattu käsin läpi.
+- **Hirven käytös (v08.22, `hunt/moose.ts`, luvut `MOOSE`issa).** Hirvenaisti `env.depth`/`edgeSteer` kääntää
+  sisämaahan; `pickFleeTarget` arvioi 24 suuntaa. Haavoittunut: `runOut` → `alone` (oma koti ja vahti, ei palaa
+  laumaan) → `rest`; lauma väistää yksinäisiä (`awayFromLoners`). Yksilöt (v08.22.01): viiveet, askellaji,
+  vaihe ja kääntökerroin; kaula painuu (`droopNeck`).
+- **Harju ja hirvet (v08.20).** Puhdas `src/esker.ts` (laki, profiili, suppa, polut, vesakot,
+  `terrainLineOfSight`) ja `src/hunt/moose.ts` (`MooseHerd`). `engine/moose.ts`: mallit, leikkeet, osumapallot
+  luista, ruho (`takeMooseCarcass`: liha, sarvet, `moose_hide` 70 %). Verijälki `hunt/blood.ts` + `dropTrail`.
+  `world.ts`: `ESKER`, `HUNT_LAND = WILDS || ESKER` (koko, metsä, sumu, linnut), `placeEsker`, `eskerCover`;
+  `put(..., { solid: false })` taimille. Kartta: `esker`-instanssi (`HUNT_RULES.eskerShare` 1/3, ei suolle),
+  `isHuntInstance` kattaa molemmat. Kamerapuomi 0,45 m maaston yllä (`camera.ts`); `noise.ts` jakaa `rand`/`noise2`.
 - **Rantamarkkinat `market`** (friendly) ovat pysyvä karttainstanssi suuren, kartan reunaan liittyvän meren
   rannalla. Sijainti arvotaan omasta virrastaan; Esc-oikotie käyttää samaa varastoa. `marketLayout.ts`: kojut,
   laiva ja väen asemat; `world.ts` näyttää keihäät, kilvet, kontin ja pöytäruuan tallennetun varaston mukaan.
@@ -140,17 +129,20 @@ Päivitetty: 2026-12-05 (Codex, Windows; pohja `origin/main` `dbfb41a`)
   säekaarten `verseGlow` (CSS `drop-shadow`). Opetuksen kaaripolku on tarkistettu vain koodina.
 - **Sovellusrakenne ja kartta.** Ilman `scene`-parametria käynnistyy siemenestä generoitu 30 × 30 -saarikartta
   (`map/generator.ts`, `map/app.ts`, Canvas 2D, 48 px:n tiilet, kamera 17 × 13); `?scene=<id>&return=map` lataa
-  dynaamisesti `scene3d.ts`:n. Arvokohina tekee yhtenäiset maastot, meri ympäröi saarta, aloitus on etelässä,
-  ja mahdollisessa joessa on pituuden mukaan 1–2 siltaa. `validateGeneratedMap` tarkistaa saavutettavuuden,
-  maasto- ja merimäärät sekä ehdokaskapasiteetin nykyisille ja tuleville paikoille; generaattori yrittää enintään
-  128 siementä eteenpäin. `placement.ts` käyttää suhteellisia keskialueita ja erillisiä satunnaisvirtoja.
+  dynaamisesti `scene3d.ts`:n. Generaattori v2 (v09.02): vääristetty kohinasoikio (maata 55–62 %), 1–3 lahtea,
+  0–2 sisäjärveä, 0–3 merenluotoa ja mahdollinen järven saari; maastot tavoiteosuuksina (kallio ja suo karkeasta
+  kohinasta erikoisuuksien 3 × 3 -ytimiä varten, niitty ja korpi tiheästä) ja rajavyöhykkeet sekoittuvat. Joki
+  laskee järvestä tai lähteestä alamäkeen mereen, 1–2 siltaa vaaka- tai pystyuoman yli. `validateGeneratedMap`
+  vaatii pääsaaren täyden saavutettavuuden; luoto ≤ 6 ruutua, yhteensä ≤ 18. Pallon torjunta: rannan vaihtelu
+  ≥ 11 % tai järvi; sirpaleita ≤ 12 % maasta. `generateMap` välimuistittaa 16 siementä (`generateMapUncached`
+  testeille); ~9 ms ja ~2 yritystä karttaa kohden. Markkina vaatii avoimen ulkomeren (`minOpenSea`).
 - **Passiiviset karttaerikoisuudet** (`map/features.ts`, `assets/map/map-features.png`): 10 %:ssa kartoista
   enintään yksi tasan arvottu laji: niityn siirtolohkare, kallion ympäröimä luola, metsän 3-osainen jättiläinen,
   suon ympäröimä puu tai veden ympäröimä luoto. Niillä ei ole törmäystä tai tapahtumaa; apajat väistävät ruutuja.
 - **Aika ja kylläisyys.** Ei karttavoimaa; piilotettu `worldMinutes` (murto-osat sallittu), kuunkierto 180 yksikköä
   ja 28 päivää. Kulku kohderuudun mukaan (niitty 1/6 päivää … kallio 1/2, silta 0,4); kylläisyys −3,6/päivä, ei tapa.
 - **Kampanjatallennus** (`campaign.ts`, `storage.ts`): avain on `campaign.v12`, ja vain uuden
-  `kalevala-generated-30-v1`-kartan 30 × 30 -tallenne hyväksytään. Vanhat tallennukset eivät migroidu:
+  `kalevala-generated-30-v2`-kartan 30 × 30 -tallenne hyväksytään (v1-matkat hylätään v09.02:sta alkaen). Vanhat tallennukset eivät migroidu:
   uusin raaka tallenne kopioidaan `campaign.rejected`-avaimeen ja peli pakottaa uuden matkan.
 - **Matkan asetukset.** Esc-dialogissa ovat koko generoidun kartan esikatselu, siemenkohtainen pidä/hylkää-arvio
   ja arvioiden JSON-kopiointi (`map/review.ts`) sekä FI/GB-kieli, sukupuoli, uudelleenaloitus ja 3D-oikotiet.
@@ -238,6 +230,8 @@ Päivitetty: 2026-12-05 (Codex, Windows; pohja `origin/main` `dbfb41a`)
 Omistajan v09.01-juonitesti uudella matkalla: huhu → leiri (tarvittaessa naapurin vihje) → noitakalu →
 tietäjä → pyydetty lihauhri → uni; rinnalla kolmas väijytys → haava → sarvet → parannuslaulu → neito.
 Arvioi kahden soturin vaikeus, kolmen satunnaiskohtaamisen ajoitus ja varoitusten selkeys ennen pihasta lähtöä.
+Samalla matkalla v09.02:n kartta: anna Esc-esikatselussa peukkuarviot useammalle siemenelle; jos kartat ovat
+yhä liian täysiä tai sekavia, säädä `baseLand`-osuutta tai `assignTerrain`-osuuksia, älä validaattoria.
 
 ## Ei vielä aloiteta
 

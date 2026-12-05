@@ -12,18 +12,43 @@ import {
   type WorldMapDefinition,
 } from "./domain";
 import { MAP_FEATURE_KINDS, mapFeatureCandidates, type MapFeatureKind } from "./features";
+import { isSeaShoreCell } from "./placement";
 
-export const GENERATED_MAP_ID = "kalevala-generated-30-v1";
+/** v2: rosoinen saari lahtineen, järvineen ja luotoineen. Sama siemen tuottaa eri kartan kuin v1. */
+export const GENERATED_MAP_ID = "kalevala-generated-30-v2";
 
+const W = MAP_WIDTH;
+const H = MAP_HEIGHT;
 const NEIGHBORS = [[0, -1], [1, 0], [0, 1], [-1, 0]] as const;
+const NEIGHBORS8 = [[-1, -1], [0, -1], [1, -1], [-1, 0], [1, 0], [-1, 1], [0, 1], [1, 1]] as const;
 const LAND_TERRAINS = ["meadow", "forest", "deepForest", "bog", "rock"] as const;
 type LandTerrain = (typeof LAND_TERRAINS)[number];
+
+/**
+ * Pääsaaresta erillinen maa (merenluoto, järven saari) saa olla enintään näin suuri. Luodoille ei
+ * pääse, joten 3D-paikkojen sijoittelu ohittaa ne (kaikki sijoittelut vaativat saavutettavuuden).
+ */
+export const ISLET_MAX_CELLS = 6;
+/** Kaikkien luotojen yhteispinta-ala enintään. */
+const ISLET_TOTAL_MAX = 18;
+/** Rannan etäisyysvaihtelu saaren keskipisteestä (keskihajonta / keskiarvo). Ympyrä ≈ 0,04. */
+const MIN_COAST_VARIATION = 0.11;
+/** Pienten (1–2 ruudun) maastosirpaleiden osuus maasta enintään: sekoittuminen ei saa muuttua kohinaksi. */
+const MAX_FRAGMENT_SHARE = 0.12;
 
 export interface GeneratedMapMetrics {
   terrainCounts: Record<TerrainId, number>;
   reachableLand: number;
   passableLand: number;
+  /** Pääsaaren kulkukelpoiset ruudut. Kaikki niistä pitää saavuttaa aloituksesta. */
+  mainlandPassable: number;
   seaCells: number;
+  /** Vesi, joka ei liity kartan reunaan (järvet). */
+  lakeCells: number;
+  isletCount: number;
+  isletCells: number;
+  coastVariation: number;
+  fragmentShare: number;
   northShare: number;
   riverLength: number;
   bridgeCount: number;
@@ -71,6 +96,18 @@ function valueNoise(seed: number, x: number, y: number, scale: number): number {
   return top + (bottom - top) * fy;
 }
 
+/** Usean taajuuden kohina: karkea muoto ja sen päälle hienompia mutkia. Tulos noin 0–1. */
+function fbm(seed: number, x: number, y: number, scale: number, octaves = 3): number {
+  let sum = 0, amplitude = 1, norm = 0, size = scale;
+  for (let octave = 0; octave < octaves; octave++) {
+    sum += amplitude * valueNoise((seed + Math.imul(octave + 1, 0x68e31da4)) >>> 0, x, y, size);
+    norm += amplitude;
+    amplitude *= 0.5;
+    size /= 2;
+  }
+  return sum / norm;
+}
+
 function mulberry32(seed: number): () => number {
   let value = seed >>> 0;
   return () => {
@@ -82,160 +119,403 @@ function mulberry32(seed: number): () => number {
   };
 }
 
-function terrainAt(seed: number, x: number, y: number): LandTerrain {
-  const height = 0.64 * valueNoise(seed ^ 0x51f15e, x, y, 7.5)
-    + 0.36 * valueNoise(seed ^ 0x919a71, x, y, 3.8);
-  const moisture = 0.7 * valueNoise(seed ^ 0xa53c91, x, y, 8.5)
-    + 0.3 * valueNoise(seed ^ 0xd11f03, x, y, 4.5);
-  const clearing = valueNoise(seed ^ 0x731baf, x, y, 6.5);
-  if (height > 0.69) return "rock";
-  if (moisture > 0.69 && height < 0.61) return "bog";
-  if (clearing > 0.67 && moisture < 0.64) return "meadow";
-  if (moisture > 0.52 && clearing < 0.43) return "deepForest";
-  return "forest";
+function inside(x: number, y: number): boolean {
+  return x >= 0 && y >= 0 && x < W && y < H;
 }
 
-interface IslandShape {
-  left: number[];
-  right: number[];
+function edgeDistance(x: number, y: number): number {
+  return Math.min(x, y, W - 1 - x, H - 1 - y);
 }
 
-/** Yksi yhtenäinen, riveittäin katkeamaton saari. Reunavesi muodostaa suuren meren. */
-function islandShape(seed: number): IslandShape {
-  const left = Array<number>(MAP_HEIGHT).fill(MAP_WIDTH);
-  const right = Array<number>(MAP_HEIGHT).fill(-1);
-  const centre = (MAP_WIDTH - 1) / 2;
-  for (let y = 1; y < MAP_HEIGHT - 1; y++) {
-    const ny = (y - centre) / (centre - 0.5);
-    const roundness = Math.sqrt(Math.max(0, 1 - ny * ny));
-    const broad = 2.4 + roundness * 11.6;
-    const west = (valueNoise(seed ^ 0x1977, 0, y, 5) - 0.5) * 3.2;
-    const east = (valueNoise(seed ^ 0x8821, 7, y, 5.5) - 0.5) * 3.2;
-    left[y] = Math.max(1, Math.min(MAP_WIDTH - 3, Math.round(centre - broad + west)));
-    right[y] = Math.min(MAP_WIDTH - 2, Math.max(left[y] + 3, Math.round(centre + broad + east)));
+/** Leveyshaku lähteistä niiden ruutujen läpi, joihin `canEnter` päästää. */
+function distanceField(isSource: (index: number) => boolean, canEnter: (index: number) => boolean): number[] {
+  const distance = Array<number>(W * H).fill(Infinity);
+  const queue: number[] = [];
+  for (let index = 0; index < W * H; index++) {
+    if (isSource(index)) { distance[index] = 0; queue.push(index); }
   }
-  // Peräkkäisen rantaviivan hyppy saa olla enintään kaksi ruutua.
-  for (let y = 2; y < MAP_HEIGHT - 1; y++) {
-    left[y] = Math.max(left[y - 1] - 2, Math.min(left[y - 1] + 2, left[y]));
-    right[y] = Math.max(right[y - 1] - 2, Math.min(right[y - 1] + 2, right[y]));
+  for (let head = 0; head < queue.length; head++) {
+    const index = queue[head];
+    const x = index % W, y = Math.floor(index / W);
+    for (const [dx, dy] of NEIGHBORS) {
+      if (!inside(x + dx, y + dy)) continue;
+      const next = (y + dy) * W + x + dx;
+      if (distance[next] !== Infinity || !canEnter(next)) continue;
+      distance[next] = distance[index] + 1;
+      queue.push(next);
+    }
   }
-  return { left, right };
+  return distance;
 }
 
-function terrainComponents(map: WorldMapDefinition, terrain: TerrainId): number[][] {
-  const remaining = new Set<number>();
-  map.cells.forEach((cell, index) => { if (cell.terrainId === terrain) remaining.add(index); });
-  const components: number[][] = [];
-  while (remaining.size > 0) {
-    const first = remaining.values().next().value as number;
-    remaining.delete(first);
+/** Nelinaapuruston yhtenäiset alueet, suurin ensin. */
+function components(member: (index: number) => boolean): number[][] {
+  const seen = new Uint8Array(W * H);
+  const result: number[][] = [];
+  for (let first = 0; first < W * H; first++) {
+    if (seen[first] || !member(first)) continue;
+    seen[first] = 1;
     const component = [first];
-    const queue = [first];
-    while (queue.length > 0) {
-      const current = queue.shift()!;
-      const x = current % map.width, y = Math.floor(current / map.width);
+    for (let head = 0; head < component.length; head++) {
+      const index = component[head];
+      const x = index % W, y = Math.floor(index / W);
       for (const [dx, dy] of NEIGHBORS) {
-        const index = mapIndex(map, x + dx, y + dy);
-        if (x + dx < 0 || y + dy < 0 || x + dx >= map.width || y + dy >= map.height || !remaining.delete(index)) continue;
-        component.push(index);
-        queue.push(index);
+        if (!inside(x + dx, y + dy)) continue;
+        const next = (y + dy) * W + x + dx;
+        if (seen[next] || !member(next)) continue;
+        seen[next] = 1;
+        component.push(next);
       }
     }
-    components.push(component);
+    result.push(component);
   }
-  return components;
+  return result.sort((a, b) => b.length - a.length);
 }
 
-function cleanSmallPatches(cells: MapCell[], width: number, height: number): void {
-  const map = { width, height, cells } satisfies WorldMapDefinition;
-  for (const terrain of ["meadow", "deepForest", "bog", "rock"] as const) {
-    for (const component of terrainComponents(map, terrain)) {
-      if (component.length >= 3) continue;
-      for (const index of component) cells[index] = { terrainId: "forest" };
+/**
+ * Saaren perusmuoto: vääristetty soikio, jonka reunaa kohina syö ja kasvattaa voimakkaasti.
+ * Maan osuus valitaan järjestyksen mukaan, joten jokaisella siemenellä on sama määrä merta.
+ */
+function baseLand(seed: number, random: () => number): boolean[] {
+  const cx = (W - 1) / 2 + (random() - 0.5) * 3;
+  const cy = (H - 1) / 2 - 1 + (random() - 0.5) * 2;
+  const rx = 11 + random() * 2.5, ry = 11 + random() * 2.5;
+  const share = 0.55 + random() * 0.07;
+  const score: number[] = [];
+  for (let y = 0; y < H; y++) {
+    for (let x = 0; x < W; x++) {
+      const edge = edgeDistance(x, y);
+      if (edge <= 1) { score.push(-Infinity); continue; }
+      // Koordinaattien vääristys tekee soikiosta lohkoisen (niemiä ja kannaksia).
+      const wx = x + (fbm(seed ^ 0x3c6ef372, x, y, 8, 2) - 0.5) * 10;
+      const wy = y + (fbm(seed ^ 0xa54ff53a, x, y, 8, 2) - 0.5) * 10;
+      const d = Math.hypot((wx - cx) / rx, (wy - cy) / ry);
+      const noise = (fbm(seed ^ 0x510e527f, x, y, 7, 3) - 0.5) * 2.4;
+      // Reunakaistan vaimennus estää rantaa myötäilemästä suorana kartan kehystä.
+      score.push(1 - d * d + noise - (edge === 2 ? 0.6 : edge === 3 ? 0.3 : edge === 4 ? 0.1 : 0));
     }
   }
+  const sorted = score.filter(Number.isFinite).sort((a, b) => b - a);
+  const threshold = sorted[Math.min(sorted.length - 1, Math.floor(W * H * share))];
+  const land = score.map((value) => value > threshold);
+
+  // Yksi enemmistökierros poistaa yksittäiset hammastukset mutta jättää lahdet ja niemet.
+  const smoothed = land.slice();
+  for (let y = 1; y < H - 1; y++) {
+    for (let x = 1; x < W - 1; x++) {
+      const count = NEIGHBORS8.reduce((sum, [dx, dy]) => sum + (land[(y + dy) * W + x + dx] ? 1 : 0), 0);
+      if (count >= 6) smoothed[y * W + x] = true;
+      else if (count <= 2) smoothed[y * W + x] = false;
+    }
+  }
+  return smoothed;
+}
+
+function mainlandSize(land: readonly boolean[]): number {
+  return components((index) => land[index])[0]?.length ?? 0;
+}
+
+/** Lahdet: kapeat vesikiilat rannalta kohti saaren keskustaa. Saarta ei saa katkaista kahtia. */
+function carveBays(land: boolean[], random: () => number): void {
+  const count = 1 + Math.floor(random() * 3);
+  for (let bay = 0; bay < count; bay++) {
+    const before = mainlandSize(land);
+    const main = components((index) => land[index])[0] ?? [];
+    const mx = main.reduce((sum, index) => sum + index % W, 0) / Math.max(1, main.length);
+    const my = main.reduce((sum, index) => sum + Math.floor(index / W), 0) / Math.max(1, main.length);
+    const coast = main.filter((index) => {
+      const x = index % W, y = Math.floor(index / W);
+      return edgeDistance(x, y) >= 3 && NEIGHBORS.some(([dx, dy]) => !land[(y + dy) * W + x + dx]);
+    });
+    if (coast.length === 0) return;
+    const origin = coast[Math.floor(random() * coast.length)];
+    let px = origin % W, py = Math.floor(origin / W);
+    let angle = Math.atan2(my - py, mx - px) + (random() - 0.5) * 0.9;
+    const length = 4 + Math.floor(random() * 6);
+    const carved: number[] = [];
+    for (let step = 0; step < length; step++) {
+      const x = Math.round(px), y = Math.round(py);
+      if (!inside(x, y) || edgeDistance(x, y) < 2) break;
+      carved.push(y * W + x);
+      // Lahden suu on leveämpi kuin sen pohjukka.
+      if (step < length / 2) {
+        const sx = Math.round(px + Math.cos(angle + Math.PI / 2)), sy = Math.round(py + Math.sin(angle + Math.PI / 2));
+        if (inside(sx, sy) && edgeDistance(sx, sy) >= 2) carved.push(sy * W + sx);
+      }
+      px += Math.cos(angle);
+      py += Math.sin(angle);
+      angle += (random() - 0.5) * 0.7;
+    }
+    const previous = carved.map((index) => land[index]);
+    for (const index of carved) land[index] = false;
+    if (mainlandSize(land) < before - carved.length - 6) carved.forEach((index, i) => { land[index] = previous[i]; });
+  }
+}
+
+/** Sisäjärvet kasvatetaan saaren sisäosiin niin, että meren ja järven väliin jää vähintään kaksi maaruutua. */
+function carveLakes(land: boolean[], random: () => number): Set<number> {
+  const lakes = new Set<number>();
+  const coast = distanceField((index) => !land[index], (index) => land[index]);
+  const count = random() < 0.15 ? 0 : random() < 0.65 ? 1 : 2;
+  for (let lake = 0; lake < count; lake++) {
+    const seeds = land.flatMap((isLand, index) => isLand && coast[index] >= 4 && !lakes.has(index) ? [index] : []);
+    if (seeds.length === 0) break;
+    const first = seeds[Math.floor(random() * seeds.length)];
+    const target = 5 + Math.floor(random() * 13);
+    const body = new Set([first]);
+    const frontier = new Set<number>();
+    const extend = (index: number) => {
+      const x = index % W, y = Math.floor(index / W);
+      for (const [dx, dy] of NEIGHBORS) {
+        const next = (y + dy) * W + x + dx;
+        if (inside(x + dx, y + dy) && coast[next] >= 3 && !body.has(next)) frontier.add(next);
+      }
+    };
+    extend(first);
+    while (body.size < target && frontier.size > 0) {
+      const list = [...frontier];
+      const next = list[Math.floor(random() * list.length)];
+      frontier.delete(next);
+      body.add(next);
+      extend(next);
+    }
+    for (const index of body) { land[index] = false; lakes.add(index); }
+  }
+  // Isoon järveen voi jäädä saari, jolle ei pääse.
+  for (const index of lakes) {
+    const x = index % W, y = Math.floor(index / W);
+    if (NEIGHBORS8.every(([dx, dy]) => lakes.has((y + dy) * W + x + dx)) && random() < 0.5) {
+      land[index] = true;
+      lakes.delete(index);
+      break;
+    }
+  }
+  return lakes;
+}
+
+/** Muutama pieni luoto mereen vähintään yhden vesiruudun päähän rannasta. */
+function placeSeaIslets(land: boolean[], random: () => number): void {
+  const count = Math.floor(random() * 4);
+  for (let islet = 0; islet < count; islet++) {
+    const clear = (index: number) => {
+      const x = index % W, y = Math.floor(index / W);
+      if (edgeDistance(x, y) < 2) return false;
+      for (let dy = -2; dy <= 2; dy++) {
+        for (let dx = -2; dx <= 2; dx++) if (inside(x + dx, y + dy) && land[(y + dy) * W + x + dx]) return false;
+      }
+      return true;
+    };
+    const options = land.flatMap((isLand, index) => !isLand && clear(index) ? [index] : []);
+    if (options.length === 0) return;
+    const first = options[Math.floor(random() * options.length)];
+    const size = 1 + Math.floor(random() * 3);
+    const body = [first];
+    land[first] = true;
+    while (body.length < size) {
+      const base = body[Math.floor(random() * body.length)];
+      const [dx, dy] = NEIGHBORS[Math.floor(random() * 4)];
+      const x = base % W + dx, y = Math.floor(base / W) + dy;
+      if (!inside(x, y) || edgeDistance(x, y) < 2 || land[y * W + x]) break;
+      land[y * W + x] = true;
+      body.push(y * W + x);
+    }
+  }
+}
+
+/**
+ * Pääsaaren lisäksi sallitaan vain pienet, selvästi erilliset luodot. Isompi irtomaa ja vinottain
+ * pääsaareen koskeva palanen (näyttäisi kiinteältä mutta olisi saavuttamaton) muutetaan vedeksi.
+ */
+function pruneDetachedLand(land: boolean[]): void {
+  const parts = components((index) => land[index]);
+  const main = new Set(parts[0] ?? []);
+  for (const part of parts.slice(1)) {
+    const touchesMain = part.some((index) => {
+      const x = index % W, y = Math.floor(index / W);
+      return NEIGHBORS8.some(([dx, dy]) => main.has((y + dy) * W + x + dx));
+    });
+    if (part.length > ISLET_MAX_CELLS || touchesMain) for (const index of part) land[index] = false;
+  }
+}
+
+function pickTop(order: number[], scores: (index: number) => number, count: number, taken: Set<number>): number[] {
+  // Pisteet lasketaan kerran: lajittelun vertailija kutsuisi kohinaa muuten satoja kertoja ruutua kohden.
+  const scored = order.filter((index) => !taken.has(index)).map((index) => ({ index, score: scores(index) }));
+  return scored.sort((a, b) => b.score - a.score).slice(0, count).map(({ index }) => index);
+}
+
+/**
+ * Maastot jaetaan tavoiteosuuksina usean taajuuden kohinasta. Kallio ja suo käyttävät
+ * karkeampaa kohinaa, jotta niistä syntyy yhtenäisiä vaaroja ja soita (myös erikoisuuksille);
+ * niitty ja korpi vaihtelevat tiheämmin.
+ */
+function assignTerrain(seed: number, random: () => number, land: readonly boolean[], lakes: ReadonlySet<number>): (LandTerrain | null)[] {
+  const coast = distanceField((index) => !land[index], (index) => land[index]);
+  const nearLake = distanceField((index) => lakes.has(index), (index) => land[index]);
+  const landCells = land.flatMap((isLand, index) => isLand ? [index] : []);
+  const total = landCells.length;
+  const at = (index: number) => ({ x: index % W, y: Math.floor(index / W) });
+  const height = (index: number) => {
+    const { x, y } = at(index);
+    return fbm(seed ^ 0x1b873593, x, y, 8, 2) + 0.035 * Math.min(coast[index], 6);
+  };
+  const terrain: (LandTerrain | null)[] = land.map((isLand) => isLand ? "forest" : null);
+  const taken = new Set<number>();
+  const assign = (kind: LandTerrain, share: number, score: (index: number) => number) => {
+    for (const index of pickTop(landCells, score, Math.round(total * share), taken)) {
+      terrain[index] = kind;
+      taken.add(index);
+    }
+  };
+  assign("rock", 0.09 + random() * 0.04, height);
+  assign("bog", 0.10 + random() * 0.04, (index) => {
+    const { x, y } = at(index);
+    return fbm(seed ^ 0xe6546b64, x, y, 7.5, 2) - 0.3 * height(index) + (nearLake[index] <= 2 ? 0.1 : 0);
+  });
+  assign("meadow", 0.14 + random() * 0.05, (index) => {
+    const { x, y } = at(index);
+    return fbm(seed ^ 0x85ebca6b, x, y, 4.5, 3) + (coast[index] <= 1 ? 0.06 : 0);
+  });
+  assign("deepForest", 0.17 + random() * 0.05, (index) => {
+    const { x, y } = at(index);
+    return fbm(seed ^ 0xc2b2ae35, x, y, 4, 3) + 0.03 * Math.min(coast[index], 5);
+  });
+
+  // Rajavyöhykkeet sekoittuvat: metsä ja korpi limittyvät, niityn laidalla on metsäsaarekkeita.
+  const before = terrain.slice();
+  const mix = mulberry32(seed ^ 0x27d4eb2d);
+  for (const index of landCells) {
+    const { x, y } = at(index);
+    const kinds = NEIGHBORS.flatMap(([dx, dy]) => inside(x + dx, y + dy) ? [before[(y + dy) * W + x + dx]] : []);
+    const roll = mix();
+    if (before[index] === "forest" && kinds.includes("deepForest") && roll < 0.22) terrain[index] = "deepForest";
+    else if (before[index] === "deepForest" && kinds.includes("forest") && roll < 0.14) terrain[index] = "forest";
+    else if (before[index] === "forest" && kinds.includes("meadow") && roll < 0.12) terrain[index] = "meadow";
+    else if (before[index] === "meadow" && kinds.includes("forest") && roll < 0.1) terrain[index] = "forest";
+  }
+  return terrain;
 }
 
 function riverNeighborCount(cells: readonly MapCell[], x: number, y: number): number {
   return NEIGHBORS.reduce((count, [dx, dy]) => {
     const tx = x + dx, ty = y + dy;
-    return count + (tx >= 0 && ty >= 0 && tx < MAP_WIDTH && ty < MAP_HEIGHT
-      && cells[ty * MAP_WIDTH + tx].terrainId === "river" ? 1 : 0);
+    return count + (inside(tx, ty) && cells[ty * W + tx].terrainId === "river" ? 1 : 0);
   }, 0);
 }
 
-function carveRiver(seed: number, cells: MapCell[], shape: IslandShape): boolean {
-  const random = mulberry32(seed ^ 0xb7e15162);
-  if (random() >= 0.72) return true;
-  let y = 7 + Math.floor(random() * 10);
-  let x = shape.left[y];
-  const route: MapPosition[] = [];
-  let lastVertical = -10;
-  while (x <= shape.right[y] && route.length < 80) {
-    route.push({ x, y });
-    if (x - lastVertical >= 3 && random() < 0.25) {
-      const dy = random() < 0.5 ? -1 : 1;
-      const nextY = y + dy;
-      if (nextY >= 4 && nextY <= 20 && x >= shape.left[nextY] && x <= shape.right[nextY]) {
-        y = nextY;
-        route.push({ x, y });
-        lastVertical = x;
-      }
-    }
-    x++;
-  }
-  if (route.length < 12) return false;
-  for (const point of route) cells[point.y * MAP_WIDTH + point.x] = { terrainId: "river" };
+/** Silta ylittää suoran uoman (vaaka- tai pystysuoran), ja molemmilla rannoilla on kuljettavaa maata. */
+function bridgeSite(cells: readonly MapCell[], x: number, y: number): boolean {
+  const terrainAt = (tx: number, ty: number) => inside(tx, ty) ? cells[ty * W + tx].terrainId : "water";
+  const bank = (tx: number, ty: number) => {
+    const terrain = terrainAt(tx, ty);
+    return terrain !== "water" && terrain !== "river";
+  };
+  const westEast = terrainAt(x - 1, y) === "river" && terrainAt(x + 1, y) === "river";
+  const northSouth = terrainAt(x, y - 1) === "river" && terrainAt(x, y + 1) === "river";
+  if (westEast && !northSouth) return bank(x, y - 1) && bank(x, y + 1);
+  if (northSouth && !westEast) return bank(x - 1, y) && bank(x + 1, y);
+  return false;
+}
 
-  // Joen pitää olla yksinkertainen polku: ei 2 × 2 -silmukoita tai itseään sivuavia mutkia.
-  if (route.some(({ x: rx, y: ry }) => riverNeighborCount(cells, rx, ry) > 2)) return false;
-  const candidates = route.filter(({ x: rx, y: ry }, index) => {
-    if (index < 3 || index >= route.length - 3) return false;
-    const west = cells[ry * MAP_WIDTH + rx - 1]?.terrainId === "river";
-    const east = cells[ry * MAP_WIDTH + rx + 1]?.terrainId === "river";
-    const north = cells[(ry - 1) * MAP_WIDTH + rx];
-    const south = cells[(ry + 1) * MAP_WIDTH + rx];
-    return west && east && !!north && !!south
-      && north.terrainId !== "river" && north.terrainId !== "water"
-      && south.terrainId !== "river" && south.terrainId !== "water";
-  });
+/**
+ * Joki laskee järvestä tai lähteestä alamäkeen mereen. Uoma ei saa sivuta itseään eikä koskettaa
+ * muuta vettä kuin alku- ja loppupäässään. Suorat pätkät ovat todennäköisempiä, jotta silloille on paikkoja.
+ */
+function carveRiver(seed: number, cells: MapCell[], lakes: ReadonlySet<number>): boolean {
+  const random = mulberry32(seed ^ 0xb7e15162);
+  if (random() >= 0.8) return true;
+  const isLand = (index: number) => cells[index].terrainId !== "water";
+  const sea = distanceField(
+    (index) => cells[index].terrainId === "water" && !lakes.has(index),
+    () => false,
+  );
+  const seaSet = new Set(sea.flatMap((value, index) => value === 0 ? [index] : []));
+  const toSea = distanceField((index) => seaSet.has(index), isLand);
+  const touches = (index: number, predicate: (next: number) => boolean) => {
+    const x = index % W, y = Math.floor(index / W);
+    return NEIGHBORS.some(([dx, dy]) => inside(x + dx, y + dy) && predicate((y + dy) * W + x + dx));
+  };
+  const mainland = new Set(components(isLand)[0] ?? []);
+  const fromLake = lakes.size > 0 && random() < 0.75;
+  const sourceOptions = (minimum: number) => [...mainland].filter((index) => toSea[index] >= minimum && toSea[index] < Infinity
+    && (fromLake ? touches(index, (next) => lakes.has(next)) : !touches(index, (next) => !isLand(next))));
+  // Kaukaisin mahdollinen lähde tekee joesta pitkän; lähempi kelpaa, jos kaukaista ei ole.
+  const sources = [9, 7, 5].map(sourceOptions).find((options) => options.length > 0) ?? [];
+  if (sources.length === 0) return true;
+
+  const route = [sources[Math.floor(random() * sources.length)]];
+  const used = new Set(route);
+  let direction = -1;
+  while (!touches(route[route.length - 1], (next) => seaSet.has(next))) {
+    if (route.length > 60) return false;
+    const current = route[route.length - 1];
+    const x = current % W, y = Math.floor(current / W);
+    const options: { index: number; dir: number; weight: number }[] = [];
+    NEIGHBORS.forEach(([dx, dy], dir) => {
+      if (!inside(x + dx, y + dy)) return;
+      const next = (y + dy) * W + x + dx;
+      if (used.has(next) || !mainland.has(next) || toSea[next] > toSea[current]) return;
+      // Ei kosketusta aiempaan uomaan (paitsi edelliseen ruutuun) eikä järviin matkan varrella.
+      if (touches(next, (other) => other !== current && used.has(other))) return;
+      if (touches(next, (other) => lakes.has(other))) return;
+      const downhill = toSea[next] < toSea[current] ? 1 : 0.3;
+      options.push({ index: next, dir, weight: downhill * (dir === direction ? 2.4 : 1) });
+    });
+    if (options.length === 0) return false;
+    let roll = random() * options.reduce((sum, option) => sum + option.weight, 0);
+    const choice = options.find((option) => (roll -= option.weight) <= 0) ?? options[options.length - 1];
+    route.push(choice.index);
+    used.add(choice.index);
+    direction = choice.dir;
+  }
+  if (route.length < 6) return true;
+  for (const index of route) cells[index] = { terrainId: "river" };
+
+  const candidates = route.filter((index, order) => order >= 2 && order < route.length - 2
+    && bridgeSite(cells, index % W, Math.floor(index / W)));
   const bridgeCount = route.length >= 24 ? 2 : 1;
   if (candidates.length < bridgeCount) return false;
-  const chosen: MapPosition[] = [];
+  const chosen: number[] = [];
   for (let n = 1; n <= bridgeCount; n++) {
     const target = route.length * n / (bridgeCount + 1);
-    const available = candidates.filter((candidate) => chosen.every((old) => Math.abs(old.x - candidate.x) + Math.abs(old.y - candidate.y) >= 7));
+    const available = candidates.filter((candidate) => chosen.every((old) =>
+      Math.abs(old % W - candidate % W) + Math.abs(Math.floor(old / W) - Math.floor(candidate / W)) >= 7));
     if (available.length === 0) return false;
-    available.sort((a, b) => Math.abs(route.findIndex((p) => p.x === a.x && p.y === a.y) - target)
-      - Math.abs(route.findIndex((p) => p.x === b.x && p.y === b.y) - target));
+    available.sort((a, b) => Math.abs(route.indexOf(a) - target) - Math.abs(route.indexOf(b) - target));
     chosen.push(available[0]);
   }
-  for (const bridge of chosen) cells[bridge.y * MAP_WIDTH + bridge.x] = { terrainId: "river", crossingId: "bridge" };
+  for (const index of chosen) cells[index] = { terrainId: "river", crossingId: "bridge" };
   return true;
 }
 
 function createCandidate(seed: number): { map: WorldMapDefinition; start: MapPosition } | null {
-  const shape = islandShape(seed);
-  const cells: MapCell[] = [];
-  for (let y = 0; y < MAP_HEIGHT; y++) {
-    for (let x = 0; x < MAP_WIDTH; x++) {
-      cells.push({ terrainId: x >= shape.left[y] && x <= shape.right[y] ? terrainAt(seed, x, y) : "water" });
-    }
-  }
-  cleanSmallPatches(cells, MAP_WIDTH, MAP_HEIGHT);
-  if (!carveRiver(seed, cells, shape)) return null;
+  const random = mulberry32(seed ^ 0x9b05688c);
+  const land = baseLand(seed, random);
+  carveBays(land, random);
+  const lakes = carveLakes(land, random);
+  placeSeaIslets(land, random);
+  pruneDetachedLand(land);
+  for (const index of [...lakes]) if (land[index]) lakes.delete(index);
 
+  const terrain = assignTerrain(seed, random, land, lakes);
+  const cells: MapCell[] = terrain.map((kind) => ({ terrainId: kind ?? "water" }));
+  if (!carveRiver(seed, cells, lakes)) return null;
+
+  const mainland = new Set(components((index) => cells[index].terrainId !== "water")[0] ?? []);
   const startCandidates: MapPosition[] = [];
   for (let y = 21; y <= 25; y++) {
     for (let x = 9; x <= 20; x++) {
-      const cell = cells[y * MAP_WIDTH + x];
-      if (cell && cell.terrainId !== "water" && cell.terrainId !== "river") startCandidates.push({ x, y });
+      const index = y * W + x;
+      const cell = cells[index];
+      if (mainland.has(index) && cell.terrainId !== "water" && cell.terrainId !== "river") startCandidates.push({ x, y });
     }
   }
   if (startCandidates.length === 0) return null;
-  const random = mulberry32(seed ^ 0x243f6a88);
-  const start = startCandidates[Math.floor(random() * startCandidates.length)];
-  return { map: createWorldMap(cells, MAP_WIDTH, MAP_HEIGHT), start };
+  // Matka alkaa mieluiten niityltä tai metsästä, ei suon tai kallion keskeltä.
+  const easy = startCandidates.filter(({ x, y }) => ["meadow", "forest"].includes(cells[y * W + x].terrainId));
+  const pool = easy.length > 0 ? easy : startCandidates;
+  const start = pool[Math.floor(mulberry32(seed ^ 0x243f6a88)() * pool.length)];
+  return { map: createWorldMap(cells, W, H), start };
 }
 
 function reachableIndices(map: WorldMapDefinition, start: MapPosition): Set<number> {
@@ -280,6 +560,43 @@ function boundarySea(map: WorldMapDefinition): Set<number> {
   return sea;
 }
 
+function terrainComponents(map: WorldMapDefinition, terrain: TerrainId): number[][] {
+  const result: number[][] = [];
+  const seen = new Uint8Array(map.cells.length);
+  map.cells.forEach((cell, first) => {
+    if (seen[first] || cell.terrainId !== terrain) return;
+    seen[first] = 1;
+    const component = [first];
+    for (let head = 0; head < component.length; head++) {
+      const index = component[head];
+      const x = index % map.width, y = Math.floor(index / map.width);
+      for (const [dx, dy] of NEIGHBORS) {
+        if (!mapCell(map, x + dx, y + dy)) continue;
+        const next = mapIndex(map, x + dx, y + dy);
+        if (seen[next] || map.cells[next].terrainId !== terrain) continue;
+        seen[next] = 1;
+        component.push(next);
+      }
+    }
+    result.push(component);
+  });
+  return result;
+}
+
+/** Rannan etäisyysvaihtelu pääsaaren keskipisteestä: keskihajonta suhteessa keskiarvoon. */
+function coastVariationOf(map: WorldMapDefinition, mainland: ReadonlySet<number>): number {
+  const points = [...mainland].map((index) => ({ x: index % map.width, y: Math.floor(index / map.width) }));
+  if (points.length === 0) return 0;
+  const cx = points.reduce((sum, p) => sum + p.x, 0) / points.length;
+  const cy = points.reduce((sum, p) => sum + p.y, 0) / points.length;
+  const radii = points.filter((p) => NEIGHBORS.some(([dx, dy]) => mapCell(map, p.x + dx, p.y + dy)?.terrainId === "water"))
+    .map((p) => Math.hypot(p.x - cx, p.y - cy));
+  if (radii.length === 0) return 0;
+  const mean = radii.reduce((sum, r) => sum + r, 0) / radii.length;
+  const sd = Math.sqrt(radii.reduce((sum, r) => sum + (r - mean) ** 2, 0) / radii.length);
+  return mean === 0 ? 0 : sd / mean;
+}
+
 export function validateGeneratedMap(map: WorldMapDefinition, start: MapPosition): GeneratedMapValidation {
   const problems: string[] = [];
   const terrainCounts = Object.fromEntries(TERRAIN_IDS.map((terrain) => [terrain, 0])) as Record<TerrainId, number>;
@@ -298,9 +615,21 @@ export function validateGeneratedMap(map: WorldMapDefinition, start: MapPosition
     if (terrainCounts[terrain] < minimum) problems.push(`${terrain}-ruutuja on vain ${terrainCounts[terrain]} (vähintään ${minimum})`);
   }
 
+  // Maa-alueet (joki lasketaan maaksi, koska sen yli pääsee silloilla). Suurin on pääsaari;
+  // muut ovat luotoja, joille ei pääse ja joille ei siksi sijoiteta 3D-paikkoja.
+  const landParts = components((index) => map.cells[index]?.terrainId !== "water");
+  const mainland = new Set(landParts[0] ?? []);
+  const islets = landParts.slice(1);
+  const isletCells = islets.reduce((sum, part) => sum + part.length, 0);
+  if (islets.some((part) => part.length > ISLET_MAX_CELLS)) problems.push(`luoto on suurempi kuin ${ISLET_MAX_CELLS} ruutua`);
+  if (isletCells > ISLET_TOTAL_MAX) problems.push(`luotoja on yhteensä ${isletCells} ruutua (enintään ${ISLET_TOTAL_MAX})`);
+  if (startCell && !mainland.has(mapIndex(map, start.x, start.y))) problems.push("aloitus ei ole pääsaarella");
+
   const reachable = reachableIndices(map, start);
   const passable = map.cells.filter((cell) => mapCellTravel(cell).passable).length;
-  if (reachable.size !== passable) problems.push(`${passable - reachable.size} kulkukelpoista ruutua ei saavuteta alusta`);
+  const mainlandPassable = [...mainland].filter((index) => mapCellTravel(map.cells[index]).passable).length;
+  const mainlandReached = [...mainland].filter((index) => reachable.has(index)).length;
+  if (mainlandReached !== mainlandPassable) problems.push(`${mainlandPassable - mainlandReached} pääsaaren kulkukelpoista ruutua ei saavuteta alusta`);
   const north = [...reachable].filter((index) => Math.floor(index / map.width) < start.y).length;
   const northShare = reachable.size === 0 ? 0 : north / reachable.size;
   if (northShare < 0.68) problems.push(`aloituksen pohjoispuolelle jää vain ${Math.round(northShare * 100)} % saavutettavasta maasta`);
@@ -311,6 +640,13 @@ export function validateGeneratedMap(map: WorldMapDefinition, start: MapPosition
     if (mapCell(map, x, 0)?.terrainId !== "water" || mapCell(map, x, map.height - 1)?.terrainId !== "water") {
       problems.push("meren pitää ympäröidä kartan ylä- ja alareuna"); break;
     }
+  }
+  const lakeCells = terrainCounts.water - sea.size;
+
+  // Pallomaisen saaren torjunta: rannan pitää poiketa ympyrästä tai saaressa pitää olla järvi.
+  const coastVariation = coastVariationOf(map, mainland);
+  if (coastVariation < MIN_COAST_VARIATION && lakeCells < 5) {
+    problems.push(`saari on liian pyöreä (rannan vaihtelu ${Math.round(coastVariation * 100)} %) eikä siinä ole järveä`);
   }
 
   const reachableCell = (x: number, y: number): MapCell | undefined => {
@@ -333,15 +669,15 @@ export function validateGeneratedMap(map: WorldMapDefinition, start: MapPosition
       const meadowOrForest = cell.terrainId === "meadow" || cell.terrainId === "forest";
       const shoreTerrain = meadowOrForest || cell.terrainId === "deepForest" || cell.terrainId === "rock";
       const waterShore = beside(x, y, (_index, neighbour) => neighbour?.terrainId === "water");
-      const seaShore = beside(x, y, (index) => sea.has(index));
       const startDistance = Math.max(Math.abs(x - start.x), Math.abs(y - start.y));
-      if (meadowOrForest && seaShore && startDistance >= 5) marketCandidates++;
+      // Markkina vaatii avoimen ulkomeren rannan (sama sääntö kuin sijoittelussa).
+      if (isSeaShoreCell(map, x, y) && startDistance >= 5) marketCandidates++;
       if (shoreTerrain && waterShore && startDistance >= 4) shoreCandidates++;
       if (meadowOrForest && waterShore && startDistance >= 4) sageShoreCandidates++;
       if (meadowOrForest && x >= marginX && x < map.width - marginX
         && y >= marginY && y < map.height - marginY && startDistance >= 3) centralSiteCandidates++;
-      const edgeDistance = Math.min(x, y, map.width - 1 - x, map.height - 1 - y);
-      if (edgeDistance <= 4 && shoreTerrain && startDistance >= 8) campCandidates++;
+      const edgeDistanceHere = Math.min(x, y, map.width - 1 - x, map.height - 1 - y);
+      if (edgeDistanceHere <= 4 && shoreTerrain && startDistance >= 8) campCandidates++;
     }
   }
   // Väljät puskurit jättävät varsinaiselle sijoittelulle tilaa väistää muut paikat ja etäisyyssäännöt.
@@ -373,23 +709,23 @@ export function validateGeneratedMap(map: WorldMapDefinition, start: MapPosition
     if (bridges.length !== expectedBridges) problems.push(`joen pituus vaatii ${expectedBridges} siltaa`);
     for (const index of bridges) {
       const x = index % map.width, y = Math.floor(index / map.width);
-      const westEast = mapCell(map, x - 1, y)?.terrainId === "river" && mapCell(map, x + 1, y)?.terrainId === "river";
-      const banks = mapCell(map, x, y - 1) && mapCell(map, x, y + 1)
-        && mapCellTravel(mapCell(map, x, y - 1)!).passable && mapCellTravel(mapCell(map, x, y + 1)!).passable;
-      if (!westEast || !banks) problems.push(`silta (${x},${y}) ei ylitä suoraa uomaa kulkukelpoisten rantojen välillä`);
+      if (!bridgeSite(map.cells, x, y)) problems.push(`silta (${x},${y}) ei ylitä suoraa uomaa kulkukelpoisten rantojen välillä`);
     }
   } else if (bridges.length > 0) {
     problems.push("kartassa on silta ilman jokea");
   }
 
+  // Rajavyöhykkeiden sekoittuminen on sallittua, mutta pienet sirpaleet eivät saa vallata karttaa.
   const smallestPatch: Partial<Record<LandTerrain, number>> = {};
+  let fragmentCells = 0;
   for (const terrain of LAND_TERRAINS) {
-    const components = terrainComponents(map, terrain);
-    smallestPatch[terrain] = components.length === 0 ? 0 : Math.min(...components.map((component) => component.length));
-    if (terrain !== "forest" && components.some((component) => component.length < 3)) {
-      problems.push(`${terrain}-maastossa on alle kolmen ruudun sirpale`);
-    }
+    const parts = terrainComponents(map, terrain);
+    smallestPatch[terrain] = parts.length === 0 ? 0 : Math.min(...parts.map((part) => part.length));
+    if (terrain !== "forest") fragmentCells += parts.filter((part) => part.length < 3).reduce((sum, part) => sum + part.length, 0);
   }
+  const landCount = LAND_TERRAINS.reduce((sum, terrain) => sum + terrainCounts[terrain], 0);
+  const fragmentShare = landCount === 0 ? 0 : fragmentCells / landCount;
+  if (fragmentShare > MAX_FRAGMENT_SHARE) problems.push(`maastosirpaleita on ${Math.round(fragmentShare * 100)} % maasta`);
 
   return {
     valid: problems.length === 0,
@@ -398,7 +734,13 @@ export function validateGeneratedMap(map: WorldMapDefinition, start: MapPosition
       terrainCounts,
       reachableLand: reachable.size,
       passableLand: passable,
+      mainlandPassable,
       seaCells: sea.size,
+      lakeCells,
+      isletCount: islets.length,
+      isletCells,
+      coastVariation,
+      fragmentShare,
       northShare,
       riverLength: river.length,
       bridgeCount: bridges.length,
@@ -414,10 +756,28 @@ export function validateGeneratedMap(map: WorldMapDefinition, start: MapPosition
 }
 
 /**
+ * Kampanja kysyy saman siemenen karttaa monesta moduulista. Kartat ovat muuttumattomia, joten
+ * sama olio palautetaan; se pitää myös sijoittelun karttakohtaiset välimuistit (reittiajat, meri) lämpiminä.
+ */
+const GENERATED_CACHE_SIZE = 16;
+const generatedCache = new Map<number, GeneratedMap>();
+
+/**
  * Tekee vakaan kartan siemenestä. Epäkelpo yritys hylätään validaattorilla; yritysnumero
  * sekoitetaan siemeneen, joten sama kampanjasiemen tuottaa aina saman hyväksytyn kartan.
  */
 export function generateMap(seed: number): GeneratedMap {
+  const base = seed >>> 0;
+  const cached = generatedCache.get(base);
+  if (cached) return cached;
+  const result = generateMapUncached(base);
+  generatedCache.set(base, result);
+  if (generatedCache.size > GENERATED_CACHE_SIZE) generatedCache.delete(generatedCache.keys().next().value!);
+  return result;
+}
+
+/** Sama kuin `generateMap` ilman välimuistia: joka kutsu rakentaa kartan alusta (determinismitestit). */
+export function generateMapUncached(seed: number): GeneratedMap {
   const base = seed >>> 0;
   let lastProblems: string[] = [];
   for (let attempt = 0; attempt < 128; attempt++) {

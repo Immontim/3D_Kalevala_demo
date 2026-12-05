@@ -28,12 +28,19 @@ export interface RiverTile {
   connections: number;
 }
 
-/** Vakaa koordinaattihajautus estää laattojen vaihtumisen renderöintien välillä. */
+/**
+ * Vakaa koordinaattihajautus estää laattojen vaihtumisen renderöintien välillä. Bitit sekoitetaan
+ * ennen jakojäännöstä: pelkkä kertolasku parittomilla vakioilla jätti alimman bitin riippumaan
+ * vain x + y:n parillisuudesta, jolloin kaksi kuvaa vuorottelivat säännöllisenä shakkiruutuna.
+ */
 export function terrainVariant(terrainId: TerrainId, x: number, y: number, count = 2): number {
   const terrain = TERRAIN_IDS.indexOf(terrainId) + 1;
-  const hash = Math.imul(x + 1, 73_856_093)
+  let hash = Math.imul(x + 1, 73_856_093)
     ^ Math.imul(y + 1, 19_349_663)
     ^ Math.imul(terrain, 83_492_791);
+  hash = Math.imul(hash ^ (hash >>> 16), 0x7feb352d);
+  hash = Math.imul(hash ^ (hash >>> 15), 0x846ca68b);
+  hash ^= hash >>> 16;
   return (hash >>> 0) % count;
 }
 
