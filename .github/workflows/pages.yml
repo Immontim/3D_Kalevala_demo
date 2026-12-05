@@ -21,7 +21,10 @@ jobs:
       - uses: actions/checkout@v4
       - uses: oven-sh/setup-bun@v2
       - run: bun install --frozen-lockfile
-      - run: bun run test
+      # Rajataan rinnakkaisuus samaksi kuin paikallisessa hyväksyntäajossa.
+      # Generaattorin siemensarjat ovat CPU-raskaita, ja 60 yhtäaikaista
+      # testityöntekijää voi ylittää yksittäisen testin aikarajan CI:ssä.
+      - run: bun run test --maxWorkers=4
       - run: bun run build
       - uses: actions/upload-pages-artifact@v3
         with:

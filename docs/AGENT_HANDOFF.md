@@ -6,11 +6,11 @@ Säännöt: `AGENTS.md`, kohta "Handoff: kontekstiin mahtuva, ei hautausmaa".
 
 ## Nykytila
 
-Päivitetty: 2026-12-05 (Codex, Windows; pohja `origin/main` `17c1794`)
+Päivitetty: 2026-12-05 (Codex, Windows; pohja `origin/main` `9833bd7`)
 
-- **v09.00.00**, branch `codex/map-generator-30` (tarkista `git merge-base --is-ancestor`illa). Koodi valmis,
-  ei deployattu. 2D-kartan savutestissä 30 × 30 -kartta, koko kartan Esc-esikatselu ja peukkuarvion tallennus
-  toimivat. Tarkistukset: 60 testitiedostoa / 676 testiä, TypeScript, lint ja build läpi.
+- **v09.00.01**, branch `codex/pages-test-timeout`; koodi valmis, ei deployattu. PR #137:n Pages-ajo ja uusinta
+  kaatuivat 200 siemenen testin 5 s:n rajaan; nyt raja on 15 s ja workflow käyttää `--maxWorkers=4`.
+  Tarkistukset: 60 testitiedostoa / 676 testiä, TypeScript, lint ja build läpi.
 - **Hirven käytös (v08.22, `hunt/moose.ts`).** Näkö 32 m, pako heti alle 13 m. `env.depth` = hirvenaisti
   (`walkableDepth`): `edgeSteer` kääntää sisämaahan, kun 9 m edessä on alle `edgeMargin` 14 m. `pickFleeTarget`
   (24 suuntaa: avoin juoksu, etäisyyden kasvu, syvyys, ohitusväli `passDistance` 18 m). Kääntyminen rajattu
