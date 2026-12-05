@@ -196,10 +196,10 @@ export const SONGS: Record<SongId, SongDef> = {
 };
 
 /** Laulu, joka avautuu laulupaikkaan vasta, kun moottorin lippu on asetettu (opeteltu). */
-export const SONG_UNLOCK_FLAG: Partial<Record<SongId, string>> = { sleep: "song.sleep.learned" };
+export const SONG_UNLOCK_FLAG: Partial<Record<SongId, string>> = { heal: "song.heal.learned", sleep: "song.sleep.learned" };
 
 /** Laulupaikat valintaringissä. null = tyhjä paikka. */
-export const SONG_SLOTS: readonly (SongId | null)[] = ["bog", "heal", null, null, null];
+export const SONG_SLOTS: readonly (SongId | null)[] = ["bog", null, null, null, null];
 
 /** Laulupaikat kampanjan lippujen mukaan: opeteltu laulu ilmestyy ensimmäiseen vapaaseen paikkaan. */
 export function songSlots(flags: Readonly<Record<string, boolean>>): (SongId | null)[] {

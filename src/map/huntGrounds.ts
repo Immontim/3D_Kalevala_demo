@@ -8,13 +8,14 @@ import { mapCell, mapIndex, type MapPosition, type TerrainId, type WorldMapDefin
 import { chebyshev, rngStream, travelMinutes } from "./placement";
 import { generateMap } from "./generator";
 import { placeMapFeature } from "./features";
-import { WORLD_MINUTES_PER_DAY } from "./uiState";
+import { WORLD_MINUTES_PER_DAY, WORLD_MINUTES_PER_MOON } from "./uiState";
+import { revealSiteOnMap } from "./reveal";
 
 /** Omistajan päätökset 2026-11-21 ja 2026-11-23. */
 export const HUNT_RULES = {
   /** Uuden matkan alussa arvottavat apajat. */
   initial: [2, 4] as const,
-  /** Aktiivisia apajia enintään; täynnä vanhin väistyy uuden tieltä. */
+  /** Aktiivisia jänisapajia enintään; harjut ovat tämän kiintiön lisäksi. */
   maxActive: 4,
   /** Näin monen pelipäivän välein arvotaan yksi uusi apaja. */
   periodDays: 20,
@@ -23,12 +24,14 @@ export const HUNT_RULES = {
   minSiteDistance: 2,
   /** Ei sankarin näkökentässä syntyessään, jotta apaja löydetään eikä se ilmesty silmien eteen. */
   minHeroDistance: 2,
-  /** Osuus apajoista, jotka ovat hirviapajoja harjulla (v08.20); suoruudussa aina jänisapaja. */
-  eskerShare: 1 / 3,
+  /** Harju on oma lisäapajansa; tavalliset alku- ja jaksoapajat ovat jänisapajoja. */
+  eskerShare: 0,
   eskerTerrains: ["meadow", "forest", "deepForest"] as readonly TerrainId[],
 } as const;
 
 export const HUNT_INSTANCE_PREFIX = "hunt-";
+/** Tehtäväapajan reittitunniste takaa uroksen myös instanssin kuluttamisen jälkeen. */
+export const HEALING_ESKER_ID = "hunt-healing";
 
 /** Metsästysapaja: jänis- ja villisika-apaja (erämaa) tai hirviapaja (harju). */
 export function isHuntInstance(instance: Pick<SiteInstance, "kind">): boolean {
@@ -100,11 +103,8 @@ function placeOne(
   // Täysi kartta ei kaada peliä: apaja vain jää tältä kerralta syntymättä.
   if (candidates.length === 0) return state;
   const pick = candidates[Math.floor(rng() * candidates.length)];
-  // Apajan laji omasta virrastaan, jottei paikkojen arvonta muutu vanhoilla siemenillä.
-  const terrain = mapCell(map, pick.x, pick.y)?.terrainId;
-  const esker = !!terrain && HUNT_RULES.eskerTerrains.includes(terrain)
-    && rngStream(state.world.worldSeed, `${id}-kind`)() < HUNT_RULES.eskerShare;
-  const instance: SiteInstance = { id, kind: esker ? "esker" : "hunt", x: pick.x, y: pick.y, archer: false };
+  // Harju sijoitetaan erikseen: jänisapajien määrä ei riipu lajinarvasta.
+  const instance: SiteInstance = { id, kind: "hunt", x: pick.x, y: pick.y, archer: false };
   return { ...state, world: { ...state.world, siteInstances: [...state.world.siteInstances, instance] } };
 }
 
@@ -153,15 +153,18 @@ export function ensureHuntGrounds(
   let next: CampaignState = { ...state, world: { ...state.world, huntCycle: cycleNow } };
   // Alussa sankari on aloituspaikassa; vanhassa tallennuksessa hän voi olla jo muualla.
   const hero = { x: state.world.x, y: state.world.y };
-  const persistent = state.world.siteInstances.filter((instance) => !isHuntInstance(instance));
+  const persistent = state.world.siteInstances.filter((instance) => !isHuntInstance(instance) && instance.kind !== "raiderCamp");
   const featureSites = placeMapFeature(state.world.worldSeed, featureMap, persistent)?.parts ?? [];
   for (let i = 1; i <= count; i++) next = placeOne(next, map, start, `${HUNT_INSTANCE_PREFIX}a${i}`, rng, hero, featureSites);
+  const withEsker = placeEsker(next, "hunt-esker-initial", map, start, featureSites);
+  if (!withEsker) throw new Error("Kartalla ei ole tilaa uuden matkan hirviapajalle");
+  next = withEsker;
   return next;
 }
 
 /**
- * Ajan kuluessa: jokaista alkanutta 20 päivän jaksoa kohti yksi uusi apaja. Yli neljän apajan vanhat
- * tallennukset rajataan heti neljään. Täydellä kartalla vanhin väistyy uuden tieltä. Uusi apaja ei ole tunnettu.
+ * Ajan kuluessa: jokaista alkanutta 20 päivän jaksoa kohti yksi uusi jänisapaja. Yli neljän jänisapajan
+ * tallennukset rajataan neljään. Harjuja ei poisteta kierrossa. Uusi apaja ei ole tunnettu.
  */
 export function advanceHuntGrounds(
   state: CampaignState,
@@ -172,21 +175,58 @@ export function advanceHuntGrounds(
   const target = huntCycleAt(state.world.worldMinutes);
   let next = state;
   const hero = { x: state.world.x, y: state.world.y };
-  let hunts = next.world.siteInstances.filter(isHuntInstance);
+  let hunts = next.world.siteInstances.filter((site) => site.kind === "hunt");
   while (hunts.length > HUNT_RULES.maxActive) {
     next = removeHuntGround(next, hunts[0].id);
-    hunts = next.world.siteInstances.filter(isHuntInstance);
+    hunts = next.world.siteInstances.filter((site) => site.kind === "hunt");
   }
   if (target <= state.world.huntCycle) return next;
   // Sama generoitu peruskartta kuin piirrossa: pihaniityt eivät saa siirtää erikoisuutta.
-  const persistent = state.world.siteInstances.filter((instance) => !isHuntInstance(instance));
+  const persistent = state.world.siteInstances.filter((instance) => !isHuntInstance(instance) && instance.kind !== "raiderCamp");
   const featureMap = generateMap(state.world.worldSeed).map;
   const featureSites = placeMapFeature(state.world.worldSeed, featureMap, persistent)?.parts ?? [];
   for (let cycle = state.world.huntCycle + 1; cycle <= target; cycle++) {
-    hunts = next.world.siteInstances.filter(isHuntInstance);
+    hunts = next.world.siteInstances.filter((site) => site.kind === "hunt");
     if (hunts.length >= HUNT_RULES.maxActive) next = removeHuntGround(next, hunts[0].id);
     next = placeOne(next, map, start, `${HUNT_INSTANCE_PREFIX}c${cycle}`, rngStream(state.world.worldSeed, `hunt-${cycle}`), hero, featureSites);
     next = { ...next, world: { ...next.world, huntCycle: cycle } };
   }
   return next;
+}
+
+/** Harju väistää paikkoja ja karttaerikoisuuksia kuten muut apajat, mutta ei synny suolle. */
+function placeEsker(
+  state: CampaignState,
+  id: string,
+  map = generateMap(state.world.worldSeed).map,
+  start = generateMap(state.world.worldSeed).start,
+  featureSites: readonly MapPosition[] = placeMapFeature(state.world.worldSeed, map, state.world.siteInstances.filter((site) => !isHuntInstance(site) && site.kind !== "raiderCamp"))?.parts ?? [],
+): CampaignState | null {
+  const candidates = huntCandidates(contextFor(state, map, start, state.world, featureSites))
+    .filter((p) => HUNT_RULES.eskerTerrains.includes(mapCell(map, p.x, p.y)!.terrainId));
+  if (!candidates.length) return null;
+  const pick = candidates[Math.floor(rngStream(state.world.worldSeed, `${id}-${state.world.huntCycle}`)() * candidates.length)];
+  return { ...state, world: { ...state.world, siteInstances: [...state.world.siteInstances, { id, kind: "esker", ...pick, archer: false }] } };
+}
+
+/** Tietäjän tehtävä saa oman taatun uroksen apajan; tavallinen vihje käyttää olemassa olevaa harjua. */
+export function revealEsker(state: CampaignState, guaranteedBull = false): CampaignState | null {
+  const existing = state.world.siteInstances.find((site) => guaranteedBull ? site.id === HEALING_ESKER_ID : site.kind === "esker");
+  const id = guaranteedBull ? HEALING_ESKER_ID : "hunt-esker-tip";
+  const next = existing ? state : placeEsker(state, id);
+  return next ? revealSiteOnMap(next, existing?.id ?? id) : null;
+}
+
+/** Kuukausivinkin lajinarpa on vakaa: keskustelun avaaminen ei anna uutta yritystä. */
+export function revealHuntTip(state: CampaignState, eskerChance = 0): CampaignState | null {
+  const hasEsker = state.world.siteInstances.some((site) => site.kind === "esker");
+  const moon = Math.floor(state.world.worldMinutes / WORLD_MINUTES_PER_MOON);
+  if (!hasEsker && rngStream(state.world.worldSeed, `hunt-tip-${moon}`)() < eskerChance) return revealEsker(state);
+  const ground = nearestUnknownHuntGround(state);
+  return ground ? revealSiteOnMap(state, ground.id) : null;
+}
+
+/** Sama arpa ja sijoittelun onnistuminen kuin efektissä; valinta ei lupaa puuttuvaa apajaa. */
+export function huntTipAvailable(state: CampaignState, eskerChance = 0): boolean {
+  return revealHuntTip(state, eskerChance) !== null;
 }

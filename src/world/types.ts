@@ -38,8 +38,9 @@ export type Condition =
   | { kind: "sameMoon"; counter: string }
   /** Karttapaikka tai rooli (`@archerYard`) on pelaajan tiedossa. */
   | { kind: "siteKnown"; siteId: string }
+  | { kind: "raiderTipAvailable"; npcId: "emanta" | "emanta_b" | "urho" }
   /** Kartalla on metsästysapaja, jota pelaaja ei vielä tunne. */
-  | { kind: "unknownHuntGround" };
+  | { kind: "unknownHuntGround"; eskerChance?: number };
 
 // ---------- Efektit ----------
 
@@ -73,7 +74,9 @@ export type Effect =
   /** Kirjaa laskuriin nykyisen maailma-ajan aikaleimaksi. */
   | { kind: "markWorldTime"; counter: string }
   /** Paljastaa kartalle sankaria lähimmän apajan, jota pelaaja ei tunne. Epäonnistuu, jos sellaista ei ole. */
-  | { kind: "revealHuntGround" }
+  | { kind: "revealHuntGround"; eskerChance?: number }
+  | { kind: "revealEsker"; guaranteedBull?: boolean }
+  | { kind: "revealRaiderCamp"; npcId: "emanta" | "emanta_b" | "urho" }
   /**
    * Antaa pitkäkestoisen efektin (`map/longEffects.ts`), esim. Ukon siunauksen. Sama efekti uudelleen alkaa
    * alusta. Epäonnistuu, jos kaikki kolme efektipaikkaa ovat täynnä muita efektejä.

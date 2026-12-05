@@ -5,11 +5,10 @@ import bronzeLootAtlasUrl from "../../assets/map/bronze-loot-atlas.png?url";
 import inventoryAtlasUrl from "../../assets/map/inventory-atlas.png?url";
 import weaponLootAtlasUrl from "../../assets/map/weapon-loot-atlas.png?url";
 import { t } from "../i18n";
-import { ITEMS, tryTakeSceneItem, type SceneItemDefinition, type TakeSceneItemResult } from "../map/campaign";
+import { ITEMS, tryTakeSceneItem, type ItemId, type SceneItemDefinition, type TakeSceneItemResult } from "../map/campaign";
 import { sceneLoadout } from "../world";
 import { mountInventoryView, type InventoryView } from "../ui/inventoryView";
 import { combatLoadout, isSkyIron } from "../map/campaign";
-import type { AmbushCorpseLootInteraction } from "./ambush";
 import { setState } from "./actor";
 import { $ } from "./dom";
 import { heroAtPeace, PLAYER_LOOK, refreshHeroLook } from "./hero";
@@ -19,10 +18,18 @@ import { g } from "./state";
 import { campaignStore } from "./store";
 
 export let lootOpen = false;
-let active: AmbushCorpseLootInteraction | null = null;
+/** Väijytyksen ja pysyvän vihjeleirin saalis käyttävät samaa tilaa vapauttavaa inventaariota. */
+export interface CorpseLootInteraction {
+  corpseKey: string;
+  corpseName: string;
+  persistent?: boolean;
+  loot: { itemId: ItemId; quantity: number } | null;
+  resolve(): void;
+}
+let active: CorpseLootInteraction | null = null;
 let inventoryView: InventoryView | null = null;
 
-function itemDefinition(interaction: AmbushCorpseLootInteraction): SceneItemDefinition | null {
+function itemDefinition(interaction: CorpseLootInteraction): SceneItemDefinition | null {
   if (!interaction.loot) return null;
   return {
     instanceId: `${interaction.corpseKey}:loot`,
@@ -61,6 +68,7 @@ function syncHeroLook() {
 function renderLoot() {
   if (!active) return;
   const loot = active.loot;
+  $("lootHint").textContent = t(active.persistent ? "loot.persistentHint" : "loot.hint");
   $("lootSource").textContent = t("loot.fromCorpse", { name: active.corpseName });
   const itemRoot = $("lootItem");
   itemRoot.replaceChildren();
@@ -115,7 +123,7 @@ function takeLoot() {
   }
 }
 
-export function openAmbushLoot(interaction: AmbushCorpseLootInteraction) {
+export function openAmbushLoot(interaction: CorpseLootInteraction) {
   active = interaction;
   lootOpen = true;
   clearInputs();

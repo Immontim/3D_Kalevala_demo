@@ -3,6 +3,7 @@ import { GENERATED_MAP_ID, generateMap } from "./generator";
 import { ensureHuntGrounds } from "./huntGrounds";
 import { completeSiteInstances, newSiteInstances } from "./siteInstances";
 import { VERSION } from "../version";
+import { restoreStoryKnowledge } from "../world/progress";
 
 /** 30×30-kartta aloittaa tarkoituksella uuden tallennussukupolven. */
 export const CAMPAIGN_STORE = "laulun-miekka.campaign.v12";
@@ -98,7 +99,7 @@ export function loadCampaignReport(storage?: CampaignStorage): CampaignLoad {
     const raw = target.getItem(CAMPAIGN_STORE);
     const parsed = parseCampaign(raw);
     if (parsed && compatible(parsed)) {
-      const campaign = completeSiteInstances(parsed, randomSeed());
+      const campaign = completeSiteInstances(restoreStoryKnowledge(parsed), randomSeed());
       if (campaign !== parsed) {
         try { target.setItem(CAMPAIGN_STORE, serializeCampaign(campaign)); } catch { /* jatketaan muistissa */ }
       }

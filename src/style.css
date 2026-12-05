@@ -395,6 +395,7 @@ body.mode-scene > #mapRoot { display: none !important; }
 .inventory-equipment-slot .inventory-item-icon { width: 48px; height: 48px; transform: scale(0.75); transform-origin: center; margin: -6px; }
 .inventory-item-icon.item-barley_flatbread { background-position: 0 0; }
 .inventory-item-icon.item-dried_fish { background-position: -48px 0; }
+.inventory-item-icon.item-pohja_charm { background: url("../assets/map/pohja-charm.svg") center / contain no-repeat; }
 /* Jäniksenliha: väliaikainen CSS-kuvake, kunnes inventaarioatlakseen piirretään oma ruutu. */
 .item-hare_meat, .inventory-item-icon.item-hare_meat { background: radial-gradient(ellipse 36% 26% at 46% 54%, #b5483f 0 70%, #7e2a26 72% 100%, transparent 101%), radial-gradient(circle at 78% 34%, #efe4cf 0 12%, transparent 13%), linear-gradient(35deg, transparent 58%, #e6dac2 59% 66%, transparent 67%); }
 .item-moose_meat, .inventory-item-icon.item-moose_meat { background: radial-gradient(ellipse 42% 30% at 50% 54%, #7a2a24 0 66%, #e3d2b4 68% 73%, #55201b 75% 100%, transparent 101%), radial-gradient(ellipse 30% 6% at 50% 46%, #efe2c8 0 90%, transparent 100%); }

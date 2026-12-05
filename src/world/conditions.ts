@@ -1,7 +1,8 @@
 // Ehtojen arviointi. Jokainen tulos kertoo suomeksi, miksi ehto piti tai ei pitänyt,
 // jotta `__world.explain` voi näyttää epäonnistumisen syyn.
 import { taggedItemCount, type CampaignState, type ItemId } from "../map/campaign";
-import { nearestUnknownHuntGround } from "../map/huntGrounds";
+import { huntTipAvailable, nearestUnknownHuntGround } from "../map/huntGrounds";
+import { raiderTipAvailable } from "../map/storySites";
 import { mapCalendarTime } from "../map/uiState";
 import { counterValue, flagValue } from "./state";
 import { resolveInstanceId, resolveSiteId } from "./instances";
@@ -169,11 +170,17 @@ export function evaluate(cond: Condition, state: CampaignState, data: WorldData)
           : `karttapaikka ${id} on${pass ? "" : " ei ole"} pelaajan tiedossa${pass ? "" : " (ei täyty)"}`,
       };
     }
+    case "raiderTipAvailable": {
+      const pass = raiderTipAvailable(state, cond.npcId);
+      return { pass, reason: `${cond.npcId}: vainolaisleirin vihje ${pass ? "on" : "ei ole"} saatavilla` };
+    }
     case "unknownHuntGround": {
       const ground = nearestUnknownHuntGround(state);
+      const pass = huntTipAvailable(state, cond.eskerChance);
       return {
-        pass: ground !== null,
-        reason: ground ? `kartalla on tuntematon metsästysapaja (${ground.id})` : "kaikki metsästysapajat ovat jo tiedossa tai niitä ei ole (ei täyty)",
+        pass,
+        reason: ground ? `kartalla on tuntematon metsästysapaja (${ground.id})`
+          : pass ? "tämän kuun harjuvihje voi paljastaa uuden hirviapajan" : "kaikki apajat ovat tiedossa eikä uutta harjuvihjettä ole (ei täyty)",
       };
     }
   }
@@ -219,7 +226,8 @@ export function conditionRefs(cond: Condition, out: { flags: string[]; counters:
     case "hasTagged":
     case "moonChance":
     case "siteKnown":
-    case "unknownHuntGround": break;
+    case "unknownHuntGround":
+    case "raiderTipAvailable": break;
   }
   return out;
 }

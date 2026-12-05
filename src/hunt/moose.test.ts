@@ -21,6 +21,17 @@ function run(h: ReturnType<typeof spawnHerd>, seconds: number, hero: MooseHero |
 const herd = (n = 3) => spawnHerd("moose", { x: 0, z: 0 }, seq([0.4, 0.2, 0.7, 0.9, 0.1, 0.6]), Array(n).fill("cow"));
 
 describe("hirvilauman koko", () => {
+  it("tietäjän tehtäväapajalla on sarvipää myös silloin kun tavallinen arpa jättäisi sen pois", () => {
+    expect(herdMakeup(seq([0.1, 0.99]))).toEqual(["cow"]);
+    for (const cowRoll of [0, 0.4, 0.99]) {
+      const sexes = herdMakeup(seq([cowRoll, 0.99]), true);
+      const h = spawnHerd("quest", { x: 0, z: 0 }, () => 0.5, sexes);
+      const bull = h.members.find((m) => m.sex === "bull")!;
+      expect(bull).toBeDefined();
+      while (bull.state !== "dead") hitMoose(h, bull, { x: 1, z: 1 }, () => 0.5);
+      expect(bull.antlers).toBe(1);
+    }
+  });
   it("1–3 lehmää ja 0–1 sarvipää", () => {
     for (const r of [[0, 0.9], [0.5, 0.1], [0.99, 0.2], [0.34, 0.6]]) {
       const sexes = herdMakeup(seq(r));

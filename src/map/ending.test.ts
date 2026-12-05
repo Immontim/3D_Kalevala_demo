@@ -63,7 +63,7 @@ describe("voitto ja loppuruutu (V7)", () => {
       ...s,
       engine: {
         ...s.engine,
-        flags: { "rumor.heard": true, "louhi.banished": true, "archer.healed": true, "song.sleep.learned": true },
+        flags: { "rumor.heard": true, "louhi.banished": true, "archer.healed": true, "song.sleep.learned": true, "song.heal.learned": true },
         counters: { "thefts.noticed": 2 },
       },
     }));

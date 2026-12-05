@@ -13,8 +13,15 @@ export const HEAL_ARCHER_HITS = 6;
 export const HEAL_ARCHER_TRIES = 3;
 const ARCHER_WOUNDED: Condition = {
   kind: "all",
-  of: [{ kind: "flag", flag: "archer.healed", value: false }, { kind: "flag", flag: "archer.dead", value: false }],
+  of: [
+    { kind: "flag", flag: "archer.wounded" },
+    { kind: "flag", flag: "archer.healed", value: false },
+    { kind: "flag", flag: "archer.dead", value: false },
+  ],
 };
+const HEAL_LEARNED: Condition = { kind: "flag", flag: "song.heal.learned" };
+const ARCHER_CAN_BE_HEALED: Condition = { kind: "all", of: [ARCHER_WOUNDED, HEAL_LEARNED] };
+const HAS_CHARM: Condition = { kind: "hasItem", itemId: "pohja_charm", quantity: 1 };
 
 /** Repliikki ja sen kaksi samaa tarkoittavaa muunnelmaa: avaimet `<avain>`, `<avain>.2` ja `<avain>.3`. */
 type Varied = { [K in TextKey]: `${K}.2` extends TextKey ? (`${K}.3` extends TextKey ? K : never) : never }[TextKey];
@@ -211,10 +218,26 @@ export const RULES: Rule[] = [
     ],
   },
   {
+    id: "sage.heal-learned",
+    intent: "Onnistunut parannuslaulun harjoitus avaa laulun, kun tietäjä on saanut sarvet.",
+    on: { type: "song.performed", songId: "heal", context: "lesson", success: true, sceneId: "lakeside" },
+    when: { kind: "all", of: [{ kind: "flag", flag: "sage.healPaid" }, { kind: "not", of: HEAL_LEARNED }] },
+    then: [
+      { kind: "setFlag", flag: "song.heal.learned" },
+      { kind: "message", text: "song.lesson.healLearned", sub: "song.lesson.healLearnedSub" },
+    ],
+  },
+  {
     id: "sage.song-learned",
     intent: "Kun pelaaja laulaa tietäjän opettaman laulun onnistuneesti harjoituksessa, hän oppii sen: laulu ilmestyy laulupaikkaan ja kalmisto, jossa Louhi seisoo, merkitään kartalle.",
     on: { type: "song.performed", songId: "sleep", context: "lesson", success: true, sceneId: "lakeside" },
-    when: { kind: "flag", flag: "song.sleep.learned", value: false },
+    when: {
+      kind: "all", of: [
+        { kind: "flag", flag: "song.sleep.learned", value: false },
+        { kind: "flag", flag: "sage.charmSeen" },
+        { kind: "flag", flag: "offering.made" },
+      ],
+    },
     then: [
       { kind: "setFlag", flag: "song.sleep.learned" },
       { kind: "revealSite", siteId: "cairnfield" },
@@ -245,7 +268,7 @@ export const RULES: Rule[] = [
     id: "archer.healed",
     intent: "Kun pelaaja laulaa parannuslaulun loukkaantuneen jousineidon kuuluvilla pihassa ja vähintään kuusi säettä kahdeksasta osuu, jousineito paranee ja nousee seisomaan.",
     on: { type: "song.performed", songId: "heal", context: "cast", success: true, minHits: HEAL_ARCHER_HITS, sceneId: "yard", nearNpcId: "jousineito" },
-    when: ARCHER_WOUNDED,
+    when: ARCHER_CAN_BE_HEALED,
     then: [
       { kind: "setFlag", flag: "archer.healed" },
       { kind: "setNpcState", npcId: "jousineito", state: "healed" },
@@ -256,7 +279,7 @@ export const RULES: Rule[] = [
     id: "archer.died-song",
     intent: "Kolmas liian heikko parannuslaulu ei pidätä jousineidon henkeä: hän kuolee vuoteelleen, eikä miekkaa voi enää saada.",
     on: { type: "song.performed", songId: "heal", context: "cast", maxHits: HEAL_ARCHER_HITS - 1, sceneId: "yard", nearNpcId: "jousineito" },
-    when: { kind: "all", of: [ARCHER_WOUNDED, { kind: "counter", counter: "archer.healFails", op: ">=", value: HEAL_ARCHER_TRIES - 1 }] },
+    when: { kind: "all", of: [ARCHER_CAN_BE_HEALED, { kind: "counter", counter: "archer.healFails", op: ">=", value: HEAL_ARCHER_TRIES - 1 }] },
     then: [
       { kind: "addCounter", counter: "archer.healFails", amount: 1 },
       { kind: "setFlag", flag: "archer.dead" },
@@ -268,7 +291,7 @@ export const RULES: Rule[] = [
     id: "archer.heal-failed-second",
     intent: "Toinen liian heikko parannuslaulu: jousineito heikkenee, ja pelaaja kuulee, että yritys on enää yksi.",
     on: { type: "song.performed", songId: "heal", context: "cast", maxHits: HEAL_ARCHER_HITS - 1, sceneId: "yard", nearNpcId: "jousineito" },
-    when: { kind: "all", of: [ARCHER_WOUNDED, { kind: "counter", counter: "archer.healFails", op: "=", value: 1 }] },
+    when: { kind: "all", of: [ARCHER_CAN_BE_HEALED, { kind: "counter", counter: "archer.healFails", op: "=", value: 1 }] },
     then: [
       { kind: "addCounter", counter: "archer.healFails", amount: 1 },
       { kind: "message", text: "world.archer.songFailed", sub: "world.archer.lastTry" },
@@ -278,7 +301,7 @@ export const RULES: Rule[] = [
     id: "archer.heal-failed-first",
     intent: "Ensimmäinen liian heikko parannuslaulu (alle kuusi osumaa kahdeksasta) ei paranna jousineitoa; pelaaja kuulee, mitä haava vaatii.",
     on: { type: "song.performed", songId: "heal", context: "cast", maxHits: HEAL_ARCHER_HITS - 1, sceneId: "yard", nearNpcId: "jousineito" },
-    when: { kind: "all", of: [ARCHER_WOUNDED, { kind: "counter", counter: "archer.healFails", op: "=", value: 0 }] },
+    when: { kind: "all", of: [ARCHER_CAN_BE_HEALED, { kind: "counter", counter: "archer.healFails", op: "=", value: 0 }] },
     then: [
       { kind: "addCounter", counter: "archer.healFails", amount: 1 },
       { kind: "message", text: "world.archer.songFailed", sub: "world.archer.needsHits" },
@@ -286,9 +309,9 @@ export const RULES: Rule[] = [
   },
   {
     id: "archer.died-left",
-    intent: "Jos pelaaja lähtee pihasta parantamatta jousineitoa, hän kuolee poissa ollessa: seuraavalla käynnillä vuode on tyhjä ja emäntä kertoo, mitä tapahtui.",
+    intent: "Jos parannuslaulun oppinut pelaaja lähtee pihasta parantamatta jousineitoa, hän kuolee poissa ollessa.",
     on: { type: "npc.leftBehind", npcId: "jousineito", sceneId: "yard" },
-    when: ARCHER_WOUNDED,
+    when: ARCHER_CAN_BE_HEALED,
     then: [{ kind: "setFlag", flag: "archer.dead" }],
   },
   {
@@ -309,6 +332,12 @@ export const RULES: Rule[] = [
 export const OFFERING_MEAT = 2;
 const NOT_LEARNED: Condition = { kind: "flag", flag: "song.sleep.learned", value: false };
 const OFFERING_MADE: Condition = { kind: "flag", flag: "offering.made" };
+const OFFERING_ASKED: Condition = { kind: "flag", flag: "sage.offeringAsked" };
+const CHARM_SEEN: Condition = { kind: "flag", flag: "sage.charmSeen" };
+const HEAL_ASKED: Condition = { kind: "flag", flag: "sage.healAsked" };
+const HEAL_PAID: Condition = { kind: "flag", flag: "sage.healPaid" };
+const HAS_ANTLERS: Condition = { kind: "hasItem", itemId: "moose_antlers", quantity: 1 };
+const ASK_HEAL_AVAILABLE: Condition = { kind: "all", of: [ARCHER_WOUNDED, { kind: "not", of: HEAL_LEARNED }] };
 /**
  * Laulun pyyntö (V4 + uhri 2026-11-22). Ennen uhria tietäjä vaatii uhrin Ukolle, Tapiolle ja Manalle
  * menneille ja kertoo toisesta kalmistosta (paljastuu kartalle). Kun uhri on tehty, hän opettaa laulun.
@@ -317,7 +346,7 @@ const ASK_SONG: DialogueChoice[] = [
   {
     id: "ask-song",
     text: "dialogue.sage.askSong",
-    when: { kind: "all", of: [NOT_LEARNED, { kind: "flag", flag: "sage.offeringAsked", value: false }, { kind: "not", of: OFFERING_MADE }] },
+    when: { kind: "all", of: [CHARM_SEEN, NOT_LEARNED, { kind: "not", of: OFFERING_ASKED }, { kind: "not", of: OFFERING_MADE }] },
     effects: [
       { kind: "setFlag", flag: "sage.offeringAsked" },
       { kind: "revealSite", siteId: "cairn-b" },
@@ -325,8 +354,40 @@ const ASK_SONG: DialogueChoice[] = [
     ],
     next: "offeringDemand",
   },
-  { id: "ask-song-taught", text: "dialogue.sage.askSong", when: { kind: "all", of: [NOT_LEARNED, OFFERING_MADE] }, next: "songIntro" },
+  { id: "ask-song-taught", text: "dialogue.sage.askSong", when: { kind: "all", of: [CHARM_SEEN, NOT_LEARNED, OFFERING_MADE] }, next: "songIntro" },
 ];
+const SHOW_CHARM: DialogueChoice = {
+  id: "show-charm", text: lines("dialogue.sage.showCharm"),
+  when: { kind: "all", of: [HAS_CHARM, { kind: "not", of: CHARM_SEEN }] },
+  effects: [{ kind: "setFlag", flag: "sage.charmSeen" }],
+  next: "charm",
+};
+const ASK_HEAL: DialogueChoice[] = [
+  {
+    id: "ask-heal", text: lines("dialogue.sage.askHeal"),
+    when: { kind: "all", of: [ASK_HEAL_AVAILABLE, { kind: "not", of: HEAL_ASKED }, HAS_ANTLERS] },
+    effects: [{ kind: "setFlag", flag: "sage.healAsked" }],
+    next: "healDemand",
+  },
+  {
+    id: "ask-heal-find-bull", text: lines("dialogue.sage.askHeal"),
+    when: { kind: "all", of: [ASK_HEAL_AVAILABLE, { kind: "not", of: HEAL_ASKED }, { kind: "not", of: HAS_ANTLERS }] },
+    effects: [{ kind: "setFlag", flag: "sage.healAsked" }, { kind: "revealEsker", guaranteedBull: true }],
+    next: "healHunt",
+  },
+  {
+    id: "ask-heal-again", text: lines("dialogue.sage.askHeal"),
+    when: { kind: "all", of: [ASK_HEAL_AVAILABLE, HEAL_ASKED, { kind: "not", of: HEAL_PAID }] },
+    next: "healDemand",
+  },
+  {
+    id: "ask-heal-paid", text: lines("dialogue.sage.askHeal"),
+    when: { kind: "all", of: [ASK_HEAL_AVAILABLE, HEAL_PAID] },
+    next: "healIntro",
+  },
+];
+const SAGE_QUEST_CHOICES = [SHOW_CHARM, ...ASK_SONG, ...ASK_HEAL];
+const LEAVE: DialogueChoice = { id: "leave", text: "dialogue.sage.leave" };
 const LESSON_CHOICES: DialogueChoice[] = [
   { id: "ready", text: "dialogue.sage.ready", effects: [{ kind: "startSongLesson", songId: "sleep" }] },
   { id: "leave", text: "dialogue.sage.leave" },
@@ -348,12 +409,12 @@ export const SAGE_DIALOGUE: Dialogue = {
   id: "sage.lakeside",
   sceneId: "lakeside",
   npcId: "tietaja",
-  intent: "Tietäjä antaa ovensuun tuohikontin luvallisesti pyydettäessä. Laulua pyytävältä hän vaatii ensin uhrin Ukolle, Tapiolle ja Manalle menneille ja kertoo toisesta kalmistosta; seuraavalla käynnillä hän kysyy, onko uhrit toimitettu, ja uhrin jälkeen opettaa Pohjolan unen. Luvaton ottaja saa kuulla varkaudesta ja voi pyytää anteeksi.",
+  intent: "Tietäjä opettaa Pohjolan unen noitakalun näyttämisen ja lihauhrin jälkeen. Haavoittuneen neidon parannuslauluun tarvitaan sarvet, ja tietäjä neuvoo varman hirviapajan. Tuohikonttia saa yhä pyytää.",
   entries: [
     { when: { kind: "flag", flag: "sage.robbed" }, node: "robbed" },
     { when: { kind: "flag", flag: "song.sleep.learned" }, node: "taught" },
     {
-      when: { kind: "all", of: [{ kind: "flag", flag: "sage.offeringAwaited" }, { kind: "flag", flag: "sage.offeringConfirmed", value: false }] },
+      when: { kind: "all", of: [CHARM_SEEN, { kind: "flag", flag: "sage.offeringAwaited" }, { kind: "flag", flag: "sage.offeringConfirmed", value: false }] },
       node: "askOffering",
     },
     { when: { kind: "flag", flag: "sage.forgiven" }, node: "forgiven" },
@@ -367,10 +428,38 @@ export const SAGE_DIALOGUE: Dialogue = {
   nodes: {
     greet: {
       text: lines("dialogue.sage.greet"),
-      choices: [ASK_PACK, ...ASK_SONG, { id: "leave", text: "dialogue.sage.leave" }],
+      choices: [ASK_PACK, ...SAGE_QUEST_CHOICES, LEAVE],
     },
-    granted: { text: lines("dialogue.sage.granted"), choices: [...ASK_SONG, { id: "thanks", text: "dialogue.sage.thanks" }] },
-    afterTaken: { text: lines("dialogue.sage.afterTaken"), choices: [...ASK_SONG, { id: "leave", text: "dialogue.sage.leave" }] },
+    granted: { text: lines("dialogue.sage.granted"), choices: [...SAGE_QUEST_CHOICES, { id: "thanks", text: "dialogue.sage.thanks" }] },
+    afterTaken: { text: lines("dialogue.sage.afterTaken"), choices: [...SAGE_QUEST_CHOICES, LEAVE] },
+    charm: { text: lines("dialogue.sage.charm"), choices: [...SAGE_QUEST_CHOICES, LEAVE] },
+    healDemand: {
+      text: lines("dialogue.sage.healDemand"),
+      choices: [
+        {
+          id: "pay-antlers", text: lines("dialogue.sage.payAntlers"),
+          when: { kind: "all", of: [HAS_ANTLERS, { kind: "not", of: HEAL_PAID }] },
+          effects: [
+            { kind: "takeItem", itemId: "moose_antlers", quantity: 1 },
+            { kind: "setFlag", flag: "sage.healPaid" },
+          ],
+          next: "healIntro",
+        },
+        {
+          id: "ask-bull", text: lines("dialogue.sage.askBull"),
+          when: { kind: "all", of: [{ kind: "not", of: HAS_ANTLERS }, { kind: "not", of: HEAL_PAID }] },
+          effects: [{ kind: "revealEsker", guaranteedBull: true }],
+          next: "bull",
+        },
+        LEAVE,
+      ],
+    },
+    healHunt: { text: lines("dialogue.sage.healHunt"), choices: [LEAVE] },
+    bull: { text: lines("dialogue.sage.bull"), choices: [LEAVE] },
+    healIntro: {
+      text: lines("dialogue.sage.healIntro"),
+      choices: [{ id: "ready-heal", text: "dialogue.sage.ready", effects: [{ kind: "startSongLesson", songId: "heal" }] }, LEAVE],
+    },
     songIntro: { text: lines("dialogue.sage.songIntro"), choices: LESSON_CHOICES },
     offeringDemand: { text: lines("dialogue.sage.offeringDemand"), choices: [{ id: "leave", text: "dialogue.sage.willDo" }] },
     askOffering: {
@@ -385,15 +474,17 @@ export const SAGE_DIALOGUE: Dialogue = {
         },
         { id: "offering-not-yet", text: "dialogue.sage.offeringNotYet", when: { kind: "not", of: OFFERING_MADE }, next: "offeringPending" },
         { ...ASK_PACK, when: PACK_FREE },
+        ...ASK_HEAL,
         { id: "leave", text: "dialogue.sage.leave" },
       ],
     },
     offeringThanks: { text: lines("dialogue.sage.offeringThanks"), choices: LESSON_CHOICES },
-    offeringPending: { text: lines("dialogue.sage.offeringPending"), choices: [{ id: "leave", text: "dialogue.sage.leave" }] },
+    offeringPending: { text: lines("dialogue.sage.offeringPending"), choices: [...ASK_HEAL, LEAVE] },
     taught: {
       text: lines("dialogue.sage.taught"),
       choices: [
         { ...ASK_PACK, when: PACK_FREE },
+        ...ASK_HEAL,
         { id: "leave", text: "dialogue.sage.leave" },
       ],
     },
@@ -412,7 +503,7 @@ export const SAGE_DIALOGUE: Dialogue = {
         { id: "leave", text: "dialogue.sage.leave" },
       ],
     },
-    forgiven: { text: lines("dialogue.sage.forgiven"), choices: [...ASK_SONG, { id: "thanks", text: "dialogue.sage.thanks" }] },
+    forgiven: { text: lines("dialogue.sage.forgiven"), choices: [...SAGE_QUEST_CHOICES, { id: "thanks", text: "dialogue.sage.thanks" }] },
   },
 };
 
@@ -420,12 +511,15 @@ export const SAGE_DIALOGUE: Dialogue = {
 export const ARCHER_ARROW_ASK_MAX = 5;
 /** Neidon kerran antamat nuolet. */
 export const ARCHER_ARROW_GIFT = 5;
+const ARCHER_HEALTHY: Condition = {
+  kind: "all", of: [
+    { kind: "not", of: ARCHER_WOUNDED },
+    { kind: "flag", flag: "archer.healed", value: false },
+    { kind: "flag", flag: "archer.dead", value: false },
+  ],
+};
 
-/**
- * Parannetun jousineidon nuolijuoni: kerran nuolia (kun omat ovat vähissä) ja kehotus ostaa ne jatkossa
- * sepältä; sen jälkeen tarvittaessa sepän pajan paikka ja lopuksi vinkki pikkusällin sulituksesta.
- * Sama valintalista näytetään jokaisessa parannetun neidon solmussa, joten ketju jatkuu samassa puheessa.
- */
+/** Terve tai parannettu neito antaa kerran nuolia ja neuvoo tarvittaessa pajan paikan. */
 const ARCHER_ARROW_TALK: DialogueChoice[] = [
   {
     id: "ask-arrows",
@@ -450,7 +544,7 @@ const ARCHER_ARROW_TALK: DialogueChoice[] = [
     when: {
       kind: "all",
       of: [
-        { kind: "flag", flag: "archer.arrowsGiven" },
+        { kind: "any", of: [ARCHER_HEALTHY, { kind: "flag", flag: "archer.arrowsGiven" }] },
         { kind: "flag", flag: "archer.toldSmithy", value: false },
         { kind: "not", of: { kind: "siteKnown", siteId: SMITHY_SITE } },
       ],
@@ -472,38 +566,49 @@ const ARCHER_ARROW_TALK: DialogueChoice[] = [
     next: "fletcherOffer",
   },
 ];
+const ARCHER_ESKER: DialogueChoice = {
+  id: "ask-esker", text: lines("dialogue.archer.askEsker"),
+  when: { kind: "all", of: [ARCHER_HEALTHY, { kind: "flag", flag: "archer.toldEsker", value: false }] },
+  effects: [{ kind: "revealEsker" }, { kind: "setFlag", flag: "archer.toldEsker" }],
+  next: "esker",
+};
+const ASK_SMITHY_WOUNDED: DialogueChoice = {
+  id: "send-word", text: lines("dialogue.archer.sendWord"),
+  effects: [{ kind: "revealSite", siteId: SMITHY_SITE }],
+  next: "sendWord",
+};
+const ARCHER_WOUNDED_CHOICES = [ASK_SMITHY_WOUNDED, LEAVE];
+const ARCHER_SOCIAL_CHOICES = [...ARCHER_ARROW_TALK, ARCHER_ESKER, LEAVE];
 
 /**
- * Jousineito makaa loukkaantuneena vuoteella nuotion ääressä, kunnes pelaaja parantaa hänet laululla
- * (6/8 osumaa, kolme yritystä); sitten hän antaa taivaanrautamiekan. Kuolleelle ei voi puhua.
+ * Haavan saatuaan neito tarvitsee parannuslaulua (6/8 osumaa, kolme yritystä).
+ * Parannuttuaan hän antaa taivaanrautamiekan.
  */
 export const ARCHER_DIALOGUE: Dialogue = {
   id: "archer.yard",
   sceneId: "yard",
   npcId: "jousineito",
-  intent: "Loukkaantunut jousineito pyytää parannuslaulua ja kertoo, jos edellinen laulu ei tepsinyt; parannettuna hän antaa taivaanrautamiekan, jonka voi saada vain näin. Myöhemmin hän antaa kerran viisi nuolta, kun omia on enintään viisi, ja neuvoo ostamaan nuolet sepältä, kertomaan pajan paikan ja kehumaan pikkusällin sulitusta.",
+  intent: "Terve neito kehuu taitojaan, neuvoo pajan ja hirviapajan sekä antaa kerran nuolia. Haavoittuneena hän pyytää apua ja neuvoo tien kisällille. Parannettuna hän antaa taivaanrautamiekan ja puhuu taas arkisista asioista.",
   entries: [
     { when: { kind: "flag", flag: "archer.gaveSword" }, node: "after" },
     { when: { kind: "flag", flag: "archer.healed" }, node: "reward" },
-    { when: { kind: "counter", counter: "archer.healFails", op: ">=", value: 1 }, node: "fading" },
-    { node: "wounded" },
+    { when: { kind: "all", of: [ARCHER_CAN_BE_HEALED, { kind: "counter", counter: "archer.healFails", op: ">=", value: 1 }] }, node: "fading" },
+    { when: ARCHER_CAN_BE_HEALED, node: "healUrgent" },
+    { when: ARCHER_WOUNDED, node: "wounded" },
+    { node: "healthy" },
   ],
   nodes: {
+    healthy: { text: lines("dialogue.archer.healthy"), choices: ARCHER_SOCIAL_CHOICES },
     wounded: {
       text: lines("dialogue.archer.wounded"),
-      choices: [
-        { id: "ask-story", text: "dialogue.archer.askStory", next: "story" },
-        { id: "leave", text: "dialogue.sage.leave" },
-      ],
+      choices: ARCHER_WOUNDED_CHOICES,
     },
+    healUrgent: { text: lines("dialogue.archer.healUrgent"), choices: ARCHER_WOUNDED_CHOICES },
     fading: {
       text: lines("dialogue.archer.fading"),
-      choices: [
-        { id: "ask-story", text: "dialogue.archer.askStory", next: "story" },
-        { id: "leave", text: "dialogue.sage.leave" },
-      ],
+      choices: ARCHER_WOUNDED_CHOICES,
     },
-    story: { text: lines("dialogue.archer.story"), choices: [{ id: "leave", text: "dialogue.sage.leave" }] },
+    sendWord: { text: lines("dialogue.archer.wordForSmith"), choices: [LEAVE] },
     reward: {
       text: lines("dialogue.archer.reward"),
       choices: [
@@ -519,9 +624,10 @@ export const ARCHER_DIALOGUE: Dialogue = {
         { id: "leave", text: "dialogue.sage.leave" },
       ],
     },
-    after: { text: lines("dialogue.archer.after"), choices: [...ARCHER_ARROW_TALK, { id: "leave", text: "dialogue.sage.leave" }] },
-    arrows: { text: lines("dialogue.archer.arrows"), choices: [...ARCHER_ARROW_TALK, { id: "leave", text: "dialogue.sage.leave" }] },
-    smithy: { text: lines("dialogue.archer.smithy"), choices: [...ARCHER_ARROW_TALK, { id: "leave", text: "dialogue.sage.leave" }] },
+    after: { text: lines("dialogue.archer.after"), choices: ARCHER_SOCIAL_CHOICES },
+    arrows: { text: lines("dialogue.archer.arrows"), choices: ARCHER_SOCIAL_CHOICES },
+    smithy: { text: lines("dialogue.archer.smithy"), choices: ARCHER_SOCIAL_CHOICES },
+    esker: { text: lines("dialogue.archer.esker"), choices: ARCHER_SOCIAL_CHOICES },
     fletcherOffer: {
       text: lines("dialogue.archer.fletcherOffer"),
       choices: [
@@ -534,19 +640,36 @@ export const ARCHER_DIALOGUE: Dialogue = {
         { id: "leave", text: lines("dialogue.archer.notNow") },
       ],
     },
-    fletcher: { text: lines("dialogue.archer.fletcher"), choices: [...ARCHER_ARROW_TALK, { id: "leave", text: "dialogue.sage.leave" }] },
+    fletcher: { text: lines("dialogue.archer.fletcher"), choices: ARCHER_SOCIAL_CHOICES },
   },
 };
 
 /** Kysymys uutisista: sama sanamuoto molemmille emännille. */
 const ASK_NEWS_TEXT: TextKey = "dialogue.emanta.askNews";
 
-/** Apajavinkki on tarjolla, kun tuntematon apaja on olemassa eikä kumpikaan emäntä ole vielä neuvonut tällä kuulla. */
+/** Emännät neuvovat yhteensä yhden apajan kuussa. */
 const HUNT_TIP_AVAILABLE: Condition = {
   kind: "all",
-  of: [{ kind: "unknownHuntGround" }, { kind: "not", of: { kind: "sameMoon", counter: "emanta.huntTipMoon" } }],
+  of: [{ kind: "unknownHuntGround", eskerChance: 0.25 }, { kind: "not", of: { kind: "sameMoon", counter: "emanta.huntTipMoon" } }],
 };
 const RUMOR_TOLD: Condition = { kind: "flag", flag: "rumor.heard" };
+const FIRST_RAIDER_TIP: Condition = { kind: "flag", flag: "raiders.firstGiven" };
+function raiderTipChoice(npcId: HousewifeId | "urho", second: boolean, afterRumor = false): DialogueChoice {
+  return {
+    id: second ? "ask-second-camp" : "ask-first-camp",
+    text: lines(second ? "dialogue.raiders.askSecond" : "dialogue.raiders.askFirst"),
+    when: {
+      kind: "all",
+      of: [
+        ...(afterRumor ? [RUMOR_TOLD] : []),
+        second ? FIRST_RAIDER_TIP : { kind: "not", of: FIRST_RAIDER_TIP },
+        { kind: "raiderTipAvailable", npcId },
+      ],
+    },
+    effects: [{ kind: "revealRaiderCamp", npcId }],
+    next: second ? "secondCamp" : "firstCamp",
+  };
+}
 
 /**
  * Emännän tapaaminen muistetaan käynnin yli: puhe merkitsee `<npc>.greeted`, ja kun sankari lähtee
@@ -579,31 +702,57 @@ function meetingRules(npc: HousewifeId): Rule[] {
 function housewifeDialogue(npc: HousewifeId): Dialogue {
   const archerHouse = npc === "emanta";
   const met: Condition = { kind: "flag", flag: `${npc}.met` };
+  const firstCamp = raiderTipChoice(npc, false);
+  const secondCamp = raiderTipChoice(npc, true);
   const food = householdFood(npc, [
     {
       id: "ask-news",
       text: ASK_NEWS_TEXT,
       when: { kind: "not", of: RUMOR_TOLD },
-      effects: [
-        { kind: "setFlag", flag: "rumor.heard" },
-        { kind: "revealSite", siteId: "lakeside" },
-        { kind: "message", text: "world.emanta.rumor", sub: "world.emanta.rumorSub" },
-      ],
+      effects: [{ kind: "setFlag", flag: "rumor.heard" }],
       next: "rumor",
+    },
+    raiderTipChoice(npc, false, true),
+    secondCamp,
+    {
+      id: "ask-empty-camp", text: lines("dialogue.raiders.askEmpty"),
+      when: {
+        kind: "all", of: [
+          { kind: "flag", flag: "raiders.emptyVisited" },
+          { kind: "flag", flag: "raiders.secondGiven", value: false },
+          { kind: "flag", flag: "raiders.firstFromArcher", value: archerHouse },
+        ],
+      },
+      effects: [{ kind: "revealSite", siteId: archerHouse ? "@otherYard" : "@archerYard" }],
+      next: "emptyCamp",
+    },
+    {
+      id: "show-charm", text: lines("dialogue.emanta.showCharm"),
+      when: HAS_CHARM,
+      effects: [{ kind: "revealSite", siteId: "lakeside" }],
+      next: "charm",
     },
     {
       id: "ask-news-tip",
       text: ASK_NEWS_TEXT,
       when: { kind: "all", of: [RUMOR_TOLD, HUNT_TIP_AVAILABLE] },
       effects: [
-        { kind: "revealHuntGround" },
+        { kind: "revealHuntGround", eskerChance: 0.25 },
         { kind: "markMoon", counter: "emanta.huntTipMoon" },
         { kind: "message", text: "world.emanta.huntTip", sub: "world.emanta.huntTipSub" },
       ],
       next: "huntTip",
     },
     { id: "ask-news-none", text: ASK_NEWS_TEXT, when: { kind: "all", of: [RUMOR_TOLD, { kind: "not", of: HUNT_TIP_AVAILABLE }] }, next: "noNews" },
-    ...(archerHouse ? [{ id: "ask-maiden", text: "dialogue.emanta.askMaiden" as TextKey, when: { kind: "flag", flag: "archer.dead" } as Condition, next: "maidenDied" }] : []),
+    ...(archerHouse ? [
+      { id: "ask-maiden", text: "dialogue.emanta.askMaiden" as TextKey, when: { kind: "flag", flag: "archer.dead" } as Condition, next: "maidenDied" },
+      {
+        id: "ask-healer", text: lines("dialogue.emanta.askHealer"),
+        when: { kind: "all", of: [ARCHER_WOUNDED, { kind: "not", of: HEAL_LEARNED }] } as Condition,
+        effects: [{ kind: "revealSite" as const, siteId: "lakeside" }],
+        next: "healer",
+      },
+    ] : []),
     { id: "leave", text: "dialogue.sage.leave" },
   ]);
   const leave: DialogueChoice[] = [{ id: "leave", text: "dialogue.sage.leave" }];
@@ -611,12 +760,13 @@ function housewifeDialogue(npc: HousewifeId): Dialogue {
     id: `${npc}.yard`,
     sceneId: "yard",
     npcId: npc,
-    intent: `${archerHouse ? "Jousineidon talon" : "Toisen talon"} emäntä tervehtii ensikertalaista${archerHouse ? " (haavoittuneen neidon aikaan: \"ehjin nahoin\")" : ""} ja tuttua eri tavoin${archerHouse ? " (neidon parantajaa erikseen)" : ""}. Kumpi tahansa emäntä kertoo huhun vainolaisista, jos sitä ei vielä ole kuultu, ja muuten neuvoo kerran kuunkierrossa apajan; muuten tältä kuulta ei ole uutta.${archerHouse ? " Kuolleesta jousineidosta hän kertoo, ettei ollut laulajaa eikä rohtojen sitojaa." : ""} Ruokaa voi pyytää; pöydältä varastanut saa lepyttää emännän kahdella jänislihalla.`,
+    intent: "Emäntä kertoo vainolaishuhun ja neuvoo leirille, jos hänellä on tuore havainto. Noitakalun näyttäminen avaa tien tietäjälle. Jousineidon kotitalon emäntä neuvoo tietäjälle myös haavan vuoksi.",
     entries: [
       food.entry,
       ...(archerHouse ? [{ when: { kind: "all", of: [met, { kind: "flag", flag: "archer.healed" }] } as Condition, node: "greetHealer" }] : []),
-      { when: met, node: "greetAgain" },
+      ...(archerHouse ? [{ when: ARCHER_CAN_BE_HEALED, node: "greetUrgent" }] : []),
       ...(archerHouse ? [{ when: ARCHER_WOUNDED, node: "greetWounded" }] : []),
+      { when: met, node: "greetAgain" },
       { node: "greet" },
     ],
     nodes: {
@@ -624,11 +774,17 @@ function housewifeDialogue(npc: HousewifeId): Dialogue {
       greetAgain: { text: lines("dialogue.emanta.greetAgain"), choices: food.greet },
       ...(archerHouse ? {
         greetWounded: { text: lines("dialogue.emanta.greetWounded"), choices: food.greet },
+        greetUrgent: { text: lines("dialogue.emanta.greetUrgent"), choices: food.greet },
         greetHealer: { text: lines("dialogue.emanta.greetHealer"), choices: food.greet },
         maidenDied: { text: lines("dialogue.emanta.maidenDied"), choices: leave },
+        healer: { text: lines("dialogue.emanta.healer"), choices: leave },
       } : {}),
       ...food.nodes,
-      rumor: { text: lines("dialogue.emanta.rumor"), choices: leave },
+      rumor: { text: lines("dialogue.emanta.rumor"), choices: [firstCamp, secondCamp, LEAVE] },
+      firstCamp: { text: lines("dialogue.raiders.firstCamp"), choices: leave },
+      secondCamp: { text: lines("dialogue.raiders.secondCamp"), choices: leave },
+      emptyCamp: { text: lines(archerHouse ? "dialogue.raiders.askNeighborUrho" : "dialogue.raiders.askNeighbor"), choices: leave },
+      charm: { text: lines("dialogue.emanta.charm"), choices: leave },
       huntTip: { text: lines("dialogue.emanta.huntTip"), choices: leave },
       noNews: { text: NO_NEWS, choices: leave },
     },
@@ -638,14 +794,17 @@ function housewifeDialogue(npc: HousewifeId): Dialogue {
 export const HOUSEWIFE_DIALOGUE = housewifeDialogue("emanta");
 export const HOUSEWIFE_B_DIALOGUE = housewifeDialogue("emanta_b");
 
-/** Nuori urho (pihassa ilman jousineitoa): vihjaa kalmiston lähettilääseen. */
+/** Nuori urho voi kertoa tuoreen havainnon, jos ensimmäinen leiri oli tyhjä. */
 export const YOUNG_WARRIOR_DIALOGUE: Dialogue = {
   id: "urho.yard",
   sceneId: "yard",
   npcId: "urho",
-  intent: "Nuori urho kertoo, että kalmistolla seisoo Pohjan akan lähettiläs ja joku saa ajettua hänet pois: vihje pelaajalle.",
+  intent: "Nuori urho voi paljastaa vainolaisten toisen leirin, jos ensimmäinen vihje tuli jousineidon talosta ja leiri oli tyhjä.",
   entries: [{ node: "greet" }],
-  nodes: { greet: { text: lines("dialogue.urho.greet"), choices: [{ id: "leave", text: "dialogue.sage.leave" }] } },
+  nodes: {
+    greet: { text: lines("dialogue.urho.greet"), choices: [raiderTipChoice("urho", true), LEAVE] },
+    secondCamp: { text: lines("dialogue.raiders.urhoCamp"), choices: [LEAVE] },
+  },
 };
 
 const SMITHY_SOLD_OUT: Condition = {
@@ -824,7 +983,7 @@ function cupstoneDialogue(npcId: "kuppikivi" | "uhrikivi"): Dialogue {
   const offer: DialogueChoice[] = offering ? [{
     id: "offer",
     text: "dialogue.cupstone.offer",
-    when: { kind: "all", of: [{ kind: "hasTagged", tag: "meat", quantity: OFFERING_MEAT }, { kind: "not", of: OFFERING_MADE }] },
+    when: { kind: "all", of: [OFFERING_ASKED, { kind: "hasTagged", tag: "meat", quantity: OFFERING_MEAT }, { kind: "not", of: OFFERING_MADE }] },
     effects: [
       { kind: "takeTagged", tag: "meat", quantity: OFFERING_MEAT },
       { kind: "setFlag", flag: "offering.made" },
@@ -838,7 +997,7 @@ function cupstoneDialogue(npcId: "kuppikivi" | "uhrikivi"): Dialogue {
     sceneId: "cairnfield",
     npcId,
     intent: offering
-      ? "Toisen kalmiston kuppikivelle pelaaja voi uhrata kaksi lihaa Ukolle ja Manalle menneille (valinta näkyy vain, kun lihaa on mukana kaksi); uhri avaa tietäjän laulunopetuksen. Kivellä voi myös muistaa Ukkoa kuten Louhen kalmistolla: siunaus kerran kuunkierrossa kummalla tahansa kivellä."
+      ? "Vasta tietäjän unilaulupyynnön jälkeen toisella kalmistolla voi uhrata kaksi lihaa Ukolle ja Manalle menneille; uhri avaa unen opetuksen. Ennen pyyntöäkin voi muistaa Ukkoa: siunaus kerran kuunkierrossa yhteensä kummallakin kivellä."
       : "Kuppikivellä pelaaja voi muistaa Ukkoa, Tapiota ja Otavan tähtiä; siitä saa Ukon siunauksen (kestävyyden yläraja +20, 15 päivää) kerran kuunkierrossa, yhteensä kummallakin kalmistolla. Saman kuun aikana kivi on vaiti eikä muistelu tee mitään.",
     entries: [
       { when: { kind: "sameMoon", counter: "ukko.rememberedMoon" }, node: "silent" },

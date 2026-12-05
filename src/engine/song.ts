@@ -76,7 +76,10 @@ export const slotEls: HTMLDivElement[] = SONG_SLOTS.map((id, i) => {
 });
 export function songAvailable(id: SongId | null): id is SongId {
   if (id === null) return false;
+  const flags = campaignStore().get().engine.flags;
+  if (!songSlots(flags).includes(id)) return false;
   if (heroAtPeace()) {
+    if (id === "heal" && (!flags["archer.wounded"] || flags["archer.healed"] || flags["archer.dead"])) return false;
     // Rauhassa laulaa voi vain rauhan laulun (Pohjolan uni) tai laulun, jonka kohde on kuuluvilla (parannus jousineidolle).
     const def = SONGS[id];
     if (def.peaceful) return true;
@@ -254,14 +257,14 @@ export function judge(i: number, hit: boolean) {
   // Säe singahtaa kaarelleen sankarin ylle (kulta = osuma, tuhka = ohi). Nauhan yläpuolinen
   // säerivi on käytössä vain opetuksessa, jossa tietäjä laulaa seuraavan säkeen etukäteen.
   revealVerse(i, hit);
-  if (hit && s.id === "heal") {
+  if (hit && s.id === "heal" && !s.lesson) {
     // Parannus tulee heti jokaisesta osumasta, joten katkennutkin laulu ehtii auttaa.
     const before = g.player.hp;
     g.player.hp = healOnHit(g.player.hp, g.player.stats.maxHp);
     s.healed += g.player.hp - before;
     flash("#e8736a", 0.16);
   } else if (hit) flash("#f0c766", 0.14);
-  if (g.encounter.onPlayerSongBeat?.(s.id, i + 1)) {
+  if (!s.lesson && g.encounter.onPlayerSongBeat?.(s.id, i + 1)) {
     closeSong(true);
     g.encounter.afterPlayerSongInterrupted?.();
   }

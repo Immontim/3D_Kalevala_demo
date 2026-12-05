@@ -125,10 +125,14 @@ export function setSiteInstance(next: { id: string; archer: boolean }) {
 }
 
 /**
- * Pihan pysyvä tila `scene3d.ts`:ltä: jousineito on parannettu (`archer.healed`, seisoo vuoteen vieressä)
- * tai kuollut (`archer.dead`, häntä ei enää ole pihassa; vuode on tyhjä).
+ * Pihan pysyvä tila `scene3d.ts`:ltä: terve ja parannettu jousineito seisovat, haavoittunut makaa
+ * vuoteella ja kuollutta ei enää ole pihassa. Parannettu/kuollut menevät haavoittumislipun edelle.
  */
-export const yardState = { archerHealed: false, archerDead: false };
+export const yardState = { archerHealed: false, archerDead: false, archerWounded: false };
+
+/** Vihjeleiri käyttää nuotioaukiota, mutta sen nuotio sammuu tyhjänä ja voiton jälkeen. */
+export const raiderCampState = { active: false, occupied: false, defeated: false };
+const raidFireOut = () => raiderCampState.active && (!raiderCampState.occupied || raiderCampState.defeated);
 
 /** Makaavan jousineidon jalkojen kohta vuoteella (vartalo ulottuu juuresta pielukseen päin, +X). */
 const archerLyingAt = () => { const [x, z] = fromLocal(BED, -0.8, 0); return { x, z, yaw: BED.yaw - Math.PI / 2 }; };
@@ -144,7 +148,7 @@ const archerStandingAt = () => archerStand ?? archerBedside();
 const archerTalkAt = (standing: boolean) => standing ? archerStandingAt() : { x: BED.x, z: BED.z };
 
 /**
- * Jousineito pihassa: loukkaantuneena selällään vuoteella nuotion ääressä (ilman jousta) tai parannettuna
+ * Jousineito pihassa: loukkaantuneena selällään vuoteella nuotion ääressä (ilman jousta) tai terveenä/parannettuna
  * seisomassa jousi kädessä. Sama tunniste "jousineito" molemmille, jotta `vanishVillager` löytää hänet.
  */
 function spawnArcher(scene: THREE.Scene, standing: boolean): Promise<void> {
@@ -1315,6 +1319,10 @@ function buildFire(scene: THREE.Scene) {
   return {
     light,
     update(dt: number, camera: THREE.Camera) {
+      // Maailma rakentuu jo moduulien latauksessa; kampanjan leiritila asetetaan vasta initScene3d:ssä.
+      group.visible = !raidFireOut();
+      light.visible = group.visible;
+      if (!group.visible) return;
       ft += dt;
       flames.forEach((m) => (m.uniforms.uTime.value = ft));
       billboard.rotation.y = Math.atan2(camera.position.x - FIRE.x, camera.position.z - FIRE.z);
@@ -2337,22 +2345,22 @@ function populateYardLife(scene: THREE.Scene, collision: CollisionWorld) {
   }
 
   // Jousineito on vain siinä pihassa, jonka instanssi niin määrää (satunnaisesti valittu talo):
-  // loukkaantuneena vuoteella, kunnes pelaaja parantaa hänet laululla. Kuollutta ei enää ole.
-  // Aiemmalla käynnillä parannettu seisoo vuoteen vieressä, nuotiolla, portinpielessä tai aitalla.
+  // Terve ja parannettu seisovat vuoteen vieressä, nuotiolla, portinpielessä tai aitalla.
+  // Haavoittunut makaa vuoteella; kuollutta ei enää ole pihassa.
   if (siteInstance.archer && !yardState.archerDead) {
-    const healed = yardState.archerHealed;
+    const standing = yardState.archerHealed || !yardState.archerWounded;
     const bed = archerBedside();
-    const stand = healed ? pickSpot(listed("archer", [
+    const stand = standing ? pickSpot(listed("archer", [
       { key: "bed", weight: 0.35, ...bed },
       spot("fire", 0.25, [FIRE.x - 0.4, FIRE.z + 1.6], FIRE.x, FIRE.z),
       spot("gate", 0.2, [2.6, FENCE_R - 2.9], 0, 3),
       spot("storehouse", 0.2, fromLocal(STOREHOUSE, -0.9, 3.6), 0, 0),
     ]), Math.random, apart) : { key: "bed", weight: 1, ...bed };
     archerStand = { x: stand.x, z: stand.z, yaw: stand.yaw };
-    jobs.push(spawnArcher(scene, healed));
-    placeArcherPresence(collision, healed);
+    jobs.push(spawnArcher(scene, standing));
+    placeArcherPresence(collision, standing);
     avoid.push({ x: stand.x, z: stand.z, r: 0.6 });
-    if (healed) people.push(stand);
+    if (standing) people.push(stand);
     yardDebug.people.archer = stand.key;
   }
   yardDebug.people.housewife = housewife.key;
@@ -3045,7 +3053,7 @@ export function buildWorld(scene: THREE.Scene, renderer: THREE.WebGLRenderer): W
   if (!RUIN && !CAIRN && !HUNT_LAND && !AMBUSH) collision.addHazard({
     // Rantakohtauksen keittotuli on pieni ja rauhallinen: kivikehän vierestä ei pala.
     id: "campfire", kind: "circle", x: FIRE.x, z: FIRE.z, radius: LAKE ? COLLISION.fireHazardRadius * 0.45 : COLLISION.fireHazardRadius,
-    damagePerSecond: COLLISION.fireDamagePerSecond,
+    get damagePerSecond() { return raidFireOut() ? 0 : COLLISION.fireDamagePerSecond; },
   });
   const buildingFootprints = SMITHY_SITE ? [SMITH_HOUSE, SMITH_STOREHOUSE] : SITE.footprints;
   buildingFootprints.forEach((f, i) => addFootprintCollider(collision, `building:${i}`, f));
