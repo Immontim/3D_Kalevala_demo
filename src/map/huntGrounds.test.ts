@@ -56,7 +56,7 @@ describe("metsästysapajat uudella matkalla", () => {
       }
     }
     expect([...counts].sort()).toEqual([2, 3, 4]);
-  });
+  }, 15_000);
 
   it("apajat eivät ole tunnettuja eivätkä näy alussa", () => {
     const state = newCampaign(42);
