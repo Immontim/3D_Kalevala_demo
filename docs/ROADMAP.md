@@ -131,9 +131,13 @@ Sepän paja ja kanteleen veistäjä vasta MVP:n jälkeen.
 - **3D-kohtaukset eivät kuluta maailma-aikaa.** Aika kertyy 2D-kartan liikkeestä;
   kohtauksessa vietetty aika voi edistää maailmaa vain nimetyllä efektillä.
 - Jokainen uusi matka saa siemenestä generoidun 30 × 30 -saarikartan. Generaattorin
-  pitää tuottaa yhtenäisiä maastoalueita, eteläinen aloitus, suuri ulkomeri ja
-  riittävästi kelvollisia paikkoja nykyisille sekä tuleville 3D-kohtauksille;
-  riippumaton validaattori hylkää ehdot rikkovat kartat.
+  pitää tuottaa rosoinen saari (lahtia, sisävesiä), vaihtelevat ja rajoiltaan
+  sekoittuvat maastot, eteläinen aloitus, suuri ulkomeri ja riittävästi kelvollisia
+  paikkoja nykyisille sekä tuleville 3D-kohtauksille; riippumaton validaattori hylkää
+  ehdot rikkovat kartat. Omistajan täsmennykset 2026-12-05: pienet saavuttamattomat
+  luodot meressä ja järvissä ovat sallittuja, mutta niille ei sijoiteta 3D-paikkoja;
+  markkina on ison ulkomeren äärellä; passiiviset karttaerikoisuudet pysyvät 10 %:n
+  harvinaisuutena eikä niitä käytetä tavallisena maastona.
 - Louhi karkotetaan MVP:ssä tietäjän opettamalla laululla, ei taistelulla.
 - MVP:ssä on yksi tietäjä.
 - Tallennus pysyy selaimessa (`localStorage`) siihen asti, kunnes jokin

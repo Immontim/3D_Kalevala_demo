@@ -420,6 +420,11 @@ export const MARKET_PLACEMENT = {
   terrains: ["meadow", "forest"] as readonly TerrainId[],
   /** Reunaan liittyvän merialueen vähimmäiskoko suhteessa koko karttaan. */
   minSeaShare: 0.05,
+  /**
+   * Markkinan edessä pitää avautua iso vesi: 5 × 5 -alueella sen ympärillä vähintään näin monta
+   * ulkomeren ruutua. Estää markkinan kapean lahden pohjukkaan, joka on teknisesti merta.
+   */
+  minOpenSea: 9,
   minStartDistance: 5,
   maxStartMinutes: 720,
   minOtherDistance: 3,
@@ -468,8 +473,11 @@ export function isSeaShoreCell(map: WorldMapDefinition, x: number, y: number): b
   const cell = mapCell(map, x, y);
   if (!cell || !(MARKET_PLACEMENT.terrains as readonly string[]).includes(cell.terrainId) || cell.crossingId || cell.siteId) return false;
   const sea = seaCells(map);
-  return ([[1, 0], [-1, 0], [0, 1], [0, -1]] as const)
-    .some(([dx, dy]) => sea.has(mapIndex(map, x + dx, y + dy)));
+  const seaAt = (tx: number, ty: number) => tx >= 0 && ty >= 0 && tx < map.width && ty < map.height && sea.has(mapIndex(map, tx, ty));
+  if (!([[1, 0], [-1, 0], [0, 1], [0, -1]] as const).some(([dx, dy]) => seaAt(x + dx, y + dy))) return false;
+  let open = 0;
+  for (let dy = -2; dy <= 2; dy++) for (let dx = -2; dx <= 2; dx++) if (seaAt(x + dx, y + dy)) open++;
+  return open >= MARKET_PLACEMENT.minOpenSea;
 }
 
 export function validateMarketPlacement(
