@@ -2,8 +2,8 @@
 
 import { WORLD_MINUTES_PER_DAY } from "./uiState";
 
-export const MAP_WIDTH = 20;
-export const MAP_HEIGHT = 20;
+export const MAP_WIDTH = 30;
+export const MAP_HEIGHT = 30;
 
 export const TERRAIN_IDS = ["meadow", "forest", "deepForest", "bog", "rock", "water", "river"] as const;
 export type TerrainId = (typeof TERRAIN_IDS)[number];
@@ -51,8 +51,8 @@ export interface MapCell {
 }
 
 export interface WorldMapDefinition {
-  width: typeof MAP_WIDTH;
-  height: typeof MAP_HEIGHT;
+  width: number;
+  height: number;
   /** Rivit ylhäältä alas, jokainen rivi vasemmalta oikealle. */
   cells: readonly MapCell[];
 }
@@ -87,11 +87,15 @@ const DIRECTION_DELTAS: Record<MapDirection, MapPosition> = {
   left: { x: -1, y: 0 },
 };
 
-export function createWorldMap(cells: readonly MapCell[]): WorldMapDefinition {
-  if (cells.length !== MAP_WIDTH * MAP_HEIGHT) {
-    throw new Error(`Kartan pitää sisältää ${MAP_WIDTH * MAP_HEIGHT} ruutua, saatiin ${cells.length}.`);
+export function createWorldMap(
+  cells: readonly MapCell[],
+  width = Math.sqrt(cells.length),
+  height = width,
+): WorldMapDefinition {
+  if (!Number.isInteger(width) || !Number.isInteger(height) || width < 1 || height < 1 || cells.length !== width * height) {
+    throw new Error(`Kartan ruutumäärän ${cells.length} pitää vastata kokonaislukumittoja ${width} × ${height}.`);
   }
-  return { width: MAP_WIDTH, height: MAP_HEIGHT, cells: [...cells] };
+  return { width, height, cells: [...cells] };
 }
 
 export function mapIndex(map: WorldMapDefinition, x: number, y: number): number {

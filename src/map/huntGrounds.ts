@@ -6,7 +6,8 @@
 import type { CampaignState, SiteInstance } from "./campaign";
 import { mapCell, mapIndex, type MapPosition, type TerrainId, type WorldMapDefinition } from "./domain";
 import { chebyshev, rngStream, travelMinutes } from "./placement";
-import { PROTOTYPE_MAP, PROTOTYPE_START } from "./prototype";
+import { generateMap } from "./generator";
+import { placeMapFeature } from "./features";
 import { WORLD_MINUTES_PER_DAY } from "./uiState";
 
 /** Omistajan päätökset 2026-11-21 ja 2026-11-23. */
@@ -76,12 +77,26 @@ function sitePositions(state: CampaignState): MapPosition[] {
   return state.world.siteInstances.map((instance) => ({ x: instance.x, y: instance.y }));
 }
 
-function contextFor(state: CampaignState, map: WorldMapDefinition, hero: MapPosition): HuntPlacementContext {
-  return { map, start: PROTOTYPE_START, sites: sitePositions(state), hero };
+function contextFor(
+  state: CampaignState,
+  map: WorldMapDefinition,
+  start: MapPosition,
+  hero: MapPosition,
+  featureSites: readonly MapPosition[],
+): HuntPlacementContext {
+  return { map, start, sites: [...sitePositions(state), ...featureSites], hero };
 }
 
-function placeOne(state: CampaignState, map: WorldMapDefinition, id: string, rng: () => number, hero: MapPosition): CampaignState {
-  const candidates = huntCandidates(contextFor(state, map, hero));
+function placeOne(
+  state: CampaignState,
+  map: WorldMapDefinition,
+  start: MapPosition,
+  id: string,
+  rng: () => number,
+  hero: MapPosition,
+  featureSites: readonly MapPosition[],
+): CampaignState {
+  const candidates = huntCandidates(contextFor(state, map, start, hero, featureSites));
   // Täysi kartta ei kaada peliä: apaja vain jää tältä kerralta syntymättä.
   if (candidates.length === 0) return state;
   const pick = candidates[Math.floor(rng() * candidates.length)];
@@ -122,7 +137,12 @@ export function removeHuntGround(state: CampaignState, id: string): CampaignStat
  * Uuden matkan tai vanhan tallennuksen alkuapajat (2–4). Tehdään kerran: `huntCycle` asetetaan
  * nykyiseen jaksoon, joten vanha tallennus ei saa ryöppyä apajia kuluneista päivistä.
  */
-export function ensureHuntGrounds(state: CampaignState, map: WorldMapDefinition = PROTOTYPE_MAP): CampaignState {
+export function ensureHuntGrounds(
+  state: CampaignState,
+  map: WorldMapDefinition = generateMap(state.world.worldSeed).map,
+  start: MapPosition = generateMap(state.world.worldSeed).start,
+  featureMap: WorldMapDefinition = generateMap(state.world.worldSeed).map,
+): CampaignState {
   if (state.world.huntCycle >= 0) return state;
   const cycleNow = huntCycleAt(state.world.worldMinutes);
   // Kelvoton jaksokenttä mutta apajat tallessa: ei arvota uusia päällekkäin.
@@ -133,7 +153,9 @@ export function ensureHuntGrounds(state: CampaignState, map: WorldMapDefinition 
   let next: CampaignState = { ...state, world: { ...state.world, huntCycle: cycleNow } };
   // Alussa sankari on aloituspaikassa; vanhassa tallennuksessa hän voi olla jo muualla.
   const hero = { x: state.world.x, y: state.world.y };
-  for (let i = 1; i <= count; i++) next = placeOne(next, map, `${HUNT_INSTANCE_PREFIX}a${i}`, rng, hero);
+  const persistent = state.world.siteInstances.filter((instance) => !isHuntInstance(instance));
+  const featureSites = placeMapFeature(state.world.worldSeed, featureMap, persistent)?.parts ?? [];
+  for (let i = 1; i <= count; i++) next = placeOne(next, map, start, `${HUNT_INSTANCE_PREFIX}a${i}`, rng, hero, featureSites);
   return next;
 }
 
@@ -141,7 +163,11 @@ export function ensureHuntGrounds(state: CampaignState, map: WorldMapDefinition 
  * Ajan kuluessa: jokaista alkanutta 20 päivän jaksoa kohti yksi uusi apaja. Yli neljän apajan vanhat
  * tallennukset rajataan heti neljään. Täydellä kartalla vanhin väistyy uuden tieltä. Uusi apaja ei ole tunnettu.
  */
-export function advanceHuntGrounds(state: CampaignState, map: WorldMapDefinition = PROTOTYPE_MAP): CampaignState {
+export function advanceHuntGrounds(
+  state: CampaignState,
+  map: WorldMapDefinition = generateMap(state.world.worldSeed).map,
+  start: MapPosition = generateMap(state.world.worldSeed).start,
+): CampaignState {
   if (state.world.huntCycle < 0) return state;
   const target = huntCycleAt(state.world.worldMinutes);
   let next = state;
@@ -151,10 +177,15 @@ export function advanceHuntGrounds(state: CampaignState, map: WorldMapDefinition
     next = removeHuntGround(next, hunts[0].id);
     hunts = next.world.siteInstances.filter(isHuntInstance);
   }
+  if (target <= state.world.huntCycle) return next;
+  // Sama generoitu peruskartta kuin piirrossa: pihaniityt eivät saa siirtää erikoisuutta.
+  const persistent = state.world.siteInstances.filter((instance) => !isHuntInstance(instance));
+  const featureMap = generateMap(state.world.worldSeed).map;
+  const featureSites = placeMapFeature(state.world.worldSeed, featureMap, persistent)?.parts ?? [];
   for (let cycle = state.world.huntCycle + 1; cycle <= target; cycle++) {
     hunts = next.world.siteInstances.filter(isHuntInstance);
     if (hunts.length >= HUNT_RULES.maxActive) next = removeHuntGround(next, hunts[0].id);
-    next = placeOne(next, map, `${HUNT_INSTANCE_PREFIX}c${cycle}`, rngStream(state.world.worldSeed, `hunt-${cycle}`), hero);
+    next = placeOne(next, map, start, `${HUNT_INSTANCE_PREFIX}c${cycle}`, rngStream(state.world.worldSeed, `hunt-${cycle}`), hero, featureSites);
     next = { ...next, world: { ...next.world, huntCycle: cycle } };
   }
   return next;

@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import { finnishText } from "../i18n";
 import { BASE_INVENTORY_CAPACITY, createCampaign, parseCampaign, sceneItemTakeMode, serializeCampaign, tryAddItem, type SceneItemDefinition } from "../map/campaign";
 import { createCampaignStore } from "../map/campaignStore";
-import { PROTOTYPE_MAP_ID } from "../map/prototype";
+import { GENERATED_MAP_ID, generateMap } from "../map/generator";
 import { newSiteInstances } from "../map/siteInstances";
 import { conditionRefs, itemCount, moonRoll } from "./conditions";
 import {
@@ -31,7 +31,15 @@ function newsChoices(talk: { view: { choices: { id: string }[] } }) {
 }
 
 function setup() {
-  const store = createCampaignStore(createCampaign({ mapId: PROTOTYPE_MAP_ID, siteInstances: newSiteInstances(1) }), () => true);
+  const generated = generateMap(1);
+  const store = createCampaignStore(createCampaign({
+    mapId: GENERATED_MAP_ID,
+    width: generated.map.width,
+    height: generated.map.height,
+    ...generated.start,
+    worldSeed: 1,
+    siteInstances: newSiteInstances(1, generated.map, generated.start),
+  }), () => true);
   const runtime = createWorldRuntime(store, GAME_WORLD);
   return { store, runtime };
 }

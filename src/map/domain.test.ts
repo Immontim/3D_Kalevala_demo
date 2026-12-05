@@ -27,9 +27,9 @@ function mapWith(overrides: { x: number; y: number; terrainId?: TerrainId; cross
 }
 
 describe("maailmankartan määrittely", () => {
-  it("on 20 × 20 ruutua ja sisältää seitsemän parametrisoitua maastoa", () => {
-    expect(MAP_WIDTH).toBe(20);
-    expect(MAP_HEIGHT).toBe(20);
+  it("on 30 × 30 ruutua ja sisältää seitsemän parametrisoitua maastoa", () => {
+    expect(MAP_WIDTH).toBe(30);
+    expect(MAP_HEIGHT).toBe(30);
     expect(TERRAIN_IDS).toHaveLength(7);
     expect(Object.keys(TERRAINS)).toEqual([...TERRAIN_IDS]);
     for (const terrain of Object.values(TERRAINS)) {
@@ -48,7 +48,7 @@ describe("maailmankartan määrittely", () => {
   });
 
   it("hylkää vääränkokoisen kartan", () => {
-    expect(() => createWorldMap([{ terrainId: "meadow" }])).toThrow(/400/);
+    expect(() => createWorldMap([{ terrainId: "meadow" }], 30, 30)).toThrow(/1.*30 × 30/);
   });
 });
 

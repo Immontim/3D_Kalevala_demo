@@ -6,15 +6,11 @@ Säännöt: `AGENTS.md`, kohta "Handoff: kontekstiin mahtuva, ei hautausmaa".
 
 ## Nykytila
 
-Päivitetty: 2026-12-04 (Claude, matkaläppäri Windows; pohja `origin/main` `afc2744`)
+Päivitetty: 2026-12-05 (Codex, Windows; pohja `origin/main` `17c1794`)
 
-- **v08.22.01**, branch `claude/moose-herd-individuals` (tarkista `git merge-base --is-ancestor`illa);
-  worktreessä, koska Codexin `codex/map-generator-30` on pääkansiossa commitoimatta (yhteisiä vain versio ja
-  handoff). v08.22.00 on mainissa. Koodi valmis. Ei deployattu eikä käsin testattu. Testit 683/687 (`birds`,
-  `placement`, `yardMeadows` aikakatkeavat kuormassa, erikseen `--testTimeout=60000` läpi), `lint`, `build` läpi.
-  Selaimessa simuloitu jahti (`__game.tick`): reaktiot porrastuvat, haavoittunut lepää 33–39 m:n päässä laumasta.
-  **Piilotetussa paneelissa käsin piirretyt (renderer.render) skinnatut eläimet näkyvät rikki; älä päättele
-  siitä mallivikaa.**
+- **v09.00.00**, branch `codex/map-generator-30` (tarkista `git merge-base --is-ancestor`illa). Koodi valmis,
+  ei deployattu. 2D-kartan savutestissä 30 × 30 -kartta, koko kartan Esc-esikatselu ja peukkuarvion tallennus
+  toimivat. Tarkistukset: 60 testitiedostoa / 676 testiä, TypeScript, lint ja build läpi.
 - **Hirven käytös (v08.22, `hunt/moose.ts`).** Näkö 32 m, pako heti alle 13 m. `env.depth` = hirvenaisti
   (`walkableDepth`): `edgeSteer` kääntää sisämaahan, kun 9 m edessä on alle `edgeMargin` 14 m. `pickFleeTarget`
   (24 suuntaa: avoin juoksu, etäisyyden kasvu, syvyys, ohitusväli `passDistance` 18 m). Kääntyminen rajattu
@@ -32,21 +28,12 @@ Päivitetty: 2026-12-04 (Claude, matkaläppäri Windows; pohja `origin/main` `af
   `placeEsker`, `eskerCover`; `put(..., { solid: false })` taimille. Kartta: `SiteInstanceKind` `esker`
   (`HUNT_RULES.eskerShare` 1/3 omasta rng-virrasta, ei suolle), `isHuntInstance` kattaa molemmat. Kamera:
   puomi pysyy 0,45 m maaston yllä (`camera.ts`). `noise.ts` jakaa `rand`/`noise2`.
-- **Ruumis ei kaadu esteen sisään (v08.16.01, `src/corpseFall.ts`).** `fallDown` kutsuu kerran `planFall`ia
-  (`CORPSE_FOOTPRINT`, `discFree`; alle 0,25 m esteet ohitetaan). Ei villisioille. Uusi makuuasento: tarkista jalanjälki.
-- **Rantamarkkinat `market`** (friendly): kartan vasen ranta, ruutu (1,13) nollasta laskien; luoteispolku
-  vie kartalla pohjoiseen. Esc-oikotie käyttää samaa varastoa. `marketLayout.ts`: kojut, laiva ja väen asemat;
-  `world.ts` näyttää keihäät, kilvet, kontin ja pöytäruuan tallennetun varaston mukaan.
+- **Rantamarkkinat `market`** (friendly) ovat pysyvä karttainstanssi suuren, kartan reunaan liittyvän meren
+  rannalla. Sijainti arvotaan omasta virrastaan; Esc-oikotie käyttää samaa varastoa. `marketLayout.ts`: kojut,
+  laiva ja väen asemat; `world.ts` näyttää keihäät, kilvet, kontin ja pöytäruuan tallennetun varaston mukaan.
 - **Vaihtokauppa.** `marketTrade.ts` (arvio ja vaihto `CampaignStore`n kautta), `marketTradeStock.ts` (siemenestä,
   pysyvä varasto; pajan nuolet 30 päivän jaksoissa), tinkimissieto 2 hylkäystä ja porttikielto nollautuvat 45 päivän
   jaksossa. Repliikit `marketTradeLines.ts`.
-- **Tavaroiden näyttäminen (v08.15.01, `presentGesture.ts`).** `presentSide` (telineen puoli, vaihto ±0,25 m)
-  ja `presentPose`; vasara oikeassa → aina vasen käsi.
-- **Jännitys (v08.15, `src/tension.ts` + `engine/tension.ts`).** `TensionSpec` + `TensionHold` (`begin/hold/end/shake`)
-  kuluttaa kestävyyttä (`Actor.exerting`) ja ajaa mittaria `#meterTension`. Jousi: `BOW_TENSION` (`hunt/archery.ts`).
-  Heittokeihäs/kivi = oma spec + oma `TensionHold`.
-- **Kävelevä väki (v08.14).** `navGrid.ts` (A*), `folkGait.ts`, `folkRoutine.ts`, `chopMotion.ts`; `folk.ts` IK (`solveTwoBone`),
-  `world.ts` `installFolkNav`/`walkerPresence`, `yardChores.ts`. Debug `__world.folk()`, `__world.folkBody(id)`.
 - **Nuolet kuluvana resurssina (v08.12).** `bow` (essential: ei tuhottavissa) ja `arrow` (pino 15) ovat
   inventaarioesineitä. Skeema 10: `withArcheryKit` antaa v1–v9-matkalle jousen ja 15 nuolta.
   3D: `arrowsLeft()` lukee inventaariota, `spendArrow()` tallentaa laukauksen heti.
@@ -54,7 +41,6 @@ Päivitetty: 2026-12-04 (Claude, matkaläppäri Windows; pohja `origin/main` `af
   `addUpTo`illa niin monta kuin mahtuu. Pikavalinta 5 ja X vaativat `hasBow`in.
 - **Jousineidon nuoliketju (v08.12, `content.ts` `ARCHER_ARROW_TALK`).** `ask-arrows` (≤ 5 nuolta, kerran,
   `archer.arrowsGiven`) → `ask-smithy` (`revealSite smithy`) → `talk-more` → `fletcher` (`archer.toldFletcher`).
-- **Asepikavalinnat (v08.11).** `weaponQuickSlots` 1–4 pääaseet, 5 `bow`; vaihto 0,5 s suojaamaton.
 - **Väijytyksen tauko ja saalis (v08.09–v08.10).** `ambushCooldownStep` + laskuri `ambush.cooldown` (max 4,
   vain `ambushCanHappen`-askel vähentää). Saalis ruumiskohtainen siemenestä; ase `ambushWeaponKind(look)`, `axe` ja
   `broken_*` ovat `SalvageItemId`-esineitä. Otto `tryTakeSceneItem`illä (atominen); nostamaton katoaa poistuttaessa.
@@ -136,17 +122,22 @@ Päivitetty: 2026-12-04 (Claude, matkaläppäri Windows; pohja `origin/main` `af
   (esim. vapaa kamera: `engine/freecam.ts` `startFreeCam` + `freeCam.cam`, `engine/loop.ts` `pause`).
 - **Laulun tahmaus heikolla koneella:** shaderisiirto (v05.00.01) vahvistamatta; jos tahmaa, poista ensin
   säekaarten `verseGlow` (CSS `drop-shadow`). Opetuksen kaaripolku on tarkistettu vain koodina.
-- **Sovellusrakenne ja kartta.** Ilman `scene`-parametria käynnistyy 2D-kartta (`map/app.ts`, Canvas 2D, 20 × 20
-  ruutua, 48 px:n tiilet, kamera 17 × 13); `?scene=<id>&return=map` lataa dynaamisesti `scene3d.ts`:n. Säännöt
-  puhtaassa `map/domain.ts`:ssä (maastot, `minuteCost`, ainoa kuljettava vesiruutu silta (13,11), `bridgeArt.ts`).
+- **Sovellusrakenne ja kartta.** Ilman `scene`-parametria käynnistyy siemenestä generoitu 30 × 30 -saarikartta
+  (`map/generator.ts`, `map/app.ts`, Canvas 2D, 48 px:n tiilet, kamera 17 × 13); `?scene=<id>&return=map` lataa
+  dynaamisesti `scene3d.ts`:n. Arvokohina tekee yhtenäiset maastot, meri ympäröi saarta, aloitus on etelässä,
+  ja mahdollisessa joessa on pituuden mukaan 1–2 siltaa. `validateGeneratedMap` tarkistaa saavutettavuuden,
+  maasto- ja merimäärät sekä ehdokaskapasiteetin nykyisille ja tuleville paikoille; generaattori yrittää enintään
+  128 siementä eteenpäin. `placement.ts` käyttää suhteellisia keskialueita ja erillisiä satunnaisvirtoja.
+- **Passiiviset karttaerikoisuudet** (`map/features.ts`, `assets/map/map-features.png`): 10 %:ssa kartoista
+  enintään yksi tasan arvottu laji: niityn siirtolohkare, kallion ympäröimä luola, metsän 3-osainen jättiläinen,
+  suon ympäröimä puu tai veden ympäröimä luoto. Niillä ei ole törmäystä tai tapahtumaa; apajat väistävät ruutuja.
 - **Aika ja kylläisyys.** Ei karttavoimaa; piilotettu `worldMinutes` (murto-osat sallittu), kuunkierto 180 yksikköä
   ja 28 päivää. Kulku kohderuudun mukaan (niitty 1/6 päivää … kallio 1/2, silta 0,4); kylläisyys −3,6/päivä, ei tapa.
-- **Kampanjatallennus** (`campaign.ts`, `storage.ts`): skeema 11 paketoi vanhat kalat ja lihat kymmenen
-  pinoihin lajeittain. Kala käyttää vanhaa `dried_fish`-tunnistetta. V7-tallenne ilman
-  asepikavalintoja luetaan oikein. **Uusi aikakenttä tarkistetaan
-  `validWorldTime`illa**, ei kokonaislukuna.
-- **Matkan asetukset.** Esc-dialogissa ovat FI/GB-kieli, sukupuoli, vahvistettava uudelleenaloitus
-  ja 3D-oikotiet kohtaustyyppeineen.
+- **Kampanjatallennus** (`campaign.ts`, `storage.ts`): avain on `campaign.v12`, ja vain uuden
+  `kalevala-generated-30-v1`-kartan 30 × 30 -tallenne hyväksytään. Vanhat tallennukset eivät migroidu:
+  uusin raaka tallenne kopioidaan `campaign.rejected`-avaimeen ja peli pakottaa uuden matkan.
+- **Matkan asetukset.** Esc-dialogissa ovat koko generoidun kartan esikatselu, siemenkohtainen pidä/hylkää-arvio
+  ja arvioiden JSON-kopiointi (`map/review.ts`) sekä FI/GB-kieli, sukupuoli, uudelleenaloitus ja 3D-oikotiet.
 - **2D↔3D-sillat.** `transition.ts` vähentää nälkäisessä taistelussa HP- ja staminakattoa 20,
   nääntyneenä 40; vaikutus on idempotentti eikä koske ystävällisiä kohtauksia. Paluukuorma
   `laulun-miekka.scene-return.v1` kulutetaan kerran; `rewards` on vielä tyhjä varaus.
@@ -167,11 +158,11 @@ Päivitetty: 2026-12-04 (Claude, matkaläppäri Windows; pohja `origin/main` `af
 - Sepän pajalla ei ole vielä omaa karttakuvaketta, vaan se käyttää pihan merkkiä. Työliikkeet ovat koodilla
   tehtyjä asentoja, eivät GLB-klippejä. Koiran assetissa ei ole kävelyklippiä, joten koira pysyy pihapaikassaan.
   Uuden kauppatuotteen lisääminen vaatii toistaiseksi myös sepän kahden takeMode-efektilistan laajentamisen.
-- Karttavauhti, kylläisyys 3,6 pistettä/päivä ja uudet niityt kaipaavat pidempää pelitestiä.
-  Pihaniitty voi liittyä valmiiseen aukeaan, jolloin aukea kokonaisuutena on yli yhdeksän ruutua.
-  Tallennetut pihat jäävät paikoilleen myös tulevissa maastomuutoksissa.
+- Generoidut kartat, matkavauhti ja kylläisyys 3,6 pistettä/päivä kaipaavat pidempää pelitestiä.
+  Pihaniitty voi liittyä valmiiseen aukeaan. Validaattorin 300 siemenen sarja mittaa rakennetta, ei hauskuutta;
+  Esc-valikon arviot pitää kerätä useista kartoista ennen sääntöjen kiristämistä.
 - Liikkuvien ja väliaikaisten kohtaamisten luokitus on valmis; instanssilista, liikeradat ja poistumistilat puuttuvat.
-- Jokigrafiikassa ei vielä haaroja, useita siltoja, koskia, venettä eikä vesianimaatiota.
+- Jokigrafiikassa ei vielä haaroja, koskia, venettä eikä vesianimaatiota; generaattori tukee 1–2 siltaa.
 - Kävely (v08.14): kävelijät eivät väistä toisiaan reitinhaussa (odottavat 2 s ja kulkevat läpi) eivätkä
   kanoja tai koiraa; pelaajan seistessä tiellä kävelijä odottaa. Kirves ei kierry iskussa. Vasarapäivänä seppä ei
   osoita oikealla olevaa telinettä, vaan ojentaa vasemman kätensä vartalon eteen. Emännän helma pullistuu askeleessa hieman (ei repeämää lähikuvassa).
@@ -228,10 +219,9 @@ Päivitetty: 2026-12-04 (Claude, matkaläppäri Windows; pohja `origin/main` `af
 
 ## Seuraava tehtävä
 
-Omistajan pelitesti v08.22.01 harjulla: lauman yksilöllisyys ja haavoittuneen erkaneminen sekä lähestymismatka (huomaa noin 30 m:stä), pako avoimen maan kautta
-ilman reunan nuolemista, kääntymisen luonnollisuus, haavoittuneen lepo ja verijäljen tiheys. Jos lähestyminen on
-yhä vaikeaa, ehdotettu jatko: liike paljastaa (paikallaan seisova huomataan lähempää). Vanhemmat omistajatestit
-(tinkiminen, pajan näyttöele, jousen jännitys, ruokapihan kävely) ovat yhä avoinna.
+Omistajan karttakatselmus: aloita useita uusia matkoja, arvioi Esc-valikossa karttojen maastoalueet, jokien ja
+siltojen luontevuus, paikkojen löydettävyys sekä eteläisen aloituksen tutkimissuunta ja kopioi arvio-JSON.
+Harjun v08.22.01-pelitesti (lauman yksilöllisyys ja haavoittuneen erkaneminen) on yhä avoinna.
 
 ## Ei vielä aloiteta
 
@@ -254,6 +244,8 @@ yhä vaikeaa, ehdotettu jatko: liike paljastaa (paikallaan seisova huomataan lä
 ## Pysyvät päätökset
 
 - PC-peli hiirelle ja näppäimistölle; kosketusohjausta ei suunnitella.
+- Uusi matka generoi siemenestä 30 × 30 -saarikartan; aloitus on etelässä, markkinat suuren meren rannalla,
+  ja sijoittelu sekä validaattori varaavat tilaa myös tuleville 3D-paikoille. Vanhoja tallennuksia ei migroida.
 - 2D-kartta käyttää Canvas 2D:tä ja 48 × 48 px:n tiiliä. Terrain on
   yksinkertainen, merkityspaikat kalliomaalaushenkisiä ja UI:n identiteetti
   tulee karjalaisesta kirjonta-/käspaikkageometriasta.
