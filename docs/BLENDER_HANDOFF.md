@@ -6,7 +6,12 @@ Kanoninen Blender-mallien ja asset-putkien nykytila. Pidä tämä alle noin
 
 ## Nykytila
 
-Päivitetty: 2026-12-03 (Claude, matkaläppäri ilman Blenderiä; pohja main d6bef17; hirvien pelitila ja seuraava asset päivitetty)
+Päivitetty: 2026-12-07 (Claude, kotikone; pohja main 9881f00; nuoren urhon paita)
+
+- **Nuori urho** (`char_urho`, `char_build.py`: `build_urho`): `tuck_waist` jatkaa paidan vyön alle ja `skirt(follow=0.85)`
+  saa helman seuraamaan reisiä. Sankarilla ja Pohjan soturilla on yhä vanha helma ja vyön reuna; samat funktiot käyvät.
+  Yhden hahmon voi vaihtaa taustalla `characters.blend`in kopiossa: `CM` olemassa olevista materiaaleista, `build_urho(Ctx())`,
+  `export_characters(out)`; muut GLB:n osat pysyivät täsmälleen samoina. Syvässä pistossa reisi näkyy vielä osittain.
 
 - **Markkinapaikka** (pelissä v08.16:sta, kohtaus `market`; integraatio AGENT_HANDOFF; toteutusohje, solmut, kiinnityspisteet, törmäykset ja hahmojen tiedot:
   `docs/MARKET_INTEGRATION.md`). Viisi uutta skriptiä, kaikki taustalla; rakennelmat tyhjässä tiedostossa, hahmot
@@ -215,8 +220,7 @@ Päivitetty: 2026-12-03 (Claude, matkaläppäri ilman Blenderiä; pohja main d6b
   Blender-versiot samoilla mitoilla, origoilla ja suunnilla. Miessankarilla ei ole nuoliviiniä.
 
 - **Loukkaantunut jousineito**: `lying`-asento (kuin kuollut tietäjä), ei jousta. Tarvitaan istuva/kyljellään-asento.
-- **Nuori urho** (`char_urho`): paidan alareuna seuraa olkavarsia, joten kädet ylhäällä vyön yläpuolelle aukeaa rako;
-  reisi tulee helman läpi polvea koukistettaessa. Korjaus painoihin (`char_build.py`: `torso_parts`, `skirt`).
+
 
 ## Seuraava Blender-tehtävä
 
