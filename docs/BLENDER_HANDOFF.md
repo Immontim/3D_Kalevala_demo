@@ -1,12 +1,12 @@
 # Blender handoff — 3D Kalevala
 
-Kanoninen Blender-mallien ja asset-putkien nykytila. Pidä tämä alle noin
+Kanoninen Blender-mallien ja asset-putkien nykytila. Työtavat ovat `docs/BLENDER_WORKFLOW.md`:ssä. Pidä tämä alle noin
 250 rivin / 20 kt:n. Pelikoodin ja integraation tila on
 `docs/AGENT_HANDOFF.md`:ssä.
 
 ## Nykytila
 
-Päivitetty: 2026-12-07 (Claude, kotikone; pohja main 3ca6e8f; runolaulaja, branch `claude/second-sage`, tarkista merge-tila)
+Päivitetty: 2026-12-07 (Claude, kotikone; pohja main 727065a; runolaulaja mainissa, työohje branchissa `claude/blender-workflow`, tarkista merge-tila)
 
 - **Runolaulaja eli toinen tietäjä** (`assets/runolaulaja.glb`, 2,4 Mt; `char_runolaulaja.py` + `runo_kirjonta.py`, taustalla
   `characters.blend`in kopiolla alle minuutti; oma lähde `assets-src/runolaulaja.blend`, ei Gitissä). **Ei vielä pelissä.**
@@ -18,8 +18,9 @@ Päivitetty: 2026-12-07 (Claude, kotikone; pohja main 3ca6e8f; runolaulaja, bran
   Tarkistettu: GLB uudelleen Blenderissä ja three.js:ssä (leikkeet, materiaalit), sormenpäät enintään 7 mm kielistä.
   Riskit: silmät eivät käänny kanteleeseen, kävelyä ei ole kokeiltu, vyö jää istuessa edestä kankaan alle, kymmenen
   materiaalia = kymmenen piirtokutsua. Kanteleen kätisyys (ponsi soittajan oikealla) on oletus, ei lähteestä.
-- **Pintojen suunta:** Blender näyttää kaksipuolisen kankaan oikein myös nurin päin, three.js ei (harmaa helma). Uusissa
-  osissa `face_out`; tarkista helmat aina three.js:ssä.
+- **Nurin olevat pinnat vanhoissa malleissa** (mitattu GLB:istä, ei katsottu pelissä eikä korjattu; syy ja mittaus
+  `BLENDER_WORKFLOW.md`, "Tarkistus"): kaikki kypärät (`helmet_*`) ja kilpien metalliosat, tietäjän viitta ja kotelo,
+  jousineidon huotra sekä osa emännän vaatteista ja koristenauhoista. Kypärän metalli on lisäksi yksipuolinen.
 
 - **Nuori urho** (`char_urho`, `char_build.py`: `build_urho`): `tuck_waist` jatkaa paidan vyön alle ja `skirt(follow=0.85)`
   saa helman seuraamaan reisiä. Sankarilla ja Pohjan soturilla on yhä vanha helma ja vyön reuna; samat funktiot käyvät.
@@ -161,28 +162,7 @@ Päivitetty: 2026-12-07 (Claude, kotikone; pohja main 3ca6e8f; runolaulaja, bran
   `run_folk()`, suo `bog.py` → `build_bog()`, pihapiiri `homestead.py` ja
   esineet `household.py`, rauhallisen pihan rakennelmat `yard.py`,
   eläimet `animals.py`, villisika `boar.py` ja sepän paja `smithy.py` (sepän talo `homestead.py`).
-  - Hahmot rakennetaan **avoimessa `characters.blend`-tiedostossa** Blender
-    MCP:n kautta (kokoelmat GAME, SRC, WORK, FOLK, FOLK_F). Uusi
-    kyläläinen: oma `build_…`-funktio ja rivi `run_folk`iin.
-    `run_folk(only='f')` vie vain naisten tiedoston, `only='m'` vain miesten.
-  - Pihapiiri ja esineet ajetaan **taustalla tyhjässä tiedostossa**
-    (`blender --background --factory-startup --python`). `household.py`
-    lukee ensin `homestead.py`:n, ja `homestead.py` tarvitsee metsäputken
-    `assets-src/textures/birch_bark_diff.png`n.
-  - `run_chars()` (tai `make_char_materials()` yksin) luo materiaalit
-    uudelleen, jolloin kyläläisten (FOLK, FOLK_F) ja aiemmin rakennettujen
-    kappaleiden materiaalipaikat tyhjenevät. Aja sen jälkeen aina
-    `run_folk()`; `out_dir` vain, jos kyläläistiedostot halutaan viedä.
-  - Toisesta työpuusta: aja työpuun skriptit itse (`exec` tiedosto
-    kerrallaan, kyläläisille `FOLK_DIR`) ja vie
-    `export_characters(out)` tai `KALEVALA_ASSETS_OUT`; `char_all.py`:n
-    `_B` osoittaa pääkansioon.
-  - Tyhjät juurisolmut `RIG_F` (`characters.glb`) ja `RIG__tmp` (`villagers_f.glb`) ovat harmittomia.
-  - Blender MCP:n oma taustatyökalu ei toimi, koska `BLENDER_PATH` puuttuu.
-    MCP-kutsut eivät säilytä Python-tilaa: jokainen kutsu lukee skriptin
-    uudelleen.
-  - Lähteet hakevat `tools/fetch-*.ps1` (kotikoneella estetty, haettu käsin kansioon
-    `assets-src/_downloads/`, ei Gitissä). `.blend`-tiedostot eivät ole Gitissä.
+  Ajotavat, hahmon työvaiheet, vienti ja tarkistus: `docs/BLENDER_WORKFLOW.md`.
 
 ## Tunnetut rajoitteet ja riskit
 
