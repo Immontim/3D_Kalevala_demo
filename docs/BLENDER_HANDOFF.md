@@ -76,7 +76,7 @@ Päivitetty: 2026-12-03 (Claude, matkaläppäri ilman Blenderiä; pohja main d6b
   kenkiä (paljas jalkaterä `foot_skin_parts`, vyön `flange` estää leijumisen); naisen rengashelma on jokaisella
   säteellä ≥ 1,2 cm tunikan helman ulkopuolella. Tarkistus `char_modular_check.py` (`check_set("hero"|"fem")`, viisi
   asentoa). Ääriasennossa (jalka eteen yli 0,35 rad) tunika pistää rengashelman läpi kuten legacyssa; naisen
-  säärisuojat jäävät housujen alle polvessa. Varusteiden vaihto pelissä odottaa omistajan käsisavutestiä.
+  säärisuojat jäävät housujen alle polvessa.
 - **Taivaanrautamiekka** (`sword_sky_iron`, `characters.glb`, 600 kolmiota): sama origo, suunta, terä 0,74 m ja kahva
   kuin `sword`illa; pelissä `look.skyIron`. Ei hohtoa.
 - **Pihapiiri** tehdään skriptillä `assets-src/blender/homestead.py` →
@@ -107,8 +107,7 @@ Päivitetty: 2026-12-03 (Claude, matkaläppäri ilman Blenderiä; pohja main d6b
 - **Louhi** (`assets/louhi.glb`, 1,7 Mt; `char_louhi.py` → `run_louhi()`, lukee ensin `char_folk.py`:n; ajetaan
   avoimessa `characters.blend`issa, kokoelma LOUHI): `char_louhi` (27 500 kolmiota, sama `RIG`, naisvartalo ja
   lepoasento kuin emännällä): musta mekko, sininen esiliina, kultaiset solet ja ketjut, helmikaulakoru, puukko,
-  peuran kallo sarvineen päässä (osa hahmoa, ei irrotettava), ei viittaa, paljaat jalat. Kuvalähde omistajan
-  Sketchfab-referenssi (ei kopioitu). Pelissä seisoo emännän käsiasennolla; kävelyä ei kokeiltu.
+  peuran kallo sarvineen päässä (osa hahmoa, ei irrotettava), ei viittaa, paljaat jalat. Pelissä seisoo emännän käsiasennolla; kävelyä ei kokeiltu.
 - **Naishahmot** (`assets/villagers_f.glb`, noin 3,2 Mt):
   `char_jousineito` (noin 27 900 kolmiota), `jousi` (ote origossa, lavat
   Z-suunnassa, jänne +Y) ja `char_emanta` (noin 26 600 kolmiota).
@@ -216,7 +215,8 @@ Päivitetty: 2026-12-03 (Claude, matkaläppäri ilman Blenderiä; pohja main d6b
   Blender-versiot samoilla mitoilla, origoilla ja suunnilla. Miessankarilla ei ole nuoliviiniä.
 
 - **Loukkaantunut jousineito**: `lying`-asento (kuin kuollut tietäjä), ei jousta. Tarvitaan istuva/kyljellään-asento.
-- **Nuori urho kyläläisenä**: `char_urho` ilman aseita (`spawnVillager`); anna tarvittaessa oma rauhan asento.
+- **Nuori urho** (`char_urho`): paidan alareuna seuraa olkavarsia, joten kädet ylhäällä vyön yläpuolelle aukeaa rako;
+  reisi tulee helman läpi polvea koukistettaessa. Korjaus painoihin (`char_build.py`: `torso_parts`, `skirt`).
 
 ## Seuraava Blender-tehtävä
 

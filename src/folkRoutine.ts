@@ -48,6 +48,8 @@ export interface FolkBody {
   readonly moving: boolean;
   /** Onko hahmo puhuteltuna (pelaaja ei ole vielä lähtenyt). */
   readonly engaged: boolean;
+  /** Työ on kesken kohdassa, josta ei voi lähteä (kirves ilmassa): viipymä jatkuu sen loppuun. */
+  readonly busy?: boolean;
   /** Aloittaa kävelyn; false, jos reittiä ei löydy. */
   goTo(x: number, z: number, run: boolean): boolean;
   halt(): void;
@@ -179,7 +181,7 @@ export class Routine {
         return;
       case "dwell":
         p.left -= dt;
-        if (p.left > 0) return;
+        if (p.left > 0 || body.busy) return;
         if (this.station.onLeave) body.event(this.station.onLeave);
         this.travel(body, this.pickNext());
         return;
