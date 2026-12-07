@@ -6,13 +6,16 @@ Säännöt: `AGENTS.md`, kohta "Handoff: kontekstiin mahtuva, ei hautausmaa".
 
 ## Nykytila
 
-Päivitetty: 2026-12-07 (Codex, Windows; pohja `origin/main` `3ca6e8f`)
+Päivitetty: 2026-12-07 (Codex, Windows; pohja `origin/main` `cb50755`)
 
-- **Polkukohtaamiset v09.03.00**, branch `codex/trail-encounters` (tarkista merge-tila `git merge-base --is-ancestor`).
-  Koodi valmis. Ei deployattu. Selaimessa käsin tarkistettu harju ja suo, satunnainen avaus kartalta ja pakopaluu.
-  Molemmilla poluilla 60 FPS tarkistushetkellä. Omistajan pelitesti kesken.
-  `bun install --frozen-lockfile`, `bun run test --maxWorkers=4` (716), `bun run lint` ja `bun run build` läpi.
-- **Mainissa, odottavat omistajan pelitestiä:** vihjeleirien poistuminen, urhon hakkuu ja rosoinen kartta.
+- **Apajapolut v09.03.01**, branch `codex/hunt-path-continuity` (tarkista merge-tila `git merge-base --is-ancestor`).
+  Koodi valmis. Ei deployattu. Codexin sisäisessä selaimessa käsin tarkistettu molempien apajien lähtöpolut,
+  hirviapajan itärinne, jänisapajan itäpolku ja kävely harjulla. Lähtönäkymät 60 FPS ennen ja jälkeen.
+  Konsolissa oli jo vertailuversiolla vanhan v11-tallenteen hylkäys. Renderöintivirheitä ei näkynyt.
+  `bun run test --maxWorkers=4` (717), `bun run lint` ja `bun run build` läpi.
+  Apajien tallattu maa luetaan pintamaskista (`huntPathMask.ts`), jonka keskiviivat ovat samat kuin kasvillisuuden rajauksessa.
+- **Mainissa, odottavat omistajan pelitestiä:** porrastetut polkukohtaamiset (harju ja suo), vihjeleirien
+  poistuminen, urhon hakkuu ja rosoinen kartta.
 - **Vainolaisvihjeet (v09.01):** `map/storySites.ts`, `engine/raiderCamp.ts`, `content.ts`. `raider-first/second`
   käyttävät `clearing`-maastoa omalla kahden soturin Encounterilla; eivät laukaise kampanjavoittoa. `raiders.*`
   tallentaa antajan, arvan, tyhjän käynnin ja voiton. Kartan lataus (`removeFinishedRaiderCamps`) poistaa käydyn
