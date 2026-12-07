@@ -58,6 +58,9 @@ omistajalle ennen jatkamista.
 
 ## 3D-assetit
 
+- **Lue ennen mallinnusta `docs/BLENDER_WORKFLOW.md`**: ajotavat, hahmon
+  työvaiheet, vienti ja tarkistus. Päivitä sitä, kun opit jotain, mikä koskee
+  useampaa kuin yhtä mallia.
 - Mallit tehdään Blenderissä (myös Blender MCP:n kautta) ja viedään
   **glTF/GLB**-muodossa kansioon `assets/`.
 - Blenderin lähdetiedostot (`.blend`) kansioon `assets-src/`.
