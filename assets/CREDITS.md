@@ -53,6 +53,14 @@ Meshes -vartalo (CC0) ja Poly Havenin kankaat ja nahka (CC0). Itse tehty
 kudottu vyö, kanteleen tuohikotelo ja sauva. Tuohipunos on sama laskettu
 tekstuuri kuin tiedostossa `household.glb`.
 
+## `runolaulaja.glb`
+
+Vartalo, pää, kädet ja silmät: Human Base Meshes v1.4.1, `GEO-body_male_realistic` (CC0), muunnettu lyhyemmäksi ja
+tanakammaksi. Nutun pellava Poly Haven `rough_linen` (vaalennettu), housut `poly_wool_herringbone`, kengät ja vyö
+`brown_leather` (CC0). Itse tehty (`char_runolaulaja.py`, `runo_kirjonta.py`): nuttu ja sen kirjonta, parta, tukka,
+ihon rypyt, säärikääreet, kengät, kantele ja sen puutekstuuri sekä leikkeet. Omistajan antama kuva kirjonnasta oli vain
+tyyliviite: kuviot on piirretty itse, eikä kuvaa ole käytetty tekstuurina.
+
 ## `smithfolk.glb`
 
 Sama pohja ja samat lähteet kuin tiedostoissa `characters.glb` ja `villagers.glb`:
