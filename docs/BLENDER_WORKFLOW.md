@@ -79,6 +79,16 @@ Painot eivät yksin riitä: helma venyy reisien välissä. Toimiva tapa (`drape_
 - Jaa ranteen kierto osin kyynärvarrelle. Laske lepäävä käsi pinnalle mittaamalla, ei silmämäärin.
 - Mieti, mihin esine jää, kun hahmo puhuu: usein tarvitaan oma asento, jossa esine on mukana mutta kädet lepäävät.
 
+## Kasvit
+
+Malliesimerkit `trees.py` ja `bushes.py`: oikeat varret, lehvästö oksakorteista, kortin kuva renderöity mallinnetusta oksasta.
+
+- Kortin leveä puoli ulospäin kuin kattopaanu; vain pieni osa törröttää siluetiksi. Kevyt taivutus, ettei kortti katoa
+  syrjittäin. Muutama tumma kortti sisällä tekee pensaasta umpinaisen halvemmalla kuin lisää pintaa.
+- Anna joka versolle oma sävy, muuten neulaset ja lehdet sulautuvat kaukaa levyksi.
+- Peli valaisee kortin molemmat puolet samalla normaalilla, Blender ei: esikatselussa `one_normal()`.
+- Lehvästömateriaalin nimeen `Foliage` (peli tekee siitä alfaleikatun). `FoliageLOD` saa lisäksi puiden tummennuksen.
+
 ## Vienti
 
 - Budjetti: hahmo noin 28 000–32 000 kolmiota ja 2–2,5 Mt, tekstuurit 512 (1024 vain tarkalle kuviolle), WebP.

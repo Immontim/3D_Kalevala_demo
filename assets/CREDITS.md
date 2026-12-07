@@ -126,6 +126,12 @@ verteksivärit, sarvet, luuranko, painot ja kaikki animaatiot. Omistajan antamat
 (naarashirvi juoksee) olivat vain mittasuhteiden ja liikkeen viite; niitä ei ole jäljennetty eikä käytetty
 tekstuurina. Ei ulkopuolisia lähteitä, ei CC-BY-velvoitetta.
 
+## `bushes.glb`
+
+Itse tehty Blenderissä (skripti `assets-src/blender/bushes.py`): varret, lehdet ja neulaset, niistä renderöidyt oksakortit,
+kuoren tekstuuri ja kaukoversiot. Omistajan antamat kaksi valokuvaa (katajikkokuvassa merkintä © Veikko Salonen) olivat vain
+muodon ja tunnelman viite; niitä ei ole jäljennetty eikä käytetty tekstuurina. Ei ulkopuolisia lähteitä.
+
 ## `homestead.glb`
 
 | Osa | Lähde (Poly Haven -tunniste) | Käyttö |
