@@ -123,6 +123,11 @@ export function nearestUnknownHuntGround(state: CampaignState): SiteInstance | n
 /** Poistaa apajan kartalta ja pelaajan tiedosta. Muu tila säilyy. */
 export function removeHuntGround(state: CampaignState, id: string): CampaignState {
   if (!state.world.siteInstances.some((instance) => instance.id === id && isHuntInstance(instance))) return state;
+  return removeSiteInstance(state, id);
+}
+
+/** Poistaa minkä tahansa paikkainstanssin kartalta ja pelaajan tiedosta. Tutkittu maasto säilyy. */
+export function removeSiteInstance(state: CampaignState, id: string): CampaignState {
   return {
     ...state,
     world: {

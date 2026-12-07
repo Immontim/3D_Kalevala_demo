@@ -486,7 +486,7 @@ const SITES: Record<ArenaId, Site> = {
 const SITE = SITES[ARENA];
 /** Sumun väri; sama väri sekoitetaan kaukorannan siluetteihin. Hävitetyllä rannalla utuisempi, kalmistolla vaalea ja kostea. */
 const FOG_COLOR = RUIN ? 0x8d9698 : CAIRN ? 0xa4b0b2 : 0x93a6ad;
-const FIRE = SITE.fire;
+export const FIRE = SITE.fire;
 
 /**
  * Mallityypin törmäys määritellään kerran tässä. Kaikki put()-kutsulla koodista

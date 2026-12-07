@@ -4,12 +4,15 @@ import { mapCell, mapCellTravel, mapIndex, type MapPosition, type WorldMapDefini
 import { generateMap } from "./generator";
 import { chebyshev, rngStream } from "./placement";
 import { placeMapFeature } from "./features";
+import { removeSiteInstance } from "./huntGrounds";
 import { revealSiteOnMap } from "./reveal";
-import { withFlag } from "../world/state";
+import { COUNTERS } from "../world/registry";
+import { counterValue, withCounterSet, withFlag } from "../world/state";
 
 export { revealEsker } from "./huntGrounds";
 export const FIRST_RAIDER_CAMP_ID = "raider-first";
 export const SECOND_RAIDER_CAMP_ID = "raider-second";
+const EMPTY_CAMP_CELL = "raiders.emptyCell";
 export type RaiderTipNpc = "emanta" | "emanta_b" | "urho";
 
 /** Nelisuuntaisen kuljettavan reitin pituus askelina, ei maaston aikakustannuksena. */
@@ -51,6 +54,9 @@ function campCandidates(state: CampaignState, from: MapPosition): MapPosition[] 
   const distances = walkingDistances(map, from);
   const sites = state.world.siteInstances;
   const feature = placeMapFeature(state.world.worldSeed, map, sites.filter((site) => site.kind !== "hunt" && site.kind !== "esker" && site.kind !== "raiderCamp"));
+  // Kartalta jo poistunut tyhjä leiri: vainolaiset eivät ole "siirtyneet" samaan paikkaan.
+  const emptyCell = counterValue(state.engine, EMPTY_CAMP_CELL) - 1;
+  const empty = emptyCell < 0 ? null : { x: emptyCell % map.width, y: Math.floor(emptyCell / map.width) };
   const candidates: MapPosition[] = [];
   for (let y = 0; y < map.height; y++) {
     for (let x = 0; x < map.width; x++) {
@@ -59,6 +65,7 @@ function campCandidates(state: CampaignState, from: MapPosition): MapPosition[] 
       if (!["meadow", "forest", "deepForest", "rock"].includes(cell.terrainId)) continue;
       const p = { x, y };
       if (sites.some((site) => chebyshev(site, p) < 2)) continue;
+      if (empty && chebyshev(empty, p) < 2) continue;
       if (feature?.parts.some((part) => chebyshev(part, p) < 2)) continue;
       candidates.push(p);
     }
@@ -95,6 +102,12 @@ export function revealRaiderCamp(state: CampaignState, npcId: RaiderTipNpc): Cam
   return revealSiteOnMap(next, id);
 }
 
+/** Vihje tähän leiriin on annettu. Pitää myös sen jälkeen, kun leiri on poistunut kartalta. */
+export function raiderCampGiven(state: CampaignState, siteId: string): boolean {
+  return siteId === FIRST_RAIDER_CAMP_ID ? !!state.engine.flags["raiders.firstGiven"]
+    : siteId === SECOND_RAIDER_CAMP_ID && !!state.engine.flags["raiders.secondGiven"];
+}
+
 export function raiderCampOccupied(state: CampaignState, siteId: string): boolean {
   return siteId === FIRST_RAIDER_CAMP_ID ? !!state.engine.flags["raiders.firstGiven"] && !!state.engine.flags["raiders.firstOccupied"]
     : siteId === SECOND_RAIDER_CAMP_ID && !!state.engine.flags["raiders.secondGiven"];
@@ -109,4 +122,32 @@ export function markRaiderCampVisited(state: CampaignState, siteId: string): Cam
 export function markRaiderCampDefeated(state: CampaignState): CampaignState {
   const engine = withFlag(state.engine, "raiders.defeated", true);
   return engine === state.engine ? state : { ...state, engine };
+}
+
+/** Noitakalua kantavan ruumiin tunniste; otettu saalis kirjautuu tunnisteella `<avain>:loot`. */
+export function raiderCharmKey(worldSeed: number): string {
+  return `raider-charm:${worldSeed}`;
+}
+
+export function raiderCharmTaken(state: CampaignState): boolean {
+  return state.world.sceneItems.takenInstanceIds.includes(`${raiderCharmKey(state.world.worldSeed)}:loot`);
+}
+
+/**
+ * Loppuun käydyt vihjeleirit pois kartalta, kun pelaaja on palannut kartalle: tyhjä leiri käynnin jälkeen,
+ * miehitetty vasta, kun molemmat soturit on voitettu ja noitakalu otettu. Tila päätellään tallennuksesta,
+ * joten poistumistavalla ei ole väliä ja myös ennen tätä sääntöä käydyt leirit siivoutuvat.
+ */
+export function removeFinishedRaiderCamps(state: CampaignState): CampaignState {
+  let next = state;
+  for (const site of state.world.siteInstances) {
+    if (site.kind !== "raiderCamp") continue;
+    if (raiderCampOccupied(state, site.id)) {
+      if (state.engine.flags["raiders.defeated"] && raiderCharmTaken(state)) next = removeSiteInstance(next, site.id);
+    } else if (state.engine.flags["raiders.emptyVisited"]) {
+      const cell = site.y * state.world.width + site.x + 1;
+      next = removeSiteInstance({ ...next, engine: withCounterSet(next.engine, EMPTY_CAMP_CELL, cell, COUNTERS[EMPTY_CAMP_CELL].max) }, site.id);
+    }
+  }
+  return next;
 }

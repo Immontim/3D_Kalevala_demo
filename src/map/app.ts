@@ -19,6 +19,7 @@ import { generateMap } from "./generator";
 import { placeMapFeature, type MapFeatureKind, type MapFeaturePartId, type MapFeaturePlacement } from "./features";
 import { yardMeadowMap } from "./yardMeadows";
 import { LOUHI_CAIRN_ID, discoverVisibleSites, mapSiteDefinition, mapSiteDisplay, sceneForMapSite, siteIdAt } from "./sites";
+import { removeFinishedRaiderCamps } from "./storySites";
 import { clearCampaign, loadCampaignReport, newCampaign, saveCampaign } from "./storage";
 import { riverTile, shoreEdgeTurns, terrainFrame, waterShoreMask, type AtlasFrame } from "./tiles";
 import { consumeSceneReturn } from "./transition";
@@ -819,7 +820,8 @@ export function initMap() {
   // valmiina myöhemmille ruoka- ja esinepalkinnoille ilman reittirefaktorointia.
   const sceneReturn = consumeSceneReturn();
   const loaded = loadCampaignReport();
-  campaign = loaded.campaign;
+  // Tutkittu tyhjä leiri ja tyhjennetty täysi leiri poistuvat kartalta ennen ensimmäistä piirtoa.
+  campaign = removeFinishedRaiderCamps(loaded.campaign);
   const generated = rebuildJourneyMap();
   campaign = advanceHuntGrounds(campaign, journeyMap, generated.start);
   refreshMapFeature();

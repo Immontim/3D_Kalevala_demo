@@ -1034,6 +1034,25 @@ function cupstoneDialogue(npcId: "kuppikivi" | "uhrikivi"): Dialogue {
 export const CUPSTONE_DIALOGUE = cupstoneDialogue("kuppikivi");
 export const OFFERING_STONE_DIALOGUE = cupstoneDialogue("uhrikivi");
 
+/** Vainolaisten tyhjän vihjeleirin nuotio. Puhuteltava vain tyhjässä leirissä (`engine/raiderCamp.ts`). */
+export const COLD_CAMPFIRE_DIALOGUE: Dialogue = {
+  id: "leirinuotio.clearing",
+  sceneId: "clearing",
+  npcId: "leirinuotio",
+  intent: "Tyhjän vainolaisleirin sammuneen nuotion voi tutkia: kylmät kekäleet kertovat, että vainolaiset ovat lähteneet jo aikaa sitten. Ei muuta tilaa.",
+  entries: [{ node: "fire" }],
+  nodes: {
+    fire: {
+      text: "dialogue.campfire.fire",
+      choices: [
+        { id: "examine", text: "dialogue.campfire.examine", next: "cold" },
+        { id: "leave", text: "dialogue.campfire.leave" },
+      ],
+    },
+    cold: { text: "dialogue.campfire.cold", choices: [{ id: "leave", text: "dialogue.campfire.leave" }] },
+  },
+};
+
 function marketGreeting(npcId: string, speaker: MarketTradeSpeaker, intent: string): Dialogue {
   return {
     id: `${npcId}.market`,
@@ -1061,7 +1080,7 @@ export const GAME_WORLD: WorldData = {
   dialogues: [
     SAGE_DIALOGUE, ARCHER_DIALOGUE, HOUSEWIFE_DIALOGUE, HOUSEWIFE_B_DIALOGUE, YOUNG_WARRIOR_DIALOGUE,
     SMITH_DIALOGUE, SMITHY_CHILD_DIALOGUE, SMITHY_CHILD_DOG_DIALOGUE, SMITHY_APPRENTICE_DIALOGUE,
-    LOUHI_DIALOGUE, CUPSTONE_DIALOGUE, OFFERING_STONE_DIALOGUE,
+    LOUHI_DIALOGUE, CUPSTONE_DIALOGUE, OFFERING_STONE_DIALOGUE, COLD_CAMPFIRE_DIALOGUE,
     ...MARKET_DIALOGUES,
   ],
 };
