@@ -89,6 +89,18 @@ describe("kyläläisen päivärutiini", () => {
     expect(r.key).toBe("b");
   });
 
+  it("ei lähde kesken iskun: viipymä jatkuu, kunnes työ on kohdassa, josta voi lähteä", () => {
+    const r = new Routine([st("block", 0, { activity: "chop", onLeave: "dropAxe", dwell: [1, 1] }), st("x", 4)], "block", () => 0.5);
+    const b = Object.assign(new FakeBody(), { busy: true });
+    r.begin(b);
+    run(r, b, 3);
+    expect(b.events).not.toContain("dropAxe");
+    b.busy = false;
+    run(r, b, 0.2);
+    expect(b.events).toContain("dropAxe");
+    expect(b.moving).toBe(true);
+  });
+
   it("puhuttelu keskeyttää työn ja palauttaa sen", () => {
     const r = new Routine([st("anvil", 0, { activity: "chop", dwell: [10, 10] }), st("x", 4)], "anvil", () => 0.5);
     const b = new FakeBody();

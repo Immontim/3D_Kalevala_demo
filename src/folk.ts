@@ -11,7 +11,7 @@ import { engageTurn, faceYaw, newTurnState, requestTurn, stepLift, updateTurn, y
 import { FOLK_GAIT, advanceGait, footCycle, newGait, newMove, stepMove, type MoveState } from "./folkGait";
 import type { FolkActivity, FolkBody, Routine } from "./folkRoutine";
 import type { NavGrid, Point } from "./navGrid";
-import { CHOP, CHOP_PERIOD, CHOP_PLACE_AT, CHOP_STRIKE_AT, chopPose } from "./chopMotion";
+import { CHOP_PERIOD, CHOP_PLACE_AT, CHOP_RESUME_AT, CHOP_STRIKE_AT, LOG, axeAxes, axeLodged, chopPose, type ChopPose } from "./chopMotion";
 import { presentPose, presentSide, type ArmSide } from "./presentGesture";
 
 const loader = new GLTFLoader();
@@ -159,6 +159,16 @@ interface ArmChain {
   shoulder: THREE.Vector3; wrist: THREE.Vector3;
 }
 
+/** Nyrkin otekanava käden luun kehyksessä, mitattuna mallin nolla-asennossa ennen käsien kääntämistä. */
+interface HandGrip {
+  /** Kanavan piste ja suunta (peukalon puolelle). */
+  p: THREE.Vector3; d: THREE.Vector3;
+  /** Kyynärvarren suunta, kun ranne on suora. */
+  straight: THREE.Vector3;
+  /** Käden kierto kyynärvarren kehyksessä, kun ranne on suora. */
+  rest: THREE.Quaternion;
+}
+
 const v3 = new THREE.Vector3(), v4 = new THREE.Vector3(), v5 = new THREE.Vector3(), v6 = new THREE.Vector3();
 const q4 = new THREE.Quaternion(), q5 = new THREE.Quaternion();
 
@@ -180,6 +190,25 @@ function solveTwoBone(a: THREE.Object3D, b: THREE.Object3D, l1: number, l2: numb
   aimBone(a, mid.clone().sub(root));
   const midNow = b.getWorldPosition(v3);
   aimBone(b, v4.copy(end).sub(midNow));
+}
+
+/** Kyynärpään paikka samalla kahden nivelen ratkaisulla kuin `solveTwoBone`, luita kääntämättä. */
+function elbowPoint(root: THREE.Vector3, l1: number, l2: number, end: THREE.Vector3, pole: THREE.Vector3): THREE.Vector3 {
+  const toward = end.clone().sub(root);
+  const dist = THREE.MathUtils.clamp(toward.length(), Math.abs(l1 - l2) + 1e-3, (l1 + l2) * 0.999);
+  toward.normalize();
+  const p = pole.clone().addScaledVector(toward, -pole.dot(toward)).normalize();
+  const along = (l1 * l1 - l2 * l2 + dist * dist) / (2 * dist);
+  return root.clone().addScaledVector(toward, along).addScaledVector(p, Math.sqrt(Math.max(0, l1 * l1 - along * along)));
+}
+
+/** Kierto, joka vie paikalliset suunnat (a, b) maailman suuntiin (a2, b2); a osuu tarkasti, b samaan tasoon. */
+function alignPair(a: THREE.Vector3, b: THREE.Vector3, a2: THREE.Vector3, b2: THREE.Vector3): THREE.Quaternion {
+  const frame = (u: THREE.Vector3, v: THREE.Vector3) => {
+    const w = u.clone().cross(v).normalize();
+    return new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().makeBasis(u, w.clone().cross(u), w));
+  };
+  return frame(a2, b2).multiply(frame(a, b).invert());
 }
 const living: Living[] = [];
 const villagers = new Map<string, Villager>();
@@ -313,8 +342,19 @@ class Villager implements Living, FolkBody, VillagerHandle {
   private tool: THREE.Object3D | null = null;
   private toolInHand: { p: THREE.Vector3; q: THREE.Quaternion } | null = null;
   private carried: THREE.Object3D | null = null;
-  /** Kiertävä aika hakkuuliikkeen tapahtumille (isku, uusi halo). */
+  /** Molempien nyrkkien otekanavat kahden käden työkalulle (`toolGrip`). */
+  private grips: Record<"L" | "R", HandGrip> | null = null;
+  private handRest: Partial<Record<"L" | "R", THREE.Quaternion>> = {};
+  /** Sormien asennot auki ja nyrkissä sekä nykyinen puristus 0..1. */
+  private fingers: { side: "L" | "R"; bone: THREE.Object3D; open: THREE.Quaternion; fist: THREE.Quaternion }[] = [];
+  private fist = { L: 0, R: 0 };
+  /** Hakkuun kierron aika (s) ja vaihe, josta se alkoi. */
   private chopClock = 0;
+  private chopStart = 0;
+  /** Juuri otettu työkalu odottaa paikallaan maailmassa, kunnes kädet ovat tarttuneet siihen. */
+  private toolRest: { p: THREE.Vector3; q: THREE.Quaternion } | null = null;
+  /** Hakkuun haara-asento 0..1. */
+  private stance = 0;
   /** Tavaroita näyttävä käsi; pysyy, kunnes kohde siirtyy selvästi toiselle puolelle. */
   private presentSide: ArmSide | null = null;
   vanishing = false;
@@ -344,6 +384,10 @@ class Villager implements Living, FolkBody, VillagerHandle {
   get z() { return this.root.position.z; }
   get moving() { return this.move.path.length > 0; }
   get engaged() { return this.turn.engaged; }
+  /** Hakkuusta lähdetään vasta, kun kirves on iskeytynyt pölkkyyn. */
+  get busy() { return this.action === "chop" && !!this.tool && !!this.aim && !(this.actionTime > 1 && axeLodged(this.chopClock)); }
+  /** Asemalle saapunut hakkaaja kääntyy ensin pölkkyyn päin ja tarttuu kirveeseen vasta sitten. */
+  private get turningToChop() { return this.action === "chop" && this.turn.target !== null; }
 
   goTo(x: number, z: number, run: boolean): boolean {
     const grid = folkNav();
@@ -386,7 +430,13 @@ class Villager implements Living, FolkBody, VillagerHandle {
     const old = this.tool;
     const hand = this.arms?.R.hand;
     if (old) { old.parent?.remove(old); this.tool = null; }
+    this.toolRest = null;
     if (tool && hand && this.toolInHand) {
+      if (tool.parent) {
+        tool.updateWorldMatrix(true, false);
+        this.toolRest = { p: tool.getWorldPosition(new THREE.Vector3()), q: tool.getWorldQuaternion(new THREE.Quaternion()) };
+        this.chopStart = this.chopClock = 0;
+      }
       tool.parent?.remove(tool);
       tool.position.copy(this.toolInHand.p);
       tool.quaternion.copy(this.toolInHand.q);
@@ -436,6 +486,8 @@ class Villager implements Living, FolkBody, VillagerHandle {
     this.action = action;
     this.actionTime = 0;
     this.presentSide = null;
+    // Puhuttelun jälkeen kirves on jo kädessä: jatketaan uuden halon nostosta, ei pölkystä irrottamisesta.
+    if (action === "chop") this.chopStart = this.chopClock = this.tool && !this.toolRest ? CHOP_RESUME_AT : 0;
   }
 
   startVanish() {
@@ -487,6 +539,8 @@ class Villager implements Living, FolkBody, VillagerHandle {
       }
     }
 
+    if (def.toolGrip) this.measureGrips(rig, def.toolGrip);
+
     // Otekanava käden luun omassa koordinaatistossa, mitattuna ennen kuin käsiä käännetään.
     const hand = def.prop ? rig.getObjectByName(`hand_${def.prop.hand}`) ?? null : null;
     const gripP = new THREE.Vector3(), gripD = new THREE.Vector3();
@@ -518,7 +572,10 @@ class Villager implements Living, FolkBody, VillagerHandle {
       if (def.prop?.hand === side || def.action === "bellows") continue;
       [1, 2, 3].forEach((i) => {
         const f = rig.getObjectByName(`finger${i}_${side}`);
-        if (f) f.quaternion.multiply(q1.setFromAxisAngle(AXIS_Z, FINGER_OPEN[i - 1] * 0.7));
+        if (!f) return;
+        const fist = f.quaternion.clone();
+        f.quaternion.multiply(q1.setFromAxisAngle(AXIS_Z, FINGER_OPEN[i - 1] * 0.7));
+        if (def.toolGrip) this.fingers.push({ side, bone: f, open: f.quaternion.clone(), fist });
       });
     }
 
@@ -626,6 +683,7 @@ class Villager implements Living, FolkBody, VillagerHandle {
       if (upper && fore && hand) {
         const sh = at(upper), el = at(fore), wr = at(hand);
         arms[side] = { upper, fore, hand, l1: sh.distanceTo(el), l2: el.distanceTo(wr), shoulder: sh, wrist: wr };
+        this.handRest[side] = hand.quaternion.clone();
       }
     }
     if (legs.L && legs.R) {
@@ -633,18 +691,57 @@ class Villager implements Living, FolkBody, VillagerHandle {
       this.legScale = (legs.L.l1 + legs.L.l2) / 0.84;
     }
     if (arms.L && arms.R) this.arms = arms as Record<"L" | "R", ArmChain>;
-    // Työkalun ote oikeassa kädessä samalla tavalla kuin sepän vasaralla: +Z varren suuntaan, Y ylöspäin.
-    const grip = this.def.toolGrip, hand = this.arms?.R.hand;
-    if (grip && hand) {
-      const handQ = hand.getWorldQuaternion(new THREE.Quaternion());
-      const p = hand.worldToLocal(new THREE.Vector3(...grip.p));
-      const d = new THREE.Vector3(...grip.d).normalize();
-      const y = UP.clone().addScaledVector(d, -UP.dot(d)).normalize();
-      const x = y.clone().cross(d).normalize();
-      y.crossVectors(d, x).normalize();
-      const world = new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().makeBasis(x, y, d));
-      this.toolInHand = { p, q: handQ.invert().multiply(world) };
+  }
+
+  /**
+   * Nyrkkien otekanavat työkalulle. Mitataan mallin nolla-asennossa: kanavan piste on annettu siinä
+   * asennossa, joten käsien kääntämisen jälkeen mitattuna varsi jäisi nyrkin viereen.
+   */
+  private measureGrips(rig: THREE.Object3D, right: { p: Dir; d: Dir }) {
+    const grips: Partial<Record<"L" | "R", HandGrip>> = {};
+    for (const side of ["L", "R"] as const) {
+      const fore = rig.getObjectByName(`forearm_${side}`), hand = rig.getObjectByName(`hand_${side}`);
+      if (!fore || !hand) return;
+      const m = side === "R" ? 1 : -1;                 // vasen kanava on oikean peilikuva
+      const inv = hand.getWorldQuaternion(new THREE.Quaternion()).invert();
+      const straight = hand.getWorldPosition(new THREE.Vector3()).sub(fore.getWorldPosition(new THREE.Vector3())).normalize();
+      grips[side] = {
+        p: hand.worldToLocal(new THREE.Vector3(right.p[0] * m, right.p[1], right.p[2])),
+        d: new THREE.Vector3(right.d[0] * m, right.d[1], right.d[2]).normalize().applyQuaternion(inv),
+        straight: straight.applyQuaternion(inv),
+        rest: hand.quaternion.clone(),
+      };
     }
+    this.grips = grips as Record<"L" | "R", HandGrip>;
+    // Vapaasti kannettu työkalu: varsi (+Z) kanavan suuntaan, terä (+X) sormien rystysten suuntaan.
+    const g = this.grips.R;
+    const x = g.straight.clone().addScaledVector(g.d, -g.straight.dot(g.d)).normalize();
+    const q = new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().makeBasis(x, g.d.clone().cross(x), g.d));
+    this.toolInHand = { p: g.p.clone(), q };
+  }
+
+  /** Sormet auki tai nyrkkiin, ja kädessä oleva työkalu takaisin vapaaseen otteeseen hakkuun jälkeen. */
+  private updateGrip(dt: number, left: number) {
+    const chopping = this.action === "chop" && !this.turningToChop;
+    const want = { L: left, R: this.tool && (chopping || !this.toolRest) ? 1 : 0 };
+    for (const side of ["L", "R"] as const) this.fist[side] += (want[side] - this.fist[side]) * (1 - Math.exp(-16 * dt));
+    for (const f of this.fingers) f.bone.quaternion.slerpQuaternions(f.open, f.fist, this.fist[f.side]);
+    const tool = this.tool, home = this.toolInHand, hand = this.arms?.R.hand;
+    if (!tool || !home || !hand || chopping) return;
+    if (this.action === "chop" && this.toolRest) this.pinTool(tool, hand, this.toolRest.p, this.toolRest.q);
+    else {
+      this.toolRest = null;
+      const k = 1 - Math.exp(-8 * dt);
+      tool.position.lerp(home.p, k);
+      tool.quaternion.slerp(home.q, k);
+    }
+  }
+
+  /** Asettaa käden lapsena olevan työkalun annettuun paikkaan maailmassa. */
+  private pinTool(tool: THREE.Object3D, hand: THREE.Object3D, p: THREE.Vector3, q: THREE.Quaternion) {
+    hand.updateWorldMatrix(true, false);
+    tool.position.copy(hand.worldToLocal(p.clone()));
+    tool.quaternion.copy(hand.getWorldQuaternion(q4).invert().multiply(q));
   }
 
   /**
@@ -789,7 +886,8 @@ class Villager implements Living, FolkBody, VillagerHandle {
   }
 
   private updateAction(dt: number, focus: THREE.Vector3 | null) {
-    this.actionTime += dt;
+    const waiting = this.turningToChop;
+    if (waiting) this.actionTime = 0; else this.actionTime += dt;
     if (this.action === "hit" && this.actionTime >= 0.42) {
       this.action = this.actionBeforeHit;
       this.actionTime = 0;
@@ -801,11 +899,16 @@ class Villager implements Living, FolkBody, VillagerHandle {
       this.updateWork(dt);
       return;
     }
-    const reach = isReachAction(this.action) || (this.action === "idle" && !!this.carried);
+    const reach = (isReachAction(this.action) && !waiting) || (this.action === "idle" && !!this.carried);
     const targetArms = this.action === "sing" ? this.singArms : this.action === "hit" ? this.hitArms : this.idleArms;
     const rate = this.action === "hit" ? 18 : this.action === "sing" ? 5.5 : 7;
     const blend = 1 - Math.exp(-rate * dt);
-    if (!reach) this.slerpArms(targetArms, blend);
+    if (!reach) {
+      this.slerpArms(targetArms, blend);
+      // Alaselkä suoristuu hakkuun tai kumarruksen jälkeen; muuten hahmo kävelisi pois kumarassa.
+      const back = this.idleWork.get("spine");
+      if (back) this.workBones.get("spine")?.quaternion.slerp(back, blend);
+    }
     if (this.returningFromWork) {
       for (const [name, target] of this.idleWork) {
         if (this.actionBones.has(name)) continue; // käsivarret palautuvat yllä valittuun idle/sing-asentoon
@@ -814,9 +917,11 @@ class Villager implements Living, FolkBody, VillagerHandle {
       if (this.actionTime > 0.7) this.returningFromWork = false;
     }
     this.updateBodyTurn(dt, focus);
-    if (reach) this.updateReach(dt);
+    let leftGrip = 0;
+    if (reach) leftGrip = this.updateReach(dt);
+    if (this.grips) this.updateGrip(dt, leftGrip);
 
-    if (this.action === "idle" || this.action === "present") {
+    if (this.action === "idle" || this.action === "present" || waiting) {
       // Katse seuraa kulkijaa vain levossa. Laulaessa Louhi pitää pään ylhäällä eikä seuraa pelaajaa.
       let want = 0;
       if (focus) {
@@ -873,29 +978,39 @@ class Villager implements Living, FolkBody, VillagerHandle {
         bone.quaternion.slerp(q5.setFromAxisAngle(axis.normalize(), side * lead * amp).multiply(target), blend);
       } else bone.quaternion.slerp(target, blend);
     }
+    if (this.arms) for (const side of ["L", "R"] as const) {
+      const rest = this.handRest[side];
+      if (rest) this.arms[side].hand.quaternion.slerp(rest, blend);      // ranne suoristuu työasennosta
+    }
   }
 
   /**
    * Kohteeseen ulottuvat kädet: hakkuu (kirves kaarella pölkyn haloon), tavaroiden näyttäminen,
    * silitys, kumarrus ja kantaminen. Ensin selkä kallistuu, sitten kädet ratkaistaan kahden nivelen
-   * käänteiskinematiikalla, ja tulos liu'utetaan edellisestä asennosta.
+   * käänteiskinematiikalla, ja tulos liu'utetaan edellisestä asennosta. Palauttaa vasemman käden
+   * puristuksen 0..1 (hakkuussa varrella).
    */
-  private updateReach(dt: number) {
+  private updateReach(dt: number): number {
     const arms = this.arms;
-    if (!arms) return;
+    if (!arms) return 0;
     const a = this.action;
     const carrying = a === "idle" && !!this.carried;
-    const chop = a === "chop" && this.tool && this.toolInHand && this.aim ? chopPose(this.actionTime) : null;
+    let chop: ChopPose | null = null;
+    if (a === "chop" && this.tool && this.grips && this.aim) {
+      const t = this.root.worldToLocal(v1.set(this.aim.x, this.aim.y, this.aim.z));
+      chop = chopPose(this.chopStart + this.actionTime, { x: t.x, top: t.y, log: LOG.h, z: t.z });
+    }
     let lean = 0, spineLean = 0, headPitch = 0.25;
     if (chop) {
-      lean = chop.lean + chop.bend * 0.35;
-      spineLean = chop.bend * 0.35 + Math.max(0, chop.lean) * 0.4;
-      headPitch = 0.3 + chop.bend * 0.2;
+      lean = chop.lean * 0.5;
+      spineLean = chop.lean * 0.5;
+      headPitch = 0.3 - chop.lean * 0.25;          // katse pysyy halossa, kun selkä kallistuu
     } else if (a === "bend" || a === "chop") { lean = 0.5; spineLean = 0.35; headPitch = 0.35; }
     else if (a === "pet") { lean = 0.45; spineLean = 0.3; headPitch = 0.3; }
     else if (a === "present") lean = 0.06;
     else if (carrying) lean = -0.03;
-    const k = 1 - Math.exp(-7 * dt);
+    // Hakkuussa selkä liukuu aluksi asentoon ja seuraa sitten liikettä viiveettä.
+    const k = 1 - Math.exp(-(chop ? 7 + this.actionTime * 60 : 7) * dt);
     if (this.spine) this.spine.quaternion.slerp(q1.copy(this.spineRest).multiply(q2.setFromAxisAngle(AXIS_X, lean)), k);
     const spineBone = this.workBones.get("spine"), spineRest = this.idleWork.get("spine");
     if (spineBone && spineRest) spineBone.quaternion.slerp(q1.copy(spineRest).multiply(q2.setFromAxisAngle(AXIS_X, spineLean)), k);
@@ -924,30 +1039,40 @@ class Villager implements Living, FolkBody, VillagerHandle {
       }
     };
     const used = { L: true, R: true };
+    let toolAt: { p: THREE.Vector3; q: THREE.Quaternion; hand: THREE.Matrix4 } | null = null;
 
     if (chop) {
-      // Kirveen pää kulkee kaarta olkapäiden yläpuolisen pisteen ympäri; iskukulma osuu halon päälle.
+      const grips = this.grips!;
+      const axes = axeAxes(chop);
+      const haft = new THREE.Vector3(axes.haft.x, axes.haft.y, axes.haft.z).applyQuaternion(rootQ);
+      const blade = new THREE.Vector3(axes.blade.x, axes.blade.y, axes.blade.z).applyQuaternion(rootQ);
+      const origin = local(chop.x, chop.y, chop.z);
+      const axeQ = new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().makeBasis(blade, haft.clone().cross(blade), haft));
+      // Kädet ovat yhdessä vartalon edessä, joten kyynärpäät jäävät sivuille ja vain hieman alas.
+      const chopPole = (side: "L" | "R") => new THREE.Vector3(side === "L" ? 1 : -1, -0.15, -0.05).applyQuaternion(rootQ);
       const aimL = this.root.worldToLocal(new THREE.Vector3(this.aim!.x, this.aim!.y, this.aim!.z));
-      const pivot = new THREE.Vector3(aimL.x * 0.3, 1.3, 0.12);
-      const dy = aimL.y - pivot.y, dz = aimL.z - pivot.z;
-      const radius = Math.hypot(dy, dz), strike = Math.atan2(dz, dy);
-      const ang = CHOP.top + (chop.angle - CHOP.top) * (strike - CHOP.top) / (CHOP.strike - CHOP.top);
-      const radial = new THREE.Vector3(0, Math.cos(ang), Math.sin(ang));
-      const blade = new THREE.Vector3(0, -Math.sin(ang), Math.cos(ang));
-      const head = pivot.clone().addScaledVector(radial, radius);
-      head.x = aimL.x;
-      const gripW = this.root.localToWorld(head.clone().addScaledVector(radial, -0.54));
-      const dW = radial.applyQuaternion(rootQ).normalize(), bW = blade.applyQuaternion(rootQ).normalize();
-      const axeQ = new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().makeBasis(bW, dW.clone().cross(bW), dW));
-      const handQ = axeQ.clone().multiply(this.toolInHand!.q.clone().invert());
-      const wrist = gripW.clone().sub(this.toolInHand!.p.clone().multiplyScalar(s).applyQuaternion(handQ));
-      solve("R", wrist, handQ);
-      // Vasen käsi varressa; kumarruksessa se irtoaa ja laskee uuden halon pölkylle.
-      const onHaft = gripW.clone().addScaledVector(dW, 0.17 * s);
-      const place = local(aimL.x + 0.05, aimL.y - 0.05, aimL.z - 0.1);
-      solve("L", onHaft.lerp(place, chop.bend));
+      const place = local(aimL.x + LOG.r + 0.05, aimL.y - LOG.h * 0.35, aimL.z - 0.1);
+      this.gripHaft("R", origin, haft, blade, chopPole("R"), s);
+      this.gripHaft("L", origin.clone().addScaledVector(haft, chop.slide * s), haft, blade, chopPole("L"), s);
+      if (chop.left < 1) {
+        // Vasen käsi irti varresta: sivulla rentona, kumarruksessa uuden halon kyljessä pölkyllä.
+        const on = [arms.L.upper.quaternion.clone(), arms.L.fore.quaternion.clone(), arms.L.hand.quaternion.clone()];
+        solve("L", local(0.27, 0.95, 0.2).lerp(place, chop.bend));
+        arms.L.hand.quaternion.copy(grips.L.rest);
+        [arms.L.upper, arms.L.fore, arms.L.hand].forEach((b, i) => b.quaternion.slerp(on[i], chop.left));
+        arms.L.upper.updateMatrixWorld(true);
+      }
+      // Kirves on käden lapsi, mutta sen paikka tulee liikkeestä: kädet tarttuvat siihen, eivät toisinpäin.
+      const grab = THREE.MathUtils.smoothstep(this.actionTime, 0, 0.35);
+      toolAt = { p: origin, q: axeQ, hand: arms.R.hand.matrixWorld.clone() };
+      if (this.toolRest && grab >= 1) this.toolRest = null;
+      if (this.toolRest) {
+        toolAt.p = this.toolRest.p.clone().lerp(origin, grab);
+        toolAt.q = this.toolRest.q.clone().slerp(axeQ, grab);
+      }
+
       // Tapahtumat: isku halkaisee halon, kumarruksen keskellä uusi halo ilmestyy pölkylle.
-      const prev = this.chopClock, cur = this.actionTime % CHOP_PERIOD;
+      const prev = this.chopClock, cur = (this.chopStart + this.actionTime) % CHOP_PERIOD;
       const crossed = (at: number) => (prev <= cur ? prev < at && at <= cur : prev < at || at <= cur);
       if (crossed(CHOP_STRIKE_AT)) this.event("strike");
       if (crossed(CHOP_PLACE_AT)) this.event("place");
@@ -984,7 +1109,7 @@ class Villager implements Living, FolkBody, VillagerHandle {
       solve("R", local(-0.12, y, 0.3));
     }
 
-    const kArm = chop && this.actionTime > 0.5 ? 1 : 1 - Math.exp(-10 * dt);
+    const kArm = chop ? (this.actionTime > 0.35 ? 1 : 1 - Math.exp(-(10 + this.actionTime * 200) * dt)) : 1 - Math.exp(-10 * dt);
     (["L", "R"] as const).forEach((side, i) => {
       const arm = arms[side];
       const [u, f, h] = saved[i];
@@ -1000,6 +1125,46 @@ class Villager implements Living, FolkBody, VillagerHandle {
       arm.fore.quaternion.copy(f.slerp(arm.fore.quaternion, kArm));
       arm.hand.quaternion.copy(h.slerp(arm.hand.quaternion, kArm));
     });
+    if (!toolAt || !this.tool) return 0;
+    if (this.toolRest) this.pinTool(this.tool, arms.R.hand, toolAt.p, toolAt.q);
+    else {
+      // Paikka ratkaistun käden kehyksessä: kesken liu'un kirves pysyy silti nyrkissä.
+      const m = toolAt.hand.invert().multiply(new THREE.Matrix4().compose(toolAt.p, toolAt.q, this.root.scale));
+      m.decompose(v1, q1, v2);
+      const kTool = 1 - Math.exp(-(10 + this.actionTime * 200) * dt);
+      this.tool.position.lerp(v1, kTool);
+      this.tool.quaternion.slerp(q1, kTool);
+    }
+    return chop!.left;
+  }
+
+  /**
+   * Käsi puristaa varren pisteessä `at`: nyrkin otekanava kulkee varren suuntaan ja käsi kiertyy varren
+   * ympäri niin, että ranne jää mahdollisimman suoraksi. Kyynärvarren suunta riippuu ranteen paikasta,
+   * joten ratkaisu haetaan muutamalla kierroksella. Puolet ranteen kierrosta tehdään kyynärvarrella.
+   */
+  private gripHaft(side: "L" | "R", at: THREE.Vector3, haft: THREE.Vector3, blade: THREE.Vector3, pole: THREE.Vector3, s: number) {
+    const arm = this.arms![side], grip = this.grips![side];
+    arm.upper.quaternion.copy(this.idleArms.get(`upper_arm_${side}`) ?? arm.upper.quaternion);
+    arm.fore.quaternion.copy(this.idleArms.get(`forearm_${side}`) ?? arm.fore.quaternion);
+    arm.upper.updateMatrixWorld(true);
+    const shoulder = arm.upper.getWorldPosition(new THREE.Vector3());
+    const wrist = at.clone(), handQ = new THREE.Quaternion(), fore = new THREE.Vector3(), knuckles = new THREE.Vector3();
+    for (let i = 0; i < 6; i++) {
+      fore.copy(wrist).sub(elbowPoint(shoulder, arm.l1 * s, arm.l2 * s, wrist, pole)).normalize();
+      // Pieni veto terän suuntaan: rystyset terän puolella kuten oikeassa otteessa.
+      knuckles.copy(fore).addScaledVector(haft, -fore.dot(haft)).addScaledVector(blade, 0.25).normalize();
+      handQ.copy(alignPair(grip.d, grip.straight, haft, knuckles));
+      wrist.copy(at).sub(grip.p.clone().multiplyScalar(s).applyQuaternion(handQ));
+    }
+    solveTwoBone(arm.upper, arm.fore, arm.l1 * s, arm.l2 * s, wrist, pole);
+    const inFore = arm.fore.getWorldQuaternion(new THREE.Quaternion()).invert().multiply(handQ).multiply(grip.rest.clone().invert());
+    let twist = 2 * Math.atan2(inFore.y, inFore.w);
+    twist = Math.atan2(Math.sin(twist), Math.cos(twist));
+    arm.fore.quaternion.multiply(q1.setFromAxisAngle(UP, twist * 0.5));
+    arm.fore.updateMatrixWorld(true);
+    arm.hand.quaternion.copy(arm.fore.getWorldQuaternion(q4).invert().multiply(handQ));
+    arm.hand.updateMatrixWorld(true);
   }
 
   /**
@@ -1065,11 +1230,16 @@ class Villager implements Living, FolkBody, VillagerHandle {
    * liu'u), lantio laskeutuu, jos askel ei muuten ylety, ja reisi ja sääri ratkaistaan polvi eteen.
    */
   private readonly footTarget = { L: new THREE.Vector3(), R: new THREE.Vector3() };
-  private updateWalkLegs() {
+  private updateWalkLegs(dt: number) {
+    // Hakkuussa seistään hieman leveämmässä haarassa, oikea jalka taaempana. Polvista ei jousteta, koska
+    // reisi työntyisi helman läpi (helma ei seuraa reisiä).
+    const chopping = this.action === "chop" && !this.turningToChop && !!this.tool;
+    this.stance += ((chopping ? 1 : 0) - this.stance) * (1 - Math.exp(-7 * dt));
     const legs = this.legs, model = this.model;
     if (!legs || !model) return;
     const g = this.gait, w = g.weight;
-    if (w < 0.001) { model.position.y = 0; return; }
+    const st = this.stance;
+    if (w < 0.001 && st < 0.001) { model.position.y = 0; return; }
     const lift = (FOLK_GAIT.liftBase + FOLK_GAIT.liftPerSpeed * this.move.speed) * this.legScale * w;
     let drop = 0;
     for (const side of ["L", "R"] as const) {
@@ -1079,6 +1249,8 @@ class Villager implements Living, FolkBody, VillagerHandle {
       t.z += c.along * g.stepLen * w;
       t.y += c.up * lift;
       t.x -= Math.sign(leg.ankle.x) * 0.03 * w;
+      t.x += Math.sign(leg.ankle.x) * 0.03 * st;
+      t.z += (side === "L" ? 0 : -0.05) * st;
       const reach = (leg.l1 + leg.l2) * 0.995;
       const dx = t.x - leg.hip.x, dz = t.z - leg.hip.z;
       const needY = Math.sqrt(Math.max(0.01, reach * reach - dx * dx - dz * dz));
@@ -1089,7 +1261,7 @@ class Villager implements Living, FolkBody, VillagerHandle {
     const s = this.root.scale.x;
     const rootQ = this.root.quaternion;
     const pole = new THREE.Vector3(0, 0, 1).applyQuaternion(rootQ);
-    const k = Math.min(1, w * 3);
+    const k = Math.min(1, Math.max(w, st) * 3);
     for (const side of ["L", "R"] as const) {
       const leg = legs[side];
       leg.thigh.quaternion.copy(leg.thighRest);
@@ -1136,7 +1308,7 @@ class Villager implements Living, FolkBody, VillagerHandle {
     this.routine?.update(dt, this);
     this.updateMove(dt, focus);
     this.updateAction(dt, focus);
-    this.updateWalkLegs();
+    this.updateWalkLegs(dt);
     this.updateCarried();
   }
 }

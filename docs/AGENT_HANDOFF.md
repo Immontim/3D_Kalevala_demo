@@ -6,13 +6,15 @@ Säännöt: `AGENTS.md`, kohta "Handoff: kontekstiin mahtuva, ei hautausmaa".
 
 ## Nykytila
 
-Päivitetty: 2026-12-05 (Claude, Windows; pohja `origin/main` `b66565a`)
+Päivitetty: 2026-12-07 (Claude, Windows; pohja `origin/main` `1014dc2`)
 
-- **v09.02.00 rosoinen karttageneraattori**, branch `claude/rugged-map-generator` (tarkista merge-tila
-  `git merge-base --is-ancestor`). Koodi valmis, ei deployattu eikä omistajan käsin testaama. Kartan tunnus
-  `kalevala-generated-30-v2`: **vanhat matkat hylätään ja uusi alkaa** (myös v09.01-juonitestin matka).
-  `bun run test --maxWorkers=2` (698 testiä), `lint`, `build` läpi; oletustyöntekijöillä `birds` ja `yardMeadows`
-  aikakatkaisevat kuormassa (yksin 2,4 s, ennallaan). Selain 127.0.0.1:5173: Esc-esikatselu, ei konsolivirheitä.
+- **v09.02.01 urhon halonhakkuu**, branch `claude/wood-chopping-grip` (tarkista merge-tila `git merge-base
+  --is-ancestor`). Koodi valmis, ei deployattu eikä omistajan käsin testaama. `chopMotion.ts` antaa kirveen paikan
+  avainasennoista, `folk.ts` `gripHaft` ratkaisee kädet varteen; `busy` pitää urhon pölkyllä, kunnes kirves on puussa.
+  Otekanava mitataan ennen käsien kääntämistä (`measureGrips`). `bun run test --maxWorkers=2` (702), `lint`, `build`
+  läpi. Selain `?scene=yard&site=yard-b`: hakkuu, puhuttelu ja lähtö, ei konsolivirheitä, 7,1 ms/ruutu.
+- **v09.02.00 rosoinen karttageneraattori**, mergattu; ei omistajan käsin testaama. Karttatunnus
+  `kalevala-generated-30-v2` hylkää vanhat matkat. Oletustyöntekijöillä `birds` ja `yardMeadows` voivat aikakatketa.
 - **v09.01.00**, mergattu mainiin; ei omistajan käsin testaama.
   Vainolaisvihjeet: `map/storySites.ts`, `engine/raiderCamp.ts`, `content.ts`. Pysyvät `raider-first/second`
   käyttävät `clearing`-maastoa omalla kahden soturin Encounterilla; eivät laukaise kampanjavoittoa.
@@ -20,9 +22,8 @@ Päivitetty: 2026-12-05 (Claude, Windows; pohja `origin/main` `b66565a`)
   Harjun tehtävä-ID `hunt-healing` säilyy URL:ssa apajan kuluttamisen jälkeen ja takaa uroksen. Uusi sarviretki
   onnistuu pyytämällä tietäjältä uudelleen. Harjut eivät kuulu jänisapajien neljän paikan kiintiöön.
   Neito: `archer.wounded` kolmannesta polkuväijytyksestä (`world/progress.ts`, `map/app.ts`),
-  `song.heal.learned` vasta sarvimaksun ja onnistuneen oppitunnin jälkeen. Vanhan v12-matkan jo suoritetut
-  neito-/uhrivaiheet säilyttävät tietonsa `restoreStoryKnowledge`ssa (v09.02:n karttatunnus hylkää ne silti).
-  Taistelun voitto simuloitu savutestissä; tasapainoa ja koko matkan rytmiä ei ole pelattu käsin läpi.
+  `song.heal.learned` vasta sarvimaksun ja onnistuneen oppitunnin jälkeen.
+  Tasapainoa ja koko matkan rytmiä ei ole pelattu käsin läpi.
 - **Hirven käytös (v08.22, `hunt/moose.ts`, luvut `MOOSE`issa).** Hirvenaisti `env.depth`/`edgeSteer` kääntää
   sisämaahan; `pickFleeTarget` arvioi 24 suuntaa. Haavoittunut: `runOut` → `alone` (oma koti ja vahti, ei palaa
   laumaan) → `rest`; lauma väistää yksinäisiä (`awayFromLoners`). Yksilöt (v08.22.01): viiveet, askellaji,
@@ -157,7 +158,7 @@ Päivitetty: 2026-12-05 (Claude, Windows; pohja `origin/main` `b66565a`)
   torjunta 4 ja torjunta-asento 1,5/s. Tavallisella 1/s palautumisella
   torjunta kuluttaa nettomääräisesti 0,5/s. Keihään vahinkokerroin on 1,1.
   Samat stamina- ja asearvot koskevat sankaria ja vihollisia.
-- **Riippuvuustarkistus:** 2026-11-28 (Vite 8.4.0, Vitest 5.1.2; `bun audit` puhdas), mergattu mainiin.
+- **Riippuvuustarkistus:** 2026-12-07: `bun audit` puhdas; Vite 8.4.0 → 8.4.1 odottaa omistajan lupaa.
 - Debug: kartalla `window.__map` (tila, `move`, `enterSite`, paluukuorma),
   3D:ssä `window.__game`. Selainpaneelin fokus voi pysäyttää 3D-pelin.
 
@@ -167,12 +168,12 @@ Päivitetty: 2026-12-05 (Claude, Windows; pohja `origin/main` `b66565a`)
   tehtyjä asentoja, eivät GLB-klippejä. Koiran assetissa ei ole kävelyklippiä, joten koira pysyy pihapaikassaan.
   Uuden kauppatuotteen lisääminen vaatii toistaiseksi myös sepän kahden takeMode-efektilistan laajentamisen.
 - Generoidut kartat, matkavauhti ja kylläisyys 3,6 pistettä/päivä kaipaavat pidempää pelitestiä.
-  Pihaniitty voi liittyä valmiiseen aukeaan. Validaattorin 300 siemenen sarja mittaa rakennetta, ei hauskuutta;
-  Esc-valikon arviot pitää kerätä useista kartoista ennen sääntöjen kiristämistä.
+  Pihaniitty voi liittyä valmiiseen aukeaan. Kerää
+  Esc-valikon arviot useista kartoista ennen sääntöjen kiristämistä.
 - Liikkuvien ja väliaikaisten kohtaamisten luokitus on valmis; instanssilista, liikeradat ja poistumistilat puuttuvat.
 - Jokigrafiikassa ei vielä haaroja, koskia, venettä eikä vesianimaatiota; generaattori tukee 1–2 siltaa.
 - Kävely (v08.14): kävelijät eivät väistä toisiaan reitinhaussa (odottavat 2 s ja kulkevat läpi) eivätkä
-  kanoja tai koiraa; pelaajan seistessä tiellä kävelijä odottaa. Kirves ei kierry iskussa. Vasarapäivänä seppä ei
+  kanoja tai koiraa; pelaajan seistessä tiellä kävelijä odottaa. Vasarapäivänä seppä ei
   osoita oikealla olevaa telinettä, vaan ojentaa vasemman kätensä vartalon eteen. Emännän helma pullistuu askeleessa hieman (ei repeämää lähikuvassa).
 - Paperinukke ei kerrostu vaatekappaleittain; hansikkailla ei 3D-meshiä eikä kengillä/hansikkailla
   pelivaikutusta. Rauhassa kypärä on tarkoituksella pois. Naissankari ja pihan jousineito-NPC näyttävät samalta.
@@ -187,8 +188,7 @@ Päivitetty: 2026-12-05 (Claude, Windows; pohja `origin/main` `b66565a`)
 - Varkaudelle reagoi vain tietäjä rannalla (viesti, lippu, dialogi); muut
   esineet (pihan ruoka) eivät vielä laukaise mitään. Pudotetun esineen
   tallennusmuoto on varattu, mutta inventaarion pudotus-UI ja 3D-instanssin luonti
-  puuttuvat. `sceneItems.ts`:n save-failure-, rakennuspeitto- ja eleen lukituspolut
-  ovat käsin/koodista tarkistettuja, eivät vielä automatisoituja integraatiotestejä.
+  puuttuvat.
 - Kartta–3D-siirtymä lataa sivun uudelleen. Samassa ajossa mount/dispose
   vaatisi scene/world-singletonien laajemman elinkaarirefaktoroinnin.
 - 3D-taistelun tasapainoa ei ole kattavasti pelitestattu. Suuntatorjunta,
@@ -205,8 +205,7 @@ Päivitetty: 2026-12-05 (Claude, Windows; pohja `origin/main` `b66565a`)
   mallikohtaiset avoimet asiat ovat `docs/BLENDER_HANDOFF.md`:ssä.
 - Järven vesi on yksinkertainen (ei vaahtoa, syvyysväriä tai aaltoja); rannan koira ei kävele.
 - **FPS:** omistajan mukaan peliläppärillä v06 on "siedettävä"; tarkkaa lukua ei ole. Laatuasetusta ei ole (pikselitiheys,
-  MSAA 4×, hehku, 4096 px:n varjokartta). Vaihtokaistan pikselikuvio voi näkyä liikkeessä; kaukopuiden
-  sävy on pikselimittauksella viritetty arvio. Instanssinippuja ei rajata näkökentän mukaan (kaikki
+  MSAA 4×, hehku, 4096 px:n varjokartta). Vaihtokaistan pikselikuvio voi näkyä liikkeessä. Instanssinippuja ei rajata näkökentän mukaan (kaikki
   etäisyyden sisällä piirretään). Aukioiden varvut ja heinät ovat yhä kiinteitä kehiä origon ympärillä.
 - Polunsuun käytävä ei katso kohtauksen omia esteitä (esim. pihan aita portin vieressä); polku on
   piirretty vain maaston väriin. Aloitus on aina ensimmäisellä polunsuulla, ei sillä, jonka suunnasta

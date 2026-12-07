@@ -2094,10 +2094,11 @@ const chores: { update(dt: number): void }[] = [];
 const walkerColliders = new Set<string>();
 
 /** Kyläläisten reitinhaku: kuljettava alue ja kiinteät esteet 0,3 m:n säteellä. Rakennetaan vasta tarvittaessa. */
-function installFolkNav(collision: CollisionWorld, area = { minX: -14, maxX: 14, minZ: -14, maxZ: 14 }) {
+/** `inset` = väen etäisyys pelaajan kuljettavan alueen reunasta; negatiivinen päästää reunan yli (esteet rajaavat silti). */
+function installFolkNav(collision: CollisionWorld, area = { minX: -14, maxX: 14, minZ: -14, maxZ: 14 }, inset = 0.4) {
   setFolkNav(() => new NavGrid({
     ...area, cell: 0.7,
-    free: (x, z) => walkableDepth(LAYOUT, x, z) > 0.4 && collision.discFree(x, z, 0.3, (c) => walkerColliders.has(c.id)),
+    free: (x, z) => walkableDepth(LAYOUT, x, z) > inset && collision.discFree(x, z, 0.3, (c) => walkerColliders.has(c.id)),
   }));
   const host = window as unknown as { __world?: object };
   Object.assign(host.__world ??= {}, { folk: folkDebug, folkBody });
@@ -2281,7 +2282,8 @@ function populateYardLife(scene: THREE.Scene, collision: CollisionWorld) {
   // Emäntiä on kaksi eri tunnisteella (`emanta`, `emanta_b`), jotta kumpikin muistaa omat asiansa.
   // Emäntä on pöydän, padan tai tulen ääressä, joskus sikolätillä tai kanakopilla.
   const housewifeId = yardHousewifeId();
-  installFolkNav(collision);
+  // Hakkuupölkky on 11,4 m pihan keskeltä eli hieman pelaajan ympyrän ulkopuolella, mutta aidan sisällä.
+  installFolkNav(collision, undefined, -0.8);
   const housewifeSpots = listed("housewife", [
     spot("table", 0.3, fromLocal(tb, 0.2, 1.45), TABLE.x, TABLE.z),
     spot("pot", 0.25, fromLocal(tb, 3.25, -0.95), potX, potZ),
@@ -2311,7 +2313,7 @@ function populateYardLife(scene: THREE.Scene, collision: CollisionWorld) {
     const [blockX, blockZ] = fromLocal(SHED, 2.2, 2.6);
     const urhoSpots = listed("urho", [
       spot("fire", 0.35, [FIRE.x + 2.5, FIRE.z - 1.5], FIRE.x - 2, FIRE.z + 4),
-      spot("block", 0.25, fromLocal(SHED, 2.2, 3.4), blockX, blockZ),
+      spot("block", 0.25, fromLocal(SHED, 2.2, 3.45), blockX, blockZ),
       spot("gate", 0.2, [-2.6, FENCE_R - 2.9], 0, 3),
       spot("sty", 0.2, fromLocal(STY, -1.4, 3.6), 0, 0),
     ]);

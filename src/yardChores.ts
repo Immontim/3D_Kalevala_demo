@@ -3,14 +3,13 @@
 // reagoi rutiinin tapahtumiin ("takeAxe", "strike", "place", "dropAxe", "take", "drop").
 // Halot ja aihiot ovat koodilla tehtyjä yksinkertaisia kappaleita, eivät Blender-malleja.
 import * as THREE from "three";
+import { LOG, axeAxes, chopPose } from "./chopMotion";
 import type { VillagerHandle } from "./folk";
 
 const bark = new THREE.MeshStandardMaterial({ color: 0x5f4630, roughness: 0.95 });
 const wood = new THREE.MeshStandardMaterial({ color: 0xcfae80, roughness: 0.85 });
 const iron = new THREE.MeshStandardMaterial({ color: 0x3b3a3a, roughness: 0.5, metalness: 0.75 });
 
-/** Halottavan pölkyn mitat (m). */
-const LOG = { r: 0.11, h: 0.3 } as const;
 /** Maahan jäävien halkojen enimmäismäärä; vanhimmat poistuvat. */
 const MAX_HALVES = 10;
 
@@ -58,8 +57,15 @@ export class WoodChopping {
     private readonly ground: (x: number, z: number) => number,
   ) {
     shadow(axe);
+    // Pihalla ei ole metallin heijastuksia, joten täysi metalli näkyisi mustana: oma, himmeämpi kopio.
+    axe.traverse((o) => {
+      const m = o as THREE.Mesh;
+      if (!m.isMesh || !((m.material as THREE.MeshStandardMaterial).metalness > 0.5)) return;
+      const own = (m.material as THREE.MeshStandardMaterial).clone();
+      own.metalness = 0.35;
+      m.material = own;
+    });
     this.lodgeAxe();
-    this.placeLog();
   }
 
   /** Halon yläpinnan keskikohta: urhon iskukohta. */
@@ -67,18 +73,17 @@ export class WoodChopping {
     return { x: this.block.x, y: this.block.y + LOG.h, z: this.block.z };
   }
 
-  /** Kirves pystyssä pölkyssä terä puussa, varsi kohti hakkuupaikkaa. */
+  /** Kirves pölkyssä samassa asennossa, johon isku päättyy: urho tarttuu siihen ja irrottaa otteen hyppäyksettä. */
   private lodgeAxe() {
-    const toward = new THREE.Vector3(this.stand.x - this.block.x, 0, this.stand.z - this.block.z).normalize();
-    const side = new THREE.Vector3(-toward.z, 0, toward.x);
-    // Varsi kulkee otteesta (ylhäällä urhoa kohti) terään (pölkyssä).
-    const haft = new THREE.Vector3(0, -0.8, 0).addScaledVector(toward, -0.6).normalize();
-    const bladeDir = new THREE.Vector3(0, -1, 0).addScaledVector(haft, haft.y).normalize();
-    const head = this.block.clone().addScaledVector(side, 0.08).add(new THREE.Vector3(0, -0.04, 0));
-    const grip = head.clone().addScaledVector(haft, -0.54);
+    const dx = this.block.x - this.stand.x, dz = this.block.z - this.stand.z;
+    const yaw = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), Math.atan2(dx, dz));
+    const pose = chopPose(0, { x: 0, top: this.block.y + LOG.h, log: LOG.h, z: Math.hypot(dx, dz) });
+    const a = axeAxes(pose);
+    const haft = new THREE.Vector3(a.haft.x, a.haft.y, a.haft.z), blade = new THREE.Vector3(a.blade.x, a.blade.y, a.blade.z);
     this.scene.add(this.axe);
-    this.axe.position.copy(grip);
-    this.axe.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(bladeDir, haft.clone().cross(bladeDir), haft));
+    this.axe.scale.setScalar(1);
+    this.axe.position.set(pose.x, pose.y, pose.z).applyQuaternion(yaw).add(new THREE.Vector3(this.stand.x, 0, this.stand.z));
+    this.axe.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(blade, haft.clone().cross(blade), haft)).premultiply(yaw);
   }
 
   private placeLog() {
@@ -108,7 +113,7 @@ export class WoodChopping {
   }
 
   onEvent(name: string, villager: VillagerHandle) {
-    if (name === "takeAxe") { this.placeLog(); villager.holdTool(this.axe); }
+    if (name === "takeAxe") villager.holdTool(this.axe);
     else if (name === "dropAxe") { villager.holdTool(null); this.lodgeAxe(); }
     else if (name === "strike") this.split(villager.root.rotation.y);
     else if (name === "place") this.placeLog();

@@ -4,7 +4,7 @@ import { describe, expect, it } from "vitest";
 import { CollisionWorld } from "./collision";
 import { NavGrid } from "./navGrid";
 import { Routine, type FolkActivity, type FolkBody, type Station } from "./folkRoutine";
-import { CHOP, CHOP_PERIOD, CHOP_PLACE_AT, CHOP_STRIKE_AT, chopPose } from "./chopMotion";
+import { AXE_EDGE, CHOP, CHOP_PERIOD, CHOP_PLACE_AT, CHOP_STRIKE_AT, CHOP_TOP_AT, LOG, axeAxes, axeLodged, chopPose } from "./chopMotion";
 import { faceYaw, newTurnState, updateTurn, wrapAngle } from "./npcTurn";
 
 describe("liikkuva este (kävelevä kyläläinen)", () => {
@@ -59,20 +59,44 @@ describe("rutiini, kun reittiä ei ole", () => {
   });
 });
 
-describe("halonhakkuun ajoitus", () => {
-  it("isku osuu iskukulmaan, uusi halo tulee kumarruksessa ja kierros on jatkuva", () => {
-    expect(chopPose(CHOP_STRIKE_AT).angle).toBeCloseTo(CHOP.strike, 6);
-    expect(chopPose(CHOP_STRIKE_AT - CHOP.swing - 0.01).angle).toBeCloseTo(CHOP.top, 6);
-    expect(chopPose(CHOP_PLACE_AT).bend).toBeGreaterThan(0.9);
-    expect(chopPose(CHOP_STRIKE_AT).bend).toBe(0);
-    const a = chopPose(CHOP_PERIOD - 1e-4), b = chopPose(0);
-    expect(a.angle).toBeCloseTo(b.angle, 3);
-    expect(a.bend).toBeCloseTo(0, 2);
-    for (let t = 0; t < CHOP_PERIOD; t += 0.01) {
-      const p = chopPose(t);
-      expect(p.angle).toBeGreaterThanOrEqual(CHOP.top - 1e-9);
-      expect(p.angle).toBeLessThanOrEqual(CHOP.strike + 1e-9);
+describe("halonhakkuun liike", () => {
+  const target = { x: 0, top: 0.82, log: LOG.h, z: 0.85 };
+  const at = (t: number) => chopPose(t, target);
+  /** Terän keskikohta hahmon kehyksessä. */
+  const edge = (t: number) => {
+    const p = at(t), a = axeAxes(p);
+    return { y: p.y + a.haft.y * AXE_EDGE.along + a.blade.y * AXE_EDGE.out, z: p.z + a.haft.z * AXE_EDGE.along + a.blade.z * AXE_EDGE.out };
+  };
+
+  it("terä osuu halon päähän iskun hetkellä ja jää pölkkyyn", () => {
+    expect(edge(CHOP_STRIKE_AT).y).toBeCloseTo(target.top, 6);
+    expect(edge(CHOP_STRIKE_AT).z).toBeCloseTo(target.z, 6);
+    expect(edge(0).y).toBeCloseTo(target.top - target.log - CHOP.bite, 6);
+    expect(axeLodged(0)).toBe(true);
+    expect(axeLodged(CHOP_TOP_AT)).toBe(false);
+  });
+
+  it("ylhäällä kädet ovat pään päällä ja kirves yli 45° takaviistossa", () => {
+    for (const t of [CHOP_TOP_AT, CHOP_TOP_AT + CHOP.hold]) {
+      expect(at(t).y).toBeGreaterThan(1.8);
+      expect(at(t).haft).toBeLessThan(-Math.PI / 4);
+      expect(at(t).haft).toBeGreaterThan(-Math.PI / 2);
     }
+  });
+
+  it("iskussa kädet johtavat ja terä jää jälkeen; molemmat kädet ovat varrella noston lopusta pölkkyyn", () => {
+    const start = CHOP_TOP_AT + CHOP.hold, mid = at(start + CHOP.swing * 0.6);
+    const hands = (at(start).y - mid.y) / (at(start).y - at(CHOP_STRIKE_AT).y);
+    const haft = (mid.haft - CHOP.top) / (CHOP.contact - CHOP.top);
+    expect(hands).toBeGreaterThan(haft);
+    for (let t = CHOP_TOP_AT - 0.6; t < CHOP_PERIOD; t += 0.01) expect(at(t).left).toBeCloseTo(1, 6);
+  });
+
+  it("uusi halo tulee kumarruksessa, ja kierros jatkuu ilman hyppäystä", () => {
+    expect(at(CHOP_PLACE_AT).bend).toBeCloseTo(1, 6);
+    expect(at(CHOP_PLACE_AT).left).toBeCloseTo(0, 6);
+    const a = at(CHOP_PERIOD - 1e-6), b = at(0);
+    for (const k of Object.keys(b) as (keyof typeof b)[]) expect(a[k]).toBeCloseTo(b[k], 3);
   });
 });
 
