@@ -6,7 +6,20 @@ Kanoninen Blender-mallien ja asset-putkien nykytila. Pidä tämä alle noin
 
 ## Nykytila
 
-Päivitetty: 2026-12-07 (Claude, kotikone; pohja main 9881f00; nuoren urhon paita)
+Päivitetty: 2026-12-07 (Claude, kotikone; pohja main 3ca6e8f; runolaulaja, branch `claude/second-sage`, tarkista merge-tila)
+
+- **Runolaulaja eli toinen tietäjä** (`assets/runolaulaja.glb`, 2,4 Mt; `char_runolaulaja.py` + `runo_kirjonta.py`, taustalla
+  `characters.blend`in kopiolla alle minuutti; oma lähde `assets-src/runolaulaja.blend`, ei Gitissä). **Ei vielä pelissä.**
+  `char_runolaulaja` 32 000 kolmiota, 1,55 m, samat 23 luuta, oma lepoasento. `kantele` (864 kolmiota) on oma solmunsa:
+  `mount_kantele`n (lantioluu) lapseksi nollaan = sylissä. Leikkeet 4 s silmukkana: `istuu` (kädet reisillä; **ei kanteletta
+  sylissä**, kädet menisivät läpi), `soitto` ja `kuuntelee` (kädet lepäävät kielillä, katse edessä; puheen ajaksi).
+  Helman istuva muoto on muotoavain `istuu` (kangassimulaatio); leikkeet asettavat sen, mutta jos luut asetetaan koodilla,
+  `morphTargetInfluences[0] = 1` kaikille hahmon osille. Istuinpinta 0,38 m (`istuinhirsi`), keskilinja origossa.
+  Tarkistettu: GLB uudelleen Blenderissä ja three.js:ssä (leikkeet, materiaalit), sormenpäät enintään 7 mm kielistä.
+  Riskit: silmät eivät käänny kanteleeseen, kävelyä ei ole kokeiltu, vyö jää istuessa edestä kankaan alle, kymmenen
+  materiaalia = kymmenen piirtokutsua. Kanteleen kätisyys (ponsi soittajan oikealla) on oletus, ei lähteestä.
+- **Pintojen suunta:** Blender näyttää kaksipuolisen kankaan oikein myös nurin päin, three.js ei (harmaa helma). Uusissa
+  osissa `face_out`; tarkista helmat aina three.js:ssä.
 
 - **Nuori urho** (`char_urho`, `char_build.py`: `build_urho`): `tuck_waist` jatkaa paidan vyön alle ja `skirt(follow=0.85)`
   saa helman seuraamaan reisiä. Sankarilla ja Pohjan soturilla on yhä vanha helma ja vyön reuna; samat funktiot käyvät.
@@ -132,26 +145,15 @@ Päivitetty: 2026-12-07 (Claude, kotikone; pohja main 9881f00; nuoren urhon pait
 - **Villisika** (`assets/animals/villisika.glb`, 0,53 Mt; `boar.py`, taustalla; itse mallinnettu): karju 3 430
   kolmiota, verteksivärit, 1,52 m, origo maassa, kärsä −Y. Juurisolmu `villisika` (28 luuta). Leikkeet 30 fps:
   `idle`, `walk`, `run`, `attack` (osuma 0,30–0,45 s), `hit`, `death`. Pelissä v08.04:stä (`engine/boars.ts`).
-- **Metsäjänis** (`assets/animals/janis.glb`, 0,71 Mt; `hare.py`, taustalla 1–2 min, rakenne kuten `boar.py`;
-  pelissä v08.19:stä, `engine/hunt.ts`; integraatio AGENT_HANDOFF): 3 320 kolmiota, turkkitekstuuri 512² (numpy) ×
-  verteksivärit, ei alfaa. Kuono–peppu 0,56 m, korkeus korvineen 0,41 m, leveys 0,21 m, vartalon keskikorkeus
-  0,20 m. Origo maassa jalkojen välissä, kuono −Y (pelissä +z). Juurisolmu `janis` (29 luuta, korvissa kaksi luuta),
-  verkko `janis_mesh`. Leikkeet 30 fps paikallaan: `idle` 2,4 s, `graze` 2,0 s, `alert` 1,5 s (pidä viimeinen
-  ruutu) → `alert_loop` 2,0 s, `hop` 0,4 s (askel 0,64 m, liukumaton 1,6 m/s → pelin 2,4 m/s timeScale 1,5),
-  `run` 0,30 s (askel 2,0 m, 6,67 m/s → pako 6,8 m/s timeScale 1,02; vaiheet videosta), `hit` 0,3 s ja `death`
-  1,1 s (kyljelleen +X, pidä viimeinen ruutu; ruhon keskikohta +0,12 m X). `hit` ei ole pelissä käytössä (jänis kuolee
-  yhdestä nuolesta). Riskit: kuolemassa jalat jäykät; laukan selkävenytys näkyy pelissä vain kaukaa (ei lähikuvaa).
-- **Hirvet** (`assets/animals/hirvi_uros.glb` 0,93 Mt / 5 600 kolmiota, sarvet samassa verkossa `head`-luuhun;
-  `hirvi_naaras.glb` 0,83 Mt / 4 470; `moose.py`, taustalla noin 3 min, `KALEVALA_SEX=uros|naaras` ajaa vain toisen;
-  pelissä v08.20:stä harjulla, `engine/moose.ts`). Juurisolmut `hirvi_uros` / `hirvi_naaras`, verkot `<nimi>_mesh`, **samat 29 luuta ja leikkeiden
-  nimet**. Uros säkä 1,85 m, kuono–peppu 2,74 m, sarvien kärkiväli 1,14 m; naaras säkä 1,69 m, 2,52 m. Origo maassa,
-  kuono −Y. Turkkitekstuuri 512² × verteksivärit (vaaleat sääret). Leikkeet 30 fps paikallaan: `idle` 3,6 s,
-  `graze` 3,0 s (syö pensaasta, turpa noin 0,85 m: hirvi ei ylety maahan), `alert` 1,5 s (pidä viimeinen ruutu) →
-  `alert_loop` 2,4 s, `walk` 1,0 s (uros 1,45 m/s, naaras 1,33), `trot` 0,6 s (pakoravi: uros 5,5 m/s, naaras
-  5,06; timeScale = nopeus / tämä), `hit` 0,4 s, `death` 1,8 s (kyljelleen +X, pidä viimeinen ruutu). Ehdotus
-  osuma-alueeksi on pelissä toteutettu luista (selkärangan luut noin 1,4–1,5 m:ssä, pää `head`→`jaw`); lepoasento
-  ja skinnaus tarkistettu three.js:ssä. `hit`-leikettä käytetään vain paikallaan osuttaessa. Riskit: jalkaputkien liitos runkoon näkyy reunana, kupu on jäykkä, kuollut makaa
-  jäykästi, korvat liikkuvat lähellä lapion alapintaa.
+- **Metsäjänis** (`assets/animals/janis.glb`, 0,71 Mt; `hare.py`, taustalla 1–2 min; pelissä v08.19:stä, `engine/hunt.ts`):
+  3 320 kolmiota, 0,56 m, juurisolmu `janis` (29 luuta), origo maassa, kuono −Y. Leikkeet 30 fps: `idle`, `graze`, `alert` →
+  `alert_loop`, `hop` (liukumaton 1,6 m/s), `run` (6,67 m/s), `hit` (ei käytössä) ja `death` (pidä viimeinen ruutu).
+  Riskit: kuolemassa jalat jäykät; laukkaa ei ole katsottu lähikuvassa.
+- **Hirvet** (`assets/animals/hirvi_uros.glb` 0,93 Mt / 5 600 kolmiota, `hirvi_naaras.glb` 0,83 Mt / 4 470; `moose.py`,
+  taustalla noin 3 min, `KALEVALA_SEX=uros|naaras` ajaa vain toisen; pelissä v08.20:stä, `engine/moose.ts`). Samat 29 luuta ja
+  leikkeet; säkä 1,85 / 1,69 m, origo maassa, kuono −Y. Leikkeet 30 fps: `idle`, `graze` (turpa noin 0,85 m), `alert` →
+  `alert_loop`, `walk` (uros 1,45 m/s, naaras 1,33), `trot` (5,5 / 5,06 m/s), `hit`, `death` (pidä viimeinen ruutu). Riskit:
+  jalkaputkien liitos runkoon näkyy reunana, kupu ja kuollut ruho ovat jäykkiä, korvat liikkuvat lähellä lapion alapintaa.
 - **Tarkistuksen taso:** Blenderin kuvat; kyläläiset, eläimet, esineet ja rakennelmat myös pelin
   kuvakaappauksista, ei liikkeessä. Eläinten GLB:t on tuotu takaisin Blenderiin ja jokainen leike kuvattu.
 - **Blender-putket** (`assets-src/blender/`): metsä `build_all.py`,
