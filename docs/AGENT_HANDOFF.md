@@ -6,15 +6,15 @@ Säännöt: `AGENTS.md`, kohta "Handoff: kontekstiin mahtuva, ei hautausmaa".
 
 ## Nykytila
 
-Päivitetty: 2026-12-07 (Claude, Windows; pohja `origin/main` `1014dc2`)
+Päivitetty: 2026-12-07 (Codex, Windows; pohja `origin/main` `1770f7f`)
 
-- **v09.02.01 urhon halonhakkuu**, branch `claude/wood-chopping-grip` (tarkista merge-tila `git merge-base
-  --is-ancestor`). Koodi valmis, ei deployattu eikä omistajan käsin testaama. `chopMotion.ts` antaa kirveen paikan
-  avainasennoista, `folk.ts` `gripHaft` ratkaisee kädet varteen; `busy` pitää urhon pölkyllä, kunnes kirves on puussa.
-  Otekanava mitataan ennen käsien kääntämistä (`measureGrips`). `bun run test --maxWorkers=2` (702), `lint`, `build`
-  läpi. Selain `?scene=yard&site=yard-b`: hakkuu, puhuttelu ja lähtö, ei konsolivirheitä, 7,1 ms/ruutu.
-- **v09.02.00 rosoinen karttageneraattori**, mergattu; ei omistajan käsin testaama. Karttatunnus
-  `kalevala-generated-30-v2` hylkää vanhat matkat. Oletustyöntekijöillä `birds` ja `yardMeadows` voivat aikakatketa.
+- **v09.02.02**, branch `codex/yard-meadows-test-timeout` (tarkista merge-tila `git merge-base --is-ancestor`).
+  Koodi valmis. Ei deployattu. Ei käsin testattu, koska muutos koskee testin aikarajaa.
+  `bun install --frozen-lockfile`, `bun run test --maxWorkers=4` (702 testiä), `bun run lint` ja `bun run build` läpi.
+  Seuraava Pages-ajo vahvistaa, riittääkö pihaniittytestin aikaraja GitHubin ajokoneella.
+- **Urhon halonhakkuu ja rosoinen karttageneraattori** ovat mainissa ja odottavat omistajan pelitestiä.
+  Karttatunnus `kalevala-generated-30-v2` hylkää vanhat matkat. Rajoittamattomalla testirinnakkaisuudella
+  lintutesti voi yhä aikakatkaista.
 - **v09.01.00**, mergattu mainiin; ei omistajan käsin testaama.
   Vainolaisvihjeet: `map/storySites.ts`, `engine/raiderCamp.ts`, `content.ts`. Pysyvät `raider-first/second`
   käyttävät `clearing`-maastoa omalla kahden soturin Encounterilla; eivät laukaise kampanjavoittoa.
