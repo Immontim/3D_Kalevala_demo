@@ -1,62 +1,54 @@
-// Väijytys polulla: satunnainen Pohjan soturien kohtaaminen karttaliikkeellä (omistaja 2026-11-26).
-// Puhdas moduuli: ei Three.js:ää eikä DOM:ia. Kartta arpoo väijytyksen ja välittää siemenen ja kulkusuunnan
-// 3D-kohtaukselle tunnisteessa (`?site=ambush-<siemen>-<suunta>`), joten tallennusmuotoa ei tarvita ja
-// 3D-sivun uudelleenlataus tuo samat soturit. Väijytys on kertakäyttöinen: siihen ei voi palata.
+// Väijytys polulla: kartan kohtaamisrytmi sekä Pohjan soturien joukko, tulopaikat ja saalis.
 import type { FighterLook, PohjaBuild, AxeModel } from "./fighter";
 import type { TextKey } from "./i18n";
 import type { SalvageItemId, TreasureItemId } from "./map/campaign";
 import type { MapDir } from "./sceneLayout";
+import { COUNTERS } from "./world/registry";
+import { counterValue, withCounterSet, type EngineState } from "./world/state";
 
-/** Todennäköisyys, että karttasiirto 3D-paikattomaan ruutuun päättyy väijytykseen (kokeiluarvo). */
-export const AMBUSH_CHANCE = 0.05;
 /** Joukon koko 1, 2, 3: 45 / 35 / 20 %. */
 export const AMBUSH_SIZE_WEIGHTS: readonly number[] = [0.45, 0.35, 0.2];
 /** Kilven todennäköisyys miekka- tai kirvesmiehellä, kunnes ryhmän ainoa kilpi on jaettu. */
 export const AMBUSH_SHIELD_CHANCE = 0.4;
 
-const PREFIX = "ambush-";
-const SITE_RE = /^ambush-(\d{1,10})-([nesw])$/;
-
-/** Arvotaanko väijytys tästä siirrosta: vain onnistunut siirto ruutuun, jossa ei ole 3D-paikkaa, eikä
- *  paluun automaattinen askel (kohtauksen polunsuusta kartalle). */
-export function ambushCanHappen(targetSiteId: string | undefined, returnStep: boolean): boolean {
-  return !returnStep && targetSiteId === undefined;
-}
-
-export function rollsAmbush(roll: number, chance = AMBUSH_CHANCE): boolean {
-  return roll < chance;
-}
-
-/** Väijytyksen jälkeen näin monta seuraavaa arvontakelpoista askelta on suojassa (omistaja 2026-11-29). */
-export const AMBUSH_COOLDOWN_STEPS = 4;
-/** Moottorin laskuri, joka kertoo jäljellä olevat suojatut askeleet (rekisteröity `world/registry.ts`:ssä). */
 export const AMBUSH_COOLDOWN_COUNTER = "ambush.cooldown";
+const AMBUSH_CHANCE_STEPS_COUNTER = "ambush.chanceSteps";
+const AMBUSH_COOLDOWN_STEPS = COUNTERS[AMBUSH_COOLDOWN_COUNTER].max;
+const AMBUSH_CHANCE_STEPS_MAX = COUNTERS[AMBUSH_CHANCE_STEPS_COUNTER].max;
 
-/**
- * Yhden karttasiirron tauko: vain arvontakelpoinen askel (3D-paikaton ruutu, ei paluuaskel) kuluttaa taukoa.
- * Tauon aikana ei arvota; viimeisen suojatun askeleen jälkeen seuraava askel arvotaan taas normaalisti.
- */
-export function ambushCooldownStep(eligible: boolean, cooldown: number): { mayRoll: boolean; cooldown: number } {
-  if (!eligible) return { mayRoll: false, cooldown };
-  if (cooldown > 0) return { mayRoll: false, cooldown: cooldown - 1 };
-  return { mayRoll: true, cooldown: 0 };
+/** 1 % ja 0,5 prosenttiyksikköä kutakin tauon ulkopuolista rauhallista askelta kohti. */
+export function ambushChance(engine: EngineState): number {
+  return (2 + counterValue(engine, AMBUSH_CHANCE_STEPS_COUNTER)) / 200;
 }
 
-export function ambushSiteId(seed: number, travel: MapDir): string {
-  return `${PREFIX}${seed >>> 0}-${travel}`;
-}
-
-export function isAmbushSite(site: string | null | undefined): boolean {
-  return !!site && site.startsWith(PREFIX);
-}
-
-/** Tunnisteesta siemen ja kulkusuunta; tuntematon muoto antaa null (kohtaus käyttää silloin satunnaista). */
-export function parseAmbushSite(site: string | null | undefined): { seed: number; travel: MapDir } | null {
-  const m = site ? SITE_RE.exec(site) : null;
-  if (!m) return null;
-  const seed = Number(m[1]);
-  if (!Number.isFinite(seed) || seed > 4294967295) return null;
-  return { seed, travel: m[2] as MapDir };
+/** Päivittää väijytyksen tilan onnistuneesta karttasiirrosta. Suojatulla askeleella tai 3D-paikassa ei arvota. */
+export function ambushMapStep(
+  engine: EngineState,
+  targetSiteId: string | undefined,
+  returnStep: boolean,
+  roll: () => number,
+  chanceOverride?: number,
+): { engine: EngineState; encounter: boolean } {
+  if (returnStep) return { engine, encounter: false };
+  const cooldown = counterValue(engine, AMBUSH_COOLDOWN_COUNTER);
+  if (cooldown > 0) {
+    return {
+      engine: withCounterSet(engine, AMBUSH_COOLDOWN_COUNTER, cooldown - 1, AMBUSH_COOLDOWN_STEPS),
+      encounter: false,
+    };
+  }
+  if (targetSiteId === undefined && roll() < (chanceOverride ?? ambushChance(engine))) {
+    engine = withCounterSet(engine, AMBUSH_CHANCE_STEPS_COUNTER, 0, AMBUSH_CHANCE_STEPS_MAX);
+    return {
+      engine: withCounterSet(engine, AMBUSH_COOLDOWN_COUNTER, AMBUSH_COOLDOWN_STEPS, AMBUSH_COOLDOWN_STEPS),
+      encounter: true,
+    };
+  }
+  const chanceSteps = counterValue(engine, AMBUSH_CHANCE_STEPS_COUNTER);
+  return {
+    engine: withCounterSet(engine, AMBUSH_CHANCE_STEPS_COUNTER, chanceSteps + 1, AMBUSH_CHANCE_STEPS_MAX),
+    encounter: false,
+  };
 }
 
 export function oppositeDir(dir: MapDir): MapDir {

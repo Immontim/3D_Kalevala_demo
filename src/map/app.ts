@@ -26,14 +26,12 @@ import { consumeSceneReturn } from "./transition";
 import type { MapDir } from "../sceneLayout";
 import {
   AMBUSH_COOLDOWN_COUNTER,
-  AMBUSH_COOLDOWN_STEPS,
-  ambushCanHappen,
-  ambushCooldownStep,
-  ambushSiteId,
-  rollsAmbush,
+  ambushChance,
+  ambushMapStep,
 } from "../ambush";
+import { ambushSiteId, rollAmbushTerrain } from "../ambushTerrain";
 import { endingSummary, isWon, shouldShowEnding } from "./ending";
-import { counterValue, withCounterAdded, withFlag } from "../world/state";
+import { counterValue, withFlag } from "../world/state";
 import { recordAmbushEncounter } from "../world/progress";
 import { mapCalendarTime, mapCellVisibility, satietyBand } from "./uiState";
 import { mountInventoryView, type InventoryView } from "../ui/inventoryView";
@@ -300,30 +298,20 @@ function move(direction: MapDirection, returnStep = false) {
   campaign = advanceHuntGrounds(campaign, journeyMap, generateMap(campaign.world.worldSeed).start);
   refreshMapFeature();
   const targetSite = siteIdAt(journeyMap, campaign.world.siteInstances, result.state.x, result.state.y);
-  // Väijytyksen tauko: neljä seuraavaa arvontakelpoista askelta eivät voi laukaista uutta väijytystä.
-  const cooldownBefore = counterValue(campaign.engine, AMBUSH_COOLDOWN_COUNTER);
-  const cooldown = ambushCooldownStep(ambushCanHappen(targetSite, returnStep), cooldownBefore);
-  if (cooldown.cooldown !== cooldownBefore) {
-    campaign = {
-      ...campaign,
-      engine: withCounterAdded(campaign.engine, AMBUSH_COOLDOWN_COUNTER, cooldown.cooldown - cooldownBefore, AMBUSH_COOLDOWN_STEPS),
-    };
-  }
+  const step = ambushMapStep(campaign.engine, targetSite, returnStep, Math.random, ambushChanceOverride ?? undefined);
+  // Tallenna rauhallisen askeleen kertymä heti. Kohtaamisen tauko tallentuu vasta kohtaamisen avauksessa.
+  if (!step.encounter && step.engine !== campaign.engine) campaign = { ...campaign, engine: step.engine };
   setMessage(siteMessage(targetSite, ""));
   persistAndRender();
-  // Väijytys (5 %): vain 3D-paikattomaan ruutuun. Siemen ja kulkusuunta kulkevat tunnisteessa; sankari on jo
-  // kohderuudussa ja aika on kulunut. Kohtausta ei tallenneta kartalle, vain taukolaskuri.
-  if (cooldown.mayRoll && rollsAmbush(Math.random(), ambushChanceOverride ?? undefined)) {
+  if (step.encounter) {
     const seed = Math.floor(Math.random() * 4294967296);
     const previous = campaign;
-    campaign = {
-      ...campaign,
-      engine: withCounterAdded(campaign.engine, AMBUSH_COOLDOWN_COUNTER, AMBUSH_COOLDOWN_STEPS, AMBUSH_COOLDOWN_STEPS),
-    };
+    campaign = { ...campaign, engine: step.engine };
     // Lasketaan kohdatut väijytykset, myös pakenemiset ja tappiot. Tallennus ja epäonnistumisen
     // palautus tapahtuvat yhdessä itse kohtaamisen avaamisen kanssa.
     campaign = recordAmbushEncounter(campaign);
-    if (!openScene("ambush", ambushSiteId(seed, MAP_TO_EXIT_DIR[direction]))) {
+    const terrain = rollAmbushTerrain(mapCell(journeyMap, result.state.x, result.state.y)?.terrainId, Math.random());
+    if (!openScene("ambush", ambushSiteId(seed, MAP_TO_EXIT_DIR[direction], terrain))) {
       campaign = previous;
       renderMap();
     }
@@ -845,8 +833,12 @@ export function initMap() {
     enterSite,
     sceneReturn,
     get route() { return mapUrl(location.href); },
-    /** Savutestit: väijytyksen todennäköisyys tälle sivulataukselle (0..1); null palauttaa 5 %:n. */
+    /** Savutestit: väijytyksen todennäköisyys tälle sivulataukselle (0..1); null palauttaa kertyvän arvon. */
     setAmbushChance(chance: number | null) { ambushChanceOverride = chance; },
+    /** Arvontakelpoisen askeleen todennäköisyys, tai nolla suojajakson aikana. */
+    get ambushChance() {
+      return counterValue(campaign.engine, AMBUSH_COOLDOWN_COUNTER) > 0 ? 0 : ambushChanceOverride ?? ambushChance(campaign.engine);
+    },
     /** Väijytyksen jälkeiset suojatut askeleet (0 = arvonta käytössä). */
     get ambushCooldown() { return counterValue(campaign.engine, AMBUSH_COOLDOWN_COUNTER); },
   };

@@ -1,4 +1,4 @@
-// Väijytys metsäpolulla: 1–3 Pohjan soturia hyökkää kerralla (ei aaltoja). Kaatuneet jäävät maahan koko
+// Väijytys polulla: 1–3 Pohjan soturia hyökkää kerralla (ei aaltoja). Kaatuneet jäävät maahan koko
 // kohtauksen ajaksi. Pako polunsuusta (exit.ts); kuolema vie ruoat ja palauttaa kartalle viiveellä.
 // Joukko, tulopaikat ja säännöt ovat puhtaassa moduulissa src/ambush.ts.
 import * as THREE from "three";
@@ -8,9 +8,9 @@ import {
   ambushRoster,
   ambushSpawns,
   ambushWeaponKind,
-  parseAmbushSite,
   warriorNameKey,
 } from "../ambush";
+import { parseAmbushSite } from "../ambushTerrain";
 import { withoutFood } from "../map/campaign";
 import type { MapDir, SceneExit } from "../sceneLayout";
 import { t } from "../i18n";
@@ -28,7 +28,7 @@ import { world } from "./view";
 /** Kuoleman jälkeinen viive ennen paluuta kartalle (reaaliaikaa, s); sama kuin metsästyksessä. */
 const DEATH_RETURN_DELAY = 3.5;
 
-/** Tämän käynnin väijytys: siemen ja kartan kulkusuunta (`?site=ambush-<siemen>-<suunta>`). */
+/** Tämän käynnin väijytys: siemen ja kartan kulkusuunta väijytyksen paikkatunnisteesta. */
 export const ambushState: { seed: number; travel: MapDir; cleared: boolean } = {
   seed: 1, travel: "n", cleared: false,
 };

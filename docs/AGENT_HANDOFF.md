@@ -6,13 +6,13 @@ Säännöt: `AGENTS.md`, kohta "Handoff: kontekstiin mahtuva, ei hautausmaa".
 
 ## Nykytila
 
-Päivitetty: 2026-12-07 (Claude, Windows; pohja `origin/main` `ba7b176`)
+Päivitetty: 2026-12-07 (Codex, Windows; pohja `origin/main` `3ca6e8f`)
 
-- **v09.02.04 vihjeleirien poistuminen**, branch `claude/raider-camp-lifecycle` (tarkista merge-tila `git merge-base
-  --is-ancestor`). Koodi valmis, ei deployattu eikä omistajan käsin testaama. `bun run test --maxWorkers=4` (706),
-  `lint`, `build` läpi; selaimessa tyhjä ja täysi leiri, noitakalun jättö ja nouto.
-- **Mainissa, odottavat omistajan pelitestiä:** urhon paita ja polvijousto (v09.02.03), halonhakkuu (v09.02.01,
-  `chopMotion.ts`, `folk.ts` `gripHaft`) ja rosoinen karttageneraattori (v09.02.00).
+- **Polkukohtaamiset v09.03.00**, branch `codex/trail-encounters` (tarkista merge-tila `git merge-base --is-ancestor`).
+  Koodi valmis. Ei deployattu. Selaimessa käsin tarkistettu harju ja suo, satunnainen avaus kartalta ja pakopaluu.
+  Molemmilla poluilla 60 FPS tarkistushetkellä. Omistajan pelitesti kesken.
+  `bun install --frozen-lockfile`, `bun run test --maxWorkers=4` (716), `bun run lint` ja `bun run build` läpi.
+- **Mainissa, odottavat omistajan pelitestiä:** vihjeleirien poistuminen, urhon hakkuu ja rosoinen kartta.
 - **Vainolaisvihjeet (v09.01):** `map/storySites.ts`, `engine/raiderCamp.ts`, `content.ts`. `raider-first/second`
   käyttävät `clearing`-maastoa omalla kahden soturin Encounterilla; eivät laukaise kampanjavoittoa. `raiders.*`
   tallentaa antajan, arvan, tyhjän käynnin ja voiton. Kartan lataus (`removeFinishedRaiderCamps`) poistaa käydyn
@@ -45,13 +45,11 @@ Päivitetty: 2026-12-07 (Claude, Windows; pohja `origin/main` `ba7b176`)
   `addUpTo`illa niin monta kuin mahtuu. Pikavalinta 5 ja X vaativat `hasBow`in.
 - **Jousineidon arkipuhe (`content.ts`).** Terveenä paja ja harju avautuvat nuolilahjasta riippumatta;
   nuolia saa kerran viisi, kun omia on ≤ 5. Haavoittuneena vain haava ja viesti kisällille/pajan paikka.
-- **Väijytyksen tauko ja saalis (v08.09–v08.10).** `ambushCooldownStep` + laskuri `ambush.cooldown` (max 4,
-  vain `ambushCanHappen`-askel vähentää). Saalis ruumiskohtainen siemenestä; ase `ambushWeaponKind(look)`, `axe` ja
-  `broken_*` ovat `SalvageItemId`-esineitä. Otto `tryTakeSceneItem`illä (atominen); nostamaton katoaa poistuttaessa.
+- **Väijytykset:** `ambushMapStep` tallentaa `ambush.chanceSteps`- ja `ambush.cooldown`-laskurit.
+  `ambushTerrain.ts` sisältää maastojen painot ja reittitunnisteen. `world.ts`:n `AMBUSH_SCENERY` liittää
+  maaston 3D:hen saman `ambush`-kohtauksen sisällä. Vanha tunniste avaa metsäpolun. Debug `__map.ambushChance`,
+  `__map.setAmbushChance(1)`. Saalis otetaan atomisesti `tryTakeSceneItem`illä.
 - **Uusi kohtaus tarvitsee `world.ts`:n kohtausketjuun oman haaran** (muuten pihan näkymätön aita tulee mukaan).
-- **Väijytys (v08.08; `ambush.ts`, `engine/ambush.ts`, `map/app.ts` `move`).** Paikaton, ei-paluu-siirto →
-  `rollsAmbush` (5 %) → `openScene("ambush", "ambush-<siemen>-<suunta>")`; `__map.setAmbushChance(1)`. 3D:
-  `configureAmbush`, `back` → lähtöruutu, `forward` → jää. `Encounter`-koukut `keepCorpses`, `onPlayerDeath`.
 - **Pohjan soturit (v08.07).** `FighterLook` (`fighter.ts`), kirves `combat.ts`; `ai.ts` arpoo aseen omista iskuista.
   Debug `__game.addWarrior(look, x, z)`.
 - **Sepän paja (v08.06, `smithyLayout.ts`, `smithyLife.ts`, `world.ts`, `world/content.ts`).** Käynti arpoo
@@ -209,8 +207,8 @@ Päivitetty: 2026-12-07 (Claude, Windows; pohja `origin/main` `ba7b176`)
   piirretty vain maaston väriin. Aloitus on aina ensimmäisellä polunsuulla, ei sillä, jonka suunnasta
   kartalta tultiin. Metsästä tuleva vihollinen voi juuttua runkoon (12 s:n jälkeen hyppäys aukiolle).
   Viholliset eivät pakene polunsuista; sankarin pako ei muuta kampanjaa (aallot alkavat alusta).
-- Väijytys: kartalta tultaessa 3D vaatii yhä "Aloita"-painalluksen, jonka jälkeen soturit syntyvät. Aukio on aina
-  saman muotoinen ja suuntainen (vain kulkusuunta vaihtuu). Monisoturiväijytys on tasapainottamatta.
+- Väijytys käynnistyy aloituspainikkeesta. Harju ja suo käyttävät samaa kuljettavan alueen rajaa ja polunsuita.
+  Monisoturiväijytyksen tasapaino ja uusi kohtaamisrytmi odottavat omistajan pelitestiä.
 - Metsästys: täydellä jännityksellä nuolen perä on vasemman korvan kohdalla; naissankarin kilpi peittää
   tähdätessä vasemman alakulman. Nuolet puissa yli 2,2 m:ssä menetetään, samoin maahan jääneet nuolet
   kohtauksesta poistuttaessa. Ruoanlaittoa ei ole. 3D-sivun uudelleenlataus toistaa apajan (nuolet eivät
@@ -224,11 +222,9 @@ Päivitetty: 2026-12-07 (Claude, Windows; pohja `origin/main` `ba7b176`)
 
 ## Seuraava tehtävä
 
-Omistajan v09.01-juonitesti uudella matkalla: huhu → leiri (tarvittaessa naapurin vihje) → noitakalu →
-tietäjä → pyydetty lihauhri → uni; rinnalla kolmas väijytys → haava → sarvet → parannuslaulu → neito.
-Arvioi kahden soturin vaikeus, kolmen satunnaiskohtaamisen ajoitus ja varoitusten selkeys ennen pihasta lähtöä.
-Samalla matkalla v09.02:n kartta: anna Esc-esikatselussa peukkuarviot useammalle siemenelle; jos kartat ovat
-yhä liian täysiä tai sekavia, säädä `baseLand`-osuutta tai `assignTerrain`-osuuksia, älä validaattoria.
+Omistajan juonitesti uudella matkalla: huhu → leiri → noitakalu → tietäjä → lihauhri → uni. Samalla
+arvioi polkukohtaamisten väli ja molemmat maastot pelissä. Kolmas väijytys avaa haava → sarvet →
+parannuslaulu → neito -ketjun. Arvioi karttoja Esc-esikatselussa ennen maasto-osuuksien uutta säätöä.
 
 ## Ei vielä aloiteta
 
@@ -316,10 +312,10 @@ yhä liian täysiä tai sekavia, säädä `baseLand`-osuutta tai `assignTerrain`
   harva ja epätasainen (sika ja hirvi), jottei vanaa voi seurata vaivatta.
 - Vertailukone on vanha peliläppäri (i5, 8 Gt, GTX 16 -sarja), mutta se on vain referenssi: omistaja
   pelaa ja kehittää tehokkaammalla koneella (2026-11-21).
-- Väijytys (2026-11-26, saalis ja tauko 2026-11-29): 5 % jokaisella karttasiirrolla, joka ei pääty 3D-paikkaan,
-  paitsi neljällä tällaisella siirrolla edellisen väijytyksen jälkeen; aluksi aina metsäpolku
-  (myöhemmin ranta vesialueen laidalla). 1–3 Pohjan soturia (45/35/20 %) kerralla, ei aaltoja; vartalot vanha,
-  tanakka ja hoikka, aseet miekka, kaksi kirvestä ja keihäs; ryhmässä enintään yksi kilpi ja yksi keihäs.
+- Väijytys: 1 %, +0,5 prosenttiyksikköä rauhallisesta omasta siirrosta suojajakson ulkopuolella. 3D-paikan
+  ruudussa ei arvota. Kohtaaminen palauttaa mahdollisuuden 1 prosenttiin ja suojaa neljä omaa siirtoa.
+  Harju ja suo arvotaan tasan, kallio painottaa harjua ja suo suopolkua kertoimella 1,2.
+  Kohtaamisessa on 1–3 Pohjan soturia (45/35/20 %), enintään yksi kilpi ja yksi keihäs.
   Pako kumpaa tahansa polkua: eteenpäin jää kohderuutuun, taaksepäin palaa lähtöruutuun (aika kuluu, ei
   uutta arvontaa); väijytykseen ei voi palata. Kuolema palauttaa kartalle ja vie kaikki ruoat (lihat, kalat,
   rieskat). Kaatuneet pysyvät vain kohtauksen ajan; poistuessa nostamaton saalis katoaa. Ruumiskohtainen
