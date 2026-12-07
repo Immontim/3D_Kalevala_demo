@@ -88,6 +88,15 @@ describe("uusi juonikokonaisuus aidosta uudesta matkasta", () => {
     expect(store.get().engine.flags["campaign.won"]).toBeUndefined();
   });
 
+  it("tyhjän leirin nuotion tutkiminen vastaa tekstillä eikä muuta tilaa", () => {
+    const { store, talk, choose } = setup();
+    const before = store.get();
+    const cold = choose(talk("leirinuotio", "clearing"), "examine").next!;
+    expect(cold.view.text).toBe("dialogue.campfire.cold");
+    expect(choose(cold, "leave").next).toBeNull();
+    expect(store.get()).toEqual(before);
+  });
+
   it("noitakalua ei voi myydä tai hävittää; otto säilyy tallennuksessa eikä monistu", () => {
     const { store } = setup();
     const definition = { instanceId: "raider-charm:42:loot", siteId: "raider-first", itemId: "pohja_charm" as const, quantity: 1, takeMode: "allowed" as const };

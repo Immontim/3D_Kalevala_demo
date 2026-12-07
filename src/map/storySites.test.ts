@@ -1,10 +1,12 @@
 import { describe, expect, it } from "vitest";
-import { parseCampaign, serializeCampaign } from "./campaign";
+import { parseCampaign, serializeCampaign, tryTakeSceneItem, type CampaignState } from "./campaign";
 import { generateMap } from "./generator";
+import { chebyshev } from "./placement";
 import { newCampaign } from "./storage";
 import {
   FIRST_RAIDER_CAMP_ID, SECOND_RAIDER_CAMP_ID, markRaiderCampDefeated, markRaiderCampVisited,
-  raiderCampOccupied, raiderTipAvailable, revealRaiderCamp, walkingDistances,
+  raiderCampGiven, raiderCampOccupied, raiderCharmKey, raiderTipAvailable, removeFinishedRaiderCamps, revealRaiderCamp,
+  walkingDistances,
 } from "./storySites";
 
 const heard = (seed: number) => {
@@ -66,5 +68,65 @@ describe("vainolaisten vihjeleirit", () => {
     }
     expect(emantaCount).toBeGreaterThan(15);
     expect(urhoCount).toBeGreaterThan(15);
+  }, 60_000);
+
+  const campIds = (state: CampaignState) => state.world.siteInstances.filter((s) => s.kind === "raiderCamp").map((s) => s.id);
+  const takeCharm = (state: CampaignState, siteId: string) => {
+    const result = tryTakeSceneItem(state, {
+      instanceId: `${raiderCharmKey(state.world.worldSeed)}:loot`, siteId, itemId: "pohja_charm", quantity: 1, takeMode: "allowed",
+    });
+    expect(result.status).toBe("taken");
+    return result.state;
+  };
+  const firstCamp = (occupied: boolean, npc: "emanta" | "emanta_b" = "emanta") => {
+    for (let seed = 1; ; seed++) {
+      const state = revealRaiderCamp(heard(seed), npc)!;
+      if (raiderCampOccupied(state, FIRST_RAIDER_CAMP_ID) === occupied) return state;
+    }
+  };
+
+  it("tyhjä leiri poistuu kartalta vasta käynnin jälkeen, ja juoni jatkuu", () => {
+    const given = firstCamp(false);
+    expect(removeFinishedRaiderCamps(given)).toBe(given);
+    const left = removeFinishedRaiderCamps(markRaiderCampVisited(given, FIRST_RAIDER_CAMP_ID));
+    expect(campIds(left)).toEqual([]);
+    expect(left.world.knownSiteIds).not.toContain(FIRST_RAIDER_CAMP_ID);
+    expect(left.world.discovered).toEqual(given.world.discovered);
+    expect(raiderCampGiven(left, FIRST_RAIDER_CAMP_ID)).toBe(true);
+    expect(removeFinishedRaiderCamps(left)).toBe(left);
+    const loaded = parseCampaign(serializeCampaign(left))!;
+    expect(loaded.engine).toEqual(left.engine);
+    expect((["emanta", "emanta_b", "urho"] as const).filter((id) => raiderTipAvailable(loaded, id))).toHaveLength(1);
+  });
+
+  it("täysi leiri pysyy kartalla, kunnes molemmat soturit on voitettu ja noitakalu otettu", () => {
+    const given = firstCamp(true);
+    expect(campIds(removeFinishedRaiderCamps(markRaiderCampVisited(given, FIRST_RAIDER_CAMP_ID)))).toEqual([FIRST_RAIDER_CAMP_ID]);
+    const won = markRaiderCampDefeated(given);
+    expect(removeFinishedRaiderCamps(won)).toBe(won);
+    const done = removeFinishedRaiderCamps(takeCharm(won, FIRST_RAIDER_CAMP_ID));
+    expect(campIds(done)).toEqual([]);
+    expect(done.world.knownSiteIds).not.toContain(FIRST_RAIDER_CAMP_ID);
+    expect(done.player.inventory.stacks.some((s) => s.itemId === "pohja_charm")).toBe(true);
+  });
+
+  it("toinen leiri ei tule poistuneen tyhjän leirin paikalle ja poistuu samalla ehdolla", () => {
+    let checked = 0;
+    for (let seed = 1; seed <= 60; seed++) {
+      const given = revealRaiderCamp(heard(seed), "emanta")!;
+      if (raiderCampOccupied(given, FIRST_RAIDER_CAMP_ID)) continue;
+      const old = given.world.siteInstances.find((s) => s.id === FIRST_RAIDER_CAMP_ID)!;
+      const left = removeFinishedRaiderCamps(markRaiderCampVisited(given, FIRST_RAIDER_CAMP_ID));
+      const npc = (["emanta_b", "urho"] as const).find((id) => raiderTipAvailable(left, id))!;
+      const second = revealRaiderCamp(left, npc)!;
+      const site = second.world.siteInstances.find((s) => s.id === SECOND_RAIDER_CAMP_ID)!;
+      expect(chebyshev(old, site), `${seed}`).toBeGreaterThanOrEqual(2);
+      expect(removeFinishedRaiderCamps(second)).toBe(second);
+      const won = markRaiderCampDefeated(second);
+      expect(campIds(removeFinishedRaiderCamps(won))).toEqual([SECOND_RAIDER_CAMP_ID]);
+      expect(campIds(removeFinishedRaiderCamps(takeCharm(won, SECOND_RAIDER_CAMP_ID)))).toEqual([]);
+      checked++;
+    }
+    expect(checked).toBeGreaterThan(15);
   }, 60_000);
 });

@@ -762,6 +762,8 @@ describe("sepän pajan dialogit ja lihavaihto", () => {
 describe("repliikkien muunnelmat", () => {
   it("jokaisella NPC:n repliikillä on vähintään kolme erilaista muunnelmaa (englanninkieliset avaimet tarkistaa tyyppi)", () => {
     for (const d of GAME_WORLD.dialogues) {
+      // Tyhjän leirin nuotio ei ole hahmo: kerran nähtävä teksti on omistajan antama (2026-12-07).
+      if (d.npcId === "leirinuotio") continue;
       for (const [id, node] of Object.entries(d.nodes)) {
         const variants = nodeVariants(node);
         expect(variants.length, `${d.id}/${id}`).toBeGreaterThanOrEqual(3);

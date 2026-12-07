@@ -1,10 +1,17 @@
 // Emäntien vihjeleiri: sama nuotioaukio kuin loppuleirillä, mutta vain kaksi soturia tai tyhjä leiri.
 // Voitto ja noitakalun otto tallennetaan erikseen: nostamatta jäänyt juoniesine odottaa paluuta.
+// Toisella soturilla on satunnaisväijytyksen saalis, joka katoaa poistuttaessa. Loppuun käydyn leirin
+// poistaa kartta (`removeFinishedRaiderCamps`). Tyhjässä leirissä sammuneen nuotion voi tutkia.
 import * as THREE from "three";
 import type { CampaignState } from "../map/campaign";
-import { markRaiderCampDefeated, markRaiderCampVisited, raiderCampOccupied } from "../map/storySites";
+import { ambushLoot, ambushWeaponKind } from "../ambush";
+import type { FighterLook } from "../fighter";
+import { addTalkable, removeTalkable } from "../interact";
+import {
+  markRaiderCampDefeated, markRaiderCampVisited, raiderCampGiven, raiderCampOccupied, raiderCharmKey, raiderCharmTaken,
+} from "../map/storySites";
 import { t } from "../i18n";
-import { groundHeight, raiderCampState } from "../world";
+import { FIRE, groundHeight, raiderCampState } from "../world";
 import type { Actor } from "./actor";
 import { $ } from "./dom";
 import { addEnemy } from "./enemies";
@@ -16,11 +23,19 @@ import { g } from "./state";
 import { campaignStore } from "./store";
 import { scene, world } from "./view";
 
-const CAMP_IDS = ["raider-first", "raider-second"];
 const WARRIOR_SPOTS = [{ x: 1.2, z: 1.2 }, { x: 6.7, z: 0.9 }];
+const WARRIOR_LOOKS: FighterLook[] = [
+  { character: "pohja", loadout: "sword_shield", helmet: true },
+  { character: "pohja", loadout: "spear", helmet: true },
+];
+/** Noitakalu on keihäsmiehellä, satunnaissaalis kilpimiehellä. */
+const CHARM_WARRIOR = 1;
+const FIRE_ID = "leirinuotio";
 const DEATH_RETURN_DELAY = 3.5;
 let siteId = "";
 let lootCorpse: Actor | null = null;
+/** Kilpimies; null, kun hänet on jo tutkittu tai hän ei ole kentällä. */
+let sideCorpse: Actor | null = null;
 let lootBundle: THREE.Group | null = null;
 let deathReturn: { at: number; go: () => void } | null = null;
 let pendingVictory = false;
@@ -30,17 +45,15 @@ let retryAt = 0;
 /** Ennen maailman ensimmäistä piirtoa; tavallinen clearing jatkaa vanhana loppuleirinä. */
 export function configureRaiderCamp(site: string | null, state: CampaignState) {
   siteId = site ?? "";
-  raiderCampState.active = CAMP_IDS.includes(siteId)
-    && state.world.siteInstances.some((instance) => instance.id === siteId && instance.kind === "raiderCamp");
+  // Lippu eikä karttainstanssi: selaimen paluu jo poistuneeseen leiriin ei saa avata loppuleirin taistelua.
+  raiderCampState.active = raiderCampGiven(state, siteId);
   raiderCampState.defeated = state.engine.flags["raiders.defeated"] === true;
   // Alkuperäinen miehitys säilyy voiton jälkeen, jotta vain oikeaan leiriin jää haettavaa saalista.
   raiderCampState.occupied = raiderCampOccupied(state, siteId);
 }
 
-function corpseKey() { return `raider-charm:${campaignStore().get().world.worldSeed}`; }
-function charmTaken() {
-  return campaignStore().get().world.sceneItems.takenInstanceIds.includes(`${corpseKey()}:loot`);
-}
+function corpseKey() { return raiderCharmKey(campaignStore().get().world.worldSeed); }
+function charmTaken() { return raiderCharmTaken(campaignStore().get()); }
 
 function clearBundle() {
   if (!lootBundle) return;
@@ -88,9 +101,37 @@ function saveVictory() {
   showMsg(t("raiderCamp.cleared"), t("raiderCamp.clearedSub"), 4);
 }
 
+/** Kilpimiehen saalis satunnaisväijytyksen taulusta. Siemenestä, joten uusi yritys ei arvo sitä uudelleen. */
+function sideCorpsePickables(): Pickable[] {
+  const actor = sideCorpse;
+  if (!actor) return [];
+  const seed = campaignStore().get().world.worldSeed;
+  const key = `raider-corpse:${seed}`;
+  const resolve = () => { if (sideCorpse === actor) sideCorpse = null; };
+  return [{
+    id: key, x: actor.pos.x, y: actor.pos.y + 0.4, z: actor.pos.z, radius: 0.9,
+    label: actor.name,
+    prompt: t("interact.searchCorpse", { name: actor.name }),
+    room: () => true,
+    fullText: "",
+    take() {
+      const loot = ambushLoot(seed, 0, ambushWeaponKind(WARRIOR_LOOKS[0]));
+      openAmbushLoot({ corpseKey: key, corpseName: actor.name, loot, resolve });
+      // Tyhjä ruumis on tutkittu yhdellä käyttökerralla, kuten väijytyksessä.
+      if (!loot) resolve();
+      return true;
+    },
+  }];
+}
+
 /** Sama ruumiin tutkiminen ja inventaarion tilan vapauttaminen kuin satunnaisväijytyksissä. */
 export function raiderCampPickables(): Pickable[] {
-  if (!raiderCampState.active || !raiderCampState.occupied || !raiderCampState.defeated || charmTaken()) return [];
+  if (!raiderCampState.active || !raiderCampState.occupied || !raiderCampState.defeated) return [];
+  return [...sideCorpsePickables(), ...charmPickables()];
+}
+
+function charmPickables(): Pickable[] {
+  if (charmTaken()) return [];
   const target = lootCorpse?.pos ?? lootBundle?.position;
   if (!target) return [];
   const name = lootCorpse?.name ?? t("raiderCamp.bundle");
@@ -118,13 +159,16 @@ export const raiderCamp: Encounter = {
   start() {
     clearBundle();
     lootCorpse = null;
+    sideCorpse = null;
     deathReturn = null;
     pendingVictory = false;
     $("wave").textContent = "";
     const visit = campaignStore().update((state) => markRaiderCampVisited(state, siteId));
     pendingVisit = !visit.ok;
     retryAt = g.realTime + 2;
+    removeTalkable(FIRE_ID);
     if (!raiderCampState.occupied) {
+      addTalkable({ id: FIRE_ID, name: t("folk.leirinuotio"), x: FIRE.x, z: FIRE.z });
       showMsg(t("raiderCamp.title"), t("raiderCamp.empty"), 5);
       return;
     }
@@ -137,11 +181,12 @@ export const raiderCamp: Encounter = {
       const position = world.collision.depenetrateDisc(spot.x, spot.z, 0.6);
       const actor = addEnemy({
         name: t(index === 0 ? "enemy.pohjaShield" : "enemy.pohjaSpear"),
-        look: { character: "pohja", loadout: index === 0 ? "sword_shield" : "spear", helmet: true },
+        look: WARRIOR_LOOKS[index],
         level: 0, aiLevel: 0,
       }, new THREE.Vector3(position.x, groundHeight(position.x, position.z), position.z));
       actor.yaw = Math.atan2(g.player.pos.x - position.x, g.player.pos.z - position.z);
-      if (index === 1) lootCorpse = actor;
+      if (index === CHARM_WARRIOR) lootCorpse = actor;
+      else sideCorpse = actor;
     });
     showMsg(t("raiderCamp.title"), t("raiderCamp.occupied"), 4);
   },

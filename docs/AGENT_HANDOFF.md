@@ -6,19 +6,17 @@ Säännöt: `AGENTS.md`, kohta "Handoff: kontekstiin mahtuva, ei hautausmaa".
 
 ## Nykytila
 
-Päivitetty: 2026-12-07 (Claude, Windows; pohja `origin/main` `9881f00`)
+Päivitetty: 2026-12-07 (Claude, Windows; pohja `origin/main` `ba7b176`)
 
-- **v09.02.03 urhon paita ja polvijousto**, branch `claude/urho-tunic-weights` (tarkista merge-tila `git merge-base
-  --is-ancestor`). Koodi ja malli valmiit, ei deployattu eikä omistajan käsin testaama. `chopMotion.ts`: `crouch`;
-  malli BLENDER_HANDOFFissa. `bun run test --maxWorkers=4` (702), `lint`, `build` läpi. Selaimessa vanha ja uusi malli
-  rinnakkain hakatessa ja kävellessä sekä urho vihollisena nuotioaukiolla.
-- **Mainissa, odottavat omistajan pelitestiä:** urhon halonhakkuu (v09.02.01) ja rosoinen karttageneraattori
-  (v09.02.00; tunnus `kalevala-generated-30-v2` hylkää vanhat matkat). Hakkuu: `chopMotion.ts` antaa kirveen paikan,
-  `folk.ts` `gripHaft` ratkaisee kädet varteen, `busy` pitää urhon pölkyllä, kunnes kirves on puussa.
-- **v09.01.00**, mergattu mainiin; ei omistajan käsin testaama.
-  Vainolaisvihjeet: `map/storySites.ts`, `engine/raiderCamp.ts`, `content.ts`. Pysyvät `raider-first/second`
-  käyttävät `clearing`-maastoa omalla kahden soturin Encounterilla; eivät laukaise kampanjavoittoa.
-  `raiders.*` tallentaa antajan, arvan, tyhjän käynnin ja voiton; noitakalu säilyy noudettavana tavaranyytistä.
+- **v09.02.04 vihjeleirien poistuminen**, branch `claude/raider-camp-lifecycle` (tarkista merge-tila `git merge-base
+  --is-ancestor`). Koodi valmis, ei deployattu eikä omistajan käsin testaama. `bun run test --maxWorkers=4` (706),
+  `lint`, `build` läpi; selaimessa tyhjä ja täysi leiri, noitakalun jättö ja nouto.
+- **Mainissa, odottavat omistajan pelitestiä:** urhon paita ja polvijousto (v09.02.03), halonhakkuu (v09.02.01,
+  `chopMotion.ts`, `folk.ts` `gripHaft`) ja rosoinen karttageneraattori (v09.02.00).
+- **Vainolaisvihjeet (v09.01):** `map/storySites.ts`, `engine/raiderCamp.ts`, `content.ts`. `raider-first/second`
+  käyttävät `clearing`-maastoa omalla kahden soturin Encounterilla; eivät laukaise kampanjavoittoa. `raiders.*`
+  tallentaa antajan, arvan, tyhjän käynnin ja voiton. Kartan lataus (`removeFinishedRaiderCamps`) poistaa käydyn
+  tyhjän leirin sekä voitetun leirin, jonka noitakalu on otettu. 3D tunnistaa leirin lipuista, ei instanssista.
   Harjun tehtävä-ID `hunt-healing` säilyy URL:ssa apajan kuluttamisen jälkeen ja takaa uroksen. Uusi sarviretki
   onnistuu pyytämällä tietäjältä uudelleen. Harjut eivät kuulu jänisapajien neljän paikan kiintiöön.
   Neito: `archer.wounded` kolmannesta polkuväijytyksestä (`world/progress.ts`, `map/app.ts`),
