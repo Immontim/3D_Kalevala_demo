@@ -36,6 +36,7 @@ import { noise2, rand } from "./noise";
 import { ambushTerrainForSite } from "./ambushTerrain";
 import { AMBUSH_ESKER_PATH, ambushBogMix, ambushEskerHeight, ambushEskerSourceX } from "./ambushLandscape";
 import { ESKER_BROWSE, ESKER_PATHS, eskerHeight, eskerSlope, kettleMix, ridgeMix, ridgeOffset, ridgeX } from "./esker";
+import { HUNT_PATH_MASK_SIZE, HUNT_PATH_MASK_SPAN, rasterizeHuntPaths } from "./huntPathMask";
 import kirveetUrl from "../assets/kirveet.glb?url";
 import { folkBody, folkDebug, loadGltf, setFolkNav, spawnAnimal, spawnVillager, updateFolk, vanishVillager, villagerWorkState, type VillagerDef } from "./folk";
 import { NavGrid } from "./navGrid";
@@ -996,13 +997,16 @@ function buildGround(scene: THREE.Scene, maxAniso: number): GroundTex {
       dirt = Math.max(dirt, (1 - THREE.MathUtils.smoothstep(slip, 0, 1.4)) * 0.9);
     }
     if (LAKE) dirt = Math.max(dirt, (1 - THREE.MathUtils.smoothstep(pos.getY(i), WATER_LEVEL - 0.15, WATER_LEVEL + 0.3)) * 0.95);   // rantahiekka ja pohja
-    // Polut: kulunut maa keskellä, reunat repaleisia.
-    const pd = pathDist(x, z) + (noise2(x * 0.8, z * 0.8) - 0.5) * 0.5;
-    dirt = Math.max(dirt, (1 - THREE.MathUtils.smoothstep(pd, 0.35, 1.15)) * 0.92);
+    // Apajoilla polku tulee tarkemmasta pintamaskista. Muualla se sekoitetaan maaston pisteissä.
+    if (!HUNT_LAND) {
+      const pd = pathDist(x, z) + (noise2(x * 0.8, z * 0.8) - 0.5) * 0.5;
+      dirt = Math.max(dirt, (1 - THREE.MathUtils.smoothstep(pd, 0.35, 1.15)) * 0.92);
+    }
     if (WILDS) {
       // Erämaassa ei ole tallattua aukiota; suolla sammal, paloaukealla hiiltynyt maa.
-      dirt = Math.max((1 - THREE.MathUtils.smoothstep(pd, 0.35, 1.15)) * 0.92, burnMix(x, z) * (0.55 + noise2(x * 0.5, z * 0.5) * 0.4));
-      burnt[i] = burnMix(x, z) * (0.75 + noise2(x * 0.3 + 1, z * 0.3) * 0.25);
+      const burn = burnMix(x, z);
+      dirt = burn * (0.55 + noise2(x * 0.5, z * 0.5) * 0.4);
+      burnt[i] = burn * (0.75 + noise2(x * 0.3 + 1, z * 0.3) * 0.25);
     }
     dirt = THREE.MathUtils.clamp(dirt, 0, 1);
     const m = moisture(x, z) + (noise2(x * 0.9, z * 0.9) - 0.5) * 0.25;
@@ -1058,9 +1062,21 @@ function buildGround(scene: THREE.Scene, maxAniso: number): GroundTex {
     uniforms.uHoleDir.value.set(Math.sin(PITHOUSE.yaw), Math.cos(PITHOUSE.yaw));
     uniforms.uHoleHalf.value.set(PIT_HOLE.half, (PIT_HOLE.to - PIT_HOLE.from) / 2);
   }
+  const pathMask = HUNT_LAND
+    ? new THREE.DataTexture(rasterizeHuntPaths(PATHS), HUNT_PATH_MASK_SIZE, HUNT_PATH_MASK_SIZE, THREE.RedFormat)
+    : null;
+  if (pathMask) {
+    pathMask.magFilter = THREE.LinearFilter;
+    pathMask.minFilter = THREE.LinearMipmapLinearFilter;
+    pathMask.generateMipmaps = true;
+    pathMask.anisotropy = maxAniso;
+    pathMask.needsUpdate = true;
+  }
   const mat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.96, metalness: 0 });
+  mat.customProgramCacheKey = () => pathMask ? "ground-with-path-mask" : "ground";
   mat.onBeforeCompile = (shader) => {
     Object.assign(shader.uniforms, uniforms);
+    if (pathMask) shader.uniforms.tPath = { value: pathMask };
     shader.vertexShader = shader.vertexShader
       .replace("#include <common>", "#include <common>\nattribute vec3 splat;\nattribute float burnt;\nvarying vec3 vSplat;\nvarying float vBurnt;\nvarying vec2 vGuv;")
       .replace("#include <begin_vertex>", "#include <begin_vertex>\nvSplat = splat;\nvBurnt = burnt;\nvGuv = position.xz;");
@@ -1069,6 +1085,7 @@ function buildGround(scene: THREE.Scene, maxAniso: number): GroundTex {
         "#include <common>",
         `#include <common>
         uniform sampler2D tN, tM, tD, nN, nM, nD;
+        ${pathMask ? "uniform sampler2D tPath;" : ""}
         uniform vec2 uHoleC, uHoleDir, uHoleHalf;
         varying vec3 vSplat;
         varying float vBurnt;
@@ -1086,7 +1103,12 @@ function buildGround(scene: THREE.Scene, maxAniso: number): GroundTex {
         vec3 cM = mix(texture2D(tM, gUvA).rgb, texture2D(tM, gUvB).rgb, 0.4);
         vec3 cD = mix(texture2D(tD, gUvA).rgb, texture2D(tD, gUvB).rgb, 0.4);
         // Pinnan oma kuvio terävöittää rajat: sammal kasvaa laikkuina, ei tasaisena liukuna.
-        gW = vSplat * vec3(0.75 + cN.r, 0.6 + cM.g * 2.2, 0.7 + cD.r);
+        vec3 surface = vSplat;
+        ${pathMask ? `
+        float path = texture2D(tPath, vGuv / ${HUNT_PATH_MASK_SPAN.toFixed(1)} + 0.5).r;
+        float wear = max(path - surface.z, 0.0) / max(1.0 - surface.z, 1e-5);
+        surface = mix(surface, vec3(0.05, 0.0, 1.0), wear);` : ""}
+        gW = surface * vec3(0.75 + cN.r, 0.6 + cM.g * 2.2, 0.7 + cD.r);
         gW = pow(gW, vec3(3.0));
         gW /= (gW.x + gW.y + gW.z + 1e-5);
         diffuseColor.rgb *= cN * gW.x * 1.05 + cM * vec3(0.92, 1.08, 0.8) * gW.y + cD * vec3(0.72, 0.76, 0.78) * gW.z;
