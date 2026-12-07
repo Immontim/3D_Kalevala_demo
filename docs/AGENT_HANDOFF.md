@@ -158,7 +158,7 @@ Päivitetty: 2026-12-07 (Claude, Windows; pohja `origin/main` `1014dc2`)
   torjunta 4 ja torjunta-asento 1,5/s. Tavallisella 1/s palautumisella
   torjunta kuluttaa nettomääräisesti 0,5/s. Keihään vahinkokerroin on 1,1.
   Samat stamina- ja asearvot koskevat sankaria ja vihollisia.
-- **Riippuvuustarkistus:** 2026-12-07: `bun audit` puhdas; Vite 8.4.0 → 8.4.1 odottaa omistajan lupaa.
+- **Riippuvuustarkistus:** 2026-12-07: Vite 8.4.1 (branch `claude/deps-vite-8.4.1`), `bun audit` puhdas, mitään ei odota.
 - Debug: kartalla `window.__map` (tila, `move`, `enterSite`, paluukuorma),
   3D:ssä `window.__game`. Selainpaneelin fokus voi pysäyttää 3D-pelin.
 

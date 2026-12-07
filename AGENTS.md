@@ -20,7 +20,7 @@ Blender MCP).
   niitä varten suunnitella ohjausta (omistajan päätös 2026-11-14).
   Liikkuminen on vapaata, koska kaikki pelissä ei tule olemaan taistelua
   (RPG-osuudet).
-- Tekninen pohja (suunniteltu): Three.js + TypeScript + Vite, paketinhallinta
+- Tekninen pohja: Three.js + TypeScript + Vite, paketinhallinta
   Bun, testit Vitest. Hostaus staattisena sivuna (GitHub Pages).
 
 Tavoite on kunnianhimoinen, mutta rehellisyys on tärkeämpää kuin myötäily:
@@ -142,7 +142,9 @@ on vedetty.
 1. Tarkista branch ja `git status`.
 2. Varmista, että Bun on asennettu.
 3. `bun install --frozen-lockfile`
-4. `bun run test`, `bun run lint`, `bun run build`
+4. `bun run test --maxWorkers=4`, `bun run lint`, `bun run build`. Sama raja on
+   julkaisussa (`.github/workflows/pages.yml`); ilman sitä raskaat testit voivat
+   aikakatketa kuormassa, vaikka koodissa ei ole vikaa.
 5. Kirjaa komento, jota ei voitu ajaa, ja syy. "Ei ajettu" ei ole "meni läpi".
 
 ## Riippuvuuksien ylläpito
@@ -168,13 +170,18 @@ omistajalle selkokielellä** ennen kuin työ jatkuu:
 syy odottaa. Rajojen sisäinen päivitys joko otetaan tai omistaja kieltäytyy
 siitä perustellusti.
 
+Rajojen sisäinen päivitys suoraan riippuvuuteen: `bun update <paketti>`, joka
+päivittää myös `package.json`in alarajan. Tarkista, että diffissä on vain
+tarkoitettu paketti. Pelkkä riippuvuuspäivitys ei nosta pelin versionumeroa.
+Kirjaa tarkistuksen päivä ja tulos handoffin kohtaan "Riippuvuustarkistus".
+
 Bun-huomiot: `bun update` ratkoo uudelleen vain suorat riippuvuudet, joten
 puhdas `bun outdated` ei tarkoita puhdasta `bun audit`ia. Apupaketin
 löydös vaatii `bun.lock`-tiedoston poiston ja `bun install`in.
 **Älä aja `bun update <apupaketti>`** — se lisää paketin suoraksi
 riippuvuudeksi.
 
-Päivityksen jälkeen aja `bun ci`, `bun audit`, `bun run test`,
+Päivityksen jälkeen aja `bun ci`, `bun audit`, `bun run test --maxWorkers=4`,
 `bunx tsc --noEmit`, `bun run lint`, `bun run build`, ja avaa buildattu peli
 selaimessa (`bun run preview`). Onnistunut build ei yksin riitä.
 
