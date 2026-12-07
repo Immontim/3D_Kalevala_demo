@@ -1,73 +1,94 @@
 import { describe, expect, it } from "vitest";
-import { counterValue, createEngineState, parseEngineState, withCounterAdded } from "./world/state";
+import { counterValue, createEngineState, parseEngineState } from "./world/state";
 import {
-  AMBUSH_CHANCE,
   AMBUSH_COOLDOWN_COUNTER,
-  AMBUSH_COOLDOWN_STEPS,
-  ambushCooldownStep,
+  ambushChance,
   ambushLoot,
   ambushLootFromRolls,
-  ambushCanHappen,
+  ambushMapStep,
   ambushExitDir,
   ambushRoster,
-  ambushSiteId,
   ambushSize,
   ambushSpawns,
   ambushWeaponKind,
   oppositeDir,
-  parseAmbushSite,
-  rollsAmbush,
   warriorNameKey,
 } from "./ambush";
 import { createCampaign, isFood, tryAddItem, withoutFood } from "./map/campaign";
-import { SITE_PATTERN } from "./app/route";
 import { clampToWalkable, entrySpawn, sceneLayout, walkableDepth } from "./sceneLayout";
 
 describe("väijytyksen arvonta kartalla", () => {
-  it("arvotaan vain 3D-paikattomaan ruutuun eikä paluun automaattisella askeleella", () => {
-    expect(ambushCanHappen(undefined, false)).toBe(true);
-    expect(ambushCanHappen("yard-b", false)).toBe(false);
-    expect(ambushCanHappen("hunt-3", false)).toBe(false);
-    expect(ambushCanHappen(undefined, true)).toBe(false);
+  const unexpectedRoll = () => { throw new Error("Tällä askeleella ei pitäisi arpoa väijytystä"); };
+
+  it("aloittaa 1 prosentista ja kasvattaa rajaa 0,5 prosenttiyksikköä rauhallisen askeleen jälkeen", () => {
+    const fresh = createEngineState();
+    expect(ambushChance(fresh)).toBe(0.01);
+    expect(ambushMapStep(fresh, undefined, false, () => 0.0099).encounter).toBe(true);
+    const first = ambushMapStep(fresh, undefined, false, () => 0.01);
+    expect(first.encounter).toBe(false);
+    expect(ambushChance(first.engine)).toBe(0.015);
+    const second = ambushMapStep(first.engine, undefined, false, () => 0.015);
+    expect(second.encounter).toBe(false);
+    expect(ambushChance(second.engine)).toBe(0.02);
   });
-  it("todennäköisyys on 5 %", () => {
-    expect(AMBUSH_CHANCE).toBe(0.05);
-    expect(rollsAmbush(0.049)).toBe(true);
-    expect(rollsAmbush(0.05)).toBe(false);
-  });
-  it("väijytyksen jälkeen neljä arvontakelpoista askelta ovat suojassa, viides arvotaan", () => {
-    expect(AMBUSH_COOLDOWN_STEPS).toBe(4);
-    let cooldown = AMBUSH_COOLDOWN_STEPS;
-    const rolls: boolean[] = [];
-    for (let step = 0; step < 5; step++) {
-      const next = ambushCooldownStep(true, cooldown);
-      rolls.push(next.mayRoll);
-      cooldown = next.cooldown;
+
+  it("nollaa kertymän väijytyksessä ja suojaa seuraavat neljä omaa askelta", () => {
+    const missed = ambushMapStep(createEngineState(), undefined, false, () => 0.5);
+    const encounter = ambushMapStep(missed.engine, undefined, false, () => 0.014);
+    expect(encounter.encounter).toBe(true);
+    expect(ambushChance(encounter.engine)).toBe(0.01);
+    expect(counterValue(encounter.engine, AMBUSH_COOLDOWN_COUNTER)).toBe(4);
+    expect(ambushMapStep(encounter.engine, undefined, true, unexpectedRoll).engine).toBe(encounter.engine);
+    let engine = encounter.engine;
+    for (const [index, site] of [undefined, "yard-b", undefined, undefined].entries()) {
+      const step = ambushMapStep(engine, site, false, unexpectedRoll, 1);
+      expect(step.encounter).toBe(false);
+      engine = step.engine;
+      expect(counterValue(engine, AMBUSH_COOLDOWN_COUNTER)).toBe(3 - index);
+      expect(ambushChance(engine)).toBe(0.01);
     }
-    expect(rolls).toEqual([false, false, false, false, true]);
-    expect(cooldown).toBe(0);
+    expect(ambushMapStep(engine, undefined, false, () => 0.01).encounter).toBe(false);
+    expect(ambushMapStep(engine, undefined, false, () => 0.0099).encounter).toBe(true);
   });
-  it("3D-paikkaan päättyvä askel tai paluuaskel ei kuluta taukoa", () => {
-    expect(ambushCooldownStep(false, 3)).toEqual({ mayRoll: false, cooldown: 3 });
-    expect(ambushCooldownStep(false, 0)).toEqual({ mayRoll: false, cooldown: 0 });
+
+  it("kasvattaa kertymää myös 3D-paikassa käymättä arvontaan, mutta sivuuttaa paluuaskeleen", () => {
+    const fresh = createEngineState();
+    const siteStep = ambushMapStep(fresh, "hunt-3", false, unexpectedRoll);
+    expect(siteStep.encounter).toBe(false);
+    expect(ambushChance(siteStep.engine)).toBe(0.015);
+    const returnStep = ambushMapStep(siteStep.engine, undefined, true, unexpectedRoll);
+    expect(returnStep).toEqual({ engine: siteStep.engine, encounter: false });
+    expect(returnStep.engine).toBe(siteStep.engine);
   });
-  it("taukolaskuri säilyy tallennuksen moottoriosiossa", () => {
-    const engine = withCounterAdded(createEngineState(), AMBUSH_COOLDOWN_COUNTER, AMBUSH_COOLDOWN_STEPS, AMBUSH_COOLDOWN_STEPS);
-    const parsed = parseEngineState(JSON.parse(JSON.stringify(engine)));
-    expect(counterValue(parsed, AMBUSH_COOLDOWN_COUNTER)).toBe(4);
+
+  it("rajaa todennäköisyyden sataan prosenttiin ja tallentaa sen moottoriosioon", () => {
+    let engine = createEngineState();
+    for (let step = 0; step < 205; step++) engine = ambushMapStep(engine, "yard-b", false, unexpectedRoll).engine;
+    expect(ambushChance(engine)).toBe(1);
+    const loaded = parseEngineState(JSON.parse(JSON.stringify(engine)));
+    expect(ambushChance(loaded)).toBe(1);
+    expect(ambushMapStep(loaded, undefined, false, () => 0.99999).encounter).toBe(true);
+  });
+
+  it("säilyttää vanhan tallennuksen tauon ja aloittaa puuttuvan kertymän 1 prosentista", () => {
+    const engine = parseEngineState({ version: 1, counters: { "ambush.cooldown": 3 } });
+    expect(ambushChance(engine)).toBe(0.01);
+    expect(counterValue(engine, AMBUSH_COOLDOWN_COUNTER)).toBe(3);
+    const next = ambushMapStep(engine, undefined, false, unexpectedRoll);
+    expect(next.encounter).toBe(false);
+    expect(counterValue(next.engine, AMBUSH_COOLDOWN_COUNTER)).toBe(2);
+  });
+
+  it("käyttää savutestien ohitusta vain arvonnassa", () => {
+    const fresh = createEngineState();
+    expect(ambushMapStep(fresh, undefined, false, () => 0.5, 1).encounter).toBe(true);
+    const miss = ambushMapStep(fresh, undefined, false, () => 0, 0);
+    expect(miss.encounter).toBe(false);
+    expect(ambushChance(miss.engine)).toBe(0.015);
   });
 });
 
-describe("väijytyksen tunniste", () => {
-  it("siemen ja kulkusuunta kulkevat tunnisteessa ja kelpaavat reitin site-parametriksi", () => {
-    const id = ambushSiteId(4294967295, "e");
-    expect(id).toBe("ambush-4294967295-e");
-    expect(SITE_PATTERN.test(id)).toBe(true);
-    expect(parseAmbushSite(id)).toEqual({ seed: 4294967295, travel: "e" });
-    expect(parseAmbushSite("ambush-12-x")).toBeNull();
-    expect(parseAmbushSite("yard")).toBeNull();
-    expect(parseAmbushSite(null)).toBeNull();
-  });
+describe("väijytyksen poistumissuunta", () => {
   it("takaisin vievä polunsuu palaa lähtöruutuun, eteenpäin vievä jättää kohderuutuun", () => {
     expect(oppositeDir("n")).toBe("s");
     expect(oppositeDir("w")).toBe("e");

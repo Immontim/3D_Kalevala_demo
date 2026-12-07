@@ -79,8 +79,10 @@ export const COUNTERS: Record<string, CounterDef> = {
   "ukko.rememberedMoon": { label: "kuunkierto, jolla pelaaja viimeksi muisti Ukkoa kuppikivellä", max: 9999 },
   /** Maailma-aika miljoonasosaminuutteina + 1 (0 = ei koskaan), ks. conditions.ts. */
   "smithy.lastTradeAt": { label: "maailma-aika, jolloin sepän viimeisimmän lihavaihdon jälkeen lähdettiin", max: Number.MAX_SAFE_INTEGER },
-  /** Väijytyksen jälkeiset suojatut karttasiirrot (ks. `ambushCooldownStep`). */
+  /** Väijytyksen jälkeiset suojatut karttasiirrot. */
   "ambush.cooldown": { label: "karttasiirrot, joilla väijytystä ei vielä voi tulla edellisen väijytyksen jälkeen", max: 4 },
+  /** Kukin askel lisää 0,5 prosenttiyksikköä perusprosenttiin. */
+  "ambush.chanceSteps": { label: "väijytyksen todennäköisyyttä kerryttäneet askeleet", max: 198 },
 };
 
 /** Maailmanesineiden instanssitunnisteet ihmisen luettavina nimina (yhteenvetoa varten). */

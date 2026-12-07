@@ -33,6 +33,8 @@ import dirtDiffUrl from "../assets/ground/dirt_diff.webp";
 import dirtNorUrl from "../assets/ground/dirt_nor.webp";
 import { COLLISION, CollisionWorld } from "./collision";
 import { noise2, rand } from "./noise";
+import { ambushTerrainForSite } from "./ambushTerrain";
+import { AMBUSH_ESKER_PATH, ambushBogMix, ambushEskerHeight, ambushEskerSourceX } from "./ambushLandscape";
 import { ESKER_BROWSE, ESKER_PATHS, eskerHeight, eskerSlope, kettleMix, ridgeMix, ridgeOffset, ridgeX } from "./esker";
 import kirveetUrl from "../assets/kirveet.glb?url";
 import { folkBody, folkDebug, loadGltf, setFolkNav, spawnAnimal, spawnVillager, updateFolk, vanishVillager, villagerWorkState, type VillagerDef } from "./folk";
@@ -43,7 +45,7 @@ import { t, type TextKey } from "./i18n";
 import { addTalkable, removeTalkable } from "./interact";
 import { pickSpot, planYardAnimals, type Circle, type Point, type Spot, type YardAnimals } from "./yardLife";
 import { birdLevelAtDistance } from "./ambience";
-import { SCENE_IDS, type SceneId } from "./app/route";
+import { parseAppRoute, SCENE_IDS, type SceneId } from "./app/route";
 import { Forest, ScatterField, placeForestWall, type ScatterItem, type TreeSpot } from "./forest";
 import { createBirds, type BirdsView } from "./engine/birds";
 import { addFoliageFade } from "./engine/foliageFade";
@@ -234,15 +236,48 @@ const AMBUSH = ARENA === "ambush";
 const AMBUSH_PATH: Vec2[] = [
   { x: 0, z: AMBUSH_RZ + 2 }, { x: 0.6, z: 11 }, { x: -0.8, z: 3 }, { x: 0.7, z: -5 }, { x: -0.4, z: -12 }, { x: 0, z: -AMBUSH_RZ - 2 },
 ];
-/** Väijytyksen sommittelu: isot puut polun lähellä ja siirtolohkare, jonka voi kiertää molemmin puolin
- *  (polun puolelle jää noin 3 m, metsän puolelle noin 4 m). */
-const AMBUSH_PROPS = [
-  { key: "pine_b", x: -3.6, z: 7.5, s: 1.25, yaw: 0.4, clear: 1.4 },
-  { key: "birch_b", x: 3.2, z: 12.2, s: 1.15, yaw: 2.1, clear: 1.2 },
-  { key: "spruce_a", x: 4.2, z: -2.0, s: 1.2, yaw: 1.3, clear: 1.6 },
-  { key: "pine_a", x: -3.4, z: -9.5, s: 1.3, yaw: 5.0, clear: 1.4 },
-  { key: "rock_3", x: 4.8, z: 4.5, s: 2.3, yaw: 0.9, clear: 2.2 },
-] as const;
+interface AmbushScenery {
+  path: Vec2[];
+  props: readonly { key: string; x: number; z: number; s: number; yaw: number; clear: number }[];
+  eskerSourceX?: (x: number, z: number) => number;
+  bogMix?: (x: number, z: number) => number;
+}
+
+/** Maasto vaihtuu saman taistelukohtauksen ja samojen polunsuiden ympärillä. */
+const AMBUSH_SCENERY = {
+  forest: {
+    path: AMBUSH_PATH,
+    props: [
+      { key: "pine_b", x: -3.6, z: 7.5, s: 1.25, yaw: 0.4, clear: 1.4 },
+      { key: "birch_b", x: 3.2, z: 12.2, s: 1.15, yaw: 2.1, clear: 1.2 },
+      { key: "spruce_a", x: 4.2, z: -2.0, s: 1.2, yaw: 1.3, clear: 1.6 },
+      { key: "pine_a", x: -3.4, z: -9.5, s: 1.3, yaw: 5.0, clear: 1.4 },
+      { key: "rock_3", x: 4.8, z: 4.5, s: 2.3, yaw: 0.9, clear: 2.2 },
+    ],
+  },
+  esker: {
+    path: AMBUSH_ESKER_PATH,
+    eskerSourceX: ambushEskerSourceX,
+    props: [
+      { key: "pine_a", x: -4.4, z: 8.6, s: 1.25, yaw: 1.2, clear: 1.4 },
+      { key: "rock_3", x: 5.6, z: 3.8, s: 1.7, yaw: 0.85, clear: 1.7 },
+    ],
+  },
+  bog: {
+    path: AMBUSH_PATH,
+    bogMix: ambushBogMix,
+    props: [
+      { key: "spruce_a", x: 4.4, z: 7.5, s: 1.25, yaw: 0.65, clear: 1.6 },
+      { key: "spruce_b", x: 5.3, z: -0.5, s: 1.15, yaw: 2.2, clear: 1.5 },
+      { key: "pine_b", x: -8.0, z: 5.3, s: 0.48, yaw: 0.3, clear: 1.0 },
+    ],
+  },
+} satisfies Record<ReturnType<typeof ambushTerrainForSite>, AmbushScenery>;
+
+const AMBUSH_SCENE_SCENERY: AmbushScenery | null = AMBUSH ? (() => {
+  const route = parseAppRoute(location.href);
+  return AMBUSH_SCENERY[ambushTerrainForSite(route.mode === "scene" ? route.site : null)];
+})() : null;
 /** Onko piste väijytyksen aukion sisällä (pad laajentaa). */
 function insideAmbush(x: number, z: number, pad: number) {
   return ambushShape(x, z, pad) < 1;
@@ -462,12 +497,11 @@ const SITES: Record<ArenaId, Site> = {
     circles: [],
   },
   ambush: {
-    // Metsäpolku: ei nuotiota. Puut pysyvät soikion ulkopuolella (insideAmbush), paitsi käsin sijoitetut
-    // isot puut ja lohkare (AMBUSH_PROPS), joiden ympärys pidetään vapaana muusta metsästä.
+    // Puut pysyvät soikion ulkopuolella lukuun ottamatta maaston käsin sijoitettuja puita ja kiviä.
     fire: { x: -380, z: -380 }, flat0: AMBUSH_RZ + 2, flat1: AMBUSH_RZ + 18, rough: 0.1,
     treeMin: AMBUSH_RX, shrub0: 3.5, shrub1: AMBUSH_RX + 1, dirtR: 2, camMaxR: Infinity,
     footprints: [],
-    circles: AMBUSH_PROPS.map((p) => ({ x: p.x, z: p.z, r: p.clear })),
+    circles: AMBUSH_SCENE_SCENERY?.props.map((p) => ({ x: p.x, z: p.z, r: p.clear })) ?? [],
   },
   market: {
     // Rantaniitty: tasainen ja avoin kojujen ja rannan välillä, metsä vasta kuljettavan alueen takana
@@ -713,6 +747,8 @@ function wigglePath(points: Vec2[], seed: number): Vec2[] {
 const PATHS: Vec2[][] = ESKER
   // Harjulla polku kulkee lakea päästä päähän ja haarautuu itään koivikkoon (esker.ts).
   ? ESKER_PATHS.map((p, i) => wigglePath(p, 3.1 + i * 2.3))
+  : AMBUSH_SCENE_SCENERY?.eskerSourceX
+  ? [AMBUSH_SCENE_SCENERY.path]
   : WILDS
   ? [
     wigglePath([{ x: 14, z: -101 }, { x: 8, z: -60 }, { x: 2, z: -34 }, { x: -2, z: -18 }], 1.3),
@@ -723,7 +759,7 @@ const PATHS: Vec2[][] = ESKER
   ]
   : [
     // Väijytyksessä polku kulkee aukion läpi polunsuulta toiselle.
-    ...(AMBUSH ? [AMBUSH_PATH] : []),
+    ...(AMBUSH_SCENE_SCENERY ? [AMBUSH_SCENE_SCENERY.path] : []),
     ...LAYOUT.exits.map((e, i) => {
       const dx = Math.sin(e.yaw), dz = Math.cos(e.yaw);
       return wigglePath([{ x: e.x - dx * 4, z: e.z - dz * 4 }, { x: e.x + dx * 70, z: e.z + dz * 70 }], 3.3 + i);
@@ -783,6 +819,8 @@ function wildsHeight(x: number, z: number) {
 function terrainHeight(x: number, z: number): number {
   if (WILDS) return wildsHeight(x, z);
   if (ESKER) return eskerHeight(x, z);
+  const scenery = AMBUSH_SCENE_SCENERY;
+  if (scenery?.eskerSourceX) return ambushEskerHeight(x, z);
   const r = Math.hypot(x, z);
   const n = noise2(x * 0.08, z * 0.08) * 2.2 + noise2(x * 0.3, z * 0.3) * 0.35;
   // Aukio on lähes tasainen, reunoilla maasto kumpuilee.
@@ -796,6 +834,11 @@ function terrainHeight(x: number, z: number): number {
   }
   // Markkinoilla maa nousee loivasti pohjoiseen metsän reunaa kohti: polulta näkee torin ja laivan.
   if (MARKET) h += 1.3 * THREE.MathUtils.smoothstep(-z, 8, 28) + 0.5 * THREE.MathUtils.smoothstep(Math.abs(x), 22, 40);
+  if (scenery?.bogMix) {
+    // Mättäät ovat matalia ja suo laskee pehmeästi polun länsipuolelle.
+    const bottom = -0.75 + noise2(x * 0.38, z * 0.38) * 0.28;
+    return THREE.MathUtils.lerp(h, bottom, scenery.bogMix(x, z));
+  }
   if (!LAKE) return h;
   const m = lakeMix(x, z);
   const lake = h * (1 - m) + lakeBed(z - shoreZ(x)) * m;
@@ -969,15 +1012,24 @@ function buildGround(scene: THREE.Scene, maxAniso: number): GroundTex {
     const mossEdge = MARKET ? 1 : THREE.MathUtils.smoothstep(r, SITE.shrub0 - 0.5, SITE.shrub1);
     let moss = THREE.MathUtils.smoothstep(m, mossLo, mossHi) * mossEdge * (1 - dirt);
     if (WILDS) moss = Math.max(moss, bogMix(x, z) * (1 - dirt));
-    if (ESKER) {
+    const scenery = AMBUSH_SCENE_SCENERY;
+    if (scenery?.bogMix) {
+      const bog = scenery.bogMix(x, z);
+      const mud = bog * THREE.MathUtils.smoothstep(noise2(x * 0.17 + 2.1, z * 0.17), 0.35, 0.62);
+      dirt = Math.max(dirt, mud * 0.76);
+      moss = Math.max(moss, bog * (1 - dirt));
+    }
+    const sourceX = scenery?.eskerSourceX;
+    if (ESKER || sourceX) {
       // Harju: laki ja rinteet ovat kuivaa neulas- ja jäkäläkangasta, jyrkimmissä kohdissa sora pilkistää.
       // Alangolla koivikko on ruohoista ja kuusikko sammaleista.
-      const rm = ridgeMix(x, z), slope = eskerSlope(x, z);
+      const sx = sourceX ? sourceX(x, z) : x;
+      const rm = ridgeMix(sx, z), slope = eskerSlope(sx, z);
       dirt = Math.max(dirt, THREE.MathUtils.smoothstep(slope, 0.4, 0.72) * (0.35 + noise2(x * 0.4, z * 0.4) * 0.5) * (1 - dirt));
       const low = 1 - THREE.MathUtils.smoothstep(rm, 0.2, 0.55);
       // Laella ja rinteillä laikuittain sammalta ja varpua (harjukuvan vihreät pientareet), muuten neulasmaata.
       const patch = THREE.MathUtils.smoothstep(noise2(x * 0.11 + 3, z * 0.11 - 2), 0.45, 0.75) * 0.45;
-      moss = THREE.MathUtils.clamp(moss * (1 - rm * 0.7) + low * (ridgeOffset(x, z) < 0 ? 0.35 : 0.2) + rm * patch, 0, 1 - dirt);
+      moss = THREE.MathUtils.clamp(moss * (1 - rm * 0.7) + low * (ridgeOffset(sx, z) < 0 ? 0.35 : 0.2) + rm * patch, 0, 1 - dirt);
     }
     const needles = Math.max(0.05, 1 - moss - dirt) * (CAIRN ? 0.55 : 1);
     splat.set([needles, moss, dirt], i * 3);
@@ -1525,16 +1577,29 @@ function populate(
     if (MARKET && walkableDepth(LAYOUT, x, z) > -2.5) return;
     // Kalmisto: näkymä järvelle jää auki, mäntymetsä on harvaa ja kumpareen ympärillä on tilaa.
     if (CAIRN && ((z > 7 && Math.abs(x) < 14) || Math.hypot(x - 1, z - 3) < 13 || r() < 0.4)) return;
+    const scenery = AMBUSH_SCENE_SCENERY;
+    const bog = scenery?.bogMix?.(x, z) ?? 0;
+    const sourceX = scenery?.eskerSourceX?.(x, z);
+    if (bog > 0.25 && r() > 0.06) return;
+    if (sourceX !== undefined && ridgeMix(sourceX, z) > 0.6 && r() > 0.38) return;
     trees.push({ x, z });
     const m = moisture(x, z), k = r();
     let type: string;
-    if (CAIRN) type = k < 0.4 ? (r() < 0.5 ? "birch_a" : "birch_b") : k < 0.46 ? ["spruce_a", "spruce_b"][Math.floor(r() * 2)] : ["pine_a", "pine_b", "pine_c"][Math.floor(r() * 3)];
+    if (scenery?.bogMix) type = bog > 0.25 ? "pine_b" : k < 0.5 ? "spruce_a" : k < 0.85 ? "spruce_b" : "spruce_young";
+    else if (sourceX !== undefined) {
+      const offset = ridgeOffset(sourceX, z);
+      if (ridgeMix(sourceX, z) > 0.46) type = k < 0.48 ? "pine_a" : k < 0.82 ? "pine_b" : "pine_c";
+      else if (offset > 0) type = k < 0.55 ? "birch_a" : k < 0.82 ? "birch_b" : "pine_c";
+      else type = k < 0.5 ? "spruce_a" : k < 0.82 ? "spruce_b" : "spruce_young";
+    }
+    else if (CAIRN) type = k < 0.4 ? (r() < 0.5 ? "birch_a" : "birch_b") : k < 0.46 ? ["spruce_a", "spruce_b"][Math.floor(r() * 2)] : ["pine_a", "pine_b", "pine_c"][Math.floor(r() * 3)];
     else if (LAKESIDE) type = k < 0.06 ? (r() < 0.5 ? "birch_a" : "birch_b") : k < 0.84 ? ["spruce_a", "spruce_b", "spruce_a", "spruce_young"][Math.floor(r() * 4)] : ["pine_a", "pine_b", "pine_c"][Math.floor(r() * 3)];
     else if (k < 0.1) type = r() < 0.5 ? "birch_a" : "birch_b";
     else if (k < 0.1 + 0.42 * THREE.MathUtils.smoothstep(m, 0.38, 0.62) + 0.06) type = ["spruce_a", "spruce_b", "spruce_young"][Math.floor(r() * 3)];
     else type = ["pine_a", "pine_b", "pine_c"][Math.floor(r() * 3)];
     // Lähipuut heittävät varjon, kaukaiset eivät (säästää varjorenderöintiä).
-    put(type + (d < 34 ? "@near" : "@far"), x, z, 0.85 + r() * 0.35, r() * Math.PI * 2, 0.05, 0.05);
+    const scale = bog > 0.25 ? 0.38 + r() * 0.24 : 0.85 + r() * 0.35;
+    put(type + (d < 34 ? "@near" : "@far"), x, z, scale, r() * Math.PI * 2, 0.05, 0.05);
   };
   // Erämaa sijoittelee omat puunsa, kivensä ja kelonsa; alla olevat aukion kehät ohitetaan (0 kierrosta).
   if (WILDS) placeWilds(put, protos);
@@ -1558,19 +1623,20 @@ function populate(
     const x = Math.cos(a) * d, z = Math.sin(a) * d;
     if (blocked(x, z, 0.5)) continue;
     // Metsäpolulla aukion keskiosa pysyy vapaana: kiviä vain metsän reunassa (alle 1,5 m reunasta).
-    if (AMBUSH && insideAmbush(x, z, -1.5)) continue;
+    if (AMBUSH && (insideAmbush(x, z, -1.5) || (AMBUSH_SCENE_SCENERY?.bogMix?.(x, z) ?? 0) > 0.25 ||
+      (AMBUSH_SCENE_SCENERY?.eskerSourceX && pathDist(x, z) < 2.3))) continue;
     const s = i < 9 ? 0.35 + r() * 0.35 : 0.25 + r() * 0.75;
     put(`rock_${1 + Math.floor(r() * 6)}@near`, x, z, s, r() * 6.28, 0.05, 0.3);
   }
   if (ARENA === "clearing") put("rock_3@near", OFFERING.x, OFFERING.z, 1.3, 0.7, 0.62);   // uhrikivi: sammaloitunut siirtolohkare
-  // Väijytys: isot puut polun varrella ja noin 1,6 m korkea siirtolohkare (rock_3 2,3-kertaisena, 0,7 m maassa).
-  if (AMBUSH) for (const p of AMBUSH_PROPS) put(`${p.key}@near`, p.x, p.z, p.s, p.yaw, p.key === "rock_3" ? 0.7 : 0.05);
+  // Maaston käsin sijoitetut puut ja siirtolohkareet.
+  for (const p of AMBUSH_SCENE_SCENERY?.props ?? []) put(`${p.key}@near`, p.x, p.z, p.s, p.yaw, p.key === "rock_3" ? 0.7 : 0.05);
   if (LAKESIDE) put("istuinhirsi@near", FIRE.x - 1.75, FIRE.z + 0.35, 1, Math.PI / 2 + 0.2, 0.02);     // istuinhirsi keittotulella
   else if (!CAIRN && !HUNT_LAND && !AMBUSH) put("log@near", FIRE.x + 1.9, FIRE.z + 1.3, 0.75, 2.2, 0.02);       // istuinpuu nuotiolla
   for (let i = 0; i < (HUNT_LAND ? 0 : 7); i++) {
     const a = r() * 6.28, d = SITE.treeMin + 0.8 + r() * 26;
     const x = Math.cos(a) * d, z = Math.sin(a) * d;
-    if (AMBUSH && (insideAmbush(x, z, 0.5) || pathDist(x, z) < 1.5)) continue;
+    if (AMBUSH && (insideAmbush(x, z, 0.5) || pathDist(x, z) < 1.5 || (AMBUSH_SCENE_SCENERY?.bogMix?.(x, z) ?? 0) > 0.25)) continue;
     put("log@near", x, z, 0.7 + r() * 0.5, r() * 6.28, 0.04, 0.1);
   }
   for (let i = 0; i < (HUNT_LAND ? 0 : 110); i++) {
@@ -1585,11 +1651,16 @@ function populate(
     const a = r() * 6.28, d = SITE.shrub0 + Math.pow(r(), 0.9) * 34;
     const x = Math.cos(a) * d + (r() - 0.5), z = Math.sin(a) * d + (r() - 0.5);
     if (blocked(x, z, -0.6)) continue;
+    const scenery = AMBUSH_SCENE_SCENERY;
+    if ((scenery?.bogMix || scenery?.eskerSourceX) && pathDist(x, z) < 0.85) continue;
+    const bog = scenery?.bogMix?.(x, z) ?? 0;
     const edge = THREE.MathUtils.smoothstep(d + (noise2(x * 0.45, z * 0.45) - 0.5) * 5, SITE.shrub0, SITE.shrub1);   // repaleinen raja aukioon
-    if (r() > edge * (1 - d / 60)) continue;
+    if (r() > Math.max(edge * (1 - d / 60), bog * 0.65)) continue;
     const m = moisture(x, z) + (r() - 0.5) * 0.2, k = r();
     let key: string;
-    if (m > 0.5) key = k < 0.8 ? (k < 0.4 ? "bilberry_patch" : "bilberry_patch2") : "lingon_patch";
+    if (bog > 0.45) key = k < 0.62 ? "heather_patch" : k < 0.88 ? "grass_a" : "bilberry_patch2";
+    else if (scenery?.eskerSourceX) key = k < 0.45 ? "heather_patch" : k < 0.76 ? "lingon_patch" : "bilberry_patch";
+    else if (m > 0.5) key = k < 0.8 ? (k < 0.4 ? "bilberry_patch" : "bilberry_patch2") : "lingon_patch";
     else if (m > 0.36) key = k < 0.5 ? "lingon_patch" : k < 0.93 ? "bilberry_patch2" : "heather_patch";
     else key = k < 0.14 ? "heather_patch" : k < 0.75 ? "lingon_patch" : "bilberry_patch";
     put(key, x, z, 0.8 + r() * 0.6, r() * 6.28, 0.01, 0.15);
@@ -1599,6 +1670,8 @@ function populate(
     const a = r() * 6.28, d = 3.5 + Math.pow(r(), 0.8) * 26;
     const x = Math.cos(a) * d, z = Math.sin(a) * d;
     if (blocked(x, z, ARENA === "clearing" ? -0.4 : 0.4)) continue;
+    const scenery = AMBUSH_SCENE_SCENERY;
+    if ((scenery?.bogMix || scenery?.eskerSourceX) && pathDist(x, z) < 0.85) continue;
     if (MARKET ? Math.hypot(x - MARKET_SQUARE.x, z - MARKET_SQUARE.z) < 6 && r() > 0.2 : d < ARENA_RADIUS - 1 && r() > 0.25) continue;   // aukion (torin) keskusta on tallattu
     if (CAIRN && r() < 0.6) continue;                        // kalliokangas: harvaa heinää, enemmän sammalta ja kiveä
     // Markkinoiden rantaniityllä kasvaa korkeaa heinää, ei aukioiden matalaa tallattua tupasta.
@@ -1621,7 +1694,7 @@ function populate(
     for (const c of CAIRNS_AT) put(`${c.key}@near`, c.x, c.z, c.s, c.yaw, 0.03);
     put("karsikko@near", KARSIKKO.x, KARSIKKO.z, 1, 0.6, 0.15);
   } else if (HUNT_LAND || AMBUSH) {
-    // Erämaassa ja metsäpolulla ei rakennuksia (placeWilds, AMBUSH_PROPS). Ilman tätä haaraa metsäpolulle
+    // Erämaassa ja väijytyspoluilla ei rakennuksia. Ilman tätä haaraa väijytykseen
     // rakentui viimeisen haaran piha, jonka aita jäi näkymättömäksi seinäksi (pihan malleja ei ladata).
   } else if (LAKESIDE) {
     // Mökki oven kanssa rantaan päin, laituri, vene ja ruovikko; pihalla halkopino, pölkky, penkki ja kuivausteline.
