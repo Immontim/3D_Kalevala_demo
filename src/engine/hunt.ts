@@ -3,7 +3,7 @@
 import * as THREE from "three";
 import { codeLabel } from "../bindings";
 import { CONTROLS } from "../controls";
-import { bowPose, type Pose } from "../fighter";
+import { POSES, bowPose, type Pose } from "../fighter";
 import {
   ARCHERY, BOW_TENSION, type ArrowTraceWorld, type Vec3, arrowBreaks, launchSpeed, launchVelocity,
   recoverArrows, stepArrow, traceSegment,
@@ -16,16 +16,16 @@ import { SPECIES, type Prey, type Stimulus, killPrey, meatToTake, spawnPrey, upd
 import { pickHareSpots } from "../hunt/spawns";
 import { boarArrowHit, boarBodies, boarPickables, boarRoot, initBoars, isBoarBody, updateBoars } from "./boars";
 import { initMoose, isMooseBody, mooseArrowHit, mooseArrowHost, mooseBodies, mooseDebug, moosePickables, updateMoose } from "./moose";
-import { ITEMS, addUpTo, hasBow, itemCount, tryAddItem, tryRemoveItem } from "../map/campaign";
+import { ITEMS, addUpTo, itemCount, tryAddItem, tryRemoveItem } from "../map/campaign";
 import { t } from "../i18n";
 import { clampToWalkable, sceneLayout, walkableDepth } from "../sceneLayout";
 import { ARENA, SPAWN, WILDS_ZONES, groundHeight } from "../world";
 import { $ } from "./dom";
-import { heroAtPeace } from "./hero";
 import { showMsg } from "./hud";
 import { bindings, strikeHeld } from "./input";
 import type { Pickable } from "./sceneItems";
 import { DEG, aim, g, inputs, sfx } from "./state";
+import { isPlayerSneaking } from "./playerSneak";
 import { TensionHold } from "./tension";
 import { campaignStore } from "./store";
 import { camera, scene, world } from "./view";
@@ -203,12 +203,9 @@ function gutMessage(item: string, arrows: { kept: number; broken: number }) {
 
 export function initHunt() {
   if (!HUNTING) return;
-  bow = buildBow();
-  g.player.fighter.setBow(bow.group);
   nocked = buildArrow();
   nocked.visible = false;
   scene.add(nocked);
-  hunt.bowOut = false;
   // Harjulla on vain hirvilauma (moose.ts).
   if (ARENA === "esker") { initMoose(); return; }
   // Jokainen käynti arpoo eläimet uusiin paikkoihin (tasapainon luvut: hunt/spawns.ts).
@@ -237,16 +234,14 @@ export function initHunt() {
 
 /** Sankari on luotu uudelleen (uusi yritys tai varustevaihto): jousi uudelle hahmolle. */
 export function rebindHeroBow() {
-  if (!bow) return;
+  if (!hunt.bowOut || !bow) return;
   g.player.fighter.setBow(bow.group);
-  g.player.fighter.setBowMode(hunt.bowOut);
-  bowTension.end();
-  hunt.drawing = false;
+  g.player.fighter.setBowMode(true);
+  cancelDraw();
 }
 
 /**
- * Jousi kädessä ja käytettävissä: rauhallisessa kohtauksessa ilman vastustajia, myös villisian
- * hyökätessä (`g.danger`). Ihmisvihollinen pakottaa jousen pois.
+ * Tähtäys ja ampuminen apajilla, myös villisian hyökätessä. Muualla jousta voi kantaa.
  */
 export function bowActive() {
   return HUNTING && hunt.bowOut && !!g.encounter.peaceful && g.enemies.length === 0 && g.player.state !== "dead";
@@ -254,8 +249,8 @@ export function bowActive() {
 
 /** Sankarin asento jousen kanssa (animate.ts), tai null. */
 export function heroBowPose(): Pose | null {
-  if (!bowActive()) return null;
-  return bowPose(hunt.aimBlend, hunt.draw, -aim.pitch);
+  if (!hunt.bowOut) return null;
+  return bowActive() ? bowPose(hunt.aimBlend, hunt.draw, -aim.pitch) : POSES.bowCarry;
 }
 
 /** Tähtäyssuunta (kameran katse) maailmassa. */
@@ -267,15 +262,28 @@ export function aimDirection(out: THREE.Vector3) {
 export function setBowOut(on: boolean, announce: boolean) {
   if (hunt.bowOut === on) return;
   hunt.bowOut = on;
+  if (on) {
+    bow ??= buildBow();
+    g.player.fighter.setBow(bow.group);
+  }
   g.player.fighter.setBowMode(on);
+  cancelDraw();
+  if (announce) {
+    const key = bindings.bow.find((c) => c);
+    const lowerKey = key ? `5 / ${codeLabel(key)}` : "5";
+    showMsg(on ? t("hunt.bowOut") : t("hunt.bowAway"), on && HUNTING ? t("hunt.bowOutSub", { key: lowerKey }) : "", on ? 3 : 1.2);
+  }
+}
+
+function cancelDraw() {
   bowTension.end();
   hunt.drawing = false;
   hunt.draw = 0;
-  if (!on) endAim();
-  if (announce) {
-    const key = bindings.bow.find((c) => c) ?? "";
-    showMsg(on ? t("hunt.bowOut") : t("hunt.bowAway"), on ? t("hunt.bowOutSub", { key: key ? codeLabel(key) : "—" }) : "", on ? 3 : 1.2);
-  }
+  hunt.spent = strikeHeld.slash;
+  hunt.aimBlend = 0;
+  bow?.setNock(null);
+  if (nocked) nocked.visible = false;
+  if (hunt.aiming) endAim();
 }
 
 function endAim() {
@@ -375,16 +383,10 @@ function updateBowVisual() {
 function updateInput(dt: number) {
   if (!HUNTING) return;
   const p = g.player;
-  // X: rauhassa jousi ja tyhjä käsi, villisian hyökätessä jousi ja ase (ase tulee esiin heroAtPeace-säännöllä).
-  // Jousi esiin vain, jos se on inventaariossa (pois laittaminen onnistuu aina).
-  if (inputs.bowQueued && (heroAtPeace() || g.danger) && p.state !== "dead"
-    && (hunt.bowOut || hasBow(campaignStore().get()))) setBowOut(!hunt.bowOut, true);
-  // Ihmisvihollinen: jousi selkään (miekka esiin hoituu heroAtPeace-säännöllä).
-  if (hunt.bowOut && (g.enemies.length > 0 || !g.encounter.peaceful)) setBowOut(false, false);
   const active = bowActive() && p.state === "idle";
   const drawHeld = active && strikeHeld.slash;
   hunt.reload = Math.max(0, hunt.reload - dt);
-  if (!drawHeld) hunt.spent = false;
+  if (!strikeHeld.slash) hunt.spent = false;
   if (active && drawHeld && !prevDrawHeld && !hunt.drawing && arrowsLeft() <= 0) showMsg(t("hunt.quiverEmpty"), t("hunt.quiverEmptySub"), 1.6);
   // Jännitys alkaa painalluksesta, tai heti kun uusi nuoli on jänteellä, jos nappi pidettiin latauksen yli.
   if (active && drawHeld && !hunt.drawing && !hunt.spent && hunt.reload <= 0 && arrowsLeft() > 0) {
@@ -393,7 +395,7 @@ function updateInput(dt: number) {
   }
   prevDrawHeld = drawHeld;
   if (hunt.drawing) {
-    if (!active) { bowTension.end(); hunt.drawing = false; hunt.draw = 0; }
+    if (!active) cancelDraw();
     else if (drawHeld) {
       // Jännitys kuluttaa kestävyyttä (12 täyteen, 1/s täytenä). Voimien loppuessa jänne lepää ja nuoli jää
       // jänteelle; asento laskee pehmeästi viimeisestä jännityksestä.
@@ -513,9 +515,9 @@ function updateArrows(dt: number) {
 
 function updateGame(dt: number) {
   const hero = g.player.pos;
-  const stimuli: Stimulus[] = [{ kind: "sight", x: hero.x, z: hero.z }, ...sounds];
+  const stimuli: Stimulus[] = [{ kind: "sight", x: hero.x, z: hero.z, sneaking: isPlayerSneaking() }, ...sounds];
   const heard = sounds.flatMap((s) => (s.kind === "sound" ? [{ x: s.x, z: s.z, loudness: s.loudness }] : []));
-  updateBoars(dt, heard, hunt.bowOut);
+  updateBoars(dt, heard);
   updateMoose(dt, heard);
   sounds = [];
   const env = {

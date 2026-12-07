@@ -6,6 +6,7 @@
 
 import type { FoodId } from "../map/campaign";
 import { BLOOD_TRAIL, nextBloodGap } from "./blood";
+import { SNEAK_SIGHT_SCALE } from "./senses";
 
 export type BoarState =
   | "root" | "walk" | "alert" | "threat" | "charge" | "recover" | "flinch" | "flee" | "bed" | "dead";
@@ -105,7 +106,7 @@ export interface BoarEnv {
 }
 
 /** Sankari sian näkökulmasta. `hittable` = ei väistöaskeleella eikä kaatunut. */
-export interface BoarHero { x: number; z: number; alive: boolean; hittable: boolean }
+export interface BoarHero { x: number; z: number; alive: boolean; hittable: boolean; sneaking?: boolean }
 export interface BoarSound { x: number; z: number; loudness: number }
 
 export type BoarEvent =
@@ -214,17 +215,20 @@ export function updateBoar(b: Boar, dt: number, hero: BoarHero | null, sounds: r
   b.stateTime += dt;
   const heroBearing = hero ? Math.atan2(hero.x - b.x, hero.z - b.z) : b.yaw;
   const heroDist = hero ? Math.hypot(hero.x - b.x, hero.z - b.z) : Infinity;
-  if (hero && sees(b, hero, BOAR.sight * 1.5)) b.threat = { x: hero.x, z: hero.z };
-
   const calm = b.state === "root" || b.state === "walk";
   if (calm) {
+    const sightRange = BOAR.sight * (hero?.sneaking ? SNEAK_SIGHT_SCALE : 1);
+    const seen = hero && sees(b, hero, sightRange) ? hero : null;
     const sound = hears(b, sounds);
-    if (sees(b, hero, BOAR.sight) || sound) {
-      if (sound && !sees(b, hero, BOAR.sight)) b.threat = { x: sound.x, z: sound.z };
+    const threat = seen ?? sound;
+    if (threat) {
+      b.threat = { x: threat.x, z: threat.z };
       setState(b, "alert", BOAR.alertTime);
       b.speed = 0;
       events.push({ kind: "noticed" });
     }
+  } else if (hero && sees(b, hero, BOAR.sight * 1.5)) {
+    b.threat = { x: hero.x, z: hero.z };
   }
 
   let moved = 0;

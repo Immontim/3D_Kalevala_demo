@@ -53,6 +53,31 @@ describe("hirvilauman koko", () => {
 });
 
 describe("hirvien käytös", () => {
+  it("lauma huomaa hiipijän myöhemmin mutta pakenee liian lähelle tultaessa", () => {
+    const h = herd(1);
+    const m = h.members[0];
+    const heroAt = (distance: number) => ({ x: m.x, z: m.z - distance, alive: true, sneaking: true });
+    const e = env();
+    expect(updateHerd(h, 0.05, heroAt(23), [], e)).toEqual([]);
+    expect(h.mode).toBe("calm");
+    const detected = updateHerd(h, 0.05, heroAt(22), [], e);
+    expect(detected).toContainEqual({ kind: "noticed", id: m.id });
+    expect(updateHerd(h, 0.05, heroAt(12), [], e)).toContainEqual({ kind: "flee", reason: "near" });
+  });
+
+  it("levossa oleva yksinäinen hirvi huomaa hiipijän vasta lähempää", () => {
+    const h = herd(1);
+    const m = h.members[0];
+    m.alone = true;
+    m.state = "rest";
+    m.timer = 20;
+    const heroAt = (distance: number) => ({ x: m.x, z: m.z - distance, alive: true, sneaking: true });
+    const e = env();
+    expect(updateHerd(h, 0.05, heroAt(13), [], e)).toEqual([]);
+    expect(m.state).toBe("rest");
+    expect(updateHerd(h, 0.05, heroAt(12), [], e)).toContainEqual({ kind: "flee", reason: "near" });
+  });
+
   it("syö pensaista ja siirtyy kotipaikan lähellä, kun ketään ei näy", () => {
     const h = herd();
     const seen = new Set<string>();
@@ -98,8 +123,9 @@ describe("hirvien käytös", () => {
 
   it("kuultu nuolen isku säikäyttää pakoon", () => {
     const h = herd();
-    const ev = updateHerd(h, 0.05, null, [{ x: 4, z: 0, loudness: 5 }], env());
-    expect(ev.some((e) => e.kind === "flee")).toBe(true);
+    const hero = { x: 0, z: -28, alive: true, sneaking: true };
+    const ev = updateHerd(h, 0.05, hero, [{ x: 4, z: 0, loudness: 5 }], env());
+    expect(ev).toContainEqual({ kind: "flee", reason: "sound" });
   });
 
   it("rauhoittuu pakonsa päässä ja syö taas uudessa paikassa", () => {

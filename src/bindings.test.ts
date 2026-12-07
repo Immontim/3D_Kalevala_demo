@@ -26,7 +26,7 @@ describe("näppäinsidonnat", () => {
     expect(DEFAULT_BINDINGS.song).toEqual(["KeyQ", ""]);
   });
   it("varattuja näppäimiä ei voi sitoa", () => {
-    for (const c of ["KeyW", "Space", "Escape", "KeyR"]) expect(assign(DEFAULT_BINDINGS, "slash", 0, c)).toBe(DEFAULT_BINDINGS);
+    for (const c of ["KeyW", "Space", "Escape", "KeyR", "Digit5"]) expect(assign(DEFAULT_BINDINGS, "slash", 0, c)).toBe(DEFAULT_BINDINGS);
   });
   it("paikan voi tyhjentää", () => {
     expect(clearSlot(DEFAULT_BINDINGS, "block", 1).block).toEqual(["Mouse2", ""]);
@@ -51,6 +51,13 @@ describe("näppäinsidonnat", () => {
     expect(actionFor(DEFAULT_BINDINGS, "F5")).toBe("song5");
     // Vanha tallennus ilman laulupaikkoja saa oletukset.
     expect(parseBindings({ slash: ["Mouse0", "KeyJ"] }).song2).toEqual(["F2", ""]);
+  });
+  it("aiempi näppäinasetus saa hiipimisen oletuksen, jos C on vapaa", () => {
+    expect(actionFor(parseBindings({ slash: ["Mouse0", "KeyJ"] }), "KeyC")).toBe("sneak");
+    const existing = parseBindings({ slash: ["Mouse0", "KeyC"] });
+    expect(actionFor(existing, "KeyC")).toBe("slash");
+    expect(existing.sneak).toEqual(["", ""]);
+    expect(actionFor(assign(existing, "sneak", 0, "Mouse4"), "Mouse4")).toBe("sneak");
   });
   it("napeilla on luettavat nimet", () => {
     expect(codeLabel("Mouse0")).toBe("Hiiren vasen");

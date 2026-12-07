@@ -23,8 +23,8 @@ export function targetPose(a: Actor) {
     case "recovery": return { pose: POSES.guard, rate: 5 };
     // Nousunopeus tulee varustuksen BLOCK_RAISE-ajasta, jota myös vastustajan torjuntareaktio käyttää.
     case "block": return { pose: a.stance === "slash" ? POSES.blockSide : a.stance === "thrust" ? POSES.blockThrust : POSES.block, rate: blockPoseRate(a.loadout) };
-    // Rauhan eleet. Keihäsmies tekee eleen vasemmalla kädellä, jotta keihäs pysyy oikeassa kädessä.
-    case "talk": case "use": return { pose: gesturePose(a.state, Math.min(a.stateTime, GESTURE_TIME[a.state].total), a.loadout === "spear" ? "L" : "R"), rate: 16 };
+    // Vilkutus tehdään vapaalla kädellä. Tarttuessa kantokäsi säilyttää otteen.
+    case "talk": case "use": return { pose: gesturePose(a.state, Math.min(a.stateTime, GESTURE_TIME[a.state].total), a.fighter.gestureHand), rate: 16 };
     case "weapon-switch": return { pose: POSES.weaponSwitch, rate: 12 };
     case "stagger": return { pose: POSES.stagger, rate: 14 };
     case "rooted": return { pose: POSES.rooted, rate: 6 };
@@ -62,7 +62,9 @@ export function syncVisual(a: Actor, dt: number) {
   f.setSidestep(a.state === "dodge" ? Math.min(1, a.stateTime / COMBAT.dodgeTime) : null, a.dodgeDir, COMBAT.dodgeDistance);
   const sinkTarget = a.state === "rooted" ? 0.55 : 0;
   f.sink += (sinkTarget - f.sink) * (1 - Math.exp(-4 * dt));
-  f.animate(pose, rate, dt, a.moveSpeed);
+  const sneaking = a === g.player && g.sneaking && !songState && !choosing
+    && (a.state === "idle" || a.state === "talk" || a.state === "weapon-switch");
+  f.animate(pose, rate, dt, a.moveSpeed, sneaking);
   // Vihollisen terä hehkuu noston aikana: ajoitusvihje.
   const glow = a !== g.player && a.state === "windup" ? Math.min(1, a.stateTime / a.timing.windup) : 0;
   f.setGlow(glow * (a.attack.weight === "heavy" ? 1.5 : 0.9));

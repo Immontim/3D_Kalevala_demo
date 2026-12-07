@@ -16,6 +16,26 @@ function run(b: ReturnType<typeof spawnBoar>, seconds: number, h: BoarHero | nul
 }
 
 describe("villisian havainto", () => {
+  it("huomaa hiipijän vasta läheltä ja ryntää varoitettuaan", () => {
+    const b = spawnBoar("b", 0, 0);
+    const e = free(0.1);
+    const distant = { ...hero(0, -12), sneaking: true };
+    const close = { ...distant, z: -10.4 };
+    expect(updateBoar(b, 0.02, distant, [], e)).toEqual([]);
+    expect(b.state).toBe("root");
+    expect(updateBoar(b, 0.02, close, [], e)).toContainEqual({ kind: "noticed" });
+    const reaction = run(b, BOAR.alertTime + BOAR.threatTime + 0.1, distant, e);
+    expect(reaction).toContainEqual({ kind: "charge" });
+  });
+
+  it("herää nuolen ääneen vaikka hiipijä on näköetäisyyden ulkopuolella", () => {
+    const b = spawnBoar("b", 0, 0);
+    const sound = { x: 5, z: 0, loudness: 5 };
+    const events = updateBoar(b, 0.02, { ...hero(0, -12), sneaking: true }, [sound], free());
+    expect(events).toContainEqual({ kind: "noticed" });
+    expect(b.threat).toEqual({ x: sound.x, z: sound.z });
+  });
+
   it("tonkii ja kuljeskelee kotipaikan lähellä, kun ketään ei näy", () => {
     const b = spawnBoar("b", 0, 0);
     const seen = new Set<string>();
@@ -160,7 +180,7 @@ describe("haavoittuminen ja pako", () => {
     expect(b.state).toBe("flee");
     run(b, 20, hero(0, -10), free(0.1));
     expect(b.state).toBe("bed");
-    run(b, 0.1, hero(b.x, b.z - 6), free(0.1));
+    run(b, 0.1, { ...hero(b.x, b.z - 8), sneaking: true }, free(0.1));
     expect(b.state).toBe("threat");
   });
 

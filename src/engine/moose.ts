@@ -21,6 +21,7 @@ import { emitBlood } from "./effects";
 import { showMsg } from "./hud";
 import type { Pickable } from "./sceneItems";
 import { g } from "./state";
+import { isPlayerSneaking } from "./playerSneak";
 import { campaignStore } from "./store";
 import { scene, world } from "./view";
 
@@ -239,7 +240,8 @@ export function updateMoose(dt: number, sounds: readonly MooseSound[]) {
     // Hirvenaisti: syvyys alueen sisällä, jotta lauma pysyy erossa reunan tiheiköstä.
     depth: (x: number, z: number) => walkableDepth(layout, x, z),
   };
-  const events = updateHerd(herd, dt, { x: p.pos.x, z: p.pos.z, alive: p.state !== "dead" }, sounds, env);
+  const hero = { x: p.pos.x, z: p.pos.z, alive: p.state !== "dead", sneaking: isPlayerSneaking() };
+  const events = updateHerd(herd, dt, hero, sounds, env);
   for (const e of events) handleEvent(e);
   for (const v of views) animate(v, dt);
 }

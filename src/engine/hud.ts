@@ -165,7 +165,8 @@ export function updateHud() {
   const e = g.enemies.find((x) => x.state === "windup") ?? null;
   $("cue").textContent = e && e.state === "windup" ? `${STYLE_ICON[e.attack.kind]} ${STYLE_NAME[e.attack.kind]}${e.attack.weight === "heavy" ? ` (${t("hud.heavy")})` : ""}` : "";
   $("pstance").textContent = p.state !== "dead" && exhausted(p.stamina) ? t("hud.exhausted")
-    : p.state === "block" && !p.shield ? t("hud.blockStance", { stance: BLOCK_NAME[p.stance] }) : "";
+    : p.state === "block" && !p.shield ? t("hud.blockStance", { stance: BLOCK_NAME[p.stance] })
+      : g.running && g.sneaking && p.state !== "dead" ? t("hud.sneaking") : "";
 }
 export const STYLE_NAME: Record<AttackDef["kind"], string> = { overhead: t("strike.overhead"), slash: t("strike.slash"), thrust: t("strike.thrust"), bash: t("strike.bash") };
 export const STYLE_ICON: Record<AttackDef["kind"], string> = { overhead: "↓", slash: "→", thrust: "•", bash: "◐" };

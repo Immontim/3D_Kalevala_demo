@@ -30,7 +30,7 @@ import { closeDialogue, dialogueOpen } from "./dialogue";
 import { closeLoot, lootOpen } from "./loot";
 import { updateExit } from "./exit";
 import { postLeftBehind } from "./leave";
-import { clearHuntDeath, hunt, huntDeathPending, huntDeathReturn, rebindHeroBow, updateHunt, updateHuntVisuals } from "./hunt";
+import { clearHuntDeath, hunt, huntDeathPending, huntDeathReturn, updateHunt, updateHuntVisuals } from "./hunt";
 
 export function onPlayerDeath() {
   g.gameOver = true;
@@ -51,7 +51,6 @@ function resetField() {
   for (const d of g.debris) d.dispose();
   g.debris.length = 0;
   spawnHero();
-  rebindHeroBow();
   aim.yaw = 0;
   aim.pitch = 0;
   g.songPower = 0;
@@ -184,6 +183,7 @@ export function simulate(realDt: number) {
   inputs.strikeQueued = null;
   inputs.useQueued = false;
   inputs.dodgeQueued = inputs.songQueued = inputs.beatQueued = inputs.bowQueued = false;
+  inputs.sneakQueued = false;
   inputs.pickQueued = null;
 }
 
