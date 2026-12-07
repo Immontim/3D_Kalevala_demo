@@ -298,8 +298,9 @@ def band(C, center, axis, ref, width, offset, mat, tile=0.2, n=24, keep=None, co
     return p
 
 
-def skirt(C, z_top, z_bot, off, hem, mat, tile=0.25, n=28, rows=5, col=(1, 1, 1), trim=None, trim_h=0.035):
-    """Helma: vyötäröltä alas levenevä putki. hem = (rx, ry) helman ellipsi."""
+def skirt(C, z_top, z_bot, off, hem, mat, tile=0.25, n=28, rows=5, col=(1, 1, 1), trim=None, trim_h=0.035, follow=0.0):
+    """Helma: vyötäröltä alas levenevä putki. hem = (rx, ry) helman ellipsi.
+    follow = kuinka paljon helman alaosa seuraa reisiä (0..1); ilman sitä reisi työntyy läpi polvea koukistettaessa."""
     ctr = V((0, 0.02, z_top))
     rad, e1, e2 = ring_profile(C, ctr, V((0, 0, 1)), V((0, -1, 0)), n, keep=lambda i, c: abs(c.x) < 0.2)
     p = Part()
@@ -316,7 +317,14 @@ def skirt(C, z_top, z_bot, off, hem, mat, tile=0.25, n=28, rows=5, col=(1, 1, 1)
             r = (rad[k] + off) * (1 - s) + r_h * s
             wav = 1 + 0.035 * math.sin(a * 7) * s            # laskokset
             pt = V((0, 0.02, z)) + (e1 * math.cos(a) + e2 * math.sin(a)) * (r * wav)
-            ring.append(p.v(pt, C.near_w(V((pt.x * 0.6, pt.y * 0.6 + 0.01, z)), 4, blend=("hips", 0.45))))
+            w = C.near_w(V((pt.x * 0.6, pt.y * 0.6 + 0.01, z)), 4, blend=("hips", 0.45))
+            if follow:
+                g = follow * smoothstep(z_top - 0.02, z_top - 0.2, z)
+                left = smoothstep(-0.09, 0.09, pt.x)
+                w = {b: v * (1 - g) for b, v in w.items()}
+                w["thigh_L"] = w.get("thigh_L", 0) + g * left
+                w["thigh_R"] = w.get("thigh_R", 0) + g * (1 - left)
+            ring.append(p.v(pt, w))
         rings.append(ring)
     circ = 2 * math.pi * 0.2
     for j in range(len(zs) - 1):
@@ -800,6 +808,44 @@ def torso_parts(C, mat, col, sleeve_to, inflate=0.016, tile=0.25, smooth=3, slee
     return [shell(C, sel, lambda c: inflate + baggy * smoothstep(1.3, 1.1, c.z), mat, tile=tile, smooth=smooth, colfn=colfn)]
 
 
+def tuck_waist(C, p, belt_off, tile, z_belt=1.005, width=0.05):
+    """Paidan alareuna vyön alle. `torso_parts` rajaa vartalon painojen mukaan, joten reuna jää sivuilta vyön
+    yläpuolelle (aukko) ja on edessä samalla säteellä kuin vyö (repaleinen reuna). Reunan lähellä säde rajataan
+    vyön sisäpuolelle ja avoimesta reunasta jatketaan kaistale vyön alareunan tasolle."""
+    ctr = V((0, 0.02, z_belt))
+    rad, _, _ = ring_profile(C, ctr, V((0, 0, 1)), V((0, -1, 0)), 24, keep=lambda i, c: abs(c.x) < 0.2 and C.arm_frac[i] < 0.3)
+    def inner(c, gap=0.007):
+        u = (math.atan2(c.x, -(c.y - ctr.y)) / (2 * math.pi) * 24 - 0.5) % 24
+        k = int(u)
+        return rad[k] + (rad[(k + 1) % 24] - rad[k]) * (u - k) + belt_off - gap
+    def pull(c, z, amount=1.0, gap=0.007):
+        d = V((c.x, c.y - ctr.y, 0))
+        r = min(d.length, inner(c, gap)) if amount < 1 else inner(c, gap)
+        r = d.length + (r - d.length) * amount
+        d = d.normalized() * r
+        return V((d.x, ctr.y + d.y, z))
+    top, bot = z_belt + width / 2, z_belt - width / 2
+    waist = lambda c: abs(c.x) < 0.22 and c.z < 1.1
+    used = {}
+    for idx, *_ in p.faces:
+        for a, b in zip(idx, idx[1:] + idx[:1]):
+            used[(a, b)] = used.get((a, b), 0) + 1
+    edge = [(a, b) for a, b in used if (b, a) not in used and waist(p.co[a]) and waist(p.co[b])]
+    mat, col = next((f[1], f[3]) for f in p.faces if waist(p.co[f[0][0]]))
+    for i, c in enumerate(p.co):
+        if waist(c):
+            p.co[i] = pull(c, c.z, 0.999 * smoothstep(top + 0.04, top + 0.005, c.z))
+    low = {}
+    for i in {i for e in edge for i in e}:
+        q = pull(p.co[i], min(bot + 0.004, p.co[i].z - 0.002), gap=0.009)
+        low[i] = p.v(q, C.near_w(q))
+    frame = (V((0, 0.02, 0)), V((0, 0, 1)), V((0, -1, 0)), 0.17)
+    for a, b in edge:
+        q = [b, a, low[a], low[b]]
+        p.f(q, mat, cyl_uvs([p.co[i] for i in q], frame, tile), col)
+    return p
+
+
 def cuff_parts(C, t, mat, off, width=0.035):
     parts = []
     L = C.L
@@ -858,12 +904,27 @@ def build_hero_modular(C, blond):
     return stats
 
 
+def build_urho(C):
+    """Nuori urho: villatunika, myssy, puukko. Vaatii materiaalit (CM)."""
+    straw = (0.55, 0.42, 0.22)
+    P = skin_parts(C, 0.9, straw)
+    P += hair_parts(C, straw, length=1.47, beard=0.008, beard_long=0.012, cap=True)
+    P += cap_parts(C)
+    P += [tuck_waist(C, p, 0.034, 0.14) for p in
+          torso_parts(C, "hessian", (0.82, 0.76, 0.68), 0.97, inflate=0.026, tile=0.14, smooth=9, collar=(0.75, 0.25, 0.2), baggy=0.012)]
+    P += [skirt(C, 1.0, 0.60, 0.026, (0.26, 0.21), "hessian", tile=0.14, col=(0.82, 0.76, 0.68), follow=0.85)]
+    P += cuff_parts(C, 0.96, "trim_tri", 0.026)
+    P += legs_parts(C, "wool", (1.0, 0.93, 0.78), (0.62, 0.58, 0.5))
+    P += belt_parts(C, off=0.034, knife=True)
+    return assemble("char_urho", P)[1]
+
+
 def build_characters():
     global CM
     CM = make_char_materials()
     C = Ctx()
     stats = {}
-    blond, ginger, straw = (0.62, 0.45, 0.20), (0.46, 0.33, 0.17), (0.55, 0.42, 0.22)
+    blond, ginger = (0.62, 0.45, 0.20), (0.46, 0.33, 0.17)
 
     # --- Kalevalan sankari: rengaspanssari, sininen alustunika, kypärä, säärisuojat
     P = skin_parts(C, 0.62, blond)
@@ -883,16 +944,7 @@ def build_characters():
     # Kypärät ovat omia kappaleitaan (ei luurankoa): peli kiinnittää ne pääluuhun ja voi irrottaa.
     _, stats["helmet_hero"] = assemble("helmet_hero", helmet_parts(C, 0.152), rig=False)
 
-    # --- Nuori urho: villatunika, myssy, puukko
-    P = skin_parts(C, 0.9, straw)
-    P += hair_parts(C, straw, length=1.47, beard=0.008, beard_long=0.012, cap=True)
-    P += cap_parts(C)
-    P += torso_parts(C, "hessian", (0.82, 0.76, 0.68), 0.97, inflate=0.026, tile=0.14, smooth=9, collar=(0.75, 0.25, 0.2), baggy=0.012)
-    P += [skirt(C, 1.0, 0.60, 0.026, (0.26, 0.21), "hessian", tile=0.14, col=(0.82, 0.76, 0.68))]
-    P += cuff_parts(C, 0.96, "trim_tri", 0.026)
-    P += legs_parts(C, "wool", (1.0, 0.93, 0.78), (0.62, 0.58, 0.5))
-    P += belt_parts(C, off=0.034, knife=True)
-    _, stats["char_urho"] = assemble("char_urho", P)
+    stats["char_urho"] = build_urho(C)
 
     # --- Pohjan soturi: rengaspanssari tumman villatunikan päällä, olkaviitta
     P = skin_parts(C, 0.9, ginger)

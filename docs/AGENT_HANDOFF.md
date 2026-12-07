@@ -6,15 +6,15 @@ Säännöt: `AGENTS.md`, kohta "Handoff: kontekstiin mahtuva, ei hautausmaa".
 
 ## Nykytila
 
-Päivitetty: 2026-12-07 (Codex, Windows; pohja `origin/main` `1770f7f`)
+Päivitetty: 2026-12-07 (Claude, Windows; pohja `origin/main` `9881f00`)
 
-- **v09.02.02**, branch `codex/yard-meadows-test-timeout` (tarkista merge-tila `git merge-base --is-ancestor`).
-  Koodi valmis. Ei deployattu. Ei käsin testattu, koska muutos koskee testin aikarajaa.
-  `bun install --frozen-lockfile`, `bun run test --maxWorkers=4` (702 testiä), `bun run lint` ja `bun run build` läpi.
-  Seuraava Pages-ajo vahvistaa, riittääkö pihaniittytestin aikaraja GitHubin ajokoneella.
-- **Urhon halonhakkuu ja rosoinen karttageneraattori** ovat mainissa ja odottavat omistajan pelitestiä.
-  Karttatunnus `kalevala-generated-30-v2` hylkää vanhat matkat. Rajoittamattomalla testirinnakkaisuudella
-  lintutesti voi yhä aikakatkaista.
+- **v09.02.03 urhon paita ja polvijousto**, branch `claude/urho-tunic-weights` (tarkista merge-tila `git merge-base
+  --is-ancestor`). Koodi ja malli valmiit, ei deployattu eikä omistajan käsin testaama. `chopMotion.ts`: `crouch`;
+  malli BLENDER_HANDOFFissa. `bun run test --maxWorkers=4` (702), `lint`, `build` läpi. Selaimessa vanha ja uusi malli
+  rinnakkain hakatessa ja kävellessä sekä urho vihollisena nuotioaukiolla.
+- **Mainissa, odottavat omistajan pelitestiä:** urhon halonhakkuu (v09.02.01) ja rosoinen karttageneraattori
+  (v09.02.00; tunnus `kalevala-generated-30-v2` hylkää vanhat matkat). Hakkuu: `chopMotion.ts` antaa kirveen paikan,
+  `folk.ts` `gripHaft` ratkaisee kädet varteen, `busy` pitää urhon pölkyllä, kunnes kirves on puussa.
 - **v09.01.00**, mergattu mainiin; ei omistajan käsin testaama.
   Vainolaisvihjeet: `map/storySites.ts`, `engine/raiderCamp.ts`, `content.ts`. Pysyvät `raider-first/second`
   käyttävät `clearing`-maastoa omalla kahden soturin Encounterilla; eivät laukaise kampanjavoittoa.
@@ -158,7 +158,7 @@ Päivitetty: 2026-12-07 (Codex, Windows; pohja `origin/main` `1770f7f`)
   torjunta 4 ja torjunta-asento 1,5/s. Tavallisella 1/s palautumisella
   torjunta kuluttaa nettomääräisesti 0,5/s. Keihään vahinkokerroin on 1,1.
   Samat stamina- ja asearvot koskevat sankaria ja vihollisia.
-- **Riippuvuustarkistus:** 2026-12-07: Vite 8.4.1 (branch `claude/deps-vite-8.4.1`), `bun audit` puhdas, mitään ei odota.
+- **Riippuvuustarkistus:** 2026-12-07: Vite 8.4.1 mainissa, `bun audit` puhdas, mitään ei odota.
 - Debug: kartalla `window.__map` (tila, `move`, `enterSite`, paluukuorma),
   3D:ssä `window.__game`. Selainpaneelin fokus voi pysäyttää 3D-pelin.
 

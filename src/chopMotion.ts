@@ -21,6 +21,8 @@ export interface ChopPose {
   left: number;
   /** Ylävartalon kallistus eteen (rad, negatiivinen = taakse). */
   lean: number;
+  /** Lantion lasku polvista (m). */
+  crouch: number;
   /** Kumarrus uutta haloa varten 0..1: vasen käsi laskee halon pölkylle. */
   bend: number;
 }
@@ -81,7 +83,7 @@ function gripFor(haft: number, y: number, z: number) {
 }
 
 type Key = [t: number, pose: ChopPose];
-const CHANNELS = ["x", "y", "z", "haft", "swing", "slide", "left", "lean", "bend"] as const;
+const CHANNELS = ["x", "y", "z", "haft", "swing", "slide", "left", "lean", "crouch", "bend"] as const;
 
 function keys(target: ChopTarget): Key[] {
   // Terä tulee kaaressa halon läpi ja uppoaa pölkkyyn hieman hakkaajan puolelle.
@@ -89,27 +91,27 @@ function keys(target: ChopTarget): Key[] {
   const low = gripFor(CHOP.strike, target.top - target.log - CHOP.bite, target.z - CHOP.draw);
   const gap = CHOP.handGap, x = target.x;
   const side = { x: -0.34, y: 0.92, z: 0.1, haft: 2, swing: 0, slide: 0.3, left: 0 };
-  const stuck: ChopPose = { x, ...low, haft: CHOP.strike, swing: 0, slide: gap, left: 1, lean: 0.7, bend: 0 };
-  const top: ChopPose = { x, y: 1.86, z: 0.1, haft: CHOP.top, swing: 0, slide: gap, left: 1, lean: -0.14, bend: 0 };
+  const stuck: ChopPose = { x, ...low, haft: CHOP.strike, swing: 0, slide: gap, left: 1, lean: 0.7, crouch: 0.05, bend: 0 };
+  const top: ChopPose = { x, y: 1.86, z: 0.1, haft: CHOP.top, swing: 0, slide: gap, left: 1, lean: -0.14, crouch: 0, bend: 0 };
   // Asennot on haettu niin, että ranteet pysyvät lähes suorina (nyrkin otekanava on 79° kyynärvarteen).
   return [
     [0, stuck],
     [CHOP.stuck * 0.7, stuck],
     // Irrotus ylös ja kohti vartaloa, sitten kirves oikealle sivulle.
-    [CHOP.stuck, { ...stuck, y: low.y + 0.07, z: low.z - 0.02, haft: CHOP.strike - 0.08, lean: 0.5 }],
-    [T_BEND, { ...side, lean: 0.14, bend: 0 }],
-    [CHOP_PLACE_AT, { ...side, lean: 0.8, bend: 1 }],
-    [T_RAISE, { ...side, lean: 0.14, bend: 0 }],
+    [CHOP.stuck, { ...stuck, y: low.y + 0.07, z: low.z - 0.02, haft: CHOP.strike - 0.08, lean: 0.5, crouch: 0.035 }],
+    [T_BEND, { ...side, lean: 0.14, crouch: 0.01, bend: 0 }],
+    [CHOP_PLACE_AT, { ...side, lean: 0.8, crouch: 0.06, bend: 1 }],
+    [T_RAISE, { ...side, lean: 0.14, crouch: 0.01, bend: 0 }],
     // Vasen käsi tarttuu varteen terän läheltä, ja kirves nousee vartalon edestä.
-    [T_RAISE + 0.36, { x: x - 0.14, y: 0.95, z: 0.26, haft: 1.2, swing: 0.6, slide: 0.3, left: 1, lean: 0.08, bend: 0 }],
-    [T_RAISE + 0.62, { x: x - 0.04, y: 1.18, z: 0.4, haft: 0.6, swing: 0.3, slide: 0.22, left: 1, lean: 0.02, bend: 0 }],
-    [T_RAISE + 0.86, { x, y: 1.58, z: 0.38, haft: -0.3, swing: 0, slide: 0.14, left: 1, lean: -0.05, bend: 0 }],
+    [T_RAISE + 0.36, { x: x - 0.14, y: 0.95, z: 0.26, haft: 1.2, swing: 0.6, slide: 0.3, left: 1, lean: 0.08, crouch: 0, bend: 0 }],
+    [T_RAISE + 0.62, { x: x - 0.04, y: 1.18, z: 0.4, haft: 0.6, swing: 0.3, slide: 0.22, left: 1, lean: 0.02, crouch: 0, bend: 0 }],
+    [T_RAISE + 0.86, { x, y: 1.58, z: 0.38, haft: -0.3, swing: 0, slide: 0.14, left: 1, lean: -0.05, crouch: 0, bend: 0 }],
     [T_TOP, top],
     [T_SWING, top],
     // Kädet johtavat, terä jää jälkeen.
-    [T_SWING + 0.11, { x, y: 1.66, z: 0.38, haft: -0.7, swing: 0, slide: gap, left: 1, lean: 0.06, bend: 0 }],
-    [T_SWING + 0.18, { x, y: 1.3, z: 0.47, haft: 0.25, swing: 0, slide: gap, left: 1, lean: 0.28, bend: 0 }],
-    [CHOP_STRIKE_AT, { x, ...hit, haft: CHOP.contact, swing: 0, slide: gap, left: 1, lean: 0.5, bend: 0 }],
+    [T_SWING + 0.11, { x, y: 1.66, z: 0.38, haft: -0.7, swing: 0, slide: gap, left: 1, lean: 0.06, crouch: 0, bend: 0 }],
+    [T_SWING + 0.18, { x, y: 1.3, z: 0.47, haft: 0.25, swing: 0, slide: gap, left: 1, lean: 0.28, crouch: 0.015, bend: 0 }],
+    [CHOP_STRIKE_AT, { x, ...hit, haft: CHOP.contact, swing: 0, slide: gap, left: 1, lean: 0.5, crouch: 0.035, bend: 0 }],
     [CHOP_PERIOD, stuck],
   ];
 }

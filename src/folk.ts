@@ -353,8 +353,9 @@ class Villager implements Living, FolkBody, VillagerHandle {
   private chopStart = 0;
   /** Juuri otettu työkalu odottaa paikallaan maailmassa, kunnes kädet ovat tarttuneet siihen. */
   private toolRest: { p: THREE.Vector3; q: THREE.Quaternion } | null = null;
-  /** Hakkuun haara-asento 0..1. */
+  /** Hakkuun haara-asento 0..1 ja lantion lasku polvista (m). */
   private stance = 0;
+  private crouch = 0;
   /** Tavaroita näyttävä käsi; pysyy, kunnes kohde siirtyy selvästi toiselle puolelle. */
   private presentSide: ArmSide | null = null;
   vanishing = false;
@@ -1011,6 +1012,11 @@ class Villager implements Living, FolkBody, VillagerHandle {
     else if (carrying) lean = -0.03;
     // Hakkuussa selkä liukuu aluksi asentoon ja seuraa sitten liikettä viiveettä.
     const k = 1 - Math.exp(-(chop ? 7 + this.actionTime * 60 : 7) * dt);
+    if (chop) {
+      // Lantio laskee jo ennen käsien ratkaisua, jotta kirves osuu kohdalleen samassa ruudussa.
+      if (this.model) this.model.position.y -= (chop.crouch - this.crouch) * this.stance;
+      this.crouch = chop.crouch;
+    }
     if (this.spine) this.spine.quaternion.slerp(q1.copy(this.spineRest).multiply(q2.setFromAxisAngle(AXIS_X, lean)), k);
     const spineBone = this.workBones.get("spine"), spineRest = this.idleWork.get("spine");
     if (spineBone && spineRest) spineBone.quaternion.slerp(q1.copy(spineRest).multiply(q2.setFromAxisAngle(AXIS_X, spineLean)), k);
@@ -1231,8 +1237,7 @@ class Villager implements Living, FolkBody, VillagerHandle {
    */
   private readonly footTarget = { L: new THREE.Vector3(), R: new THREE.Vector3() };
   private updateWalkLegs(dt: number) {
-    // Hakkuussa seistään hieman leveämmässä haarassa, oikea jalka taaempana. Polvista ei jousteta, koska
-    // reisi työntyisi helman läpi (helma ei seuraa reisiä).
+    // Hakkuussa seistään hieman leveämmässä haarassa, oikea jalka taaempana, ja joustetaan polvista.
     const chopping = this.action === "chop" && !this.turningToChop && !!this.tool;
     this.stance += ((chopping ? 1 : 0) - this.stance) * (1 - Math.exp(-7 * dt));
     const legs = this.legs, model = this.model;
@@ -1256,7 +1261,7 @@ class Villager implements Living, FolkBody, VillagerHandle {
       const needY = Math.sqrt(Math.max(0.01, reach * reach - dx * dx - dz * dz));
       drop = Math.max(drop, ((leg.hip.y - t.y) - needY) * (1 - c.up));
     }
-    model.position.y = -Math.max(0, drop) * 0.9;
+    model.position.y = -Math.max(0, drop) * 0.9 - this.crouch * st;
     this.root.updateMatrixWorld(true);
     const s = this.root.scale.x;
     const rootQ = this.root.quaternion;
