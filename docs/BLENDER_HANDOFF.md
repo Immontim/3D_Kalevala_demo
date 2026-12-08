@@ -6,22 +6,26 @@ Kanoninen Blender-mallien ja asset-putkien nykytila. Työtavat ovat `docs/BLENDE
 
 ## Nykytila
 
-Päivitetty: 2026-12-08 (Claude, kotikone; pohja main e810cff)
+Päivitetty: 2026-12-08 (Claude, kotikone; pohja main 5d3c1a5)
 
+- **Tietäjän koti** (`assets/sagehome.glb`, 0,9 Mt; `sagehome.py`, taustalla alle minuutti; pelissä v09.06:sta): `koju`
+  (3 700 kolmiota, seinät 2,5 × 2,3 m, harja 2,5 m, ovi −Y), `poyta_matala` (levy 0,62 m), `penkki_matala` (istuinpinta
+  0,38 m, runolaulajan leikkeille) ja `karajakivi_a`–`c` (728, laki 0,42–0,48 m). Oma vaaleampi puu ja kaarna, koska
+  talousesineiden `M_HH_Bark` mustuu metsän varjossa. Karttakuvake: `tools/sagehome-icon.py`.
 - **Pensaat** (`assets/bushes.glb`, 0,56 Mt; `bushes.py`, taustalla alle minuutti; pelissä v09.05:stä, sijoittelu
   AGENT_HANDOFF). Lehtipensaat `pensas_a`/`_b` (900 / 610 kolmiota, 2,0 / 1,5 m) ja katajikot `kataja_a`/`_b`
   (1 320 / 820, 2,35 / 1,45 m) sekä `_lod1` (24 kolmiota) kullekin. Kaukoversio oli pelissä 2–4 kertaa liian vaalea, ja
   peli tummentaa sen. Jyrkässä rinteessä pensaan alareunasta näkyy varsia alarinteen puolella.
 
 - **Runolaulaja eli toinen tietäjä** (`assets/runolaulaja.glb`, 2,4 Mt; `char_runolaulaja.py` + `runo_kirjonta.py`, taustalla
-  `characters.blend`in kopiolla alle minuutti; oma lähde `assets-src/runolaulaja.blend`, ei Gitissä). **Ei vielä pelissä.**
+  `characters.blend`in kopiolla alle minuutti; oma lähde `assets-src/runolaulaja.blend`, ei Gitissä). Pelissä v09.06:sta (`folkSeat.ts`).
   `char_runolaulaja` 32 000 kolmiota, 1,55 m, samat 23 luuta, oma lepoasento. `kantele` (864 kolmiota) on oma solmunsa:
   `mount_kantele`n (lantioluu) lapseksi nollaan = sylissä. Leikkeet 4 s silmukkana: `istuu` (kädet reisillä; **ei kanteletta
   sylissä**, kädet menisivät läpi), `soitto` ja `kuuntelee` (kädet lepäävät kielillä, katse edessä; puheen ajaksi).
   Helman istuva muoto on muotoavain `istuu` (kangassimulaatio); leikkeet asettavat sen, mutta jos luut asetetaan koodilla,
   `morphTargetInfluences[0] = 1` kaikille hahmon osille. Istuinpinta 0,38 m (`istuinhirsi`), keskilinja origossa.
   Tarkistettu: GLB uudelleen Blenderissä ja three.js:ssä (leikkeet, materiaalit), sormenpäät enintään 7 mm kielistä.
-  Riskit: silmät eivät käänny kanteleeseen, kävelyä ei ole kokeiltu, vyö jää istuessa edestä kankaan alle, kymmenen
+  Riskit: silmät eivät käänny kanteleeseen, suu ei liiku laulaessa, jäykkä helma nousee edestä pitkässä askeleessa, vyö jää istuessa edestä kankaan alle, kymmenen
   materiaalia = kymmenen piirtokutsua. Kanteleen kätisyys (ponsi soittajan oikealla) on oletus, ei lähteestä.
 - **Nurin olevat pinnat vanhoissa malleissa** (mitattu GLB:istä, ei katsottu pelissä eikä korjattu; syy ja mittaus
   `BLENDER_WORKFLOW.md`, "Tarkistus"): kaikki kypärät (`helmet_*`) ja kilpien metalliosat, tietäjän viitta ja kotelo,
@@ -217,7 +221,7 @@ palautteen jälkeen.
 
 Muut: miehen nuoliviini; kaukopuiden
 valaistu atlas, jos vaihtoraja näkyy; legacy-hahmojen poisto käsisavutestin jälkeen (noin 1,7 Mt kummassakin);
-sormet, koiran kävely, istuva tietäjä, loukkaantuneen jousineidon asento ja sepän pihdit (vasen käsi).
+sormet, koiran kävely, loukkaantuneen jousineidon asento ja sepän pihdit (vasen käsi).
 
 ## Ei vielä aloiteta
 

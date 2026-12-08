@@ -7,7 +7,7 @@ import type { CampaignState, SiteInstance } from "./campaign";
 import { mapCell, mapIndex, type MapPosition, type TerrainId, type WorldMapDefinition } from "./domain";
 import { chebyshev, rngStream, travelMinutes } from "./placement";
 import { generateMap } from "./generator";
-import { placeMapFeature } from "./features";
+import { featureBlockers, placeMapFeature } from "./features";
 import { WORLD_MINUTES_PER_DAY, WORLD_MINUTES_PER_MOON } from "./uiState";
 import { revealSiteOnMap } from "./reveal";
 
@@ -158,7 +158,7 @@ export function ensureHuntGrounds(
   let next: CampaignState = { ...state, world: { ...state.world, huntCycle: cycleNow } };
   // Alussa sankari on aloituspaikassa; vanhassa tallennuksessa hän voi olla jo muualla.
   const hero = { x: state.world.x, y: state.world.y };
-  const persistent = state.world.siteInstances.filter((instance) => !isHuntInstance(instance) && instance.kind !== "raiderCamp");
+  const persistent = featureBlockers(state.world.siteInstances);
   const featureSites = placeMapFeature(state.world.worldSeed, featureMap, persistent)?.parts ?? [];
   for (let i = 1; i <= count; i++) next = placeOne(next, map, start, `${HUNT_INSTANCE_PREFIX}a${i}`, rng, hero, featureSites);
   const withEsker = placeEsker(next, "hunt-esker-initial", map, start, featureSites);
@@ -187,7 +187,7 @@ export function advanceHuntGrounds(
   }
   if (target <= state.world.huntCycle) return next;
   // Sama generoitu peruskartta kuin piirrossa: pihaniityt eivät saa siirtää erikoisuutta.
-  const persistent = state.world.siteInstances.filter((instance) => !isHuntInstance(instance) && instance.kind !== "raiderCamp");
+  const persistent = featureBlockers(state.world.siteInstances);
   const featureMap = generateMap(state.world.worldSeed).map;
   const featureSites = placeMapFeature(state.world.worldSeed, featureMap, persistent)?.parts ?? [];
   for (let cycle = state.world.huntCycle + 1; cycle <= target; cycle++) {
@@ -205,7 +205,7 @@ function placeEsker(
   id: string,
   map = generateMap(state.world.worldSeed).map,
   start = generateMap(state.world.worldSeed).start,
-  featureSites: readonly MapPosition[] = placeMapFeature(state.world.worldSeed, map, state.world.siteInstances.filter((site) => !isHuntInstance(site) && site.kind !== "raiderCamp"))?.parts ?? [],
+  featureSites: readonly MapPosition[] = placeMapFeature(state.world.worldSeed, map, featureBlockers(state.world.siteInstances))?.parts ?? [],
 ): CampaignState | null {
   const candidates = huntCandidates(contextFor(state, map, start, state.world, featureSites))
     .filter((p) => HUNT_RULES.eskerTerrains.includes(mapCell(map, p.x, p.y)!.terrainId));

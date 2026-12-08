@@ -2,11 +2,12 @@
 // mutta sijoittelusäännöt saavat kartan ja aloituksen kontekstina eivätkä tunne kartan kokoa.
 import type { CampaignState, SiteInstance } from "./campaign";
 import type { MapPosition, WorldMapDefinition } from "./domain";
+import { featureBlockers, placeMapFeature } from "./features";
 import { generateMap } from "./generator";
 import { ensureHuntGrounds } from "./huntGrounds";
 import {
-  CAMP_INSTANCE_ID, MARKET_INSTANCE_ID, SMITHY_INSTANCE_ID, YARD_INSTANCE_IDS,
-  placeCampInstance, placeMarketInstance, placeShoreSites, placeSmithyInstance,
+  CAMP_INSTANCE_ID, MARKET_INSTANCE_ID, SAGE_HOME_INSTANCE_ID, SMITHY_INSTANCE_ID, YARD_INSTANCE_IDS,
+  placeCampInstance, placeMarketInstance, placeSageHomeInstance, placeShoreSites, placeSmithyInstance,
   placeYardInstances, type PlacementContext,
 } from "./placement";
 import { SHORE_SITE_IDS } from "./sites";
@@ -62,7 +63,20 @@ export function newSiteInstances(
   const smithy = placeSmithyInstance(seed, placementWith(base, coastSites), beforeSmithy);
   const beforeCamp = [...beforeSmithy, smithy];
   const camp = placeCampInstance(seed, placementWith(base, coastSites), [...yards, smithy]);
-  return [...beforeCamp, camp];
+  return withSageHome(seed, map, start, [...beforeCamp, camp]);
+}
+
+/** Lisää tietäjän kojun valmiiden paikkojen perään; muut paikat ja karttaerikoisuus eivät siirry. */
+function withSageHome(
+  seed: number,
+  map: WorldMapDefinition,
+  start: MapPosition,
+  sites: readonly SiteInstance[],
+  avoid: readonly MapPosition[] = [],
+): SiteInstance[] {
+  const feature = placeMapFeature(seed, map, featureBlockers(sites))?.parts ?? [];
+  const home = placeSageHomeInstance(seed, placementContext(map, start), sites, [...feature, ...avoid]);
+  return home ? [...sites, home] : [...sites];
 }
 
 const REQUIRED_FIXED_IDS = [MARKET_INSTANCE_ID, ...SHORE_SITE_IDS, ...YARD_INSTANCE_IDS, SMITHY_INSTANCE_ID, CAMP_INSTANCE_ID];
@@ -86,6 +100,12 @@ export function completeSiteInstances(state: CampaignState, freshSeed: number): 
         siteInstances: [...newSiteInstances(seed, generated.map, generated.start), ...hunts],
       },
     };
+  }
+  // Ennen v09.06:ta alkanut matka: koju lisätään entisten paikkojen rinnalle, ei sankarin viereen.
+  if (!next.world.siteInstances.some(({ id }) => id === SAGE_HOME_INSTANCE_ID)) {
+    const { x, y } = next.world;
+    const siteInstances = withSageHome(seed, generated.map, generated.start, next.world.siteInstances, [{ x, y }]);
+    if (siteInstances.length > next.world.siteInstances.length) next = { ...next, world: { ...next.world, siteInstances } };
   }
   return ensureHuntGrounds(next, generated.map, generated.start);
 }

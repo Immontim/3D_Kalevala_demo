@@ -165,6 +165,13 @@ tekstuurilähteet samat kuin `homestead.glb`:ssä ja `household.glb`:ssä
 (Poly Haven `pine_bark`, `forest_leaves_02`, `clay_plaster`, `thatch_roof_angled`,
 CC0). Ei uusia ulkopuolisia lähteitä.
 
+## `sagehome.glb`
+
+Tietäjän koti metsässä: koju, matala pöytä ja penkki sekä kolme käräjäkiveä. Geometria itse tehty Blenderissä (skripti
+`assets-src/blender/sagehome.py`), puun ja tuohen tekstuurit omia kuten `homestead.glb`:ssä. Poly Haven (CC0): kivipinta
+`mossy_rock` ilman sammalta, kaarna `pine_bark`, harjaturve `forest_leaves_02`. Ei uusia ulkopuolisia lähteitä.
+Karttakuvake `map/sagehome-site.png` on itse piirretty (`tools/sagehome-icon.py`).
+
 ## `cairnfield.glb`
 
 Kalmisto: kuppikivi, neljä röykkiömallia ja karsikkomänty. Geometria itse tehty

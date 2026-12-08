@@ -13,6 +13,8 @@ import type { FolkActivity, FolkBody, Routine } from "./folkRoutine";
 import type { NavGrid, Point } from "./navGrid";
 import { CHOP_PERIOD, CHOP_PLACE_AT, CHOP_RESUME_AT, CHOP_STRIKE_AT, LOG, axeAxes, axeLodged, chopPose, type ChopPose } from "./chopMotion";
 import { presentPose, presentSide, type ArmSide } from "./presentGesture";
+import { aimBone, solveTwoBone } from "./boneIk";
+import { SeatPose, type SeatDef } from "./folkSeat";
 
 const loader = new GLTFLoader();
 const cache = new Map<string, Promise<GLTF>>();
@@ -65,6 +67,12 @@ export interface VillagerDef {
   routine?: Routine;
   /** Maan korkeus kävelevälle hahmolle. */
   ground?: (x: number, z: number) => number;
+  /** Kävelyvauhdin kerroin, oletus 1. */
+  pace?: number;
+  /** Kävely kaltevalla: jalkaterät seuraavat maan pintaa rinteessä (vaatii `ground`in). */
+  slopeFeet?: boolean;
+  /** Istuva soittaja: GLB:n istuvat leikkeet ja penkillä lepäävä soitin (toiminnat `play` ja `listen`). */
+  seat?: SeatDef;
   /** Oliot, joiden x ja z siirretään hahmon mukana (liikkuva este, puhuteltava). */
   follow?: { x: number; z: number }[];
   /** Rutiinin tapahtumat (esim. "takeAxe", "strike", "drop") kohtauksen esineille. */
@@ -98,17 +106,6 @@ const AXIS_Z = new THREE.Vector3(0, 0, 1);
 /** Sormiluiden täysi avaus (rad) nyrkistä suoriksi: rystys-, keski- ja kärkinivel (Blender: FINGER_ANG). Lepoasento on nyrkki. */
 export const FINGER_OPEN = [1.25, 1.5, 0.9] as const;
 
-/** Kääntää luun niin, että sen oma akseli (oletus: luun pituussuunta) osoittaa annettuun
- *  suuntaan maailman koordinaatistossa; lapsiluut seuraavat. */
-function aimBone(bone: THREE.Object3D, dir: THREE.Vector3, axis?: THREE.Vector3) {
-  const pw = bone.parent!.getWorldQuaternion(q1);
-  const w = bone.getWorldQuaternion(q2);
-  const cur = (axis ? v1.copy(axis) : v1.set(0, 1, 0)).applyQuaternion(w).normalize();
-  w.premultiply(q3.setFromUnitVectors(cur, v2.copy(dir).normalize()));
-  bone.quaternion.copy(pw.invert().multiply(w));
-  bone.updateMatrixWorld(true);
-}
-
 /** `char_smith.py` testaa nämä asennot Blenderissä maailman X-akselin kiertoina. Three.js:n
  *  X-akseli on sama, joten kierrot voidaan toistaa suoraan ilman akselimuunnosta. */
 const WORK_BONES = [
@@ -133,6 +130,11 @@ const BELLOWS: SmithPose = [
   ["upper_arm_R", -0.72], ["forearm_R", -0.52], ["thigh_L", -0.25],
   ["shin_L", 0.35], ["thigh_R", -0.15], ["shin_R", 0.25],
 ];
+
+/** Kädet lanteilla -asento vasemmalle kädelle juuren kehyksessä: ranne (korkeus olkapäästä), sormien ja kämmenen suunta. */
+const HIPS_HAND: { wrist: Dir; fingers: Dir; palm: Dir } = {
+  wrist: [0.265, -0.33, -0.02], fingers: [-0.3, -0.35, 0.9], palm: [-1, -0.1, -0.25],
+};
 
 function rotateBoneWorldX(bone: THREE.Object3D, angle: number) {
   const parentWorld = bone.parent!.getWorldQuaternion(q1);
@@ -169,28 +171,8 @@ interface HandGrip {
   rest: THREE.Quaternion;
 }
 
-const v3 = new THREE.Vector3(), v4 = new THREE.Vector3(), v5 = new THREE.Vector3(), v6 = new THREE.Vector3();
+const v3 = new THREE.Vector3(), v4 = new THREE.Vector3();
 const q4 = new THREE.Quaternion(), q5 = new THREE.Quaternion();
-
-/**
- * Kahden nivelen ratkaisu: olkavarsi ja kyynärvarsi (tai reisi ja sääri) niin, että ketjun pää on
- * pisteessä `end` ja keskinivel taipuu `pole`-suuntaan. Pituudet maailman mittakaavassa.
- */
-function solveTwoBone(a: THREE.Object3D, b: THREE.Object3D, l1: number, l2: number, end: THREE.Vector3, pole: THREE.Vector3) {
-  const root = a.getWorldPosition(v3);
-  const toward = v4.copy(end).sub(root);
-  const dist = THREE.MathUtils.clamp(toward.length(), Math.abs(l1 - l2) + 1e-3, (l1 + l2) * 0.999);
-  toward.normalize();
-  const p = v5.copy(pole).addScaledVector(toward, -pole.dot(toward));
-  if (p.lengthSq() < 1e-8) p.set(0, -1, 0).addScaledVector(toward, toward.y);
-  p.normalize();
-  const along = (l1 * l1 - l2 * l2 + dist * dist) / (2 * dist);
-  const height = Math.sqrt(Math.max(0, l1 * l1 - along * along));
-  const mid = v6.copy(root).addScaledVector(toward, along).addScaledVector(p, height);
-  aimBone(a, mid.clone().sub(root));
-  const midNow = b.getWorldPosition(v3);
-  aimBone(b, v4.copy(end).sub(midNow));
-}
 
 /** Kyynärpään paikka samalla kahden nivelen ratkaisulla kuin `solveTwoBone`, luita kääntämättä. */
 function elbowPoint(root: THREE.Vector3, l1: number, l2: number, end: THREE.Vector3, pole: THREE.Vector3): THREE.Vector3 {
@@ -220,11 +202,17 @@ const VANISH_SECONDS = 2.2;
  * sille elämää tai tekoälyä: kohtaaminen päättää, milloin toiminta vaihtuu. Uusia Louhen
  * kykyjä voidaan myöhemmin lisätä tähän rajapintaan ilman Fighter/Actor-kytkentää.
  */
-export type VillagerAction = "idle" | "sing" | "hit" | "hammer" | "bellows" | "quench" | "chop" | "present" | "pet" | "bend";
+export type VillagerAction = "idle" | "sing" | "hit" | "hammer" | "bellows" | "quench" | "chop" | "present" | "pet" | "bend"
+  | "singHips" | "play" | "listen";
 
 /** Toiminnat, joissa kädet ratkaistaan käänteiskinematiikalla kohteeseen (`folkRoutine.ts`). */
-function isReachAction(action: VillagerAction): action is "chop" | "present" | "pet" | "bend" {
-  return action === "chop" || action === "present" || action === "pet" || action === "bend";
+function isReachAction(action: VillagerAction): action is "chop" | "present" | "pet" | "bend" | "singHips" {
+  return action === "chop" || action === "present" || action === "pet" || action === "bend" || action === "singHips";
+}
+
+/** Istuen tehtävät toiminnat (`folkSeat.ts`). */
+function isSeatAction(action: VillagerAction): action is "play" | "listen" {
+  return action === "play" || action === "listen";
 }
 
 function isWorkAction(action: VillagerAction): action is "hammer" | "bellows" | "quench" {
@@ -358,6 +346,9 @@ class Villager implements Living, FolkBody, VillagerHandle {
   private crouch = 0;
   /** Tavaroita näyttävä käsi; pysyy, kunnes kohde siirtyy selvästi toiselle puolelle. */
   private presentSide: ArmSide | null = null;
+  private seat: SeatPose | null = null;
+  /** Puhuja, jota kohti käännytään vasta, kun penkiltä on noustu. */
+  private turnAfterRising: Point | null = null;
   vanishing = false;
   private vanishT = 0;
   private baseScale = 1;
@@ -373,6 +364,11 @@ class Villager implements Living, FolkBody, VillagerHandle {
       // Rutiinihahmo pysähtyy ja keskeyttää työnsä; seppä kävelee ensin myyntipöydälle.
       engageTurn(this.turn);
       if (this.routine.onTalk(this, x, z)) return true;
+      // Istuja kääntää vain päänsä; kesken nousun puhuteltu kääntyy, kun on jaloillaan.
+      if (this.seat?.active || isSeatAction(this.action)) {
+        this.turnAfterRising = isSeatAction(this.action) ? null : { x, z };
+        return false;
+      }
       this.syncTurnFromMove();
       return requestTurn(this.turn, this.root.position.x, this.root.position.z, x, z);
     }
@@ -460,7 +456,7 @@ class Villager implements Living, FolkBody, VillagerHandle {
       id, x: +this.x.toFixed(2), z: +this.z.toFixed(2), yaw: +this.turn.yaw.toFixed(2),
       action: this.action, station: r?.key ?? null, phase: r?.phase.kind ?? null,
       moving: this.moving, speed: +this.move.speed.toFixed(2), engaged: this.turn.engaged,
-      tool: !!this.tool, carrying: !!this.carried,
+      tool: !!this.tool, carrying: !!this.carried, ...(this.seat ? { seat: +this.seat.t.toFixed(2) } : {}),
     };
   }
 
@@ -498,10 +494,11 @@ class Villager implements Living, FolkBody, VillagerHandle {
     this.baseY = this.root.position.y;
   }
 
-  constructor(private def: VillagerDef, source: THREE.Object3D) {
+  constructor(private def: VillagerDef, source: THREE.Object3D, clips: readonly THREE.AnimationClip[] = []) {
     const clone = SkeletonUtils.clone(source);
     const rig = clone.getObjectByName("RIG") ?? clone;
     let prop: THREE.Object3D | null = null;
+    const seatProp = def.seat ? clone.getObjectByName(def.seat.prop.node) ?? null : null;
     for (const child of [...clone.children, ...rig.children]) {
       if (child.name.startsWith("char_") && child.name !== `char_${def.character}`) child.removeFromParent();
       else if (child !== rig && !(child as THREE.Bone).isBone && !child.name.startsWith("char_")) {
@@ -512,6 +509,10 @@ class Villager implements Living, FolkBody, VillagerHandle {
     prepareMeshes(clone);
     this.root.add(clone);
     this.root.updateMatrixWorld(true);
+    if (def.seat && seatProp) {
+      prepareMeshes(seatProp);
+      this.seat = new SeatPose(def.seat, this.root, rig, source, clips, seatProp);
+    }
 
     // Palkeiden kahva kulkee nyrkin saman otekanavan läpi kuin miehen oikean käden esineet.
     // Kanavat mitataan mallin nolla-asennossa ennen kuin työasentoja rakennetaan.
@@ -656,9 +657,10 @@ class Villager implements Living, FolkBody, VillagerHandle {
     this.root.rotation.y = def.yaw;
     this.root.scale.setScalar(def.scale ?? 1);
     this.turn = newTurnState(def.yaw);
-    this.move = newMove(def.x, def.z, def.yaw);
+    this.move = newMove(def.x, def.z, def.yaw, def.pace);
     this.routine = def.lying ? null : def.routine ?? null;
     this.routine?.begin(this);
+    if (isSeatAction(this.action)) this.seat?.snap(true);      // käynnin alussa jo istumassa
   }
 
   /**
@@ -922,7 +924,7 @@ class Villager implements Living, FolkBody, VillagerHandle {
     if (reach) leftGrip = this.updateReach(dt);
     if (this.grips) this.updateGrip(dt, leftGrip);
 
-    if (this.action === "idle" || this.action === "present" || waiting) {
+    if (this.action === "idle" || this.action === "present" || isSeatAction(this.action) || waiting) {
       // Katse seuraa kulkijaa vain levossa. Laulaessa Louhi pitää pään ylhäällä eikä seuraa pelaajaa.
       let want = 0;
       if (focus) {
@@ -1009,6 +1011,13 @@ class Villager implements Living, FolkBody, VillagerHandle {
     } else if (a === "bend" || a === "chop") { lean = 0.5; spineLean = 0.35; headPitch = 0.35; }
     else if (a === "pet") { lean = 0.45; spineLean = 0.3; headPitch = 0.3; }
     else if (a === "present") lean = 0.06;
+    else if (a === "singHips") {
+      // Laulu: rinta avautuu sisäänhengityksessä, leuka nousee säkeen ajaksi.
+      const breath = Math.sin(this.actionTime * Math.PI * 2 / 4.6);
+      lean = -0.05 - 0.035 * breath;
+      spineLean = -0.03;
+      headPitch = -0.12 - 0.09 * Math.max(0, breath) + 0.025 * Math.sin(this.actionTime * 4.1);
+    }
     else if (carrying) lean = -0.03;
     // Hakkuussa selkä liukuu aluksi asentoon ja seuraa sitten liikettä viiveettä.
     const k = 1 - Math.exp(-(chop ? 7 + this.actionTime * 60 : 7) * dt);
@@ -1021,7 +1030,9 @@ class Villager implements Living, FolkBody, VillagerHandle {
     const spineBone = this.workBones.get("spine"), spineRest = this.idleWork.get("spine");
     if (spineBone && spineRest) spineBone.quaternion.slerp(q1.copy(spineRest).multiply(q2.setFromAxisAngle(AXIS_X, spineLean)), k);
     if (this.head && a !== "present" && !carrying) {
-      this.head.quaternion.slerp(q1.copy(this.headRest).multiply(q2.setFromAxisAngle(AXIS_X, headPitch)), k);
+      q1.copy(this.headRest).multiply(q2.setFromAxisAngle(AXIS_X, headPitch));
+      if (a === "singHips") q1.multiply(q2.setFromAxisAngle(UP, 0.14 * Math.sin(this.actionTime * 0.5)));
+      this.head.quaternion.slerp(q1, k);
     }
     this.root.updateMatrixWorld(true);
 
@@ -1033,12 +1044,12 @@ class Villager implements Living, FolkBody, VillagerHandle {
     const rootQ = this.root.quaternion;
     const local = (x: number, y: number, z: number) => this.root.localToWorld(new THREE.Vector3(x, y, z));
     const pole = (side: "L" | "R") => new THREE.Vector3(side === "L" ? 0.7 : -0.7, -1, -0.3).applyQuaternion(rootQ);
-    const solve = (side: "L" | "R", end: THREE.Vector3, handQ?: THREE.Quaternion) => {
+    const solve = (side: "L" | "R", end: THREE.Vector3, handQ?: THREE.Quaternion, elbow = pole(side)) => {
       const arm = arms[side];
       arm.upper.quaternion.copy(this.idleArms.get(`upper_arm_${side}`) ?? arm.upper.quaternion);
       arm.fore.quaternion.copy(this.idleArms.get(`forearm_${side}`) ?? arm.fore.quaternion);
       arm.upper.updateMatrixWorld(true);
-      solveTwoBone(arm.upper, arm.fore, arm.l1 * s, arm.l2 * s, end, pole(side));
+      solveTwoBone(arm.upper, arm.fore, arm.l1 * s, arm.l2 * s, end, elbow);
       if (handQ) {
         arm.hand.quaternion.copy(arm.hand.parent!.getWorldQuaternion(q4).invert().multiply(handQ));
         arm.hand.updateMatrixWorld(true);
@@ -1106,6 +1117,22 @@ class Villager implements Living, FolkBody, VillagerHandle {
       const fwd = new THREE.Vector3(0, 0, 1).applyQuaternion(rootQ);
       solve("R", new THREE.Vector3(this.aim.x, this.aim.y, this.aim.z).addScaledVector(fwd, Math.sin(this.actionTime * 6.5) * 0.06));
       used.L = false;
+    } else if (a === "singHips") {
+      // Kädet lanteilla: kämmen vyötäröä vasten, sormet eteen ja kyynärpäät sivuille. Ranteen paikka on
+      // kiinteä juuren kehyksessä ja ratkaistaan joka ruudulla, joten kädet eivät liu'u hengittäessä.
+      const rootW = this.root.getWorldQuaternion(new THREE.Quaternion());
+      for (const side of ["L", "R"] as const) {
+        const m = side === "L" ? 1 : -1;
+        const fingers = new THREE.Vector3(HIPS_HAND.fingers[0] * m, HIPS_HAND.fingers[1], HIPS_HAND.fingers[2]).normalize();
+        const palm = new THREE.Vector3(HIPS_HAND.palm[0] * m, HIPS_HAND.palm[1], HIPS_HAND.palm[2]);
+        palm.addScaledVector(fingers, -palm.dot(fingers)).normalize();
+        fingers.applyQuaternion(rootW);
+        const palmAxis = palm.applyQuaternion(rootW).multiplyScalar(-m);      // kämmenen normaali: vasen −x, oikea +x
+        const handQ = new THREE.Quaternion().setFromRotationMatrix(
+          new THREE.Matrix4().makeBasis(palmAxis, fingers, palmAxis.clone().cross(fingers)));
+        const hipY = arms[side].shoulder.y + HIPS_HAND.wrist[1];
+        solve(side, local(HIPS_HAND.wrist[0] * m, hipY, HIPS_HAND.wrist[2]), handQ, new THREE.Vector3(m, -0.1, -0.35).applyQuaternion(rootQ));
+      }
     } else if (a === "bend" || a === "chop") {
       solve("L", local(0.13, 0.42, 0.45));
       solve("R", local(-0.13, 0.42, 0.45));
@@ -1185,7 +1212,7 @@ class Villager implements Living, FolkBody, VillagerHandle {
       this.turn.target = null;
     } else {
       const distance = focus ? Math.hypot(focus.x - this.root.position.x, focus.z - this.root.position.z) : null;
-      updateTurn(this.turn, dt, distance, this.action === "idle" || this.action === "present");
+      updateTurn(this.turn, dt, distance, this.action === "idle" || this.action === "present" || this.action === "listen");
       this.move.yaw = this.turn.yaw;
     }
     this.root.rotation.y = this.turn.yaw;
@@ -1219,7 +1246,8 @@ class Villager implements Living, FolkBody, VillagerHandle {
 
   private updateMove(dt: number, focus: THREE.Vector3 | null) {
     const m = this.move;
-    if (!m.path.length && m.speed <= 0) {
+    // Penkiltä noustaan ensin, ja vasta sitten lähdetään kävelemään.
+    if ((!m.path.length && m.speed <= 0) || this.seat?.active) {
       advanceGait(this.gait, 0, dt, this.legScale);
       return;
     }
@@ -1244,7 +1272,9 @@ class Villager implements Living, FolkBody, VillagerHandle {
     if (!legs || !model) return;
     const g = this.gait, w = g.weight;
     const st = this.stance;
-    if (w < 0.001 && st < 0.001) { model.position.y = 0; return; }
+    const slope = this.footSlope(legs);
+    if (w < 0.001 && st < 0.001 && !slope) { model.position.y = 0; return; }
+    const turnLift = slope && w < 0.5 ? stepLift(this.turn) : null;
     const lift = (FOLK_GAIT.liftBase + FOLK_GAIT.liftPerSpeed * this.move.speed) * this.legScale * w;
     let drop = 0;
     for (const side of ["L", "R"] as const) {
@@ -1256,6 +1286,7 @@ class Villager implements Living, FolkBody, VillagerHandle {
       t.x -= Math.sign(leg.ankle.x) * 0.03 * w;
       t.x += Math.sign(leg.ankle.x) * 0.03 * st;
       t.z += (side === "L" ? 0 : -0.05) * st;
+      if (slope) t.y += this.groundUnder(t.x, t.z) + (turnLift ? turnLift[side] * 0.07 : 0);
       const reach = (leg.l1 + leg.l2) * 0.995;
       const dx = t.x - leg.hip.x, dz = t.z - leg.hip.z;
       const needY = Math.sqrt(Math.max(0.01, reach * reach - dx * dx - dz * dz));
@@ -1266,7 +1297,7 @@ class Villager implements Living, FolkBody, VillagerHandle {
     const s = this.root.scale.x;
     const rootQ = this.root.quaternion;
     const pole = new THREE.Vector3(0, 0, 1).applyQuaternion(rootQ);
-    const k = Math.min(1, Math.max(w, st) * 3);
+    const k = Math.min(1, Math.max(w, st) * 3 + (slope?.weight ?? 0));
     for (const side of ["L", "R"] as const) {
       const leg = legs[side];
       leg.thigh.quaternion.copy(leg.thighRest);
@@ -1276,7 +1307,9 @@ class Villager implements Living, FolkBody, VillagerHandle {
       const end = this.root.localToWorld(new THREE.Vector3().copy(this.footTarget[side]));
       solveTwoBone(leg.thigh, leg.shin, leg.l1 * s, leg.l2 * s, end, pole);
       // Jalkapohja pysyy maan suuntaisena kuten lepoasennossa.
-      const want = q4.copy(rootQ).multiply(leg.footRootQ);
+      const want = q4.copy(rootQ);
+      if (slope) want.multiply(slope.tilt);
+      want.multiply(leg.footRootQ);
       leg.foot.quaternion.copy(leg.foot.parent!.getWorldQuaternion(q5).invert().multiply(want));
       if (k < 1) {
         leg.thigh.quaternion.copy(q1.copy(leg.thighRest).slerp(leg.thigh.quaternion, k));
@@ -1284,6 +1317,36 @@ class Villager implements Living, FolkBody, VillagerHandle {
         leg.foot.quaternion.copy(q1.copy(leg.footRest).slerp(leg.foot.quaternion, k));
       }
     }
+  }
+
+  /** Maan korkeus juuren kehyksen pisteessä suhteessa juureen (mallin mittakaavassa). */
+  private groundUnder(lx: number, lz: number): number {
+    const s = this.root.scale.x, sin = Math.sin(this.root.rotation.y), cos = Math.cos(this.root.rotation.y);
+    const x = this.root.position.x + (lx * cos + lz * sin) * s, z = this.root.position.z + (lz * cos - lx * sin) * s;
+    return (this.def.ground!(x, z) - this.root.position.y) / s;
+  }
+
+  /** Rinteen kallistus jalkaterille; null, kun hahmo ei seuraa rinnettä tai maa on käytännössä tasainen. */
+  private footSlope(legs: Record<"L" | "R", LegChain>): { tilt: THREE.Quaternion; weight: number } | null {
+    if (!this.def.slopeFeet || !this.def.ground || this.seat?.active) return null;
+    const e = 0.22, x = Math.abs(legs.L.ankle.x);
+    const front = this.groundUnder(0, e) - this.groundUnder(0, -e), side = this.groundUnder(x, 0) - this.groundUnder(-x, 0);
+    const weight = THREE.MathUtils.smoothstep(Math.max(Math.abs(front) / (2 * e), Math.abs(side) / (2 * x)), 0.015, 0.06);
+    if (weight <= 0) return null;
+    const normal = new THREE.Vector3(-side / (2 * x), 1, -front / (2 * e)).normalize();
+    return { tilt: new THREE.Quaternion().setFromUnitVectors(UP, normal), weight };
+  }
+
+  /** Istuma-asento seisovan asennon päälle: istutaan vasta, kun on käännytty selin penkkiin. */
+  private updateSeat(dt: number) {
+    const seat = this.seat;
+    if (!seat) return;
+    const seated = isSeatAction(this.action) && !this.moving && this.move.speed <= 0.01 && this.turn.target === null;
+    seat.update(dt, seated, this.action === "play", this.look);
+    if (seat.active || !this.turnAfterRising) return;
+    const { x, z } = this.turnAfterRising;
+    this.turnAfterRising = null;
+    if (this.turn.engaged) requestTurn(this.turn, this.x, this.z, x, z);
   }
 
   /** Kannettava esine pysyy käsien välissä poikittain. */
@@ -1310,10 +1373,12 @@ class Villager implements Living, FolkBody, VillagerHandle {
     }
     if (this.def.lying) return;        // kuollut ei hengitä eikä katso
     this.t += dt;
+    this.seat?.restore();
     this.routine?.update(dt, this);
     this.updateMove(dt, focus);
     this.updateAction(dt, focus);
     this.updateWalkLegs(dt);
+    this.updateSeat(dt);
     this.updateCarried();
   }
 }
@@ -1321,7 +1386,7 @@ class Villager implements Living, FolkBody, VillagerHandle {
 /** Tuo kyläläisen näkymään, kun malli on ladattu. */
 export function spawnVillager(scene: THREE.Scene, def: VillagerDef): Promise<void> {
   return load(def.url).then((gltf) => {
-    const v = new Villager(def, gltf.scene);
+    const v = new Villager(def, gltf.scene, gltf.animations);
     scene.add(v.root);
     living.push(v);
     if (def.id) {

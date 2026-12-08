@@ -3,7 +3,7 @@ import type { CampaignState, SiteInstance } from "./campaign";
 import { mapCell, mapCellTravel, mapIndex, type MapPosition, type WorldMapDefinition } from "./domain";
 import { generateMap } from "./generator";
 import { chebyshev, rngStream } from "./placement";
-import { placeMapFeature } from "./features";
+import { featureBlockers, placeMapFeature } from "./features";
 import { removeSiteInstance } from "./huntGrounds";
 import { revealSiteOnMap } from "./reveal";
 import { COUNTERS } from "../world/registry";
@@ -53,7 +53,7 @@ function campCandidates(state: CampaignState, from: MapPosition): MapPosition[] 
   const map = generateMap(state.world.worldSeed).map;
   const distances = walkingDistances(map, from);
   const sites = state.world.siteInstances;
-  const feature = placeMapFeature(state.world.worldSeed, map, sites.filter((site) => site.kind !== "hunt" && site.kind !== "esker" && site.kind !== "raiderCamp"));
+  const feature = placeMapFeature(state.world.worldSeed, map, featureBlockers(sites));
   // Kartalta jo poistunut tyhjä leiri: vainolaiset eivät ole "siirtyneet" samaan paikkaan.
   const emptyCell = counterValue(state.engine, EMPTY_CAMP_CELL) - 1;
   const empty = emptyCell < 0 ? null : { x: emptyCell % map.width, y: Math.floor(emptyCell / map.width) };

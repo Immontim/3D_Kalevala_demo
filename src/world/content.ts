@@ -1053,6 +1053,16 @@ export const COLD_CAMPFIRE_DIALOGUE: Dialogue = {
   },
 };
 
+/** Toinen tietäjä kojullaan. Toistaiseksi pelkkä tervehdys; juoni ja laulunopetus lisätään myöhemmin. */
+export const SAGE_HOME_DIALOGUE: Dialogue = {
+  id: "runolaulaja.sagehome",
+  sceneId: "sagehome",
+  npcId: "runolaulaja",
+  intent: "Metsän tietäjä tervehtii kulkijaa kojullaan. Repliikit eivät oleta, soittaako hän penkillä vai seisooko kivien keskellä. Ei tilaa, tehtäviä eikä opetusta.",
+  entries: [{ node: "greet" }],
+  nodes: { greet: { text: lines("dialogue.sagehome.greet"), choices: [{ id: "leave", text: "dialogue.sage.leave" }] } },
+};
+
 function marketGreeting(npcId: string, speaker: MarketTradeSpeaker, intent: string): Dialogue {
   return {
     id: `${npcId}.market`,
@@ -1080,7 +1090,7 @@ export const GAME_WORLD: WorldData = {
   dialogues: [
     SAGE_DIALOGUE, ARCHER_DIALOGUE, HOUSEWIFE_DIALOGUE, HOUSEWIFE_B_DIALOGUE, YOUNG_WARRIOR_DIALOGUE,
     SMITH_DIALOGUE, SMITHY_CHILD_DIALOGUE, SMITHY_CHILD_DOG_DIALOGUE, SMITHY_APPRENTICE_DIALOGUE,
-    LOUHI_DIALOGUE, CUPSTONE_DIALOGUE, OFFERING_STONE_DIALOGUE, COLD_CAMPFIRE_DIALOGUE,
+    LOUHI_DIALOGUE, CUPSTONE_DIALOGUE, OFFERING_STONE_DIALOGUE, COLD_CAMPFIRE_DIALOGUE, SAGE_HOME_DIALOGUE,
     ...MARKET_DIALOGUES,
   ],
 };

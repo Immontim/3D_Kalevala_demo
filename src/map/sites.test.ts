@@ -47,6 +47,7 @@ describe("2D-kohtaamisrekisteri", () => {
     expect(sceneForMapSite("yard-b", instances)).toBe("yard");
     expect(sceneForMapSite("yard-c", instances)).toBeNull();
     expect(sceneForMapSite("smithy", [smithy])).toBe("smithy");
+    expect(sceneForMapSite("sagehome", [{ id: "sagehome", kind: "sagehome", x: 3, y: 3, archer: false }])).toBe("sagehome");
     expect(mapSiteDefinition("smithy", [smithy])).toMatchObject({ movement: "fixed", lifetime: "persistent" });
     const camp: SiteInstance = { id: "camp", kind: "camp", x: 3, y: 4, archer: false };
     expect(sceneForMapSite("camp", [camp])).toBeNull();                   // leiri on lukossa, kunnes Louhi on karkotettu
