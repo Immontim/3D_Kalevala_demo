@@ -45,6 +45,21 @@ describe("harju", () => {
     expect(browseNear(ESKER_BROWSE[0].x, ESKER_BROWSE[0].z, 1)).toContain(ESKER_BROWSE[0]);
   });
 
+  it("pensaat korvaavat osan taimista: idässä enemmän lehtipensasta, lännessä katajaa", () => {
+    const saplings = ESKER_BROWSE.flatMap((c) => c.saplings);
+    const kept = saplings.filter((s) => !s.replaced).length / saplings.length;
+    expect(kept).toBeGreaterThan(0.3);
+    expect(kept).toBeLessThan(0.75);
+    const share = (side: boolean) => {
+      const b = ESKER_BROWSE.filter((c) => c.x > ridgeX(c.z) === side).flatMap((c) => c.bushes);
+      return b.filter((p) => p.plant === "leaf").length / b.length;
+    };
+    expect(share(true)).toBeGreaterThan(0.7);
+    expect(share(false)).toBeLessThan(0.5);
+    // Jokaisessa syöntikohdassa on yhä syötävää.
+    for (const c of ESKER_BROWSE) expect(c.bushes.length + c.saplings.filter((s) => !s.replaced).length).toBeGreaterThan(0);
+  });
+
   it("harju peittää näkymän puolelta toiselle, laelta näkee alas", () => {
     const z = 0, cx = ridgeX(z);
     expect(terrainLineOfSight(eskerHeight, cx - 30, z, 1.6, cx + 30, z, 2)).toBe(false);

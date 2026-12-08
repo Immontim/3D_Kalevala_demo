@@ -6,13 +6,18 @@ Säännöt: `AGENTS.md`, kohta "Handoff: kontekstiin mahtuva, ei hautausmaa".
 
 ## Nykytila
 
-Päivitetty: 2026-12-07 (Codex, Windows; pohja `origin/main` `68307ba`)
+Päivitetty: 2026-12-08 (Claude, kotikone; pohja `origin/main` `e810cff`)
 
-- **Hiipiminen ja asevalinta v09.04.00**, branch `codex/sneak-and-ready-weapons` (tarkista merge-tila `git merge-base --is-ancestor`).
-  Koodi valmis. Ei deployattu. Sisäisessä selaimessa tarkistettu pihan asekanto, molempien hahmojen
-  sivuttaishiipiminen harjulla, laukaisu ja vedon peruminen sekä taistelun asevaatimus. Apajoilla 60 FPS
-  lähtönäkymissä kuten v09.03.01:n vertailussa. Keihästä hiipiessä ja koko jahtia ei pelattu käsin läpi.
-  `bun install --frozen-lockfile`, `bun run test --maxWorkers=4` (726), `bun run lint` ja `bun run build` läpi.
+- **Pensaat ja taimet v09.05.00**, branch `claude/bushes-in-scenes` (tarkista merge-tila `git merge-base --is-ancestor`).
+  Koodi valmis. Ei deployattu. Katsottu selaimessa kaikista kohtauksista ja väijytysmaastoista kuvina, ei pelattu läpi.
+  `bun install --frozen-lockfile`, `bun run test --maxWorkers=4` (734), `bun run lint` ja `bun run build` läpi.
+  Määrät ja vyöhykkeet: `src/undergrowth.ts` (`ZONES`, puhdas); `world.ts` sijoittaa ne `populate`n lopussa, jotta muu
+  arvonta ei muutu. Harjun vesakot `esker.ts` (`withBushes`, `replaced`) ja laen katajat `placeEsker`. Pensaat piirtää
+  `Forest`; `solid: false`. Pienissä kohtauksissa pensaan keskikohta on ≥ 0,9 m kulkualueen ulkopuolella, koska hahmo
+  katoaa pensaan sisään; apajoilla näin voi käydä. Pensas ei vaikuta riistan näköön. Kaukosävy `BUSH_LOD_TINT`.
+  Pihalla 3,7–4,1 ms/ruutu pensailla ja ilman (RTX 4080S). Muut kohtaukset mitattu toisen pelin kuormittaessa
+  näytönohjainta (enimmäkseen 52–60 FPS); peliläppärillä ei mitattu.
+- **Hiipiminen ja asevalinta v09.04.00** mainissa: keihästä hiipiessä ja koko jahtia ei ole pelattu käsin läpi.
 - **Ohjaus 3D:ssä:** `hero.ts` ja `weaponQuickDraw.ts` pitävät kädessä olevan aseen erillään kampanjasta.
   1–5 kytkevät aseen esiin/pois, X toimii kuten 5. Jousi näkyy muuallakin kuin apajoilla, ampuminen apajilla.
   Hiipiminen C (vaihdettava), nopeus 0,5×. `hunt/senses.ts`: ensihavainto 0,7×, lähireaktiot ja osumaääni säilyvät.
@@ -129,10 +134,8 @@ Päivitetty: 2026-12-07 (Codex, Windows; pohja `origin/main` `68307ba`)
   säekaarten `verseGlow` (CSS `drop-shadow`). Opetuksen kaaripolku on tarkistettu vain koodina.
 - **Sovellusrakenne ja kartta.** Ilman `scene`-parametria käynnistyy siemenestä generoitu 30 × 30 -saarikartta
   (`map/generator.ts`, `map/app.ts`, Canvas 2D, 48 px:n tiilet, kamera 17 × 13); `?scene=<id>&return=map` lataa
-  dynaamisesti `scene3d.ts`:n. Generaattori v2 (v09.02): vääristetty kohinasoikio (maata 55–62 %), 1–3 lahtea,
-  0–2 sisäjärveä, 0–3 merenluotoa ja mahdollinen järven saari; maastot tavoiteosuuksina (kallio ja suo karkeasta
-  kohinasta erikoisuuksien 3 × 3 -ytimiä varten, niitty ja korpi tiheästä) ja rajavyöhykkeet sekoittuvat. Joki
-  laskee järvestä tai lähteestä alamäkeen mereen, 1–2 siltaa vaaka- tai pystyuoman yli. `validateGeneratedMap`
+  dynaamisesti `scene3d.ts`:n. Generaattori v2 (v09.02, kuvaus `VERSION.md`): kallio ja suo tehdään karkeasta kohinasta
+  erikoisuuksien 3 × 3 -ytimiä varten, niitty ja korpi tiheästä. `validateGeneratedMap`
   vaatii pääsaaren täyden saavutettavuuden; luoto ≤ 6 ruutua, yhteensä ≤ 18. Pallon torjunta: rannan vaihtelu
   ≥ 11 % tai järvi; sirpaleita ≤ 12 % maasta. `generateMap` välimuistittaa 16 siementä (`generateMapUncached`
   testeille); ~9 ms ja ~2 yritystä karttaa kohden. Markkina vaatii avoimen ulkomeren (`minOpenSea`).
@@ -151,8 +154,7 @@ Päivitetty: 2026-12-07 (Codex, Windows; pohja `origin/main` `68307ba`)
   `laulun-miekka.scene-return.v1` kulutetaan kerran; `rewards` on vielä tyhjä varaus.
 - **3D-varustuksen kantotavat.** Rauhalliseen kohtaukseen tullaan ase poissa ja kilpi selässä.
   Taistelukohtaus alkaa ase kädessä. Rauhatila ohjaa keskustelua, esineiden käyttöä ja kypärän näkyvyyttä.
-- **Kilpityöntö (v08.15.01):** kiinteä 1 HP (`BASH.damage` on HP:ta, ei kerroin; ei panssaria eikä juuttumiskerrointa),
-  torjunnan murto ja horjahdus ennallaan. Koskee myös Pohjan sotureita.
+- **Kilpityöntö:** kiinteä 1 HP (`BASH.damage` on HP:ta, ei kerroin), myös Pohjan sotureilla.
 - **Taistelun stamina-arvot:** kevyt isku 6, raskas isku 12, toteutunut
   torjunta 4 ja torjunta-asento 1,5/s. Tavallisella 1/s palautumisella
   torjunta kuluttaa nettomääräisesti 0,5/s. Keihään vahinkokerroin on 1,1.

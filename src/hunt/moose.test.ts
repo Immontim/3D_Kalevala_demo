@@ -43,6 +43,14 @@ describe("hirvilauman koko", () => {
     expect(herdMakeup(seq([0.99, 0.1]))).toEqual(["cow", "cow", "cow", "bull"]);
   });
 
+  it("ensimmäinen hirvi aloittaa pensaan vierestä turpa pensaaseen päin", () => {
+    const m = spawnHerd("m", { x: 5, z: -3 }, Math.random, ["cow"]).members[0];
+    const d = Math.hypot(m.x - 5, m.z + 3);
+    expect(d).toBeGreaterThan(1.2);
+    expect(d).toBeLessThan(2.2);
+    expect(Math.hypot(m.x + Math.sin(m.yaw) * d - 5, m.z + Math.cos(m.yaw) * d + 3)).toBeLessThan(0.01);
+  });
+
   it("jokainen kaatuu 3–5 osumalla", () => {
     const h = spawnHerd("m", { x: 0, z: 0 }, Math.random, ["cow", "cow", "cow", "bull"]);
     for (const m of h.members) {
