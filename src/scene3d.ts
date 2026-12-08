@@ -10,7 +10,7 @@ import { initInput } from "./engine/input";
 import { frame, initLoop } from "./engine/loop";
 import { initPauseMenu, loadSavedTuning } from "./ui/pauseMenu";
 import { skirmish } from "./engine/skirmish";
-import { cairnfieldVisit, lakeruinVisit, lakesideVisit, marketVisit, smithyVisit, visit, wildsVisit, eskerVisit } from "./engine/encounter";
+import { cairnfieldVisit, lakeruinVisit, lakesideVisit, marketVisit, sageHomeVisit, smithyVisit, visit, wildsVisit, eskerVisit } from "./engine/encounter";
 import { ARENA, ARENA_PEACEFUL, cairnState, raiderCampState, sceneLoadout, setMarketDisplayStock, setSiteInstance, yardState } from "./world";
 import { g } from "./engine/state";
 import { initStartMenu } from "./ui/startMenu";
@@ -108,7 +108,8 @@ export function initScene3d(route: Extract<AppRoute, { mode: "scene" }>) {
             : ARENA === "smithy" ? smithyVisit
               : ARENA === "wilds" ? wildsVisit
               : ARENA === "esker" ? eskerVisit
-                : ARENA === "market" ? marketVisit : visit;
+                : ARENA === "market" ? marketVisit
+                : ARENA === "sagehome" ? sageHomeVisit : visit;
   initInput();
   initLoot();
   initDialogue();

@@ -6,17 +6,22 @@ Säännöt: `AGENTS.md`, kohta "Handoff: kontekstiin mahtuva, ei hautausmaa".
 
 ## Nykytila
 
-Päivitetty: 2026-12-08 (Claude, kotikone; pohja `origin/main` `e810cff`)
+Päivitetty: 2026-12-08 (Claude, kotikone; pohja `origin/main` `5d3c1a5`)
 
-- **Pensaat ja taimet v09.05.00**, branch `claude/bushes-in-scenes` (tarkista merge-tila `git merge-base --is-ancestor`).
-  Koodi valmis. Ei deployattu. Katsottu selaimessa kaikista kohtauksista ja väijytysmaastoista kuvina, ei pelattu läpi.
-  `bun install --frozen-lockfile`, `bun run test --maxWorkers=4` (734), `bun run lint` ja `bun run build` läpi.
-  Määrät ja vyöhykkeet: `src/undergrowth.ts` (`ZONES`, puhdas); `world.ts` sijoittaa ne `populate`n lopussa, jotta muu
-  arvonta ei muutu. Harjun vesakot `esker.ts` (`withBushes`, `replaced`) ja laen katajat `placeEsker`. Pensaat piirtää
-  `Forest`; `solid: false`. Pienissä kohtauksissa pensaan keskikohta on ≥ 0,9 m kulkualueen ulkopuolella, koska hahmo
-  katoaa pensaan sisään; apajoilla näin voi käydä. Pensas ei vaikuta riistan näköön. Kaukosävy `BUSH_LOD_TINT`.
-  Pihalla 3,7–4,1 ms/ruutu pensailla ja ilman (RTX 4080S). Muut kohtaukset mitattu toisen pelin kuormittaessa
-  näytönohjainta (enimmäkseen 52–60 FPS); peliläppärillä ei mitattu.
+- **Tietäjän koti `sagehome` v09.06.00**, branch `claude/sage-home` (tarkista merge-tila `git merge-base --is-ancestor`).
+  Koodi valmis. Ei deployattu. Katsottu selaimessa askeltaen (asennot, kävely, puhe, esteet, kulku kartalta ja takaisin),
+  ei pelattu käsin. `bun run test --maxWorkers=4` (745), lint ja build läpi.
+  Sommittelu `sageHomeLayout.ts` (puhdas); `world.ts`: `SAGE_HOME`, `NO_FIRE`, `populateSageLife`. NPC `runolaulaja`
+  (nimi "Tietäjä"), dialogi `SAGE_HOME_DIALOGUE` on pelkkä tervehdys. Ei tulta, pataa eikä eläimiä (omistajan rajaus).
+  Istuminen: `seatMotion.ts` (kello eteen/taakse) ja `folkSeat.ts` (GLB-leikkeet kaksoisluurangolta seisovan asennon
+  päälle, kantele penkiltä syliin); toiminnat `play`, `listen`, `singHips`, aseman `hold` = toiminta puhuteltuna.
+  `VillagerDef.slopeFeet` sovittaa jalkaterät rinteeseen, `pace` kävelyvauhdin. Kartta: `placeSageHomeInstance`
+  viimeisenä omasta virrastaan, myös vanhaan matkaan; `featureBlockers` pitää karttaerikoisuuden paikallaan.
+  8–10 ms/ruutu 1024 × 768:ssa toisen pelin kuormittaessa korttia (rantamökki samoissa oloissa 9–11 ms); läppärillä ei mitattu.
+  Savutesti: `__world.sage.routine.phase.left = 0` lähettää tietäjän toiselle paikalle, `__world.folk()` näyttää tilan.
+- **Pensaat ja taimet v09.05.00** mainissa: `undergrowth.ts` (`ZONES`), sijoitus `populate`n lopussa, jotta muu arvonta ei
+  muutu; `solid: false`. Pienissä kohtauksissa pensaat ovat ≥ 0,9 m kulkualueen ulkopuolella, koska hahmo katoaa niihin.
+  Pensas ei vaikuta riistan näköön.
 - **Hiipiminen ja asevalinta v09.04.00** mainissa: keihästä hiipiessä ja koko jahtia ei ole pelattu käsin läpi.
 - **Ohjaus 3D:ssä:** `hero.ts` ja `weaponQuickDraw.ts` pitävät kädessä olevan aseen erillään kampanjasta.
   1–5 kytkevät aseen esiin/pois, X toimii kuten 5. Jousi näkyy muuallakin kuin apajoilla, ampuminen apajilla.
@@ -238,8 +243,9 @@ ja toimiiko kyyryaskel eri suunnissa rinteellä.
 - Täysi karttaeditori ja sivujuonigeneraattori. Väijytyksen rantaversio vasta metsäpolun pelitestin jälkeen.
 - Pelaajan kirves.
 - 3D-palkintojen tai ruokien lisääminen paluukuormasta inventaarioon.
-- Yleinen quest-editori, laaja dialogipuu, ajastimet ja `unless`. Polun rauhanomainen kulkija sekä tietäjän ja
-  jousineidon kävely vasta v08.14:n pelitestin jälkeen.
+- Yleinen quest-editori, laaja dialogipuu, ajastimet ja `unless`. Polun rauhanomainen kulkija sekä rannan
+  tietäjän ja jousineidon kävely vasta v08.14:n pelitestin jälkeen.
+- Kojun tietäjän juoni ja laulunopetus: omistaja täydentää ne myöhemmin.
 - Sepän pajan uudet kauppatuotteet, koiran kävely tai uudet Blender-animaatiot ennen v08.06:n omistajatestiä.
 - Inventaarion pudotus-UI ja pudotettujen esineiden 3D-instanssit.
 - 3D-kohtausten mount/dispose ilman sivun uudelleenlatausta.
@@ -252,7 +258,6 @@ ja toimiiko kyyryaskel eri suunnissa rinteellä.
 
 ## Pysyvät päätökset
 
-- PC-peli hiirelle ja näppäimistölle; kosketusohjausta ei suunnitella.
 - Uusi matka generoi siemenestä 30 × 30 -saarikartan; aloitus on etelässä, markkinat suuren meren rannalla,
   ja sijoittelu sekä validaattori varaavat tilaa myös tuleville 3D-paikoille. Vanhoja tallennuksia ei migroida.
 - 2D-kartta käyttää Canvas 2D:tä ja 48 × 48 px:n tiiliä. Terrain on
@@ -270,11 +275,8 @@ ja toimiiko kyyryaskel eri suunnissa rinteellä.
   hetkellistä nykyarvoa; ystävällisiä kohtauksia ei rangaista.
 - Three.js ladataan vain 3D-kohtauksiin. Kartta–3D-siirtymä saa prototyypissä
   ladata sivun uudelleen, kunhan kampanjatila säilyy.
-- Tyyli: myyttinen pronssikautinen / varhaisen rautakauden Fennoskandia,
-  ei keskieurooppalainen ritarifantasia.
 - Ulkopuoliset assetit CC0 tai CC-BY (ei NC/ND/SA). CC-BY merkitään
   `assets/CREDITS.md`:hen ja pelin tekijäluetteloon.
-- Moottori: Three.js selaimessa; hostaus aluksi GitHub Pagesissa.
 - `bun.lock` vaatii Bun 1.4 tai uudemman. Kotikoneella Bun 1.4.4, matkaläppärillä 1.4.5 (ei Blenderiä).
 - Laulun säkeet otetaan Kalevalasta (1849, vapaa käyttää).
 - 3D-kohtauksen kuljettava alue on enintään 200 × 200 m; maisema jatkuu rajan yli. Kohtauksesta poistutaan

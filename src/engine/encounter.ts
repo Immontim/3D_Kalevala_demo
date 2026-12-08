@@ -66,3 +66,5 @@ export const smithyVisit: Encounter = makeVisit("smithy.title", "smithy.sub");
 export const wildsVisit: Encounter = makeVisit("wilds.title", "wilds.sub");
 export const eskerVisit: Encounter = makeVisit("esker.title", "esker.sub");
 export const marketVisit: Encounter = makeVisit("market.title", "market.sub");
+/** Tietäjän koju ja käräjäkivet metsässä. */
+export const sageHomeVisit: Encounter = makeVisit("sagehome.title", "sagehome.sub");

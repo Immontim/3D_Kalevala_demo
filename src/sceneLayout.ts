@@ -2,6 +2,7 @@
 // joten geometria voidaan testata ilman 3D-maailmaa.
 import type { SceneId } from "./app/route";
 import { SMITHY_WALK_RADIUS } from "./smithyLayout";
+import { SAGE_AREA, SAGE_EXIT } from "./sageHomeLayout";
 
 export interface Vec2 { x: number; z: number }
 /** Karttasuunta. Konventio 3D:ssä: -z = pohjoinen, +x = itä (data voi silti asettaa minkä tahansa). */
@@ -272,6 +273,17 @@ function marketScene(): SceneLayout {
   };
 }
 
+/** Tietäjän kotipaikka: ellipsi, johon mahtuvat koju, penkit ja käräjäkivimäki. Polku tulee pohjoisesta. */
+function sageHomeScene(): SceneLayout {
+  const { x, z, rx, rz } = SAGE_AREA;
+  const bounds = circlePolygon(0, 0, 1, 64).map((p) => ({ x: x + p.x * rx, z: z + p.z * rz }));
+  return {
+    bounds,
+    arena: { x: 0, z: -1, radius: 10 },
+    exits: [{ id: "path", x: SAGE_EXIT.x, z: SAGE_EXIT.z, yaw: Math.PI, width: SAGE_EXIT.width, mapDir: "n" }],
+  };
+}
+
 export const SCENE_LAYOUTS: Record<SceneId, SceneLayout> = {
   // Aukion puut alkavat 13,2 m:stä (world.ts treeMin): vastustajat tulevat puiden välistä.
   clearing: circleScene(ringExit("south", 200, 11.4, 2.6, "s"), 14.5),
@@ -303,6 +315,7 @@ export const SCENE_LAYOUTS: Record<SceneId, SceneLayout> = {
   },
   ambush: ambushScene(),
   market: marketScene(),
+  sagehome: sageHomeScene(),
 };
 
 export function sceneLayout(id: SceneId): SceneLayout {

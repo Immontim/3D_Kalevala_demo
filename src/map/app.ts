@@ -6,6 +6,7 @@ import cairnSiteUrl from "../../assets/map/cairn-site.png?url";
 import cairnSiteEmptyUrl from "../../assets/map/cairn-site-empty.png?url";
 import huntSiteUrl from "../../assets/map/hunt-site.png?url";
 import marketSiteUrl from "../../assets/map/market-site.png?url";
+import sageHomeSiteUrl from "../../assets/map/sagehome-site.png?url";
 import redHandUrl from "../../assets/map/red-hand-site.png?url";
 import femaleSatietyFacesUrl from "../../assets/map/satiety-faces.png?url";
 import maleSatietyFacesUrl from "../../assets/map/satiety-faces-male.png?url";
@@ -16,7 +17,7 @@ import { activateWeaponQuickSlot, setPlayerGender, type CampaignState, type Play
 import { advanceHuntGrounds, isHuntInstance, removeHuntGround } from "./huntGrounds";
 import { createWorldMapState, mapCell, moveOnMap, type MapDirection } from "./domain";
 import { generateMap } from "./generator";
-import { placeMapFeature, type MapFeatureKind, type MapFeaturePartId, type MapFeaturePlacement } from "./features";
+import { featureBlockers, placeMapFeature, type MapFeatureKind, type MapFeaturePartId, type MapFeaturePlacement } from "./features";
 import { yardMeadowMap } from "./yardMeadows";
 import { LOUHI_CAIRN_ID, discoverVisibleSites, mapSiteDefinition, mapSiteDisplay, sceneForMapSite, siteIdAt } from "./sites";
 import { removeFinishedRaiderCamps } from "./storySites";
@@ -41,7 +42,7 @@ import { mapReviewFor, recordMapReview, serializeMapReviews, type MapReviewVerdi
 const TILE = 48;
 const VIEW_COLS = 17;
 const VIEW_ROWS = 13;
-const SCENE_SHORTCUTS = ["yard", "smithy", "lakeside", "lakeruin", "cairnfield", "clearing", "homestead", "wilds", "esker", "ambush", "market"] as const satisfies readonly SceneId[];
+const SCENE_SHORTCUTS = ["yard", "smithy", "lakeside", "lakeruin", "cairnfield", "clearing", "homestead", "wilds", "esker", "ambush", "market", "sagehome"] as const satisfies readonly SceneId[];
 
 const HERO_FRAME: Record<MapDirection, [number, number]> = {
   up: [0, 2], right: [1, 2], down: [2, 2], left: [3, 2],
@@ -76,7 +77,7 @@ function rebuildJourneyMap() {
 }
 
 function refreshMapFeature() {
-  const persistentSites = campaign.world.siteInstances.filter((instance) => !isHuntInstance(instance) && instance.kind !== "raiderCamp");
+  const persistentSites = featureBlockers(campaign.world.siteInstances);
   // Erikoisuus kuuluu generoituun peruskarttaan. Pihojen myöhemmin tekemät
   // niittymuunnokset eivät saa siirtää sitä tallennuksen tai metsästysjakson aikana.
   mapFeature = placeMapFeature(campaign.world.worldSeed, baseJourneyMap, persistentSites);
@@ -210,6 +211,7 @@ function renderMapReviewPreview() {
     else if (site.kind === "hunt") drawHuntSite(ctx, px, py);
     else if (site.kind === "esker") drawHuntSite(ctx, px, py, true);
     else if (site.kind === "market") imageTile(ctx, marketSite, px, py);
+    else if (site.kind === "sagehome") imageTile(ctx, sageHomeSite, px, py);
   }
   drawHero(ctx, campaign.world.x * TILE, campaign.world.y * TILE);
 }
@@ -327,6 +329,7 @@ function siteMessage(siteId: string | undefined, fallback: string) {
   if (scene === "clearing") return t("map.campfireFound");
   if (scene === "cairnfield") return t("map.cairnfieldFound");
   if (scene === "market") return t("map.marketFound");
+  if (scene === "sagehome") return t("map.sagehomeFound");
   if (scene === "wilds") return t("map.huntFound");
   if (scene === "esker") return t("map.eskerFound");
   return fallback;
@@ -531,6 +534,9 @@ huntSite.addEventListener("load", renderMap);
 const marketSite = new Image();
 marketSite.src = marketSiteUrl;
 marketSite.addEventListener("load", renderMap);
+const sageHomeSite = new Image();
+sageHomeSite.src = sageHomeSiteUrl;
+sageHomeSite.addEventListener("load", renderMap);
 const femaleMapHero = new Image();
 femaleMapHero.src = femaleMapHeroUrl;
 femaleMapHero.addEventListener("load", renderMap);
@@ -745,6 +751,7 @@ function renderMap() {
         if (sceneId === "wilds") drawHuntSite(ctx, vx * TILE, vy * TILE);
         if (sceneId === "esker") drawHuntSite(ctx, vx * TILE, vy * TILE, true);
         if (sceneId === "market") imageTile(ctx, marketSite, vx * TILE, vy * TILE, 0);
+        if (sceneId === "sagehome") imageTile(ctx, sageHomeSite, vx * TILE, vy * TILE, 0);
       }
       if (visibility === "remembered") {
         ctx.fillStyle = "rgba(20, 17, 13, 0.44)";

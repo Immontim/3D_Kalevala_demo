@@ -13,6 +13,8 @@ import cairnfieldUrl from "../assets/cairnfield.glb?url";
 import smithyUrl from "../assets/smithy.glb?url";
 import smithfolkUrl from "../assets/smithfolk.glb?url";
 import smithfolkChildUrl from "../assets/smithfolk_child.glb?url";
+import sagehomeUrl from "../assets/sagehome.glb?url";
+import runolaulajaUrl from "../assets/runolaulaja.glb?url";
 import marketUrl from "../assets/market.glb?url";
 import marketGoodsUrl from "../assets/market_goods.glb?url";
 import marketBoatUrl from "../assets/market_boat.glb?url";
@@ -65,6 +67,10 @@ import {
   MARKET_SQUARE, MARKET_STALLS, SHIP, SHIP_CARGO, SHIP_PITCH, STALL_ARMS, TRADER_CLOTH,
   localPoint, marketShoreZ, shipGround, shipLocal, shipPoint,
 } from "./marketLayout";
+import {
+  COURT_STONES, COURT_STONE_RADIUS, SAGE_BENCH, SAGE_HILL, SAGE_HUT, SAGE_KANTELE, SAGE_PLAY, SAGE_SEAT_FORWARD, SAGE_SEAT_HEIGHT, SAGE_SING,
+  SAGE_TABLE, SAGE_TABLE_BENCH, SAGE_TRAILS, SAGE_TREES, sageHillMix,
+} from "./sageHomeLayout";
 
 // Taistelualueet kangasmetsässä: maasto, männyt, kuuset, koivut, varvut ja kivet
 // sekä alueen oma keskus (nuotioaukion kota tai pihapiirin rakennukset). Mallit
@@ -87,6 +93,7 @@ export const ARENAS: Record<ArenaId, { name: string; desc: string }> = {
   esker: { name: t("arena.esker.name"), desc: t("arena.esker.desc") },
   ambush: { name: t("arena.ambush.name"), desc: t("arena.ambush.desc") },
   market: { name: t("arena.market.name"), desc: t("arena.market.desc") },
+  sagehome: { name: t("arena.sagehome.name"), desc: t("arena.sagehome.desc") },
 };
 const ARENA_STORE = "laulun-miekka.arena.v1";
 
@@ -212,7 +219,7 @@ export function removeNpcFromScene(npcId: string, collision: CollisionWorld): bo
 
 /** Rauhallinen paikka: kohtaus alkaa ilman vastustajia. Paikka voi silti muuttua vihamieliseksi,
  *  koska vastustajat tuo kohtaus (Encounter), ei paikka. */
-export const ARENA_PEACEFUL = ARENA === "yard" || ARENA === "lakeside" || ARENA === "lakeruin" || ARENA === "cairnfield" || ARENA === "smithy" || ARENA === "wilds" || ARENA === "esker" || ARENA === "market";
+export const ARENA_PEACEFUL = ARENA === "yard" || ARENA === "lakeside" || ARENA === "lakeruin" || ARENA === "cairnfield" || ARENA === "smithy" || ARENA === "wilds" || ARENA === "esker" || ARENA === "market" || ARENA === "sagehome";
 /** Pihan rakennukset, aita ja portti ovat yhteiset taistelupihalle ja rauhalliselle pihalle. */
 const HAS_YARD = ARENA === "homestead" || ARENA === "yard";
 /** Sepän aidattu pihapiiri: oma sommittelu, paja ja työväki. */
@@ -235,6 +242,10 @@ const ESKER = ARENA === "esker";
 const HUNT_LAND = WILDS || ESKER;
 /** Väijytys: metsäpolku polun suuntaisella soikealla aukiolla (AMBUSH_RX × AMBUSH_RZ); ei rakennuksia eikä tulta. */
 const AMBUSH = ARENA === "ambush";
+/** Tietäjän kotipaikka metsässä: koju, penkit ja käräjäkivimäki (sageHomeLayout.ts); ei tulta. */
+const SAGE_HOME = ARENA === "sagehome";
+/** Kohtaukset, joissa ei ole nuotiota: SITE.fire on kaukana pelialueen ulkopuolella. */
+const NO_FIRE = CAIRN || HUNT_LAND || AMBUSH || SAGE_HOME;
 /** Väijytyksen keskiviiva: loiva mutka aukion läpi päästä päähän (polunsuut z = ±AMBUSH_RZ, x = 0). */
 const AMBUSH_PATH: Vec2[] = [
   { x: 0, z: AMBUSH_RZ + 2 }, { x: 0.6, z: 11 }, { x: -0.8, z: 3 }, { x: 0.7, z: -5 }, { x: -0.4, z: -12 }, { x: 0, z: -AMBUSH_RZ - 2 },
@@ -519,6 +530,18 @@ const SITES: Record<ArenaId, Site> = {
       ...SHIP_CARGO.map((c) => ({ x: c.x, z: c.z, r: 0.6 })),
     ],
   },
+  sagehome: {
+    // Tietäjän koju: metsä tulee kulkualueen reunaan asti ja varvikko kasvaa pihan laidoille.
+    fire: { x: -380, z: -380 }, flat0: 15, flat1: 34, rough: 0.03,
+    treeMin: 11.5, shrub0: 2.5, shrub1: 9, dirtR: 3, camMaxR: Infinity,
+    footprints: [SAGE_HUT],
+    circles: [
+      { x: SAGE_TABLE.x, z: SAGE_TABLE.z, r: 2.0 },
+      { x: SAGE_TABLE_BENCH.x, z: SAGE_TABLE_BENCH.z, r: 2.0 },
+      { x: SAGE_BENCH.x, z: SAGE_BENCH.z, r: 1.7 },
+      ...COURT_STONES.map((s) => ({ x: s.x, z: s.z, r: 0.75 })),
+    ],
+  },
 };
 const SITE = SITES[ARENA];
 /** Sumun väri; sama väri sekoitetaan kaukorannan siluetteihin. Hävitetyllä rannalla utuisempi, kalmistolla vaalea ja kostea. */
@@ -591,6 +614,12 @@ export const PROP_COLLIDERS: Record<string, PropColliderTemplate> = {
   tynnyri_kiinni: { kind: "circle", radius: 0.29, blocksMelee: true, height: 0.8 },
   viljakori_a: { kind: "circle", radius: 0.24, blocksMelee: false, height: 0.27 },
   viljakori_b: { kind: "circle", radius: 0.17, blocksMelee: false, height: 0.4 },
+  // Tietäjän kotipaikka (sagehome.glb). Penkin este on istuinta kapeampi, jotta istuja mahtuu nousemaan sen edestä.
+  poyta_matala: { kind: "box", halfX: 0.68, halfZ: 0.32, blocksMelee: true, height: 0.65 },
+  penkki_matala: { kind: "box", halfX: 0.85, halfZ: 0.14, blocksMelee: false, height: 0.4 },
+  karajakivi_a: { kind: "circle", radius: COURT_STONE_RADIUS, blocksMelee: false, height: 0.46 },
+  karajakivi_b: { kind: "circle", radius: COURT_STONE_RADIUS, blocksMelee: false, height: 0.42 },
+  karajakivi_c: { kind: "circle", radius: COURT_STONE_RADIUS, blocksMelee: false, height: 0.48 },
 };
 
 function addPropCollider(
@@ -763,6 +792,7 @@ const PATHS: Vec2[][] = ESKER
   : [
     // Väijytyksessä polku kulkee aukion läpi polunsuulta toiselle.
     ...(AMBUSH_SCENE_SCENERY ? [AMBUSH_SCENE_SCENERY.path] : []),
+    ...(SAGE_HOME ? SAGE_TRAILS.map((p) => [...p]) : []),
     ...LAYOUT.exits.map((e, i) => {
       const dx = Math.sin(e.yaw), dz = Math.cos(e.yaw);
       return wigglePath([{ x: e.x - dx * 4, z: e.z - dz * 4 }, { x: e.x + dx * 70, z: e.z + dz * 70 }], 3.3 + i);
@@ -837,6 +867,7 @@ function terrainHeight(x: number, z: number): number {
   }
   // Markkinoilla maa nousee loivasti pohjoiseen metsän reunaa kohti: polulta näkee torin ja laivan.
   if (MARKET) h += 1.3 * THREE.MathUtils.smoothstep(-z, 8, 28) + 0.5 * THREE.MathUtils.smoothstep(Math.abs(x), 22, 40);
+  if (SAGE_HOME) h += SAGE_HILL.height * sageHillMix(x, z);
   if (scenery?.bogMix) {
     // Mättäät ovat matalia ja suo laskee pehmeästi polun länsipuolelle.
     const bottom = -0.75 + noise2(x * 0.38, z * 0.38) * 0.28;
@@ -965,7 +996,7 @@ export interface GroundTex { mossDiff: THREE.Texture; mossNor: THREE.Texture; di
 function buildGround(scene: THREE.Scene, maxAniso: number): GroundTex {
   // Järven rannalla maasto ulottuu kauemmas (lahti aukeaa järvenselälle).
   // Erämaassa maasto jatkuu 80 m kuljettavan alueen (±100 m) yli; sen takana on horisonttimetsä.
-  const size = HUNT_LAND ? 380 : LAKE ? 360 : 180, seg = HUNT_LAND ? 256 : LAKE ? 300 : 200;
+  const size = HUNT_LAND ? 380 : LAKE ? 360 : 180, seg = HUNT_LAND ? 256 : LAKE ? 300 : SAGE_HOME ? 320 : 200;   // tietäjän mäellä tiheämpi, jotta jalat osuvat pintaan
   const geo = new THREE.PlaneGeometry(size, size, seg, seg);
   geo.rotateX(-Math.PI / 2);
   const pos = geo.attributes.position as THREE.BufferAttribute;
@@ -1018,6 +1049,8 @@ function buildGround(scene: THREE.Scene, maxAniso: number): GroundTex {
     const mossEdge = MARKET ? 1 : THREE.MathUtils.smoothstep(r, SITE.shrub0 - 0.5, SITE.shrub1);
     let moss = THREE.MathUtils.smoothstep(m, mossLo, mossHi) * mossEdge * (1 - dirt);
     if (WILDS) moss = Math.max(moss, bogMix(x, z) * (1 - dirt));
+    // Käräjäkivimäki on sammaleinen ja heinittynyt, pihan laidat laikukkaat.
+    if (SAGE_HOME) moss = Math.max(moss, (0.35 + 0.65 * sageHillMix(x, z)) * THREE.MathUtils.smoothstep(noise2(x * 0.5 + 3, z * 0.5), 0.12, 0.5) * (1 - dirt));
     const scenery = AMBUSH_SCENE_SCENERY;
     if (scenery?.bogMix) {
       const bog = scenery.bogMix(x, z);
@@ -1329,7 +1362,7 @@ function buildFire(scene: THREE.Scene) {
   group.position.set(FIRE.x, fy, FIRE.z);
   group.scale.setScalar(fs);
   scene.add(group);
-  if (RUIN || CAIRN || HUNT_LAND || AMBUSH) {
+  if (RUIN || NO_FIRE) {
     // Tuhon jälkeen tuli on sammunut (tuhka on mallissa); kalmistolla ei ole tulta lainkaan: ei liekkiä, hehkua, kipinöitä, savua eikä valoa.
     const dead = new THREE.PointLight(0xff8a3c, 0, 16, 1.5);
     dead.visible = false;
@@ -1609,6 +1642,8 @@ function populate(
     if (trees.some((t) => Math.hypot(t.x - x, t.z - z) < 2.6)) return;
     // Markkinoilla rantaniitty ja polun alku pysyvät avoimina: metsä alkaa kuljettavan alueen takaa.
     if (MARKET && walkableDepth(LAYOUT, x, z) > -2.5) return;
+    // Tietäjän pihalla kulkualueen puut ovat käsin sijoitettuja (SAGE_TREES).
+    if (SAGE_HOME && (walkableDepth(LAYOUT, x, z) > -0.8 || SAGE_TREES.some((t) => Math.hypot(t.x - x, t.z - z) < 2.6))) return;
     // Kalmisto: näkymä järvelle jää auki, mäntymetsä on harvaa ja kumpareen ympärillä on tilaa.
     if (CAIRN && ((z > 7 && Math.abs(x) < 14) || Math.hypot(x - 1, z - 3) < 13 || r() < 0.4)) return;
     const scenery = AMBUSH_SCENE_SCENERY;
@@ -1659,6 +1694,8 @@ function populate(
     // Metsäpolulla aukion keskiosa pysyy vapaana: kiviä vain metsän reunassa (alle 1,5 m reunasta).
     if (AMBUSH && (insideAmbush(x, z, -1.5) || (AMBUSH_SCENE_SCENERY?.bogMix?.(x, z) ?? 0) > 0.25 ||
       (AMBUSH_SCENE_SCENERY?.eskerSourceX && pathDist(x, z) < 2.3))) continue;
+    // Käräjäkiviä on tasan kuusi: muita kiviä ei tule mäelle eikä kulkualueelle.
+    if (SAGE_HOME && (walkableDepth(LAYOUT, x, z) > -0.6 || sageHillMix(x, z) > 0.02)) continue;
     const s = i < 9 ? 0.35 + r() * 0.35 : 0.25 + r() * 0.75;
     put(`rock_${1 + Math.floor(r() * 6)}@near`, x, z, s, r() * 6.28, 0.05, 0.3);
   }
@@ -1666,11 +1703,12 @@ function populate(
   // Maaston käsin sijoitetut puut ja siirtolohkareet.
   for (const p of AMBUSH_SCENE_SCENERY?.props ?? []) put(`${p.key}@near`, p.x, p.z, p.s, p.yaw, p.key === "rock_3" ? 0.7 : 0.05);
   if (LAKESIDE) put("istuinhirsi@near", FIRE.x - 1.75, FIRE.z + 0.35, 1, Math.PI / 2 + 0.2, 0.02);     // istuinhirsi keittotulella
-  else if (!CAIRN && !HUNT_LAND && !AMBUSH) put("log@near", FIRE.x + 1.9, FIRE.z + 1.3, 0.75, 2.2, 0.02);       // istuinpuu nuotiolla
+  else if (!NO_FIRE) put("log@near", FIRE.x + 1.9, FIRE.z + 1.3, 0.75, 2.2, 0.02);       // istuinpuu nuotiolla
   for (let i = 0; i < (HUNT_LAND ? 0 : 7); i++) {
     const a = r() * 6.28, d = SITE.treeMin + 0.8 + r() * 26;
     const x = Math.cos(a) * d, z = Math.sin(a) * d;
     if (AMBUSH && (insideAmbush(x, z, 0.5) || pathDist(x, z) < 1.5 || (AMBUSH_SCENE_SCENERY?.bogMix?.(x, z) ?? 0) > 0.25)) continue;
+    if (SAGE_HOME && walkableDepth(LAYOUT, x, z) > -1.5) continue;
     put("log@near", x, z, 0.7 + r() * 0.5, r() * 6.28, 0.04, 0.1);
   }
   for (let i = 0; i < (HUNT_LAND ? 0 : 110); i++) {
@@ -1687,6 +1725,7 @@ function populate(
     if (blocked(x, z, -0.6)) continue;
     const scenery = AMBUSH_SCENE_SCENERY;
     if ((scenery?.bogMix || scenery?.eskerSourceX) && pathDist(x, z) < 0.85) continue;
+    if (SAGE_HOME && Math.hypot(x - SAGE_HILL.x, z - SAGE_HILL.z) < SAGE_HILL.top) continue;   // kivien väli on tallattua heinikkoa
     const bog = scenery?.bogMix?.(x, z) ?? 0;
     const edge = THREE.MathUtils.smoothstep(d + (noise2(x * 0.45, z * 0.45) - 0.5) * 5, SITE.shrub0, SITE.shrub1);   // repaleinen raja aukioon
     if (r() > Math.max(edge * (1 - d / 60), bog * 0.65)) continue;
@@ -1706,7 +1745,7 @@ function populate(
     if (blocked(x, z, ARENA === "clearing" ? -0.4 : 0.4)) continue;
     const scenery = AMBUSH_SCENE_SCENERY;
     if ((scenery?.bogMix || scenery?.eskerSourceX) && pathDist(x, z) < 0.85) continue;
-    if (MARKET ? Math.hypot(x - MARKET_SQUARE.x, z - MARKET_SQUARE.z) < 6 && r() > 0.2 : d < ARENA_RADIUS - 1 && r() > 0.25) continue;   // aukion (torin) keskusta on tallattu
+    if (MARKET ? Math.hypot(x - MARKET_SQUARE.x, z - MARKET_SQUARE.z) < 6 && r() > 0.2 : d < ARENA_RADIUS - 1 && r() > (SAGE_HOME ? 0.3 + 0.6 * sageHillMix(x, z) : 0.25)) continue;   // aukion (torin) keskusta on tallattu
     if (CAIRN && r() < 0.6) continue;                        // kalliokangas: harvaa heinää, enemmän sammalta ja kiveä
     // Markkinoiden rantaniityllä kasvaa korkeaa heinää, ei aukioiden matalaa tallattua tupasta.
     const grass = MARKET ? `grass_${"abc"[Math.floor(r() * 3)]}` : d < ARENA_RADIUS ? "grass_d" : `grass_${"abcd"[Math.floor(r() * 4)]}`;
@@ -1719,7 +1758,7 @@ function populate(
     put(r() < 0.5 ? "fern_a" : "fern_b", x, z, 0.9 + r() * 0.8, r() * 6.28, 0.01);
   }
 
-  if (!CAIRN && !HUNT_LAND && !AMBUSH) put(LAKESIDE ? (RUIN ? "keittopaikka_sammunut@near" : "keittopaikka@near") : "campfire@near", FIRE.x, FIRE.z, 1, LAKESIDE ? 0 : 0.4, 0.02);
+  if (!NO_FIRE) put(LAKESIDE ? (RUIN ? "keittopaikka_sammunut@near" : "keittopaikka@near") : "campfire@near", FIRE.x, FIRE.z, 1, LAKESIDE ? 0 : 0.4, 0.02);
   if (ARENA === "clearing") {
     put("kota@near", KOTA.x, KOTA.z, 1, 2.45, 0.05);     // oviaukko aukiolle päin
   } else if (CAIRN) {
@@ -1730,6 +1769,13 @@ function populate(
   } else if (HUNT_LAND || AMBUSH) {
     // Erämaassa ja väijytyspoluilla ei rakennuksia. Ilman tätä haaraa väijytykseen
     // rakentui viimeisen haaran piha, jonka aita jäi näkymättömäksi seinäksi (pihan malleja ei ladata).
+  } else if (SAGE_HOME) {
+    // Koju, pöytä ja sen penkki, tietäjän penkki kauempana ja kuusi käräjäkiveä mäen laella.
+    place("koju@near", SAGE_HUT, 0.02);
+    put("poyta_matala@near", SAGE_TABLE.x, SAGE_TABLE.z, 1, SAGE_TABLE.yaw, 0.01);
+    for (const b of [SAGE_TABLE_BENCH, SAGE_BENCH]) put("penkki_matala@near", b.x, b.z, 1, b.yaw, 0);
+    for (const s of COURT_STONES) put(`${s.model}@near`, s.x, s.z, s.scale, s.yaw, 0.02);
+    for (const p of SAGE_TREES) put(`${p.key}@near`, p.x, p.z, p.s, p.yaw, 0.05);
   } else if (LAKESIDE) {
     // Mökki oven kanssa rantaan päin, laituri, vene ja ruovikko; pihalla halkopino, pölkky, penkki ja kuivausteline.
     place(RUIN ? "mokki_palanut@near" : "mokki@near", CABIN, 0.04);
@@ -2702,6 +2748,39 @@ function populateCairnLife(scene: THREE.Scene, collision: CollisionWorld) {
   });
 }
 
+/** Savutesteille: tietäjän rutiini (`__world.sage.routine`), jonka vaihetta voi jouduttaa. */
+export const sageDebug: { routine: Routine | null } = { routine: null };
+
+/**
+ * Tietäjä kotonaan: soittaa kanteletta penkillä tai laulaa kädet lanteilla käräjäkivien keskellä ja kävelee näiden
+ * väliä. Kantele jää penkille mäen ajaksi. Aloituspaikka arvotaan joka käynnillä.
+ */
+function populateSageLife(scene: THREE.Scene, collision: CollisionWorld) {
+  installFolkNav(collision, { minX: -12, maxX: 15, minZ: -11, maxZ: 10 });
+  const id = "runolaulaja";
+  const start = Math.random() < 0.6 ? "play" : "sing";
+  const routine = new Routine([
+    stationAt("play", SAGE_PLAY.x, SAGE_PLAY.z, SAGE_PLAY.yaw, { activity: "play", hold: "listen", dwell: [40, 70] }),
+    stationAt("sing", SAGE_SING.x, SAGE_SING.z, SAGE_SING.yaw, { activity: "singHips", dwell: [30, 50] }),
+  ], start);
+  // Juuri saapunut pelaaja ehtii nähdä soiton tai laulun ennen kuin tietäjä lähtee.
+  if (routine.phase.kind === "dwell") routine.phase.left = Math.max(20, routine.phase.left);
+  sageDebug.routine = routine;
+  const host = window as unknown as { __world?: object };
+  Object.assign(host.__world ??= {}, { sage: sageDebug });
+  const at = start === "play" ? SAGE_PLAY : SAGE_SING;
+  return spawnVillager(scene, {
+    id, url: runolaulajaUrl, character: "runolaulaja", x: at.x, y: groundHeight(at.x, at.z), z: at.z, yaw: at.yaw,
+    routine, ground: groundHeight, slopeFeet: true, pace: 0.8,
+    seat: {
+      back: SAGE_SEAT_FORWARD,
+      clips: { rest: "istuu", listen: "kuuntelee", play: "soitto" },
+      prop: { node: "kantele", mount: "mount_kantele", rest: { ...SAGE_KANTELE, y: groundHeight(SAGE_BENCH.x, SAGE_BENCH.z) + SAGE_SEAT_HEIGHT } },
+    },
+    follow: walkerPresence(collision, id, id, at.x, at.z, 0.38, t("folk.runolaulaja")),
+  });
+}
+
 /** Musta maa kivien välissä: pehmeäreunaiset tummat läiskät, jotka seuraavat maastoa (ei kaksoiskuvaa, vaan yksi tekstuuri joka läikälle). */
 function buildDarkSoil(scene: THREE.Scene) {
   for (const p of DARK_SOIL) {
@@ -3184,11 +3263,11 @@ export function buildWorld(scene: THREE.Scene, renderer: THREE.WebGLRenderer): W
   };
   const fire = buildFire(scene);
   const collision = new CollisionWorld();
-  if (!CAIRN && !HUNT_LAND && !AMBUSH) collision.add({
+  if (!NO_FIRE) collision.add({
     id: "campfire", kind: "circle", x: FIRE.x, z: FIRE.z, radius: COLLISION.fireCoreRadius,
     blocksMovement: true, blocksMelee: true,
   });
-  if (!RUIN && !CAIRN && !HUNT_LAND && !AMBUSH) collision.addHazard({
+  if (!RUIN && !NO_FIRE) collision.addHazard({
     // Rantakohtauksen keittotuli on pieni ja rauhallinen: kivikehän vierestä ei pala.
     id: "campfire", kind: "circle", x: FIRE.x, z: FIRE.z, radius: LAKE ? COLLISION.fireHazardRadius * 0.45 : COLLISION.fireHazardRadius,
     get damagePerSecond() { return raidFireOut() ? 0 : COLLISION.fireDamagePerSecond; },
@@ -3221,6 +3300,7 @@ export function buildWorld(scene: THREE.Scene, renderer: THREE.WebGLRenderer): W
   const files = [forestLodUrl, bushesUrl, ...(ARENA === "yard" ? [forestUrl, homesteadUrl, householdUrl, yardUrl]
     : SMITHY_SITE ? [forestUrl, homesteadUrl, householdUrl, smithyUrl, charactersUrl]
     : CAIRN ? [forestUrl, cairnfieldUrl]
+    : SAGE_HOME ? [forestUrl, sagehomeUrl]
     : MARKET ? [forestUrl, homesteadUrl, householdUrl, marketUrl, marketGoodsUrl, marketBoatUrl, charactersUrl, kirveetUrl]
     : LAKESIDE ? [forestUrl, homesteadUrl, householdUrl, lakesideUrl, ...(RUIN ? [lakeruinUrl] : [])]
       : HAS_YARD ? [forestUrl, homesteadUrl] : [forestUrl])];
@@ -3272,6 +3352,7 @@ export function buildWorld(scene: THREE.Scene, renderer: THREE.WebGLRenderer): W
     if (CAIRN) return populateCairnLife(scene, collision);
     if (LAKESIDE) return populateLakeLife(scene, collision);
     if (MARKET) return populateMarketLife(scene, collision);
+    if (SAGE_HOME) return populateSageLife(scene, collision);
   });
   ready.catch((e) => console.error("Maailman mallien lataus epäonnistui", e));
 

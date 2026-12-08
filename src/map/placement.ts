@@ -29,6 +29,7 @@ export const YARD_INSTANCE_IDS = ["yard", "yard-b"] as const;
 export const SMITHY_INSTANCE_ID = "smithy";
 export const CAMP_INSTANCE_ID = "camp";
 export const MARKET_INSTANCE_ID = "market";
+export const SAGE_HOME_INSTANCE_ID = "sagehome";
 
 /**
  * Sepän paja on tavallisella kulkukelpoisella pihamaalla, kohtuullisen matkan päässä alusta ja
@@ -510,4 +511,63 @@ export function placeMarketInstance(seed: number, context: PlacementContext, oth
   if (candidates.length === 0) throw new Error(`Markkinapaikalle ei löydy suuren ulkoveden rantaa siemenellä ${seed}`);
   const pick = candidates[Math.floor(rngStream(seed, "market")() * candidates.length)];
   return { id: MARKET_INSTANCE_ID, kind: "market", x: pick.x, y: pick.y, archer: false };
+}
+
+/** Tietäjän koju: metsässä, retken päässä alusta ja erillään muista paikoista. */
+export const SAGE_HOME_PLACEMENT = {
+  terrains: ["forest", "deepForest"] as readonly TerrainId[],
+  minStartDistance: 4,
+  maxStartMinutes: 600,
+  /** Pihaniitty ulottuu kahden ruudun päähän talosta, joten kolme ruutua ei muuta valmiita niittyjä. */
+  minOtherDistance: 3,
+  /** Apajat, vihjeleirit ja karttaerikoisuudet: ei viereiseen ruutuun. */
+  minTransientDistance: 2,
+} as const;
+
+/** Tietäjän kojun sijoittelun rikkomukset (tyhjä = kelpaa). `avoid` = karttaerikoisuuden ruudut. */
+export function validateSageHomePlacement(
+  site: MapPosition,
+  context: PlacementContext,
+  others: readonly SiteInstance[],
+  avoid: readonly MapPosition[] = [],
+): string[] {
+  const rules = SAGE_HOME_PLACEMENT;
+  const problems: string[] = [];
+  const label = `tietäjän koju (${site.x},${site.y})`;
+  const cell = mapCell(context.map, site.x, site.y);
+  if (!cell) return [`${label}: ruutu on kartan ulkopuolella`];
+  if (!rules.terrains.includes(cell.terrainId) || cell.crossingId || cell.siteId) problems.push(`${label}: maasto ${cell.terrainId} ei kelpaa`);
+  if (chebyshev(site, context.start) < rules.minStartDistance) problems.push(`${label}: liian lähellä aloitusta`);
+  const cost = travelMinutes(context.map, context.start)[mapIndex(context.map, site.x, site.y)];
+  if (!(cost <= rules.maxStartMinutes)) problems.push(`${label}: ei saavuteta kohtuullisessa ajassa`);
+  for (const other of others) {
+    if (other.kind === "sagehome") continue;
+    const transient = other.kind === "hunt" || other.kind === "esker" || other.kind === "raiderCamp";
+    if (chebyshev(site, other) < (transient ? rules.minTransientDistance : rules.minOtherDistance)) problems.push(`${label}: liian lähellä paikkaa ${other.id}`);
+  }
+  for (const p of [...context.fixedSites, ...avoid]) {
+    if (chebyshev(site, p) < rules.minTransientDistance) problems.push(`${label}: liian lähellä varattua ruutua (${p.x},${p.y})`);
+  }
+  return problems;
+}
+
+/**
+ * Arpoo tietäjän kojun omasta virrastaan. Sijoitetaan viimeisenä, joten se ei siirrä muita paikkoja, ja siksi sen
+ * voi lisätä myös keskeneräiseen matkaan. Palauttaa null, jos kartalla ei ole tilaa: matka toimii ilman kojuakin.
+ */
+export function placeSageHomeInstance(
+  seed: number,
+  context: PlacementContext,
+  others: readonly SiteInstance[],
+  avoid: readonly MapPosition[] = [],
+): SiteInstance | null {
+  const candidates: MapPosition[] = [];
+  for (let y = 0; y < context.map.height; y++) {
+    for (let x = 0; x < context.map.width; x++) {
+      if (validateSageHomePlacement({ x, y }, context, others, avoid).length === 0) candidates.push({ x, y });
+    }
+  }
+  if (candidates.length === 0) return null;
+  const pick = candidates[Math.floor(rngStream(seed, "sagehome")() * candidates.length)];
+  return { id: SAGE_HOME_INSTANCE_ID, kind: "sagehome", x: pick.x, y: pick.y, archer: false };
 }

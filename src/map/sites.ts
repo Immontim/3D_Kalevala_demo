@@ -70,6 +70,7 @@ const SITE_KIND_RULES: Record<SiteInstanceKind, {
   lakeside: { sceneId: "lakeside", lifetime: "persistent" },
   cairn: { sceneId: "cairnfield", lifetime: "persistent" },
   market: { sceneId: "market", lifetime: "persistent" },
+  sagehome: { sceneId: "sagehome", lifetime: "persistent" },
 };
 
 /**

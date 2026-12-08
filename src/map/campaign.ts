@@ -246,9 +246,10 @@ export interface SceneItemState {
 /** "smithy" = pysyvä sepän pihapiiri omassa rauhallisessa 3D-kohtauksessaan. */
 /** "esker" = kertakäyttöinen hirviapaja harjulla (v08.20); kuluu kuten "hunt". */
 /** "market" = suuren ulkovesialueen rannalle sijoitettu pysyvä markkinapaikka. */
-export type SiteInstanceKind = "yard" | "smithy" | "camp" | "hunt" | "esker" | "lakeside" | "cairn" | "market" | "raiderCamp";
+/** "sagehome" = toisen tietäjän koju ja käräjäkivet metsässä. */
+export type SiteInstanceKind = "yard" | "smithy" | "camp" | "hunt" | "esker" | "lakeside" | "cairn" | "market" | "raiderCamp" | "sagehome";
 export const SITE_INSTANCE_KINDS: readonly SiteInstanceKind[] = [
-  "yard", "smithy", "camp", "hunt", "esker", "lakeside", "cairn", "market", "raiderCamp",
+  "yard", "smithy", "camp", "hunt", "esker", "lakeside", "cairn", "market", "raiderCamp", "sagehome",
 ];
 
 export interface SiteInstance {

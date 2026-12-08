@@ -18,7 +18,11 @@ export type FolkActivity =
   /** Kumartuu ja silittää alhaalla olevaa (pikkusälli ja koira). */
   | "pet"
   /** Kumartuu ottamaan tai laskemaan jotain. */
-  | "bend";
+  | "bend"
+  /** Laulaa seisten kädet lanteilla (tietäjä käräjäkivillä). */
+  | "singHips"
+  /** Istuu soittamassa, tai istuu soitin sylissä kuunnellen puhujaa (`folkSeat.ts`). */
+  | "play" | "listen";
 
 export interface Station extends Point {
   key: string;
@@ -31,6 +35,8 @@ export interface Station extends Point {
   activity: FolkActivity;
   /** Tavoitepiste `present`- ja `pet`-eleelle (maailman koordinaatit, y = korkeus). */
   aim?: Point & { y: number };
+  /** Mitä hahmo tekee asemallaan puhuteltuna; oletus `idle`. Istuva soittaja jää istumaan (`listen`). */
+  hold?: FolkActivity;
   /** Pakollinen seuraava asema (esim. ota → vie → palaa). */
   next?: string;
   /** Juoksee tälle asemalle. */
@@ -153,7 +159,7 @@ export class Routine {
     }
     if (this.phase.kind === "talk") { body.face(x, z); return true; }
     if (this.phase.kind === "dwell") {
-      body.act("idle");
+      body.act(this.station.hold ?? "idle");
       this.phase = { kind: "held", left: this.phase.left };
       return false;
     }

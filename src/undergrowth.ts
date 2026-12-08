@@ -116,6 +116,13 @@ const ZONES: Partial<Record<SceneId, readonly Zone[]>> = {
     { plant: "birch", count: 6, half: [32, 30], gap: 2.5, where: (x, z, env) => edge(-1, 11)(x, z, env) && z < 4 },
     { plant: "spruce", count: 4, half: [32, 30], gap: 2.5, where: (x, z, env) => edge(-1, 11)(x, z, env) && z < -4 },
   ],
+  // Tietäjän koju metsässä: kosteaa kuusikon reunaa kojun takana, katajaa mäen puolella.
+  sagehome: [
+    { plant: "leaf", count: 6, half: [25, 23], gap: 5, pair: 0.35, where: edge(-1.2, 9) },
+    { plant: "juniper", count: 5, half: [25, 23], gap: 5, pair: 0.3, where: (x, z, env) => edge(-0.9, 9)(x, z, env) && x > 0 },
+    { plant: "spruce", count: 7, half: [25, 23], gap: 2.5, where: edge(0, 10) },
+    { plant: "birch", count: 4, half: [25, 23], gap: 2.5, where: edge(0, 10) },
+  ],
   wilds: [
     // Kataja kuivalla kankaalla, lehtipensas suon laidassa, paloaukealla ja kosteissa painanteissa.
     { plant: "juniper", count: 60, half: [98, 98], gap: 6, pair: 0.35, where: (x, z, env) => edge(Infinity, 3)(x, z, env) && env.bog(x, z) < 0.05 && env.moisture(x, z) < 0.5 },

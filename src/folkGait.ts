@@ -74,12 +74,14 @@ export interface MoveState {
   /** Jäljellä olevat reittipisteet; viimeinen on määränpää. */
   path: Point[];
   run: boolean;
+  /** Kävelyvauhdin kerroin (vanha tietäjä kulkee verkkaisemmin). */
+  pace: number;
   /** Kauanko hahmo on odottanut tiellä olevaa (s). */
   waited: number;
 }
 
-export function newMove(x: number, z: number, yaw: number): MoveState {
-  return { x, z, yaw, speed: 0, path: [], run: false, waited: 0 };
+export function newMove(x: number, z: number, yaw: number, pace = 1): MoveState {
+  return { x, z, yaw, speed: 0, path: [], run: false, pace, waited: 0 };
 }
 
 /**
@@ -100,7 +102,7 @@ export function stepMove(s: MoveState, dt: number, blocked = false): "moving" | 
   // Jyrkässä mutkassa hidastetaan, jotta vartalo ehtii kääntyä eikä hahmo kävele sivuttain.
   const align = Math.max(0, Math.cos(Math.min(Math.PI / 2, Math.abs(err))));
   const remaining = pathLength(s, s.path);
-  let want = (s.run ? G.runSpeed : G.walkSpeed) * (0.25 + 0.75 * align * align);
+  let want = (s.run ? G.runSpeed : G.walkSpeed) * s.pace * (0.25 + 0.75 * align * align);
   want = Math.min(want, Math.sqrt(2 * G.accel * remaining) + 0.05);
   if (blocked) { want = 0; s.waited += dt; } else s.waited = 0;
   const dv = G.accel * dt;
