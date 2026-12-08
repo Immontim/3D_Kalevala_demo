@@ -4,7 +4,6 @@
 import * as THREE from "three";
 import * as SkeletonUtils from "three/examples/jsm/utils/SkeletonUtils.js";
 import boarUrl from "../../assets/animals/villisika.glb?url";
-import { codeLabel } from "../bindings";
 import { angleBetween, damageAfterArmour, hitStaggers, inStrikeZone } from "../combat";
 import { loadGltf } from "../folk";
 import type { ArrowBody, Vec3 } from "../hunt/archery";
@@ -20,11 +19,12 @@ import { ARENA, SPAWN, groundHeight } from "../world";
 import { type Actor, setState } from "./actor";
 import { emitBlood } from "./effects";
 import { flash, showMsg } from "./hud";
-import { bindings } from "./input";
+import { meleeWeaponReady } from "./hero";
 import { killActor, setCreatureStrike } from "./melee";
 import type { Pickable } from "./sceneItems";
 import { interruptSong, songState } from "./song";
 import { fx, g, sfx } from "./state";
+import { isPlayerSneaking } from "./playerSneak";
 import { campaignStore } from "./store";
 import { scene, world } from "./view";
 
@@ -59,7 +59,6 @@ interface BoarView {
 const views: BoarView[] = [];
 const layout = sceneLayout(ARENA);
 let threatHintShown = false;
-let bowWasOut = false;
 let blood: THREE.InstancedMesh | null = null;
 let bloodNext = 0;
 let bloodCount = 0;
@@ -283,10 +282,10 @@ function afterHurt(v: BoarView, result: "dead" | "hurt" | "none") {
 }
 
 /** Päivitys joka ruudulla. Palauttaa, onko jokin sika vaarallinen (asettaa `g.danger`). */
-export function updateBoars(dt: number, sounds: readonly BoarSound[], bowOut: boolean) {
-  bowWasOut = bowOut;
+export function updateBoars(dt: number, sounds: readonly BoarSound[]) {
   const p = g.player;
-  const hero = { x: p.pos.x, z: p.pos.z, alive: p.state !== "dead", hittable: p.state !== "dodge" && p.state !== "dead" };
+  const alive = p.state !== "dead";
+  const hero = { x: p.pos.x, z: p.pos.z, alive, hittable: alive && p.state !== "dodge", sneaking: isPlayerSneaking() };
   const env = {
     rng: Math.random,
     move: (x: number, z: number, dx: number, dz: number, radius: number) => {
@@ -317,8 +316,7 @@ function handleEvent(v: BoarView, e: BoarEvent) {
       if (!threatHintShown) {
         threatHintShown = true;
         // Jousi esillä: X vaihtaa aseeseen. Ilman jousta ase on jo kädessä: neuvotaan väistämään ja iskemään.
-        const key = bindings.bow.find((c) => c) ?? "";
-        showMsg(t("hunt.boarThreat"), bowWasOut ? t("hunt.boarThreatSub", { key: key ? codeLabel(key) : "—" }) : t("hunt.boarThreatArmed"), 3);
+        showMsg(t("hunt.boarThreat"), t(meleeWeaponReady() ? "hunt.boarThreatArmed" : "hunt.boarThreatSub"), 3);
       }
       g.events.push(`villisika:varoittaa:${b.id}`);
       break;

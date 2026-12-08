@@ -35,6 +35,18 @@ describe("jäniksen havainnot", () => {
 });
 
 describe("jäniksen tilat", () => {
+  it("hiipien pääsee lähemmäs ennen tarkkailua ja pakoa", () => {
+    const p = spawnPrey("h", "hare", 0, 0);
+    const step = (z: number) => updatePrey(p, 0.05, [{ kind: "sight", x: 0, z, sneaking: true }], free);
+    expect(step(13)).toBeNull();
+    expect(p.state).toBe("graze");
+    expect(step(10)).toBeNull();
+    expect(p.state).toBe("watch");
+    expect(step(8.3)).toBe("startled");
+    run(p, hare.alertTime + 0.1, [{ kind: "sight", x: 0, z: 13, sneaking: true }]);
+    expect(p.state).toBe("flee");
+  });
+
   it("laiduntaa ja loikkii kotipaikan lähellä, kun ketään ei näy", () => {
     const p = spawnPrey("h", "hare", 0, 0);
     const seen = new Set<string>();
@@ -91,7 +103,10 @@ describe("jäniksen tilat", () => {
 
   it("pakenee nuolen iskun äänestä", () => {
     const p = spawnPrey("h", "hare", 0, 0);
-    updatePrey(p, 0.05, [{ kind: "sound", x: 2, z: 0, loudness: 5 }], free);
+    updatePrey(p, 0.05, [
+      { kind: "sight", x: 0, z: 10, sneaking: true },
+      { kind: "sound", x: 2, z: 0, loudness: 5 },
+    ], free);
     expect(p.state).toBe("alert");
     run(p, 0.6, []);
     expect(p.state).toBe("flee");

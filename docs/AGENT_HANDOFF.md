@@ -6,14 +6,16 @@ Säännöt: `AGENTS.md`, kohta "Handoff: kontekstiin mahtuva, ei hautausmaa".
 
 ## Nykytila
 
-Päivitetty: 2026-12-07 (Codex, Windows; pohja `origin/main` `cb50755`)
+Päivitetty: 2026-12-07 (Codex, Windows; pohja `origin/main` `68307ba`)
 
-- **Apajapolut v09.03.01**, branch `codex/hunt-path-continuity` (tarkista merge-tila `git merge-base --is-ancestor`).
-  Koodi valmis. Ei deployattu. Codexin sisäisessä selaimessa käsin tarkistettu molempien apajien lähtöpolut,
-  hirviapajan itärinne, jänisapajan itäpolku ja kävely harjulla. Lähtönäkymät 60 FPS ennen ja jälkeen.
-  Konsolissa oli jo vertailuversiolla vanhan v11-tallenteen hylkäys. Renderöintivirheitä ei näkynyt.
-  `bun run test --maxWorkers=4` (717), `bun run lint` ja `bun run build` läpi.
-  Apajien tallattu maa luetaan pintamaskista (`huntPathMask.ts`), jonka keskiviivat ovat samat kuin kasvillisuuden rajauksessa.
+- **Hiipiminen ja asevalinta v09.04.00**, branch `codex/sneak-and-ready-weapons` (tarkista merge-tila `git merge-base --is-ancestor`).
+  Koodi valmis. Ei deployattu. Sisäisessä selaimessa tarkistettu pihan asekanto, molempien hahmojen
+  sivuttaishiipiminen harjulla, laukaisu ja vedon peruminen sekä taistelun asevaatimus. Apajoilla 60 FPS
+  lähtönäkymissä kuten v09.03.01:n vertailussa. Keihästä hiipiessä ja koko jahtia ei pelattu käsin läpi.
+  `bun install --frozen-lockfile`, `bun run test --maxWorkers=4` (726), `bun run lint` ja `bun run build` läpi.
+- **Ohjaus 3D:ssä:** `hero.ts` ja `weaponQuickDraw.ts` pitävät kädessä olevan aseen erillään kampanjasta.
+  1–5 kytkevät aseen esiin/pois, X toimii kuten 5. Jousi näkyy muuallakin kuin apajoilla, ampuminen apajilla.
+  Hiipiminen C (vaihdettava), nopeus 0,5×. `hunt/senses.ts`: ensihavainto 0,7×, lähireaktiot ja osumaääni säilyvät.
 - **Mainissa, odottavat omistajan pelitestiä:** porrastetut polkukohtaamiset (harju ja suo), vihjeleirien
   poistuminen, urhon hakkuu ja rosoinen kartta.
 - **Vainolaisvihjeet (v09.01):** `map/storySites.ts`, `engine/raiderCamp.ts`, `content.ts`. `raider-first/second`
@@ -120,11 +122,9 @@ Päivitetty: 2026-12-07 (Codex, Windows; pohja `origin/main` `cb50755`)
   `lakeruin` on saman maaston tuhoutunut versio. Syvä vesi estää kulun. Tietäjän paikka arvotaan padalle,
   ovensuuhun tai laiturille ja koira yleensä hänen lähelleen (`__world.lake`). Repliikit eivät saa olettaa
   tulta. Mallit: `BLENDER_HANDOFF.md`.
-- **Dev-palvelin ja savutesti:** `preview_start` lukee session aloituskansion `.claude/launch.json`in
-  (työpuussa tarkista `fetch('/src/…')`illa). 3D-kohtaus vaatii aloitusvalikon "Aloita" (`#startBtn`).
-  Piilotettu paneeli pysäyttää rAF:n: aja ruudut `__game.renderBench(n)`illä. Muokkausten jälkeen moduulit
-  latautuvat `?t=`-aikaleimalla: tuo pelin oma instanssi `performance.getEntriesByType("resource")`n osoitteesta
-  (esim. vapaa kamera: `engine/freecam.ts` `startFreeCam` + `freeCam.cam`, `engine/loop.ts` `pause`).
+- **Savutesti:** 3D-kohtaus vaatii "Aloita" (`#startBtn`). Piilotetussa paneelissa käytä
+  `__game.renderBench(n)`-mittausta. Viten automaattilatauksen sotkiessa testin avaa puhdas dev-palvelin
+  tai koottu peli paikallisessa esikatselussa.
 - **Laulun tahmaus heikolla koneella:** shaderisiirto (v05.00.01) vahvistamatta; jos tahmaa, poista ensin
   säekaarten `verseGlow` (CSS `drop-shadow`). Opetuksen kaaripolku on tarkistettu vain koodina.
 - **Sovellusrakenne ja kartta.** Ilman `scene`-parametria käynnistyy siemenestä generoitu 30 × 30 -saarikartta
@@ -149,8 +149,8 @@ Päivitetty: 2026-12-07 (Codex, Windows; pohja `origin/main` `cb50755`)
 - **2D↔3D-sillat.** `transition.ts` vähentää nälkäisessä taistelussa HP- ja staminakattoa 20,
   nääntyneenä 40; vaikutus on idempotentti eikä koske ystävällisiä kohtauksia. Paluukuorma
   `laulun-miekka.scene-return.v1` kulutetaan kerran; `rewards` on vielä tyhjä varaus.
-- **3D-moottori.** Rauhassa miekka on huotrassa, kilpi selässä ja kypärä poissa;
-  taistelu palauttaa varustuksen. Keihäs pysyy kädessä. Assettiriskit: `BLENDER_HANDOFF.md`.
+- **3D-varustuksen kantotavat.** Rauhalliseen kohtaukseen tullaan ase poissa ja kilpi selässä.
+  Taistelukohtaus alkaa ase kädessä. Rauhatila ohjaa keskustelua, esineiden käyttöä ja kypärän näkyvyyttä.
 - **Kilpityöntö (v08.15.01):** kiinteä 1 HP (`BASH.damage` on HP:ta, ei kerroin; ei panssaria eikä juuttumiskerrointa),
   torjunnan murto ja horjahdus ennallaan. Koskee myös Pohjan sotureita.
 - **Taistelun stamina-arvot:** kevyt isku 6, raskas isku 12, toteutunut
@@ -225,11 +225,12 @@ Päivitetty: 2026-12-07 (Codex, Windows; pohja `origin/main` `cb50755`)
 
 ## Seuraava tehtävä
 
-Omistajan juonitesti uudella matkalla: huhu → leiri → noitakalu → tietäjä → lihauhri → uni. Samalla
-arvioi polkukohtaamisten väli ja molemmat maastot pelissä. Kolmas väijytys avaa haava → sarvet →
-parannuslaulu → neito -ketjun. Arvioi karttoja Esc-esikatselussa ennen maasto-osuuksien uutta säätöä.
+Omistajan metsästystesti molemmilla apajoilla. Arvioi, pääseekö hiipimällä parempaan laukaisupaikkaan
+ja toimiiko kyyryaskel eri suunnissa rinteellä.
 
 ## Ei vielä aloiteta
+
+- Vihollisleireihin hiipiminen ennen metsästyksen säätöä ja erillistä vartijoiden havaintosuunnitelmaa.
 
 - Louhen lumihiutalekarkotus, liikkuminen tai uudet kyvyt ennen v08.05:n omistajatestiä.
 - Täysi karttaeditori ja sivujuonigeneraattori. Väijytyksen rantaversio vasta metsäpolun pelitestin jälkeen.

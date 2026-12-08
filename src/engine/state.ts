@@ -27,6 +27,7 @@ export const g = {
   timeScale: 1,
   running: false,
   gameOver: false,
+  sneaking: false,
   /** Metsästyksessä vaarallinen eläin (villisika) hyökkää: sankari ei ole rauhassa, vaikka vastustajia ei ole. */
   danger: false,
   corpses: [] as { actor: Actor; removeAt: number }[],
@@ -60,9 +61,10 @@ export const inputs = {
   /** Torjuntanappi painettiin: rauhassa "käytä". Kulutetaan joka ruutu. */
   useQueued: false,
   dodgeQueued: false,
+  sneakQueued: false,
   songQueued: false,
   beatQueued: false,
-  /** Jousi esiin tai pois (metsästyskohtaus). */
+  /** Jousi esiin tai pois. */
   bowQueued: false,
   /** Asepikavalinta 0–4; säilyy jonossa, kunnes sankari voi aloittaa vaihdon. */
   weaponSlotQueued: null as number | null,

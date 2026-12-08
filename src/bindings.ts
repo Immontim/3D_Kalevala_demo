@@ -8,7 +8,7 @@
 import { t } from "./i18n";
 
 export type SongSlotAction = "song1" | "song2" | "song3" | "song4" | "song5";
-export type Action = "slash" | "overhead" | "thrust" | "block" | "dodge" | "song" | "lock" | "bow" | SongSlotAction;
+export type Action = "slash" | "overhead" | "thrust" | "block" | "dodge" | "sneak" | "song" | "lock" | "bow" | SongSlotAction;
 /** Laulun pikavalinnat valintaringin paikoille vasemmalta oikealle. */
 export const SONG_SLOT_ACTIONS: readonly SongSlotAction[] = ["song1", "song2", "song3", "song4", "song5"];
 
@@ -18,6 +18,7 @@ export const ACTIONS: { id: Action; label: string }[] = [
   { id: "thrust", label: t("bindings.action.thrust") },
   { id: "block", label: t("bindings.action.block") },
   { id: "dodge", label: t("bindings.action.dodge") },
+  { id: "sneak", label: t("bindings.action.sneak") },
   { id: "song", label: t("bindings.action.song") },
   { id: "lock", label: t("bindings.action.lock") },
   { id: "bow", label: t("bindings.action.bow") },
@@ -38,6 +39,7 @@ export const DEFAULT_BINDINGS: Bindings = {
   thrust: ["KeyE", "KeyL"],
   block: ["Mouse2", "KeyK"],
   dodge: ["ShiftLeft", "ShiftRight"],
+  sneak: ["KeyC", ""],
   song: ["KeyQ", ""],
   lock: ["Tab", "Mouse1"],
   bow: ["KeyX", ""],
@@ -48,8 +50,9 @@ export const DEFAULT_BINDINGS: Bindings = {
   song5: ["F5", ""],
 };
 
-/** Näppäimet, joilla on kiinteä tehtävä: liike, laulun tahti, uusi peli ja tauko. */
-export const RESERVED: readonly string[] = ["KeyW", "KeyA", "KeyS", "KeyD", "KeyB", "Space", "KeyR", "Escape"];
+/** Näppäimet, joilla on kiinteä tehtävä. */
+export const RESERVED: readonly string[] = ["KeyW", "KeyA", "KeyS", "KeyD", "KeyB", "Space", "KeyR", "Escape",
+  "Digit1", "Digit2", "Digit3", "Digit4", "Digit5"];
 
 export function mouseCode(button: number): string {
   return `Mouse${button}`;

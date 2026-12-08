@@ -10,6 +10,7 @@
 
 import type { FoodId, ItemId } from "../map/campaign";
 import { nextBloodGap } from "./blood";
+import { SNEAK_SIGHT_SCALE } from "./senses";
 
 export type MooseSex = "cow" | "bull";
 /**
@@ -200,7 +201,7 @@ export interface MooseEnv {
   depth?(x: number, z: number): number;
 }
 
-export interface MooseHero { x: number; z: number; alive: boolean }
+export interface MooseHero { x: number; z: number; alive: boolean; sneaking?: boolean }
 export interface MooseSound { x: number; z: number; loudness: number }
 
 export type MooseEvent =
@@ -576,9 +577,11 @@ export function updateHerd(h: MooseHerd, dt: number, hero: MooseHero | null, sou
     // Näkö: lähin jäsen, joka näkee sankarin. Se huomaa ensin, muut nostavat päänsä omalla viiveellään.
     if (heroOk && h.mode !== "flee") {
       let nearest = Infinity, first: Moose | null = null;
+      const scale = hero!.sneaking && h.mode === "calm" ? SNEAK_SIGHT_SCALE : 1;
       for (const m of herd) {
         const d = dist(hero!, m);
-        if (d > (m.state === "rest" ? MOOSE.restSight : MOOSE.sight) || !env.sees(m.x, m.z, hero!.x, hero!.z)) continue;
+        const range = Math.max(MOOSE.flushDistance, (m.state === "rest" ? MOOSE.restSight : MOOSE.sight) * scale);
+        if (d > range || !env.sees(m.x, m.z, hero!.x, hero!.z)) continue;
         if (d < nearest) { nearest = d; first = m; }
       }
       if (first && nearest < MOOSE.flushDistance) startFlee(h, hero!, env.rng, events, "near", first);
@@ -659,7 +662,7 @@ export function updateHerd(h: MooseHerd, dt: number, hero: MooseHero | null, sou
     }
     // Laumasta jäänyt haavoittunut vahtii itse: lepäävä huomaa vain läheltä.
     if (m.alone && m.state !== "flee") {
-      const range = m.state === "rest" ? MOOSE.restSight : MOOSE.aloneSight;
+      const range = (m.state === "rest" ? MOOSE.restSight : MOOSE.aloneSight) * (hero?.sneaking ? SNEAK_SIGHT_SCALE : 1);
       const seen = heroOk && dist(hero!, m) <= range && env.sees(m.x, m.z, hero!.x, hero!.z);
       const heard = sounds.find((s) => dist(s, m) <= s.loudness * MOOSE.hearing);
       if (seen || heard) {

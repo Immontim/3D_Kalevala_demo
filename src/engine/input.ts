@@ -44,9 +44,10 @@ export function pressCode(code: string): boolean {
   if (!a) return false;
   if (a === "block") { inputs.blockHeld = true; inputs.useQueued = true; }
   else if (a === "dodge") inputs.dodgeQueued = true;
+  else if (a === "sneak") inputs.sneakQueued = livePlayerInput();
   else if (a === "song") inputs.songQueued = true;
   else if (a === "lock") { aim.lockOn = !aim.lockOn; aim.target = null; }
-  else if (a === "bow") inputs.bowQueued = true;
+  else if (a === "bow") inputs.bowQueued = livePlayerInput();
   else if (a === "slash" || a === "overhead" || a === "thrust") pressStrike(a);
   else inputs.pickQueued = SONG_SLOT_ACTIONS.indexOf(a);
   return true;
@@ -60,6 +61,10 @@ export function releaseCode(code: string) {
 /** Näppäily säätövälilehden kenttään ei ole pelin ohjausta. */
 export function typing(e: Event) { return e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement; }
 
+function livePlayerInput() {
+  return g.running && !g.gameOver && !paused && !freeCam.active && !dialogueOpen && !lootOpen && !choosing && !songState;
+}
+
 export function clearInputs() {
   keys.clear();
   inputs.blockHeld = false;
@@ -69,6 +74,7 @@ export function clearInputs() {
   releaseStrikes();
   inputs.strikeQueued = null;
   inputs.dodgeQueued = inputs.songQueued = inputs.beatQueued = inputs.bowQueued = false;
+  inputs.sneakQueued = false;
   inputs.weaponSlotQueued = null;
   inputs.pickQueued = null;
 }
@@ -103,8 +109,8 @@ export function initInput() {
       return;
     }
     const weaponKey = /^Digit([1-5])$/.exec(e.code);
-    if (weaponKey && g.running && !paused && !dialogueOpen && !choosing && !songState) {
-      inputs.weaponSlotQueued = Number(weaponKey[1]) - 1;
+    if (weaponKey) {
+      if (livePlayerInput()) inputs.weaponSlotQueued = Number(weaponKey[1]) - 1;
       e.preventDefault();
       return;
     }

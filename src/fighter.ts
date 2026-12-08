@@ -109,7 +109,7 @@ export const FALLEN: FallenPose[] = [
 const REACH = 1.05;
 
 export const POSES: Record<string, Pose> = {
-  // Rauhan lepoasento: kädet rennosti sivuilla, ase huotrassa (Fighter.setSheathed).
+  // Lepoasento: kädet rennosti sivuilla, ase poissa kädestä.
   rest: {
     spineYaw: 0, spinePitch: 0.02, rShX: 0.05, rShZ: -0.17, rEl: -0.32, rHandX: 0.1, rHandY: 0,
     lShX: 0.05, lShZ: 0.17, lEl: -0.32, crouch: 0, headPitch: 0, stride: 0.04,
@@ -285,6 +285,14 @@ export function gesturePose(kind: Gesture, t: number, hand: "R" | "L" = "R"): Po
 /** Vasen käsi tekee eleen: oikean ja vasemman käden kentät vaihdetaan (kyynärpään taivutus ja loitonnus peilataan). */
 /** Onko asento jokin eleen jatkuvasti uusiutuva asento (gesturePose). */
 const isGesturePose = (p: Pose) => p === gestureOut || p === gestureTmp;
+const SWORD_GESTURE_ARM: Partial<Pose> = {
+  rShX: POSES.guard.rShX, rShZ: POSES.guard.rShZ, rEl: POSES.guard.rEl,
+  rHandX: POSES.guard.rHandX, rHandY: POSES.guard.rHandY,
+};
+const BOW_GESTURE_ARM: Partial<Pose> = {
+  lShX: POSES.bowCarry.lShX, lShZ: POSES.bowCarry.lShZ, lEl: POSES.bowCarry.lEl,
+};
+
 function mirrorArms(p: Pose): Pose {
   const o = gestureTmp;
   Object.assign(o, p);
@@ -384,6 +392,12 @@ export const GAIT = {
    *  eteen heilahtaessa ja käden vähäinen loitonnus. Käsi heilahtaa vastakkaisen jalan tahtiin. */
   armSwing: 0.3, armSwingRun: 0.5, armElbow: 0.3, armSway: 0.035,
 };
+
+const SNEAK_GAIT = {
+  crouch: 0.47, lean: 0.34, headCounter: 0.27,
+  stepScale: 0.7, liftScale: 0.6, duty: 0.67,
+};
+
 /** Vianetsintä: elossa olevat keihäshahmot (selaimessa `await import("/src/fighter.ts")`). */
 export const debugSpearFighters = new Set<Fighter>();
 const qA = new THREE.Quaternion(), qB = new THREE.Quaternion(), qC = new THREE.Quaternion();
@@ -412,7 +426,10 @@ export class Fighter {
   private bladeMats: THREE.MeshStandardMaterial[] = [];
   private helmet: THREE.Object3D | null = null;
   /** Rauhan varustus: miekka huotrassa, kilpi selässä kantohihnassa, kypärä poissa. */
-  private sheathed = false;
+  private meleeReady = true;
+  private shieldReady = true;
+  private helmetVisible = true;
+  private helmetLost = false;
   private weaponModel: THREE.Object3D | null = null;
   /** Kirveen ranteenkierto varren ympäri (rad) ja sen ryhmä; null muilla aseilla. */
   private axeRoll: THREE.Group | null = null;
@@ -454,6 +471,7 @@ export class Fighter {
   private stepDir = new THREE.Vector2(0, 1);
   private stepLen = GAIT.stepBase;
   private duty = GAIT.duty;
+  private sneakBlend = 0;
   private lastPos: THREE.Vector3 | null = null;
   /** Haara-asennon muutosnopeus (rad/s): tukiaskeleessa etujalka nousee maasta. */
   private strideVel = 0;
@@ -685,20 +703,19 @@ export class Fighter {
         this.shieldHolder = holder;
         this.shieldModel = shield;
         this.prepareShield(shield);
-        holder.visible = this.hasShield;
         this.setShieldNotch(this.shieldNotched);
       }
     }
     // Kypärä on oma kappaleensa: se kiinnitetään pääluuhun lepoasennossa, jolloin se istuu
     // kuten Blenderissä ja voidaan myöhemmin irrottaa lentämään.
     const helmet = clone.getObjectByName(helmetName);
-    if (helmet && this.look.helmet !== false) {
+    if (helmet && this.look.helmet !== false && !this.helmetLost) {
       this.root.updateMatrixWorld(true);
       const headBone = this.bones.get("head")!.bone;
       if (helmet.parent !== headBone) headBone.attach(helmet);
       this.helmet = helmet;
     } else helmet?.removeFromParent();
-    this.applySheath();
+    this.applyEquipmentCarry();
     this.attachBow();
     this.apply();
   }
@@ -710,11 +727,10 @@ export class Fighter {
     this.attachBow();
   }
 
-  /** Jousi esiin tai pois: esillä ollessa keihäs piilotetaan ja kädet seuraavat jousen asentoja. */
+  /** Jousen näkyvyys ja jousikäden asennot. */
   setBowMode(on: boolean) {
     this.bowMode = on;
     if (this.bowHolder) this.bowHolder.visible = on;
-    if (this.weaponModel && this.look.loadout === "spear") this.weaponModel.visible = !on;
   }
 
   get bowReady() { return this.bowMode && !!this.bowHolder; }
@@ -773,30 +789,41 @@ export class Fighter {
     cHead.add(helmet);
   }
 
-  /**
-   * Rauhan varustus päälle tai pois: miekka huotraan lantiolle, kilpi selkään ja kantohihna
-   * näkyviin, kypärä pois päästä. Keihäs pysyy kädessä (sille ei ole kantopaikkaa).
-   * Vaihto on välitön; vetämisen animaatiota ei ole.
-   */
-  setSheathed(on: boolean) {
-    if (on === this.sheathed) return;
-    this.sheathed = on;
-    this.applySheath();
+  /** Aseen, kilven ja kypärän kantotavat voidaan päivittää toisistaan riippumatta. */
+  setEquipmentCarry(meleeReady: boolean, shieldReady: boolean, helmetVisible: boolean) {
+    if (this.meleeReady === meleeReady && this.shieldReady === shieldReady && this.helmetVisible === helmetVisible) return;
+    this.meleeReady = meleeReady;
+    this.shieldReady = shieldReady;
+    this.helmetVisible = helmetVisible;
+    this.applyEquipmentCarry();
   }
 
-  get isSheathed() { return this.sheathed; }
+  get gestureHand() { return this.meleeReady && !this.bowMode ? "L" : "R"; }
 
-  private applySheath() {
+  private applyEquipmentCarry() {
     if (!this.rig) return;
-    const s = this.sheathed;
-    if (this.weaponModel && this.mountSheath && this.look.loadout !== "spear") (s ? this.mountSheath : this.weapon).add(this.weaponModel);
-    const carried = !!(this.shieldModel && this.shieldHolder && this.shieldBackCarrier);
-    if (carried) (s ? this.shieldBackCarrier! : this.shieldHolder!).add(this.shieldModel!);
-    if (this.strap) this.strap.visible = s && carried && this.hasShield;
-    if (this.helmet) this.helmet.visible = !s;
+    if (this.weaponModel) {
+      const mount = this.meleeReady ? this.weapon : this.look.loadout !== "spear" ? this.mountSheath : null;
+      this.weaponModel.visible = mount !== null;
+      if (mount && this.weaponModel.parent !== mount) mount.add(this.weaponModel);
+    }
+    if (this.shieldModel) {
+      const mount = this.shieldReady ? this.shieldHolder : this.shieldBackCarrier;
+      this.shieldModel.visible = this.hasShield && mount !== null;
+      if (mount && this.shieldModel.parent !== mount) mount.add(this.shieldModel);
+    }
+    if (this.strap) this.strap.visible = !this.shieldReady && this.hasShield && !!this.shieldBackCarrier && !!this.shieldModel;
+    if (this.helmet) this.helmet.visible = this.helmetVisible;
   }
 
   get hasHelmet() { return this.helmet !== null; }
+  get hasLostHelmet() { return this.helmetLost; }
+
+  markHelmetLost() {
+    this.helmetLost = true;
+    this.helmet?.removeFromParent();
+    this.helmet = null;
+  }
 
   /** Kypärä lentää päästä suuntaan dir (maailmankoordinaateissa). Pelkkä tehoste. */
 /**
@@ -811,11 +838,11 @@ export class Fighter {
     const left = new THREE.Vector3(Math.cos(yaw), 0, -Math.sin(yaw));
     const fwd = new THREE.Vector3(Math.sin(yaw), 0, Math.cos(yaw));
     const toSide = (sign: number) => left.clone().multiplyScalar(sign).addScaledVector(fwd, Math.random() * 0.6 - 0.2);
-    if (this.weapon.parent && this.weapon.parent !== this.body) {
+    if (this.meleeReady && this.weaponModel?.parent === this.weapon) {
       // Aseen pituusakseli on sen oma z: maassa se on vaakasuorassa.
       out.push(new DroppedProp(this.weapon, toSide(-1), { long: new THREE.Vector3(0, 0, 1), rest: 0.03 }));
     }
-    if (this.shieldHolder && this.shieldHolder.visible && this.shieldModel && this.shieldBasis) {
+    if (this.shieldReady && this.hasShield && this.shieldHolder && this.shieldModel?.parent === this.shieldHolder) {
       // Kilven pinnan normaali pidikkeen koordinaateissa.
       const normal = new THREE.Vector3().crossVectors(this.shieldBasis.u, this.shieldBasis.v).normalize().applyQuaternion(this.shieldModel.quaternion);
       out.push(new DroppedProp(this.shieldHolder, toSide(1), { normal, rest: 0.06 }));
@@ -828,6 +855,7 @@ export class Fighter {
     const h = this.helmet;
     if (!h) return null;
     this.helmet = null;
+    this.helmetLost = true;
     this.root.updateMatrixWorld(true);
     return new FlyingProp(h, dir);
   }
@@ -866,12 +894,16 @@ export class Fighter {
   /** Kilpi hajoaa: se poistuu kädestä ja palaset lentävät maahan. Palauttaa sirpaleet päivitettäviksi. */
   breakShield(): ShieldDebris | null {
     if (!this.hasShield) return null;
-    this.hasShield = false;
-    if (!this.shieldHolder || !this.shieldModel) return null;
-    this.shieldHolder.updateWorldMatrix(true, true);
-    const debris = new ShieldDebris(this.shieldModel, this.shieldBasis);
-    this.shieldHolder.visible = false;
+    this.shieldModel?.updateWorldMatrix(true, true);
+    const debris = this.shieldModel ? new ShieldDebris(this.shieldModel, this.shieldBasis) : null;
+    this.hideShield();
     return debris;
+  }
+
+  /** Piilottaa rikkinäisen kilven myös mallin rakentamisen jälkeen. */
+  hideShield() {
+    this.hasShield = false;
+    this.applyEquipmentCarry();
   }
 
   /** Uusi ehjä kilpi käteen. */
@@ -879,7 +911,7 @@ export class Fighter {
     if (this.look.loadout !== "sword_shield") return;
     this.hasShield = true;
     this.setShieldNotch(false);
-    if (this.shieldHolder) this.shieldHolder.visible = true;
+    this.applyEquipmentCarry();
   }
 
   /**
@@ -1175,6 +1207,7 @@ export class Fighter {
     // Väistöaskel ohittaa kävelyn askelluksen: jalat astuvat askeleen käyrää pitkin (sidestepPose).
     const ss = this.sidestep, sp = ss ? sidestepPose(ss.u) : null;
     const w = THREE.MathUtils.smoothstep(speed, G.startSpeed, G.fullSpeed) * life * (1 - this.sideW);
+    const sneak = this.sneakBlend * life * (1 - this.sideW);
     const sideBell = ss ? Math.sin(Math.PI * ss.u) * life : 0;
     const calm = (1 - 0.7 * w) * life;
     const t = this.idleT;
@@ -1188,8 +1221,8 @@ export class Fighter {
       + (ss ? Math.sign(ss.x) * this.leftX * SIDESTEP.roll * sideBell : 0);
     const hipYaw = Math.sin(t * 0.83 + 2) * G.idleYaw * calm - this.leftX * leftLead * G.hipYaw * w * dir.y;
     const lean = G.lean * w * dir.y * Math.min(1, speed / 3.4);
-    const S = new THREE.Quaternion().setFromEuler(eul.set(p.spinePitch + breath + lean, p.spineYaw - hipYaw * G.counter, fp.spineRoll * fw - hipRoll * G.counter));
-    const H = new THREE.Quaternion().setFromEuler(eul.set(p.headPitch - breath * 0.6 - lean * 0.7, -p.spineYaw * 0.5 + hipYaw * G.counter * 0.8 + fp.headYaw * fw, hipRoll * G.counter * 0.8));
+    const S = new THREE.Quaternion().setFromEuler(eul.set(p.spinePitch + breath + lean + SNEAK_GAIT.lean * sneak, p.spineYaw - hipYaw * G.counter, fp.spineRoll * fw - hipRoll * G.counter));
+    const H = new THREE.Quaternion().setFromEuler(eul.set(p.headPitch - breath * 0.6 - lean * 0.7 - SNEAK_GAIT.headCounter * sneak, -p.spineYaw * 0.5 + hipYaw * G.counter * 0.8 + fp.headYaw * fw, hipRoll * G.counter * 0.8));
     const half = new THREE.Quaternion().slerpQuaternions(IDENT, S, 0.5);
     this.setBone("hips", new THREE.Quaternion().setFromEuler(eul.set(0, hipYaw, hipRoll)));
     this.setBone("spine", half);
@@ -1209,7 +1242,7 @@ export class Fighter {
     const swingAmp = THREE.MathUtils.lerp(G.armSwing, G.armSwingRun, THREE.MathUtils.smoothstep(speed, G.walkSpeed, G.runSpeed));
     const aw = this.relax * life;
     const swing = leftLead * swingAmp * dir.y * w * aw; // + = vasen käsi taakse, oikea eteen
-    const backShield = this.sheathed && this.hasShield && this.shieldModel?.parent === this.shieldBackCarrier;
+    const backShield = !this.shieldReady && this.hasShield && this.shieldModel?.parent === this.shieldBackCarrier;
     // Selkäkilven kanssa vain taakse kulkeva puolikas rajoitetaan. Käsi saa yhä heilahtaa
     // eteen, mutta ei leikkaa kilven suuren kiekon läpi kummallakaan puolella.
     const rearLimit = 0.065;
@@ -1260,7 +1293,7 @@ export class Fighter {
     const [l1, l2] = this.legLen;
     const reach = (l1 + l2) * 0.995;
     const stepLen = this.stepLen;
-    const lift = (G.liftBase + G.liftPerSpeed * speed) * w;
+    const lift = (G.liftBase + G.liftPerSpeed * speed) * w * THREE.MathUtils.lerp(1, SNEAK_GAIT.liftScale, sneak);
     // Luurangon lepoasennossa jalat haraavat ulos. Kävellessä jalat astuvat lähemmäs keskilinjaa, rauhan
     // seisonnassa ne ovat hieman koolla ja taisteluasennossa leveämmin. Sivuttain kävellessä kapennus väistyy,
     // jotta jalat eivät mene ristiin.
@@ -1301,7 +1334,7 @@ export class Fighter {
     const st = p.stride * (1 - w * 0.6);
     const sf = Math.max(0, st), sb = Math.max(0, -st);
     const lateral = ss ? Math.abs(ss.x) / Math.max(1e-6, Math.hypot(ss.x, ss.z)) : 0;
-    const crouch = p.crouch + SIDESTEP.crouch * sideBell * lateral;
+    const crouch = THREE.MathUtils.lerp(p.crouch, SNEAK_GAIT.crouch, sneak) + SIDESTEP.crouch * sideBell * lateral;
     const fL = foot("L", -crouch * 1.2 - st, crouch * 2 + sf * 0.35 + sb * 0.6);
     const fR = foot("R", -crouch * 1.2 + st, crouch * 2 + sb * 0.35 + sf * 0.6);
     // Tukiaskel: kun haara-asento aukeaa nopeasti (isku), etujalka nousee ja astuu eikä laahaa maata.
@@ -1353,17 +1386,20 @@ export class Fighter {
   }
 
   /** Liu'uttaa asentoa kohti kohdeasentoa. rate = kuinka nopeasti (1/s). */
-  animate(target: Pose, rate: number, dt: number, moveSpeed: number) {
+  animate(target: Pose, rate: number, dt: number, moveSpeed: number, sneaking = false) {
     const k = 1 - Math.exp(-rate * dt);
     if (this.fall > 0) target = this.fallen.pose;
-    else if (this.sheathed && target === POSES.guard) target = this.look.loadout === "spear" ? POSES.restSpear : POSES.rest;
+    else if (!this.meleeReady && target === POSES.guard) target = POSES.rest;
+    else if (!this.shieldReady && target === POSES.guard && this.look.loadout === "spear") target = POSES.restSpear;
     // Keihäsmiehen eleet tehdään vasemmalla kädellä keihäs oikeassa kädessä kantoasennossa.
     const gesture = isGesturePose(target);
-    const spearTarget = this.look.loadout === "spear" && gesture ? POSES.restSpear : target;
+    const spearHeld = this.meleeReady && this.look.loadout === "spear";
+    const spearTarget = spearHeld && gesture ? POSES.restSpear : target;
+    const gestureArm = !gesture ? null : this.bowMode ? BOW_GESTURE_ARM : this.meleeReady && !spearHeld ? SWORD_GESTURE_ARM : null;
     // Kilpikäsi: kilpi pysyy vartalon edessä ja nousee torjunnassa eteen, ei pään päälle.
-    const over = this.hasShield
+    const over = this.hasShield && this.shieldReady
       ? (BLOCK_POSES.has(target) ? SHIELD_BLOCK : SHIELD_ARM.has(target) ? SHIELD_GUARD : null)
-      : this.look.loadout === "spear" ? SPEAR.get(target) ?? null
+      : spearHeld ? SPEAR.get(target) ?? null
         : this.look.loadout === "sword" ? SWORD_FREE_ARM.get(target) ?? null : null;
     this.shieldHang += ((SHIELD_FRONT.has(target) ? 0 : 1) - this.shieldHang) * k;
     if (this.axeRoll) {
@@ -1377,10 +1413,11 @@ export class Fighter {
     // Rauhan lepoasennossa kädet ovat vapaat ja heiluvat; eleet ja taisteluasennot hallitsevat käsiä itse.
     this.relax += ((target === POSES.rest || target === POSES.restSpear ? 1 : 0) - this.relax) * k;
     this.sideW += ((this.sidestep ? 1 : 0) - this.sideW) * (1 - Math.exp(-25 * dt));
+    this.sneakBlend += ((sneaking ? 1 : 0) - this.sneakBlend) * k;
     // Kämmenet: rauhassa ja eleissä sormet ovat rennosti auki, taistelussa ase- ja kilpikäsi puristaa nyrkkiin.
     const freeHands = target === POSES.rest || target === POSES.restSpear || gesture;
     const openAmt = gesture ? 0.9 : 0.7;
-    const goalR = this.bowMode ? 0.12 : freeHands && this.look.loadout !== "spear" ? openAmt : 0;
+    const goalR = this.bowMode ? 0.12 : freeHands && !this.meleeReady ? openAmt : 0;
     const goalL = this.bowMode ? 0 : freeHands ? openAmt : this.look.loadout === "sword" ? 0.35 : 0;
     const kh = 1 - Math.exp(-9 * dt);
     this.handOpen.R += (goalR - this.handOpen.R) * kh;
@@ -1389,13 +1426,14 @@ export class Fighter {
     const axeArm = this.axeRoll ? AXE_ARM.get(target) : undefined;
     for (const key of KEYS) {
       const goal = axeArm && key in axeArm ? axeArm[key]!
-        : over && key in over ? over[key as keyof typeof over]! : target[key];
+        : over && key in over ? over[key as keyof typeof over]!
+          : gestureArm?.[key] ?? target[key];
       this.pose[key] += (goal - this.pose[key]) * k;
     }
     if (dt > 1e-6) this.strideVel += ((this.pose.stride - strideWas) / dt - this.strideVel) * (1 - Math.exp(-30 * dt));
     if (this.look.loadout === "spear") {
       const st = SPEAR_HOLD.get(spearTarget);
-      this.spearW += ((st && !this.bowMode ? 1 : 0) - this.spearW) * k;
+      this.spearW += ((st && spearHeld ? 1 : 0) - this.spearW) * k;
       this.spearLeftW += ((spearTarget === POSES.restSpear || this.bowMode ? 0 : 1) - this.spearLeftW) * k;
       if (st) {
         const h = spearHold(st);
@@ -1427,9 +1465,11 @@ export class Fighter {
     this.vel.y += (vz - this.vel.y) * kv;
     const speed = this.vel.length();
     if (speed > 0.05) this.stepDir.copy(this.vel).divideScalar(speed);
-    this.stepLen = Math.min(G.stepMax, G.stepBase + G.stepPerSpeed * speed) * (1 - (1 - G.sideStep) * Math.abs(this.stepDir.x));
+    const stepLen = Math.min(G.stepMax, G.stepBase + G.stepPerSpeed * speed) * (1 - (1 - G.sideStep) * Math.abs(this.stepDir.x));
+    this.stepLen = stepLen * THREE.MathUtils.lerp(1, SNEAK_GAIT.stepScale, this.sneakBlend);
     // Sykli etenee niin, että maassa olon aikana vartalo kulkee täsmälleen askelsyklin pituuden.
-    this.duty = THREE.MathUtils.lerp(G.duty, G.dutyRun, THREE.MathUtils.smoothstep(speed, G.walkSpeed, G.runSpeed));
+    const duty = THREE.MathUtils.lerp(G.duty, G.dutyRun, THREE.MathUtils.smoothstep(speed, G.walkSpeed, G.runSpeed));
+    this.duty = THREE.MathUtils.lerp(duty, SNEAK_GAIT.duty, this.sneakBlend);
     this.walkPhase = (this.walkPhase + dt * this.duty * speed / this.stepLen) % 1;
     this.idleT += dt;
     // Kaatuminen: kiihtyy kuin painovoimassa ja päättyy makuulle selälleen tai vatsalleen.
