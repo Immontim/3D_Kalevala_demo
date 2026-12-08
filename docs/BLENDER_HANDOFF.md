@@ -6,7 +6,14 @@ Kanoninen Blender-mallien ja asset-putkien nykytila. Työtavat ovat `docs/BLENDE
 
 ## Nykytila
 
-Päivitetty: 2026-12-07 (Claude, kotikone; pohja main 727065a; runolaulaja mainissa, työohje branchissa `claude/blender-workflow`, tarkista merge-tila)
+Päivitetty: 2026-12-07 (Claude, kotikone; pohja main 68307ba; pensaat branchissa `claude/esker-bushes`, tarkista merge-tila)
+
+- **Pensaat** (`assets/bushes.glb`, 0,56 Mt; `bushes.py`, taustalla alle minuutti). **Ei vielä pelissä.** Lehtipensaat
+  `pensas_a`/`_b` (900 / 610 kolmiota, 2,0 / 1,5 m) ja katajikot `kataja_a`/`_b` (1 320 / 820, 2,35 / 1,45 m) sekä `_lod1`
+  (24 kolmiota) kullekin; `Forest` löytää kaukoversion nimestä, kun laji lisätään `TREE_TYPES`iin. Tarkoitus: harjulla 1–2 pensasta korvaa yhden vesakon (nyt 3–6 koivua
+  à 1 250 kolmiota) ja kataja laen pikkukuuset (à 1 000). Osa taimista voi jäädä. Lehvästö yltää hirven syöntikorkeudelle.
+  Tarkistettu Blenderin kuvista pelin puiden, varpujen ja hirven kanssa. **Avoin:** ei katsottu three.js:ssä eikä pelissä
+  (Viten lukko), joten kaukoversion sävy (`M_BushFoliageFar`, ei `LOD_TINT`iä) ja vaihtoraja pitää sovittaa integraatiossa.
 
 - **Runolaulaja eli toinen tietäjä** (`assets/runolaulaja.glb`, 2,4 Mt; `char_runolaulaja.py` + `runo_kirjonta.py`, taustalla
   `characters.blend`in kopiolla alle minuutti; oma lähde `assets-src/runolaulaja.blend`, ei Gitissä). **Ei vielä pelissä.**
@@ -206,8 +213,7 @@ Päivitetty: 2026-12-07 (Claude, kotikone; pohja main 727065a; runolaulaja maini
 
 ## Seuraava Blender-tehtävä
 
-**Harjun pensaat**: oikea vesakko- tai pajupensas ja kataja (nyt koivun pienennöksiä 0,15–0,26 ja pieniä kuusia),
-hirven syöntikorkeus noin 0,85–1,8 m; mieluiten kevyitä instansseja. Sen jälkeen **rautakautinen jousi ja nuoli** korvaamaan `src/hunt/models.ts`:n korvikkeet samoilla mitoilla (ks. yllä).
+**Rautakautinen jousi ja nuoli** korvaamaan `src/hunt/models.ts`:n korvikkeet samoilla mitoilla (ks. yllä).
 Jäniksen jatko (talviturkki tekstuurinvaihtona, hiotut kuolema- ja kyyhötysasennot) vasta pelissä nähdyn
 palautteen jälkeen.
 
