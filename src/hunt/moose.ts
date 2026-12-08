@@ -245,8 +245,9 @@ export function herdMakeup(rng: () => number, guaranteedBull = false): MooseSex[
 
 export function spawnHerd(prefix: string, center: Point, rng: () => number, sexes = herdMakeup(rng)): MooseHerd {
   const members = sexes.map((sex, i) => {
-    const a = rng() * Math.PI * 2, d = i === 0 ? 0 : 4 + rng() * 6;
-    return spawnMoose(`${prefix}-${i + 1}`, sex, center.x + Math.sin(a) * d, center.z + Math.cos(a) * d, rng() * Math.PI * 2, rng);
+    // Keskipisteessä on pensas: ensimmäinen aloittaa sen vierestä turpa pensaaseen päin, ei sen sisältä.
+    const a = rng() * Math.PI * 2, d = i === 0 ? MOOSE.browseReach + 0.45 : 4 + rng() * 6, yaw = rng() * Math.PI * 2;
+    return spawnMoose(`${prefix}-${i + 1}`, sex, center.x + Math.sin(a) * d, center.z + Math.cos(a) * d, i === 0 ? a + Math.PI : yaw, rng);
   });
   return {
     members, mode: "calm", modeTime: 0, timer: 0, home: { ...center }, threat: null, heading: 0, target: null, retarget: 0,

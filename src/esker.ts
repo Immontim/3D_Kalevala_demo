@@ -6,6 +6,7 @@
 // jyrkempi ja laskee kosteaan kuusikkoon; itärinne on loivempi ja päättyy tasaiseen koivikkoon, jossa on
 // vesakkoa hirvien syötäväksi. Itäpuolella harjun juurella on suppa (jäätikön jättämä kuoppa).
 import { noise2, rand } from "./noise";
+import { pickPlant, type Plant } from "./undergrowth";
 
 export interface Point { x: number; z: number }
 
@@ -86,8 +87,37 @@ export const ESKER_PATHS: Point[][] = [
   [{ x: ridgeX(4), z: 4 }, { x: ridgeX(8) + 18, z: 9 }, { x: 55, z: 14 }, { x: 101, z: 18 }],
 ];
 
-/** Vesakko: hirvien syömä pensasryhmä (nuoria koivuja). Syöntikohta on ryhmän keskipiste. */
-export interface BrowseClump extends Point { saplings: { x: number; z: number; scale: number; yaw: number }[] }
+/**
+ * Vesakko: hirvien syömä ryhmä, jossa on pensas, nuoria koivuja tai molempia. Syöntikohta on ryhmän keskipiste.
+ */
+export interface BrowseClump extends Point {
+  /** `replaced`: pensas on tullut taimen tilalle, eikä tainta piirretä. */
+  saplings: { x: number; z: number; scale: number; yaw: number; replaced?: boolean }[];
+  bushes: { type: string; plant: Plant; x: number; z: number; scale: number; yaw: number }[];
+}
+
+/**
+ * Korvaa osan ryhmien taimista pensailla: koivikon puolella enimmäkseen lehtipensas, kuusikon puolella
+ * enimmäkseen kataja. Loput ryhmät jäävät pelkiksi taimiksi. Oma satunnaisvirta: ryhmien paikat eivät muutu.
+ */
+function withBushes(clumps: BrowseClump[]): BrowseClump[] {
+  const r = rand(3307);
+  for (const c of clumps) {
+    const east = ridgeOffset(c.x, c.z) > 0;
+    const replace = r(), species = r(), second = r(), keep = r(), a = r() * Math.PI * 2, yaw = r() * Math.PI * 2;
+    const plant: Plant = species < (east ? 0.88 : 0.25) ? "leaf" : "juniper";
+    const main = pickPlant(plant, r), side = pickPlant(plant, r);
+    if (replace > 0.62) continue;
+    c.bushes.push({ ...main, plant, x: c.x, z: c.z, yaw });
+    if (second < 0.35) c.bushes.push({ type: side.type, scale: side.scale * 0.75, plant, x: c.x + Math.sin(a) * 1.6, z: c.z + Math.cos(a) * 1.6, yaw: yaw + 2.1 });
+    // Pensaan kylkeen jää 0–2 uloimpana kasvavaa tainta.
+    [...c.saplings]
+      .sort((p, q) => Math.hypot(q.x - c.x, q.z - c.z) - Math.hypot(p.x - c.x, p.z - c.z))
+      .slice(Math.floor(keep * 3))
+      .forEach((s) => { s.replaced = true; });
+  }
+  return clumps;
+}
 
 /** Vesakot: suurin osa itäisessä koivikossa, osa supan reunalla ja muutama kuusikon laidassa. */
 export const ESKER_BROWSE: readonly BrowseClump[] = (() => {
@@ -102,7 +132,7 @@ export const ESKER_BROWSE: readonly BrowseClump[] = (() => {
       const a = r() * Math.PI * 2, d = 0.3 + r() * 1.1;
       return { x: x + Math.sin(a) * d, z: z + Math.cos(a) * d, scale: 0.15 + r() * 0.11, yaw: r() * Math.PI * 2 };
     });
-    out.push({ x, z, saplings });
+    out.push({ x, z, saplings, bushes: [] });
   };
   for (let i = 0; i < 220 && out.length < 70; i++) {
     const z = (r() - 0.5) * 176, d = 26 + r() * 75;
@@ -117,7 +147,7 @@ export const ESKER_BROWSE: readonly BrowseClump[] = (() => {
     const z = (r() - 0.5) * 160, d = 24 + r() * 26;
     tryAt(ridgeX(z) - d / 0.97, z);
   }
-  return out;
+  return withBushes(out);
 })();
 
 /** Lähimmät vesakot säteellä (hirvien syöntikohteet). */

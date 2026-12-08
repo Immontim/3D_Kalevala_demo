@@ -3,6 +3,7 @@ import type { Loadout } from "./combat";
 import { GLTFLoader, type GLTF } from "three/examples/jsm/loaders/GLTFLoader.js";
 import forestUrl from "../assets/forest.glb?url";
 import forestLodUrl from "../assets/forest_lod.glb?url";
+import bushesUrl from "../assets/bushes.glb?url";
 import homesteadUrl from "../assets/homestead.glb?url";
 import householdUrl from "../assets/household.glb?url";
 import yardUrl from "../assets/yard.glb?url";
@@ -36,6 +37,7 @@ import { noise2, rand } from "./noise";
 import { ambushTerrainForSite } from "./ambushTerrain";
 import { AMBUSH_ESKER_PATH, ambushBogMix, ambushEskerHeight, ambushEskerSourceX } from "./ambushLandscape";
 import { ESKER_BROWSE, ESKER_PATHS, eskerHeight, eskerSlope, kettleMix, ridgeMix, ridgeOffset, ridgeX } from "./esker";
+import { BUSH_RADIUS, pickPlant, planUndergrowth, plantRadius } from "./undergrowth";
 import { HUNT_PATH_MASK_SIZE, HUNT_PATH_MASK_SPAN, rasterizeHuntPaths } from "./huntPathMask";
 import kirveetUrl from "../assets/kirveet.glb?url";
 import { folkBody, folkDebug, loadGltf, setFolkNav, spawnAnimal, spawnVillager, updateFolk, vanishVillager, villagerWorkState, type VillagerDef } from "./folk";
@@ -1506,6 +1508,7 @@ function prepareMaterials(protos: Map<string, Proto>, maxAniso: number) {
         // Kaukopuun kortit (forest_lod.glb) saavat valoa ylöspäin kallistetuilla normaaleilla eikä niissä
         // ole latvuksen sisäistä varjoa: tummennus sovittaa ne täysien puiden sävyyn vaihtorajalla.
         if (/FoliageLOD/.test(m.name)) { m.color.setRGB(LOD_TINT[0], LOD_TINT[1], LOD_TINT[2]); m.roughness = 1; }
+        if (/BushFoliageFar/.test(m.name)) { m.color.setRGB(BUSH_LOD_TINT[0], BUSH_LOD_TINT[1], BUSH_LOD_TINT[2]); m.roughness = 1; }
         // Kameran lähellä ja sankarin edessä oleva lehvästö harvenee (engine/foliageFade.ts).
         addFoliageFade(m);
       }
@@ -1515,9 +1518,18 @@ function prepareMaterials(protos: Map<string, Proto>, maxAniso: number) {
 
 /** Kaukopuiden lehvästön sävykerroin (RGB), katso prepareMaterials. Viritetty vertailukuvista. */
 const LOD_TINT = [0.28, 0.38, 0.32] as const;
+/** Kaukopensaan sävykerroin (RGB): mitattu pelissä täyden ja kaukopensaan pikseleistä neljästä suunnasta. */
+const BUSH_LOD_TINT = [0.34, 0.46, 0.46] as const;
 
-/** Puulajit, jotka piirretään Forest-järjestelmällä (forest.glb + kaukopuut forest_lod.glb). */
-const TREE_TYPES = new Set(["pine_a", "pine_b", "pine_c", "spruce_a", "spruce_b", "spruce_young", "birch_a", "birch_b"]);
+/** Puut ja pensaat, jotka piirretään Forest-järjestelmällä (forest.glb + forest_lod.glb, bushes.glb). */
+const TREE_TYPES = new Set(["pine_a", "pine_b", "pine_c", "spruce_a", "spruce_b", "spruce_young", "birch_a", "birch_b", ...Object.keys(BUSH_RADIUS)]);
+
+/** Pensaan upotus rinteessä (m): alarinteen puoleinen helma ei jää ilmaan. */
+function bushSink(type: string, x: number, z: number, scale: number) {
+  const e = 0.6;
+  const slope = Math.hypot(groundHeight(x + e, z) - groundHeight(x - e, z), groundHeight(x, z + e) - groundHeight(x, z - e)) / (2 * e);
+  return 0.03 + Math.min(0.5, slope) * plantRadius(type, scale) * 0.45;
+}
 
 function populate(
   scene: THREE.Scene,
@@ -1872,6 +1884,25 @@ function populate(
     put("pino@near", px, pz, 1, HOUSE.yaw + Math.PI / 2, 0.02);
   }
 
+  // Pensaat ja taimet (undergrowth.ts) viimeisenä: muun kasvillisuuden arvonta ei muutu. Eivät ole esteitä.
+  const trunks = treeSpots.slice();
+  const scenery = AMBUSH_SCENE_SCENERY;
+  for (const p of planUndergrowth(ARENA, {
+    free: (x, z, radius) => !wet(x, z) && !blocked(x, z, radius) &&
+      !trunks.some((t) => Math.abs(t.x - x) < 1.3 && Math.abs(t.z - z) < 1.3),
+    depth: (x, z) => walkableDepth(LAYOUT, x, z),
+    bog: (x, z) => WILDS ? bogMix(x, z) : scenery?.bogMix?.(x, z) ?? 0,
+    burn: (x, z) => WILDS ? burnMix(x, z) : 0,
+    moisture,
+    eskerPart: (x, z) => {
+      const sourceX = ESKER ? x : scenery?.eskerSourceX?.(x, z);
+      if (sourceX === undefined) return null;
+      // Väijytyksen aukio on harjun laella: koivikko alkaa jo rinteestä, jotta sitä näkyy.
+      if (ridgeMix(sourceX, z) > (ESKER ? 0.35 : 0.6)) return "ridge";
+      return ridgeOffset(sourceX, z) > 0 ? "birch" : "spruce";
+    },
+  })) put(p.type, p.x, p.z, p.scale, p.yaw, bushSink(p.type, p.x, p.z, p.scale), 0.12, { solid: false });
+
   let tris = 0;
   for (const [key, mats] of batches) {
     const [name, tag] = key.split("@");
@@ -2097,16 +2128,26 @@ function placeEsker(put: PutFn) {
       put("spruce_young", x, z, 0.5 + sc * 0.45, yaw, 0.05, 0.1);
     }
   }
-  // Vesakot: nuoria koivuja ryhminä (1,5–2,6 m), joista hirvet syövät.
+  // Vesakot: pensaita ja nuoria koivuja ryhminä (1,5–2,6 m), joista hirvet syövät.
   for (const c of ESKER_BROWSE) {
-    for (const s of c.saplings) put(r() < 0.5 ? "birch_a" : "birch_b", s.x, s.z, s.scale, s.yaw, 0.03, 0.2, { solid: false });
+    for (const b of c.bushes) put(b.type, b.x, b.z, b.scale, b.yaw, bushSink(b.type, b.x, b.z, b.scale), 0.12, { solid: false });
+    for (const s of c.saplings) {
+      // Laji arvotaan myös korvatulle taimelle, jotta harjun kivet ja kelot pysyvät paikoillaan.
+      const type = r() < 0.5 ? "birch_a" : "birch_b";
+      if (!s.replaced) put(type, s.x, s.z, s.scale, s.yaw, 0.03, 0.2, { solid: false });
+    }
   }
-  // Laella ja rinteillä matalia nuoria kuusia katajan tapaan, harvakseltaan.
+  // Laella ja rinteillä katajia ja matalia nuoria kuusia, harvakseltaan; itärinteen alaosassa myös lehtipensaita.
+  const br = rand(7411);
   for (let i = 0; i < 260; i++) {
     const zz = (r() - 0.5) * 190, off = (r() - 0.5) * 50, s = r(), yaw = r() * 6.28;
     const x = ridgeX(zz) + off, z = zz;
     if (pathDist(x, z) < 2.6 || walkableDepth(LAYOUT, x, z) < -6 || ridgeMix(x, z) < 0.3) continue;
-    put("spruce_young", x, z, 0.2 + s * 0.16, yaw, 0.05, 0.12);
+    const east = off > 0, kind = br();
+    const bush = kind < (east ? 0.25 : 0.5) ? pickPlant("juniper", br)
+      : east && ridgeMix(x, z) < 0.55 && kind < 0.5 ? pickPlant("leaf", br) : null;
+    if (bush) put(bush.type, x, z, bush.scale * 0.85, yaw, bushSink(bush.type, x, z, bush.scale), 0.12, { solid: false });
+    else put("spruce_young", x, z, 0.2 + s * 0.16, yaw, 0.05, 0.12);
   }
   // Kivet: harjun rinteillä ja laella siirtolohkareita ja soraharjun kiviä, alangolla harvemmin.
   for (let i = 0; i < 900; i++) {
@@ -3177,7 +3218,7 @@ export function buildWorld(scene: THREE.Scene, renderer: THREE.WebGLRenderer): W
   }
 
   const loader = new GLTFLoader();
-  const files = [forestLodUrl, ...(ARENA === "yard" ? [forestUrl, homesteadUrl, householdUrl, yardUrl]
+  const files = [forestLodUrl, bushesUrl, ...(ARENA === "yard" ? [forestUrl, homesteadUrl, householdUrl, yardUrl]
     : SMITHY_SITE ? [forestUrl, homesteadUrl, householdUrl, smithyUrl, charactersUrl]
     : CAIRN ? [forestUrl, cairnfieldUrl]
     : MARKET ? [forestUrl, homesteadUrl, householdUrl, marketUrl, marketGoodsUrl, marketBoatUrl, charactersUrl, kirveetUrl]
@@ -3210,7 +3251,7 @@ export function buildWorld(scene: THREE.Scene, renderer: THREE.WebGLRenderer): W
     scatter = built.scatter;
     props = built.props;
     // Erämaan taustalinnut istuvat oikeiden puiden oksilla ja tepastelevat vapaalla maalla (engine/birds.ts).
-    if (HUNT_LAND) birds = createBirds(scene, built.treeSpots, (n) => protos.get(n), {
+    if (HUNT_LAND) birds = createBirds(scene, built.treeSpots.filter((t) => !(t.type in BUSH_RADIUS)), (n) => protos.get(n), {
       ground: groundHeight,
       groundFree: (x, z) => walkableDepth(LAYOUT, x, z) > 1.5 && collision.depenetrateDisc(x, z, 0.3).hit === null,
     }, SPAWN);
