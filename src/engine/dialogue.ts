@@ -3,7 +3,7 @@
 // Dialogin aikana maailma on pysäytetty (ei taistelua, ei aikaa), ja hiiren lukitus vapautetaan.
 import { turnVillagerToward } from "../folk";
 import { t, type TextKey } from "../i18n";
-import { ARENA } from "../world";
+import { ARENA, sageRite } from "../world";
 import type { ActiveDialogue, WorldRuntime } from "../world/runtime";
 import type { OutMessage } from "../world/types";
 import { setState } from "./actor";
@@ -11,12 +11,13 @@ import { $ } from "./dom";
 import { showMsg } from "./hud";
 import { clearInputs, lockPointer } from "./input";
 import { paused, toStartMenu } from "./loop";
-import { startLesson } from "./song";
+import { beginLesson } from "./sageLesson";
 import { SONGS, type SongId } from "../songLogic";
 import { g } from "./state";
 import { worldRuntime } from "./store";
 import { provokeLouhi } from "./louhi";
 import { mountTrade } from "./trade";
+import { world } from "./view";
 import type { TradeSeller } from "../marketTradeStock";
 
 export let dialogueOpen = false;
@@ -118,10 +119,13 @@ function failureText(reason: string): TextKey {
  * dialogi, avaa sen. Palauttaa true, jos dialogi avautui (muuten kutsuja näyttää vanhan nimiviestin).
  */
 export function talkTo(npcId: string, name: string, runtime: WorldRuntime = worldRuntime()): boolean {
+  // Pronssia vievää tai kiven yllä seisovaa tietäjää ei keskeytetä.
+  const rite = npcId === "runolaulaja" ? sageRite() : null;
+  if (rite?.busy) { showMsg(name, t("sagehome.riteBusy"), 1.4); return true; }
   // Selän takaa puhuteltu kyläläinen kääntyy puhujaan; dialogin aikana kyläläiset elävät reaaliajassa.
   if (g.player) turnVillagerToward(npcId, g.player.pos.x, g.player.pos.z);
   const posted = runtime.post({ type: "npc.talked", npcId, sceneId: ARENA });
-  const start = runtime.startDialogue(ARENA, npcId);
+  const start = runtime.startDialogue(ARENA, npcId, rite?.place());
   if (!start) {
     if (posted.saved) show(posted.result.messages);
     return false;
@@ -166,11 +170,12 @@ function choose(index: number) {
     if (action.kind === "startEncounter") {
       if (action.encounterId === "louhi") provokeLouhi();
       else console.warn("Tuntematon kohtaaminen:", action.encounterId);
-    } else if (action.kind === "returnToMap") toStartMenu();
+    } else if (action.kind === "npcState") world.setNpcState(action.npcId, action.state);
+    else if (action.kind === "returnToMap") toStartMenu();
   }
   // Opetus alkaa vasta, kun dialogi on suljettu ja valinnan tila tallennettu.
   if (lesson && Object.prototype.hasOwnProperty.call(SONGS, lesson.songId)) {
-    startLesson(lesson.songId as SongId, { npcId, name: speaker });
+    beginLesson(lesson.songId as SongId, { npcId, name: speaker });
   }
 }
 

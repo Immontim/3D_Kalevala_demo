@@ -29,6 +29,8 @@ export type Condition =
   | { kind: "hasItem"; itemId: ItemId; quantity: number }
   /** Pelaajalla on vähintään `quantity` kappaletta tämän tyypin esineitä yhteensä (esim. mitä tahansa lihaa). */
   | { kind: "hasTagged"; tag: ItemTag; quantity: number }
+  /** Pelaajalla on pronssia täyden rannerenkaan verran, ehyenä tai paloina (`bronzeRing.ts`). */
+  | { kind: "hasBronzeRing" }
   /**
    * Kuunkierron arpa: pitää todennäköisyydellä `chance`, ja tulos pysyy samana koko kuunkierron
    * (siemen, kuunkierto ja `salt`). Esim. "kalaa on tällä kuulla noussut hyvin".
@@ -51,6 +53,8 @@ export type Effect =
   | { kind: "takeItem"; itemId: ItemId; quantity: number }
   /** Ottaa pelaajalta `quantity` kappaletta tämän tyypin esineitä (esim. kaksi lihaa uhriksi), lajista riippumatta. */
   | { kind: "takeTagged"; tag: ItemTag; quantity: number }
+  /** Ottaa pelaajalta pronssia täyden rannerenkaan verran ja kirjaa laskuriin annettujen palojen määrän (1–4). */
+  | { kind: "takeBronzeRing"; counter: string }
   /** Muuttaa ottamisen luvan. `instanceId` voi viitata pihan rooliin (`@archerYard.` / `@otherYard.`). */
   | { kind: "setSceneItemTakeMode"; instanceId: string; takeMode: TakeMode }
   /** Viesti pelaajalle. Ei muuta tilaa; moottori palauttaa sen kutsujalle näytettäväksi. */
@@ -105,6 +109,8 @@ export type GameEvent =
   | { type: "battle.won"; sceneId: string; wave: number }
   /** Sankari kaatui taistelussa (ennen uutta yritystä). */
   | { type: "player.died"; sceneId: string }
+  /** Tietäjän opetuslaulu alkoi (ensimmäinen säe on tulossa). */
+  | { type: "song.lessonStarted"; songId: string; sceneId: string }
   /** Laulu laulettu: `lesson` = tietäjän opetus, `cast` = laulu taistelussa. */
   | {
     type: "song.performed"; songId: string; context: "lesson" | "cast"; success: boolean; hits: number; sceneId: string;
@@ -162,6 +168,8 @@ export interface Dialogue {
   /** Kohtaus, jossa dialogi on voimassa (esim. "lakeside"), ja puhuteltavan NPC:n tunniste. */
   sceneId: string;
   npcId: string;
+  /** Hahmon paikka kohtauksessa, jossa dialogi on voimassa (esim. "stones"). Ilman tätä dialogi käy muualla. */
+  place?: string;
   intent: string;
   entries: DialogueEntry[];
   nodes: Record<string, DialogueNode>;

@@ -27,7 +27,7 @@ export interface WorldRuntime {
   post(event: GameEvent): PostOutcome;
   /** Viimeisimmän `post`-kutsun tulos (konsolia varten): mitkä säännöt vaikuttivat ja miksi ei. */
   lastPost(): PostResult | null;
-  startDialogue(sceneId: string, npcId: string): ActiveDialogue | null;
+  startDialogue(sceneId: string, npcId: string, place?: string | null): ActiveDialogue | null;
   choose(active: ActiveDialogue, choiceId: string): ChooseOutcome;
   flags(): Record<string, boolean>;
   counters(): Record<string, number>;
@@ -51,8 +51,8 @@ export function createWorldRuntime(store: CampaignStore, data: WorldData): World
       return { saved: update.ok, result };
     },
     lastPost: () => last,
-    startDialogue(sceneId, npcId) {
-      const dialogue = findDialogue(data, sceneId, npcId);
+    startDialogue(sceneId, npcId, place = null) {
+      const dialogue = findDialogue(data, sceneId, npcId, place);
       if (!dialogue) return null;
       return { dialogue, view: startDialogue(dialogue, store.get(), data) };
     },

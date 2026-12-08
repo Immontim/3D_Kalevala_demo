@@ -37,6 +37,7 @@ export function describeCondition(cond: Condition, data: WorldData): string {
     case "siteKnown": return `karttapaikka "${cond.siteId}" on pelaajan tiedossa`;
     case "hasItem": return `pelaajalla on mukana vähintään ${cond.quantity} × ${cond.itemId}`;
     case "hasTagged": return `pelaajalla on mukana vähintään ${cond.quantity} × ${TAG_TEXT[cond.tag]} (mitä tahansa lajia)`;
+    case "hasBronzeRing": return "pelaajalla on pronssia täyden rannerenkaan verran (ehyenä tai paloina)";
     case "moonChance": return `tämän kuunkierron arpa "${cond.salt}" osuu (${Math.round(cond.chance * 100)} %)`;
     case "unknownHuntGround": return "kartalla on metsästysapaja, jota pelaaja ei vielä tunne";
     case "raiderTipAvailable": return `hahmo ${cond.npcId} voi antaa vainolaisleirin vihjeen`;
@@ -56,6 +57,7 @@ export function describeEffect(effect: Effect, data: WorldData, text: TextLookup
     case "giveItem": return `pelaaja saa: ${itemName(effect.itemId, text)} ×${effect.quantity}`;
     case "takeItem": return `pelaajalta otetaan: ${itemName(effect.itemId, text)} ×${effect.quantity}`;
     case "takeTagged": return `pelaajalta otetaan ${effect.quantity} × ${TAG_TEXT[effect.tag]} (mitä tahansa lajia)`;
+    case "takeBronzeRing": return "pelaajalta otetaan pronssia täyden rannerenkaan verran (pienimmät palat ensin)";
     case "setSceneItemTakeMode": return `${itemLabel(effect.instanceId)} muuttuu ${TAKE_MODE_TEXT[effect.takeMode]} otettavaksi`;
     case "message": return `näytetään viesti "${text(effect.text)}"${effect.sub ? ` / "${text(effect.sub)}"` : ""}`;
     case "revealSite": return `karttapaikka "${effect.siteId}" paljastuu kartalle`;
@@ -111,6 +113,11 @@ export function describePattern(on: EventPattern): string {
       detail("sceneId", "kohtaus");
       return `Kun sankari kaatuu taistelussa${extra.length ? ` (${extra.join(", ")})` : ""}`;
     }
+    case "song.lessonStarted": {
+      detail("songId", "laulu");
+      detail("sceneId", "kohtaus");
+      return `Kun opetuslaulu alkaa${extra.length ? ` (${extra.join(", ")})` : ""}`;
+    }
     case "song.performed": {
       detail("songId", "laulu");
       detail("nearNpcId", "lähellä hahmo");
@@ -132,7 +139,7 @@ export function summarizeRule(rule: Rule, data: WorldData, text: TextLookup): st
 }
 
 export function summarizeDialogue(dialogue: Dialogue, data: WorldData, text: TextLookup): string[] {
-  const lines = [`Dialogi ${dialogue.id} (hahmo ${dialogue.npcId}, kohtaus ${dialogue.sceneId}) — aie: ${dialogue.intent}`];
+  const lines = [`Dialogi ${dialogue.id} (hahmo ${dialogue.npcId}, kohtaus ${dialogue.sceneId}${dialogue.place ? `, paikka ${dialogue.place}` : ""}) — aie: ${dialogue.intent}`];
   dialogue.entries.forEach((e) => {
     lines.push(`  Aloitus solmuun ${e.node}: ${e.when ? `jos ${describeCondition(e.when, data)}` : "muuten"}`);
   });

@@ -9,6 +9,8 @@ import type { Condition, Dialogue, DialogueChoice, DialogueEntry, DialogueNode, 
 const SAGE_PACK = "lakeside.sage-pack";
 /** Jousineidon haava vaatii vähintään näin monta osumaa parannuslaulun kahdeksasta säkeestä (omistaja 2026-11-22). */
 export const HEAL_ARCHER_HITS = 6;
+/** Voimistavan laulun oppii, kun harjoituksen kahdeksasta riimusta osuu vähintään näin monta (omistaja 2026-12-08). */
+export const STRENGTH_LESSON_HITS = 4;
 /** Parannusyrityksiä on näin monta; viimeisen epäonnistuessa jousineito kuolee. */
 export const HEAL_ARCHER_TRIES = 3;
 const ARCHER_WOUNDED: Condition = {
@@ -21,6 +23,7 @@ const ARCHER_WOUNDED: Condition = {
 };
 const HEAL_LEARNED: Condition = { kind: "flag", flag: "song.heal.learned" };
 const ARCHER_CAN_BE_HEALED: Condition = { kind: "all", of: [ARCHER_WOUNDED, HEAL_LEARNED] };
+const STRENGTH_LEARNED: Condition = { kind: "flag", flag: "song.strength.learned" };
 const HAS_CHARM: Condition = { kind: "hasItem", itemId: "pohja_charm", quantity: 1 };
 
 /** Repliikki ja sen kaksi samaa tarkoittavaa muunnelmaa: avaimet `<avain>`, `<avain>.2` ja `<avain>.3`. */
@@ -242,6 +245,36 @@ export const RULES: Rule[] = [
       { kind: "setFlag", flag: "song.sleep.learned" },
       { kind: "revealSite", siteId: "cairnfield" },
       { kind: "message", text: "song.lesson.learned", sub: "song.lesson.learnedSub" },
+    ],
+  },
+  {
+    id: "sagehome.bronze-spent",
+    intent: "Kun voimistavan laulun harjoitus alkaa käräjäkivillä, kivelle laskettu pronssi on käytetty: uusi yritys vaatii uuden pronssin.",
+    on: { type: "song.lessonStarted", songId: "strength", sceneId: "sagehome" },
+    then: [
+      { kind: "addCounter", counter: "sagehome.bronzePieces", amount: -4 },
+      // Kesken jäänyt laulu on epäonnistunut yritys; onnistuminen poistaa merkinnän.
+      { kind: "setFlag", flag: "sagehome.lessonFailed" },
+    ],
+  },
+  {
+    id: "sagehome.strength-learned",
+    intent: "Kun harjoituslaulussa osuu vähintään neljä riimua, pelaaja oppii voimistavan laulun neljänteen laulupaikkaan.",
+    on: { type: "song.performed", songId: "strength", context: "lesson", minHits: STRENGTH_LESSON_HITS, sceneId: "sagehome" },
+    when: { kind: "not", of: STRENGTH_LEARNED },
+    then: [
+      { kind: "setFlag", flag: "song.strength.learned" },
+      { kind: "setFlag", flag: "sagehome.lessonFailed", value: false },
+      { kind: "message", text: "song.lesson.strengthLearned", sub: "song.lesson.strengthLearnedSub" },
+    ],
+  },
+  {
+    id: "sagehome.strength-failed",
+    intent: "Jos harjoituslaulussa osuu alle neljä riimua, laulu ei tartu, ja pelaaja kuulee pronssin kuluneen.",
+    on: { type: "song.performed", songId: "strength", context: "lesson", maxHits: STRENGTH_LESSON_HITS - 1, sceneId: "sagehome" },
+    then: [
+      { kind: "setFlag", flag: "sagehome.lessonFailed" },
+      { kind: "message", text: "song.lesson.strengthFailed", sub: "song.lesson.strengthFailedSub" },
     ],
   },
   {
@@ -1054,13 +1087,90 @@ export const COLD_CAMPFIRE_DIALOGUE: Dialogue = {
 };
 
 /** Toinen tietäjä kojullaan. Toistaiseksi pelkkä tervehdys; juoni ja laulunopetus lisätään myöhemmin. */
+const BRONZE_WAITING: Condition = { kind: "counter", counter: "sagehome.bronzePieces", op: ">", value: 0 };
+const HAS_BRONZE: Condition = { kind: "hasBronzeRing" };
+const NOT_NOW: DialogueChoice = { id: "leave", text: lines("dialogue.sagehome.notNow") };
+const FOLLOW: DialogueChoice = {
+  id: "follow", text: lines("dialogue.sagehome.followYes"),
+  effects: [{ kind: "setNpcState", npcId: "runolaulaja", state: "leadToStones" }],
+};
+
+/** Metsän tietäjä muualla kuin kivillä: laulusta puhutaan vasta käräjäkivillä, joten hän pyytää seuraamaan. */
 export const SAGE_HOME_DIALOGUE: Dialogue = {
   id: "runolaulaja.sagehome",
   sceneId: "sagehome",
   npcId: "runolaulaja",
-  intent: "Metsän tietäjä tervehtii kulkijaa kojullaan. Repliikit eivät oleta, soittaako hän penkillä vai seisooko kivien keskellä. Ei tilaa, tehtäviä eikä opetusta.",
-  entries: [{ node: "greet" }],
-  nodes: { greet: { text: lines("dialogue.sagehome.greet"), choices: [{ id: "leave", text: "dialogue.sage.leave" }] } },
+  intent: "Metsän tietäjä tervehtii kulkijaa. Kun häneltä kysyy voimistavaa laulua muualla kuin käräjäkivillä, hän pyytää seuraamaan ja lähtee kiville.",
+  entries: [
+    { when: STRENGTH_LEARNED, node: "learned" },
+    { when: BRONZE_WAITING, node: "bronzeWaiting" },
+    { node: "greet" },
+  ],
+  nodes: {
+    greet: {
+      text: lines("dialogue.sagehome.greet"),
+      choices: [{ id: "ask-strength", text: lines("dialogue.sagehome.ask"), next: "follow" }, LEAVE],
+    },
+    follow: { text: lines("dialogue.sagehome.follow"), choices: [FOLLOW, NOT_NOW] },
+    bronzeWaiting: { text: lines("dialogue.sagehome.bronzeWaiting"), choices: [FOLLOW, NOT_NOW] },
+    learned: { text: lines("dialogue.sagehome.learned"), choices: [LEAVE] },
+  },
+};
+
+export const SAGE_LEADING_DIALOGUE: Dialogue = {
+  id: "runolaulaja.sagehome.leading",
+  sceneId: "sagehome",
+  npcId: "runolaulaja",
+  place: "leading",
+  intent: "Kiville opastava tietäjä kehottaa vain seuraamaan ja jatkaa matkaansa.",
+  entries: [{ node: "leading" }],
+  nodes: { leading: { text: lines("dialogue.sagehome.leading"), choices: [FOLLOW, NOT_NOW] } },
+};
+
+const GIVE_BRONZE: DialogueChoice = {
+  id: "give-bronze", text: lines("dialogue.sagehome.give"), when: HAS_BRONZE,
+  effects: [
+    { kind: "takeBronzeRing", counter: "sagehome.bronzePieces" },
+    { kind: "setFlag", flag: "sagehome.lessonFailed", value: false },
+  ],
+  next: "offered",
+};
+const NO_BRONZE: DialogueChoice = {
+  id: "no-bronze", text: lines("dialogue.sagehome.lack"), when: { kind: "not", of: HAS_BRONZE }, next: "noBronze",
+};
+const WHY_BRONZE: DialogueChoice = { id: "why-bronze", text: lines("dialogue.sagehome.askWhy"), next: "why" };
+
+/**
+ * Metsän tietäjä käräjäkivillä. Pronssi on Ukon ja laulajan voimaa, ei maksu tietäjälle, ja se kuluu laulussa,
+ * oppi pelaaja tai ei (omistaja 2026-12-08). Annettu pronssi odottaa, kunnes laulu alkaa.
+ */
+export const SAGE_STONES_DIALOGUE: Dialogue = {
+  id: "runolaulaja.sagehome.stones",
+  sceneId: "sagehome",
+  npcId: "runolaulaja",
+  place: "stones",
+  intent: "Käräjäkivillä tietäjä opettaa voimistavan laulun, kun pelaaja antaa pronssia täyden rannerenkaan verran. Pronssi kuluu joka yrityksessä.",
+  entries: [
+    { when: STRENGTH_LEARNED, node: "taught" },
+    { when: BRONZE_WAITING, node: "offered" },
+    { when: { kind: "flag", flag: "sagehome.lessonFailed" }, node: "failed" },
+    { node: "greet" },
+  ],
+  nodes: {
+    greet: {
+      text: lines("dialogue.sagehome.greetStones"),
+      choices: [{ id: "ask-strength", text: lines("dialogue.sagehome.ask"), next: "demand" }, LEAVE],
+    },
+    demand: { text: lines("dialogue.sagehome.demand"), choices: [GIVE_BRONZE, NO_BRONZE, WHY_BRONZE, NOT_NOW] },
+    why: { text: lines("dialogue.sagehome.why"), choices: [GIVE_BRONZE, NO_BRONZE, NOT_NOW] },
+    noBronze: { text: lines("dialogue.sagehome.noBronze"), choices: [LEAVE] },
+    offered: {
+      text: lines("dialogue.sagehome.offered"),
+      choices: [{ id: "ready-strength", text: lines("dialogue.sagehome.ready"), effects: [{ kind: "startSongLesson", songId: "strength" }] }, NOT_NOW],
+    },
+    failed: { text: lines("dialogue.sagehome.failed"), choices: [GIVE_BRONZE, NO_BRONZE, WHY_BRONZE, NOT_NOW] },
+    taught: { text: lines("dialogue.sagehome.taught"), choices: [LEAVE] },
+  },
 };
 
 function marketGreeting(npcId: string, speaker: MarketTradeSpeaker, intent: string): Dialogue {
@@ -1090,7 +1200,7 @@ export const GAME_WORLD: WorldData = {
   dialogues: [
     SAGE_DIALOGUE, ARCHER_DIALOGUE, HOUSEWIFE_DIALOGUE, HOUSEWIFE_B_DIALOGUE, YOUNG_WARRIOR_DIALOGUE,
     SMITH_DIALOGUE, SMITHY_CHILD_DIALOGUE, SMITHY_CHILD_DOG_DIALOGUE, SMITHY_APPRENTICE_DIALOGUE,
-    LOUHI_DIALOGUE, CUPSTONE_DIALOGUE, OFFERING_STONE_DIALOGUE, COLD_CAMPFIRE_DIALOGUE, SAGE_HOME_DIALOGUE,
+    LOUHI_DIALOGUE, CUPSTONE_DIALOGUE, OFFERING_STONE_DIALOGUE, COLD_CAMPFIRE_DIALOGUE, SAGE_HOME_DIALOGUE, SAGE_LEADING_DIALOGUE, SAGE_STONES_DIALOGUE,
     ...MARKET_DIALOGUES,
   ],
 };

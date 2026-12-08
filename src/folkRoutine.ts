@@ -21,6 +21,10 @@ export type FolkActivity =
   | "bend"
   /** Laulaa seisten kädet lanteilla (tietäjä käräjäkivillä). */
   | "singHips"
+  /** Laskee kantamansa `aim`-pisteeseen molemmin käsin. */
+  | "lay"
+  /** Seisoo molemmat kädet ojennettuina `aim`-pisteen ylle, kämmenet alaspäin (tietäjä ja opetuskivi). */
+  | "bless"
   /** Istuu soittamassa, tai istuu soitin sylissä kuunnellen puhujaa (`folkSeat.ts`). */
   | "play" | "listen";
 
@@ -63,6 +67,8 @@ export interface FolkBody {
   face(x: number, z: number): void;
   act(activity: FolkActivity, aim?: Point & { y: number }): void;
   event(name: string): void;
+  /** Päättää puhuttelun heti, vaikka pelaaja seisoo yhä vieressä. */
+  release(): void;
 }
 
 export interface TalkPlan {
@@ -76,6 +82,8 @@ type Phase =
   | { kind: "dwell"; left: number }
   | { kind: "travel" }
   | { kind: "paused" }
+  /** Pysyy paikallaan pelaajan etäisyydestä riippumatta, kunnes `resume` päästää jatkamaan. */
+  | { kind: "parked" }
   /** Puhuteltu kesken viipymän: työ keskeytyy ja jatkuu, kun pelaaja lähtee. */
   | { kind: "held"; left: number }
   | { kind: "talkTravel" }
@@ -108,6 +116,36 @@ export class Routine {
   }
 
   get key() { return this.station.key; }
+
+  /**
+   * Käskee asemalle heti, myös kesken puhuttelun. Palauttaa false, jos asemaa tai reittiä ei ole; silloin
+   * mikään ei muutu.
+   */
+  send(body: FolkBody, key: string): boolean {
+    const to = this.byKey.get(key);
+    if (!to) return false;
+    const near = Math.hypot(to.x - body.x, to.z - body.z) < 0.05;
+    if (!near && !body.goTo(to.x, to.z, !!to.run)) return false;
+    body.release();
+    body.act("idle");
+    this.station = to;
+    if (near) this.arrive(body);
+    else this.phase = { kind: "travel" };
+    return true;
+  }
+
+  /** Lopettaa työn siihen paikkaan ja odottaa `resume`a. Sen jälkeen hahmo lähtee asemalle `key`, kun häntä ei puhutella. */
+  settle(body: FolkBody, key: string) {
+    body.halt();
+    body.act("idle");
+    this.station = this.byKey.get(key) ?? this.station;
+    this.phase = { kind: "parked" };
+  }
+
+  /** Päästää `settle`llä pysäytetyn hahmon jatkamaan. Muissa vaiheissa ei vaikuta. */
+  resume() {
+    if (this.phase.kind === "parked") this.phase = { kind: "paused" };
+  }
 
   private pickNext(): Station {
     if (this.station.next) return this.byKey.get(this.station.next) ?? this.station;

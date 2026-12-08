@@ -1,7 +1,7 @@
 import * as THREE from "three";
 import { SONG_SLOT_ACTIONS, codeLabel } from "../bindings";
 import { renderVerbatim, t } from "../i18n";
-import { SONG, SONGS, SONG_SLOTS, SongId, beatGap, healOnHit, inZone, slotPositions, songBeats, songOutcome, songSlots, zoneHalf } from "../songLogic";
+import { SONG, SONGS, SONG_SLOTS, SongId, beatGap, healOnHit, inZone, slotPositions, songBeats, songOutcome, songSlots, staminaOnHit, zoneHalf } from "../songLogic";
 import { ARENA } from "../world";
 import { setState } from "./actor";
 import { talkTo } from "./dialogue";
@@ -32,6 +32,8 @@ export interface SongState {
   verseShown: number;
   /** Parannuslaulun tähän mennessä palauttama elämä. */
   healed: number;
+  /** Voimistavan laulun tähän mennessä palauttama kestävyys. */
+  restored: number;
   start: number; // reaaliaika
   /** Rytmipeli alkaa, kun lauluasento on otettu. */
   playAt: number;
@@ -193,11 +195,13 @@ export function startSong(id: SongId, lesson: SongLesson | null = null) {
     track.appendChild(d);
     return d;
   });
-  songState = { id, lesson, verseShown: -1, healed: 0, start: g.realTime, playAt, shown: false, beats, results: beats.map(() => null), runes, zones, endAt: -1 };
+  songState = { id, lesson, verseShown: -1, healed: 0, restored: 0, start: g.realTime, playAt, shown: false, beats, results: beats.map(() => null), runes, zones, endAt: -1 };
   $("verse").textContent = "";
   beginSongArcs(id, verses);
-  setSongLook(true);
+  // Käräjäkivillä haalistus on kevyempi, jotta kivestä nouseva savu näkyy sinisenä.
+  setSongLook(true, lesson && id === "strength" ? 0.4 : 1);
   $("song").classList.toggle("heal", id === "heal");
+  $("song").classList.toggle("strength", id === "strength");
   $("songHint").textContent = t(lesson ? "song.lesson.hint" : "song.rhythmHint");
   setState(g.player, "idle");
   showMsg(SONGS[id].name, "", 1);
@@ -244,7 +248,7 @@ export function updateSong() {
   if (s.endAt >= 0 && g.realTime >= s.endAt) {
     const out = songOutcome(s.results as boolean[]);
     if (s.lesson) endLesson(s.id, s.lesson, out.success, out.hits);
-    else endSong(s.id, out.success, out.rootTime, out.hits, s.healed, out.dotPerSec);
+    else endSong(s.id, out.success, out.rootTime, out.hits, s.id === "strength" ? s.restored : s.healed, out.dotPerSec);
   }
 }
 
@@ -263,6 +267,11 @@ export function judge(i: number, hit: boolean) {
     g.player.hp = healOnHit(g.player.hp, g.player.stats.maxHp);
     s.healed += g.player.hp - before;
     flash("#e8736a", 0.16);
+  } else if (hit && s.id === "strength" && !s.lesson) {
+    const before = g.player.stamina;
+    g.player.stamina = staminaOnHit(g.player.stamina, g.player.stats.maxStamina);
+    s.restored += g.player.stamina - before;
+    flash("#4a78d0", 0.16);
   } else if (hit) flash("#f0c766", 0.14);
   if (!s.lesson && g.encounter.onPlayerSongBeat?.(s.id, i + 1)) {
     closeSong(true);
@@ -286,6 +295,7 @@ export function closeSong(instant = false) {
  */
 export function endLesson(id: SongId, lesson: SongLesson, success: boolean, hits: number) {
   closeSong();
+  g.encounter.onLessonEnd?.(id);
   const posted = worldRuntime().post({ type: "song.performed", songId: id, context: "lesson", success, hits, sceneId: ARENA });
   const message = posted.result.messages[0];
   // Dialogi ensin: sen avaus tyhjentää ruudun viestin, joten tulos näytetään vasta sen jälkeen.
@@ -295,7 +305,7 @@ export function endLesson(id: SongId, lesson: SongLesson, success: boolean, hits
   else showMsg(t("song.lesson.failed"), t("song.lesson.failedSub"), 2.2);
 }
 
-export function endSong(id: SongId, success: boolean, rootTime: number, hits: number, healed: number, dotPerSec = 0) {
+export function endSong(id: SongId, success: boolean, rootTime: number, hits: number, restored: number, dotPerSec = 0) {
   closeSong();
   const total = SONGS[id].verses.length;
   // Laulu kerrotaan moottorille. Lähin kuulija (esim. Louhi kalmistolla) kulkee mukana: sääntö
@@ -314,12 +324,15 @@ export function endSong(id: SongId, success: boolean, rootTime: number, hits: nu
     else if (action.kind === "npcState") world.setNpcState(action.npcId, action.state);
   }
   // Suo lauletaan lukitun tai lähimmän vastustajan alle.
-  const target = id === "heal" ? null : focusEnemy();
+  const target = id === "bog" ? focusEnemy() : null;
   if (id === "heal") {
     // Sääntöjen seuraus (jousineito paranee, laulu ei tepsinyt tai hän kuolee) menee laulun oman viestin edelle.
     const consequence = posted.saved ? posted.result.messages[0] : undefined;
     if (consequence) showMsg(t(consequence.text), consequence.sub ? t(consequence.sub) : "", 3.6);
-    else if (hits > 0) showMsg(t("song.healSuccess"), t("song.healed", { hits, total, healed: Math.round(healed) }), 2.4);
+    else if (hits > 0) showMsg(t("song.healSuccess"), t("song.healed", { hits, total, healed: Math.round(restored) }), 2.4);
+    else showMsg(t("song.failed"), t("song.rhythmFailed"), 1.6);
+  } else if (id === "strength") {
+    if (hits > 0) showMsg(t("song.strengthSuccess"), t("song.strengthened", { hits, total, restored: Math.round(restored) }), 2.4);
     else showMsg(t("song.failed"), t("song.rhythmFailed"), 1.6);
   } else if (id === "sleep") {
     if (success) {

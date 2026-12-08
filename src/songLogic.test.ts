@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { ARC_ASPECT, HEAL_VERSES, PAUSE_MIN_SHARE, SLEEP_VERSES, SONG, SONGS, SONG_SLOTS, SONG_UNLOCK_FLAG, SONG_VERSES, arcExtent, arcLayout, arcMid, arcPath, halfLength, ringRadii, beatGap, fadeOpacity, healOnHit, inZone, slotPositions, songBeats, stepBogDot, songLead, songOutcome, songSlots, versePlace, zoneHalf } from "./songLogic";
+import { ARC_ASPECT, HEAL_VERSES, PAUSE_MIN_SHARE, SLEEP_VERSES, SONG, SONGS, SONG_SLOTS, SONG_UNLOCK_FLAG, SONG_VERSES, STRENGTH_VERSES, arcExtent, arcLayout, arcMid, arcPath, halfLength, ringRadii, beatGap, fadeOpacity, healOnHit, inZone, slotPositions, songBeats, stepBogDot, songLead, songOutcome, songSlots, staminaOnHit, versePlace, zoneHalf } from "./songLogic";
 
 describe("laulun osuma-alueet", () => {
   it("jokainen alue on edellistä lyhyempi", () => {
@@ -83,6 +83,21 @@ describe("laulut ja laulupaikat", () => {
     expect(SONG.healPerHit).toBe(5);
     expect(healOnHit(40, 100)).toBe(45);
     expect(healOnHit(98, 100)).toBe(100);
+  });
+  it("voimistava laulu: neljä säeparia runoista 12, 17 ja 18, kestävyyttä viisi osumasta", () => {
+    expect(STRENGTH_VERSES).toHaveLength(SONG_VERSES.length);
+    expect(STRENGTH_VERSES.map((v) => v.source?.split(" ").pop())).toEqual(["12", "12", "12", "12", "17", "17", "18", "18"]);
+    expect(SONGS.strength).toMatchObject({ needsEnemy: false });
+    expect(SONGS.strength.peaceful).toBeUndefined();
+    expect(SONG.staminaPerHit).toBe(5);
+    expect(staminaOnHit(40, 120)).toBe(45);
+    expect(staminaOnHit(98, 100)).toBe(100);
+  });
+  it("voimistava laulu on aina neljännessä paikassa, opittiin laulut missä järjestyksessä tahansa", () => {
+    expect(songSlots({ "song.strength.learned": true })).toEqual(["bog", null, null, "strength", null]);
+    expect(songSlots({ "song.strength.learned": true, "song.sleep.learned": true })).toEqual(["bog", "sleep", null, "strength", null]);
+    expect(songSlots({ "song.heal.learned": true, "song.sleep.learned": true, "song.strength.learned": true }))
+      .toEqual(["bog", "heal", "sleep", "strength", null]);
   });
   it("hidastus laulun aikana on 1/15", () => {
     expect(SONG.slowmo).toBeCloseTo(1 / 15);

@@ -42,6 +42,7 @@ class StuckBody implements FolkBody {
   face() {}
   act(a: FolkActivity) { this.activity = a; }
   event(n: string) { this.events.push(n); }
+  release() {}
 }
 
 describe("rutiini, kun reittiä ei ole", () => {

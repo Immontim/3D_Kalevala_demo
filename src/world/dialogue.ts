@@ -28,8 +28,10 @@ export function choiceVariants(choice: DialogueChoice): readonly TextKey[] {
   return typeof choice.text === "string" ? [choice.text] : choice.text;
 }
 
-export function findDialogue(data: WorldData, sceneId: string, npcId: string): Dialogue | null {
-  return data.dialogues.find((d) => d.sceneId === sceneId && d.npcId === npcId) ?? null;
+/** Hahmon dialogi kohtauksessa. `place` valitsee paikkakohtaisen dialogin; ilman sellaista käy paikaton. */
+export function findDialogue(data: WorldData, sceneId: string, npcId: string, place: string | null = null): Dialogue | null {
+  const own = data.dialogues.filter((d) => d.sceneId === sceneId && d.npcId === npcId);
+  return (place !== null ? own.find((d) => d.place === place) : undefined) ?? own.find((d) => d.place === undefined) ?? null;
 }
 
 function viewOf(dialogue: Dialogue, nodeId: string, state: CampaignState, data: WorldData): DialogueView {

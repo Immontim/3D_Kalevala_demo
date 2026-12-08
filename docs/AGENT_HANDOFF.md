@@ -6,22 +6,22 @@ Säännöt: `AGENTS.md`, kohta "Handoff: kontekstiin mahtuva, ei hautausmaa".
 
 ## Nykytila
 
-Päivitetty: 2026-12-08 (Claude, kotikone; pohja `origin/main` `5d3c1a5`)
+Päivitetty: 2026-12-08 (Claude, kotikone; pohja `origin/main` `37eede1`)
 
-- **Tietäjän koti `sagehome` v09.06.00**, branch `claude/sage-home` (tarkista merge-tila `git merge-base --is-ancestor`).
-  Koodi valmis. Ei deployattu. Katsottu selaimessa askeltaen (asennot, kävely, puhe, esteet, kulku kartalta ja takaisin),
-  ei pelattu käsin. `bun run test --maxWorkers=4` (745), lint ja build läpi.
-  Sommittelu `sageHomeLayout.ts` (puhdas); `world.ts`: `SAGE_HOME`, `NO_FIRE`, `populateSageLife`. NPC `runolaulaja`
-  (nimi "Tietäjä"), dialogi `SAGE_HOME_DIALOGUE` on pelkkä tervehdys. Ei tulta, pataa eikä eläimiä (omistajan rajaus).
-  Istuminen: `seatMotion.ts` (kello eteen/taakse) ja `folkSeat.ts` (GLB-leikkeet kaksoisluurangolta seisovan asennon
-  päälle, kantele penkiltä syliin); toiminnat `play`, `listen`, `singHips`, aseman `hold` = toiminta puhuteltuna.
-  `VillagerDef.slopeFeet` sovittaa jalkaterät rinteeseen, `pace` kävelyvauhdin. Kartta: `placeSageHomeInstance`
-  viimeisenä omasta virrastaan, myös vanhaan matkaan; `featureBlockers` pitää karttaerikoisuuden paikallaan.
-  8–10 ms/ruutu 1024 × 768:ssa toisen pelin kuormittaessa korttia (rantamökki samoissa oloissa 9–11 ms); läppärillä ei mitattu.
-  Savutesti: `__world.sage.routine.phase.left = 0` lähettää tietäjän toiselle paikalle, `__world.folk()` näyttää tilan.
-- **Pensaat ja taimet v09.05.00** mainissa: `undergrowth.ts` (`ZONES`), sijoitus `populate`n lopussa, jotta muu arvonta ei
-  muutu; `solid: false`. Pienissä kohtauksissa pensaat ovat ≥ 0,9 m kulkualueen ulkopuolella, koska hahmo katoaa niihin.
-  Pensas ei vaikuta riistan näköön.
+- **Voimistava laulu v09.07.00**, branch `claude/strength-song` (tarkista merge-tila `git merge-base --is-ancestor`).
+  Koodi valmis. Ei deployattu. Ajettu selaimessa askeltaen: opastus, pronssin vienti, onnistunut ja epäonnistunut laulu,
+  sivun lataus kesken ja laulu taistelussa; ei pelattu käsin. Testit (756), lint ja build läpi. 4–6 ms/ruutu.
+  Laulu `strength` (`songLogic.ts`, `SONG_FIXED_SLOT`). `bronzeRing.ts`: palojen määrä 1–4 yksilöi annetut palat, laskuri
+  `sagehome.bronzePieces`. Tapahtuma `song.lessonStarted` kuluttaa pronssin; siihen asti se säilyy tietäjällä.
+  `Dialogue.place` (`stones`, `leading`) valitsee dialogin tietäjän paikan mukaan. `sageRite.ts`: asemat, pronssi ja
+  savu; `engine/sageLesson.ts`: milloin laulu alkaa (pelaaja ≤ 6 m kivestä). `Routine.send/settle/resume` = käsky
+  asemalle, pysäytys ja jatko. Savutesti: `__world.sage.rite()`.
+- **Tietäjän koti `sagehome` (v09.06)** mainissa: `sageHomeLayout.ts` (puhdas), `populateSageLife`, NPC `runolaulaja`.
+  Ei tulta, pataa eikä eläimiä (omistajan rajaus). Istuminen `seatMotion.ts` ja `folkSeat.ts`; aseman `hold` = toiminta
+  puhuteltuna. `VillagerDef.slopeFeet` ja `pace`. Kartta: `placeSageHomeInstance` viimeisenä omasta virrastaan, myös
+  vanhaan matkaan. Savutesti: `__world.sage.routine.phase.left = 0`, `__world.folk()`.
+- **Pensaat ja taimet v09.05.00** mainissa: `undergrowth.ts` (`ZONES`), sijoitus `populate`n lopussa; `solid: false`. Pienissä
+  kohtauksissa pensaat ovat ≥ 0,9 m kulkualueen ulkopuolella. Pensas ei vaikuta riistan näköön.
 - **Hiipiminen ja asevalinta v09.04.00** mainissa: keihästä hiipiessä ja koko jahtia ei ole pelattu käsin läpi.
 - **Ohjaus 3D:ssä:** `hero.ts` ja `weaponQuickDraw.ts` pitävät kädessä olevan aseen erillään kampanjasta.
   1–5 kytkevät aseen esiin/pois, X toimii kuten 5. Jousi näkyy muuallakin kuin apajoilla, ampuminen apajilla.
@@ -145,8 +145,7 @@ Päivitetty: 2026-12-08 (Claude, kotikone; pohja `origin/main` `5d3c1a5`)
   ≥ 11 % tai järvi; sirpaleita ≤ 12 % maasta. `generateMap` välimuistittaa 16 siementä (`generateMapUncached`
   testeille); ~9 ms ja ~2 yritystä karttaa kohden. Markkina vaatii avoimen ulkomeren (`minOpenSea`).
 - **Passiiviset karttaerikoisuudet** (`map/features.ts`, `assets/map/map-features.png`): 10 %:ssa kartoista
-  enintään yksi tasan arvottu laji: niityn siirtolohkare, kallion ympäröimä luola, metsän 3-osainen jättiläinen,
-  suon ympäröimä puu tai veden ympäröimä luoto. Niillä ei ole törmäystä tai tapahtumaa; apajat väistävät ruutuja.
+  enintään yksi viidestä lajista. Niillä ei ole törmäystä tai tapahtumaa; apajat väistävät ruutuja.
 - **Aika ja kylläisyys.** Ei karttavoimaa; piilotettu `worldMinutes` (murto-osat sallittu), kuunkierto 180 yksikköä
   ja 28 päivää. Kulku kohderuudun mukaan (niitty 1/6 päivää … kallio 1/2, silta 0,4); kylläisyys −3,6/päivä, ei tapa.
 - **Kampanjatallennus** (`campaign.ts`, `storage.ts`): avain on `campaign.v12`, ja vain uuden
@@ -223,6 +222,7 @@ Päivitetty: 2026-12-08 (Claude, kotikone; pohja `origin/main` `5d3c1a5`)
   tähdätessä vasemman alakulman. Nuolet puissa yli 2,2 m:ssä menetetään, samoin maahan jääneet nuolet
   kohtauksesta poistuttaessa. Ruoanlaittoa ei ole. 3D-sivun uudelleenlataus toistaa apajan (nuolet eivät
   enää täyty). Tiheällä kartalla apaja voi jäädä hiljaa syntymättä.
+- Pronssipalat eivät pinoudu: neljä neljännestä vie neljä tavarapaikkaa kuudesta.
 - Markkinakaupan hinnat ja ensimmäisen käynnin tavaramäärät odottavat omistajan pelitestiä.
 - Moottori on v0: ei ajastimia, `unless`-peruutusta eikä efektien ketjureaktioita.
   Tuntematon engine-versionumero luetaan sallivasti; semantiikkamuutos tarvitsee versionhaaran.
@@ -245,7 +245,6 @@ ja toimiiko kyyryaskel eri suunnissa rinteellä.
 - 3D-palkintojen tai ruokien lisääminen paluukuormasta inventaarioon.
 - Yleinen quest-editori, laaja dialogipuu, ajastimet ja `unless`. Polun rauhanomainen kulkija sekä rannan
   tietäjän ja jousineidon kävely vasta v08.14:n pelitestin jälkeen.
-- Kojun tietäjän juoni ja laulunopetus: omistaja täydentää ne myöhemmin.
 - Sepän pajan uudet kauppatuotteet, koiran kävely tai uudet Blender-animaatiot ennen v08.06:n omistajatestiä.
 - Inventaarion pudotus-UI ja pudotettujen esineiden 3D-instanssit.
 - 3D-kohtausten mount/dispose ilman sivun uudelleenlatausta.
@@ -279,6 +278,7 @@ ja toimiiko kyyryaskel eri suunnissa rinteellä.
   `assets/CREDITS.md`:hen ja pelin tekijäluetteloon.
 - `bun.lock` vaatii Bun 1.4 tai uudemman. Kotikoneella Bun 1.4.4, matkaläppärillä 1.4.5 (ei Blenderiä).
 - Laulun säkeet otetaan Kalevalasta (1849, vapaa käyttää).
+- Voimistava laulu (2026-12-08): pronssi on Ukon ja laulajan voimaa, ei maksu, ja kuluu joka yrityksessä; 4/8 osumaa.
 - 3D-kohtauksen kuljettava alue on enintään 200 × 200 m; maisema jatkuu rajan yli. Kohtauksesta poistutaan
   polunsuista (ei koko reunalta); sankari (myöhemmin vihollisetkin) saa paeta kesken taistelun, ja
   häivytyksen aikana vieressä oleva vihollinen voi vielä osua (2026-11-21).

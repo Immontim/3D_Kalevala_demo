@@ -4,12 +4,12 @@ import { CollisionWorld } from "./collision";
 import { Routine, type FolkActivity, type FolkBody, type Station } from "./folkRoutine";
 import { NavGrid } from "./navGrid";
 import {
-  COURT_STONES, COURT_STONE_RADIUS, SAGE_BENCH, SAGE_HILL, SAGE_HUT, SAGE_KANTELE, SAGE_PLAY, SAGE_SING, SAGE_TABLE,
-  SAGE_TABLE_BENCH, SAGE_TREES, sageHillMix,
+  COURT_STONES, COURT_STONE_RADIUS, RITE_STONE, SAGE_BENCH, SAGE_HILL, SAGE_HUT, SAGE_KANTELE, SAGE_PLAY, SAGE_RITE, SAGE_SING,
+  SAGE_TABLE, SAGE_TABLE_BENCH, SAGE_TREES, atCourtStones, sageHillMix,
 } from "./sageHomeLayout";
 import { sceneLayout, walkableDepth } from "./sceneLayout";
+import { riteStations } from "./sageRite";
 import { SEAT, SEAT_TOTAL, seatPhase, stepSeat } from "./seatMotion";
-import { GAME_WORLD } from "./world/content";
 
 const layout = sceneLayout("sagehome");
 const dist = (a: { x: number; z: number }, b: { x: number; z: number }) => Math.hypot(a.x - b.x, a.z - b.z);
@@ -62,13 +62,59 @@ describe("tietäjän kotipaikan sommittelu", () => {
     expect(free(SAGE_PLAY.x, SAGE_PLAY.z)).toBe(true);
     expect(free(SAGE_SING.x, SAGE_SING.z)).toBe(true);
     const grid = new NavGrid({ minX: -12, maxX: 15, minZ: -11, maxZ: 10, cell: 0.7, free });
-    for (const [from, to] of [[SAGE_PLAY, SAGE_SING], [SAGE_SING, SAGE_PLAY]]) {
+    for (const [from, to] of [[SAGE_PLAY, SAGE_SING], [SAGE_SING, SAGE_PLAY], [SAGE_SING, SAGE_RITE], [SAGE_RITE, SAGE_SING]]) {
       const path = grid.path(from, to);
       expect(path).not.toBeNull();
       let at: { x: number; z: number } = from;
       for (const p of path!) { expect(grid.segmentFree(at, p)).toBe(true); at = p; }
       expect(at).toEqual({ x: to.x, z: to.z });
     }
+  });
+});
+
+describe("laulun opetus käräjäkivillä", () => {
+  it("tietäjä seisoo opetuskiven takana kasvot kehän keskelle, yhä kivillä", () => {
+    expect(dist(SAGE_RITE, SAGE_HILL)).toBeGreaterThan(dist(RITE_STONE, SAGE_HILL));
+    expect(atCourtStones(SAGE_RITE.x, SAGE_RITE.z)).toBe(true);
+    expect(atCourtStones(SAGE_SING.x, SAGE_SING.z)).toBe(true);
+    expect(atCourtStones(SAGE_PLAY.x, SAGE_PLAY.z)).toBe(false);
+    const ahead = { x: SAGE_RITE.x + Math.sin(SAGE_RITE.yaw), z: SAGE_RITE.z + Math.cos(SAGE_RITE.yaw) };
+    expect(dist(ahead, RITE_STONE)).toBeLessThan(0.3);
+  });
+
+  it("käsky vie pronssin kivelle puhuttelun keskeltä, ja kädet pysyvät kiven yllä, kunnes laulu päättyy", () => {
+    const events: string[] = [];
+    const body = {
+      x: SAGE_SING.x, z: SAGE_SING.z, moving: false, engaged: true, activity: "idle" as FolkActivity,
+      goTo(x: number, z: number) { this.x = x; this.z = z; return true; },
+      halt() {}, face() {}, act(a: FolkActivity) { this.activity = a; }, event(n: string) { events.push(n); },
+      release() { this.engaged = false; },
+    };
+    const sing: Station = { key: "sing", x: SAGE_SING.x, z: SAGE_SING.z, face: null, weight: 1, dwell: [5, 5], activity: "singHips" };
+    const r = new Routine([sing, ...riteStations(2.2)], "sing", () => 0.5);
+    expect(r.send(body, "puuttuu")).toBe(false);
+    expect(r.send(body, "bring")).toBe(true);
+    expect(body.engaged).toBe(false);
+    for (let i = 0; i < 25; i++) r.update(0.1, body);
+    expect(body.activity).toBe("lay");
+    expect(events).toEqual([]);
+    for (let i = 0; i < 100; i++) r.update(0.1, body);
+    expect(events).toEqual(["layBronze", "bless"]);
+    expect(body.activity).toBe("bless");
+    // Laulun jälkeen tietäjä puhuu kiven luona ja palaa omaan lauluunsa vasta, kun pelaaja on lähtenyt.
+    r.settle(body, "sing");
+    body.engaged = false;               // kauempana seisova pelaaja lukee vielä loppusanoja
+    r.update(5, body);
+    expect(body.activity).toBe("idle");
+    expect(body.x).toBe(SAGE_RITE.x);
+    r.resume();
+    body.engaged = true;
+    r.update(1, body);
+    expect(body.activity).toBe("idle");
+    body.engaged = false;
+    r.update(0.1, body);
+    r.update(0.1, body);
+    expect(body.activity).toBe("singHips");
   });
 });
 
@@ -106,6 +152,7 @@ describe("tietäjän puhuttelu", () => {
     face() {}
     act(a: FolkActivity) { this.activity = a; }
     event() {}
+    release() { this.engaged = false; }
   }
   const station = (key: string, x: number, extra: Partial<Station>): Station => ({ key, x, z: 0, face: null, weight: 1, dwell: [5, 5], activity: "idle", ...extra });
 
@@ -127,10 +174,4 @@ describe("tietäjän puhuttelu", () => {
     }
   });
 
-  it("vastaa vain tervehdyksellä", () => {
-    const dialogue = GAME_WORLD.dialogues.find((d) => d.sceneId === "sagehome" && d.npcId === "runolaulaja")!;
-    expect(Object.keys(dialogue.nodes)).toEqual(["greet"]);
-    expect(dialogue.nodes.greet.text).toHaveLength(3);
-    expect(dialogue.nodes.greet.choices.map(({ id, effects, next }) => ({ id, effects, next }))).toEqual([{ id: "leave", effects: undefined, next: undefined }]);
-  });
 });

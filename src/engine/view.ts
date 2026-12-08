@@ -54,11 +54,11 @@ const grade = new ShaderPass({
 });
 composer.addPass(grade);
 
-let songLookOn = false;
-/** Laulun ja laulunvalinnan haalistettu ilme päälle tai pois; vaihtuu 0,4 s:ssa todellista aikaa. */
-export function setSongLook(on: boolean) { songLookOn = on; }
+let songLook = 0;
+/** Laulun ja laulunvalinnan haalistettu ilme päälle tai pois; vaihtuu 0,4 s:ssa todellista aikaa. `strength` = haalistuksen osuus. */
+export function setSongLook(on: boolean, strength = 1) { songLook = on ? strength : 0; }
 export function updateSongLook(realDt: number) {
-  const target = songLookOn && !document.body.classList.contains("freecam") ? 1 : 0;
+  const target = document.body.classList.contains("freecam") ? 0 : songLook;
   const u = grade.uniforms.uSong;
   u.value = target > u.value ? Math.min(target, u.value + realDt / 0.4) : Math.max(target, u.value - realDt / 0.4);
 }

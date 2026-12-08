@@ -1,5 +1,5 @@
 // Loppuruudun sisältö: voittaneen kampanjan tilastot tallennuksen lipuista ja laskureista. Puhdas moduuli.
-import { songSlots } from "../songLogic";
+import { SONGS, songSlots } from "../songLogic";
 import { TOTAL_ENEMIES } from "../waves";
 import type { CampaignState } from "./campaign";
 import { totalDays } from "./uiState";
@@ -42,7 +42,7 @@ export function endingSummary(state: CampaignState): EndingSummary | null {
     moons: Math.floor((days - 1) / 28),
     explored: counters["win.explored"] ?? 0,
     songsKnown: songSlots(flags).filter((id) => id !== null).length,
-    songsTotal: 3,
+    songsTotal: Object.keys(SONGS).length,
     enemiesDefeated: TOTAL_ENEMIES,
     deaths: counters["player.deaths"] ?? 0,
     thefts: counters["thefts.noticed"] ?? 0,
