@@ -68,9 +68,10 @@ import {
   localPoint, marketShoreZ, shipGround, shipLocal, shipPoint,
 } from "./marketLayout";
 import {
-  COURT_STONES, COURT_STONE_RADIUS, SAGE_BENCH, SAGE_HILL, SAGE_HUT, SAGE_KANTELE, SAGE_PLAY, SAGE_SEAT_FORWARD, SAGE_SEAT_HEIGHT, SAGE_SING,
+  COURT_STONES, COURT_STONE_RADIUS, RITE_BRONZE, RITE_STONE, SAGE_BENCH, SAGE_HILL, SAGE_HUT, SAGE_KANTELE, SAGE_PLAY, SAGE_SEAT_FORWARD, SAGE_SEAT_HEIGHT, SAGE_SING,
   SAGE_TABLE, SAGE_TABLE_BENCH, SAGE_TRAILS, SAGE_TREES, sageHillMix,
 } from "./sageHomeLayout";
+import { SageRite, riteStations } from "./sageRite";
 
 // Taistelualueet kangasmetsässä: maasto, männyt, kuuset, koivut, varvut ja kivet
 // sekä alueen oma keskus (nuotioaukion kota tai pihapiirin rakennukset). Mallit
@@ -191,6 +192,7 @@ function placeArcherPresence(collision: CollisionWorld, standing: boolean) {
  * "healed" = nousee seisomaan vuoteen viereen; "dead" = jää vuoteelle eikä hänelle voi enää puhua.
  */
 export function setNpcStateInScene(scene: THREE.Scene, collision: CollisionWorld, npcId: string, state: string): boolean {
+  if (npcId === "runolaulaja") return state === "leadToStones" && !!rite?.lead();
   if (npcId !== "jousineito") return false;
   if (state === "dead") return removeTalkable("jousineito");
   if (state !== "healed" || !vanishVillager("jousineito", true)) return false;
@@ -2748,30 +2750,55 @@ function populateCairnLife(scene: THREE.Scene, collision: CollisionWorld) {
   });
 }
 
-/** Savutesteille: tietäjän rutiini (`__world.sage.routine`), jonka vaihetta voi jouduttaa. */
-export const sageDebug: { routine: Routine | null } = { routine: null };
+/** Savutesteille: tietäjän rutiini (`__world.sage.routine`), jonka vaihetta voi jouduttaa, ja opetuksen tila. */
+export const sageDebug: { routine: Routine | null; rite: (() => object) | null } = { routine: null, rite: null };
+
+let rite: SageRite | null = null;
+/** Laulun opetus käräjäkivillä (`engine/sageLesson.ts`); null muissa kohtauksissa ja ennen mallien latausta. */
+export function sageRite(): SageRite | null { return rite; }
+
+/** Opetuskiven pinnan korkeus pisteessä, säteellä mallista. Kiven ulkopuolella lähin tunnettu laki. */
+function riteStoneSurface(protos: ReadonlyMap<string, Proto>): (x: number, z: number) => number {
+  const s = RITE_STONE, base = groundHeight(s.x, s.z) - 0.02;
+  const stone = new THREE.Group();
+  for (const part of protos.get(s.model) ?? []) stone.add(new THREE.Mesh(part.geometry, part.material));
+  stone.position.set(s.x, base, s.z);
+  stone.rotation.y = s.yaw;
+  stone.scale.setScalar(s.scale);
+  stone.updateMatrixWorld(true);
+  const ray = new THREE.Raycaster();
+  const down = new THREE.Vector3(0, -1, 0);
+  return (x, z) => {
+    ray.set(new THREE.Vector3(x, base + 2, z), down);
+    return ray.intersectObject(stone, true)[0]?.point.y ?? base + 0.42 * s.scale;
+  };
+}
 
 /**
  * Tietäjä kotonaan: soittaa kanteletta penkillä tai laulaa kädet lanteilla käräjäkivien keskellä ja kävelee näiden
- * väliä. Kantele jää penkille mäen ajaksi. Aloituspaikka arvotaan joka käynnillä.
+ * väliä. Kantele jää penkille mäen ajaksi. Aloituspaikka arvotaan joka käynnillä. Opetuksen kulku: `sageRite.ts`.
  */
-function populateSageLife(scene: THREE.Scene, collision: CollisionWorld) {
+function populateSageLife(scene: THREE.Scene, collision: CollisionWorld, protos: ReadonlyMap<string, Proto>) {
   installFolkNav(collision, { minX: -12, maxX: 15, minZ: -11, maxZ: 10 });
   const id = "runolaulaja";
   const start = Math.random() < 0.6 ? "play" : "sing";
+  const stoneSurface = riteStoneSurface(protos);
   const routine = new Routine([
     stationAt("play", SAGE_PLAY.x, SAGE_PLAY.z, SAGE_PLAY.yaw, { activity: "play", hold: "listen", dwell: [40, 70] }),
     stationAt("sing", SAGE_SING.x, SAGE_SING.z, SAGE_SING.yaw, { activity: "singHips", dwell: [30, 50] }),
+    ...riteStations(stoneSurface(RITE_BRONZE.x, RITE_BRONZE.z)),
   ], start);
   // Juuri saapunut pelaaja ehtii nähdä soiton tai laulun ennen kuin tietäjä lähtee.
   if (routine.phase.kind === "dwell") routine.phase.left = Math.max(20, routine.phase.left);
   sageDebug.routine = routine;
+  const lesson = rite = new SageRite(scene, routine, () => folkBody(id), stoneSurface, softDot("rgba(255,255,255,0.6)", "rgba(255,255,255,0)"));
+  sageDebug.rite = () => lesson.debug();
   const host = window as unknown as { __world?: object };
   Object.assign(host.__world ??= {}, { sage: sageDebug });
   const at = start === "play" ? SAGE_PLAY : SAGE_SING;
   return spawnVillager(scene, {
     id, url: runolaulajaUrl, character: "runolaulaja", x: at.x, y: groundHeight(at.x, at.z), z: at.z, yaw: at.yaw,
-    routine, ground: groundHeight, slopeFeet: true, pace: 0.8,
+    routine, ground: groundHeight, slopeFeet: true, pace: 0.8, onEvent: (name) => lesson.event(name),
     seat: {
       back: SAGE_SEAT_FORWARD,
       clips: { rest: "istuu", listen: "kuuntelee", play: "soitto" },
@@ -3352,7 +3379,7 @@ export function buildWorld(scene: THREE.Scene, renderer: THREE.WebGLRenderer): W
     if (CAIRN) return populateCairnLife(scene, collision);
     if (LAKESIDE) return populateLakeLife(scene, collision);
     if (MARKET) return populateMarketLife(scene, collision);
-    if (SAGE_HOME) return populateSageLife(scene, collision);
+    if (SAGE_HOME) return populateSageLife(scene, collision, protos);
   });
   ready.catch((e) => console.error("Maailman mallien lataus epäonnistui", e));
 
@@ -3384,6 +3411,7 @@ export function buildWorld(scene: THREE.Scene, renderer: THREE.WebGLRenderer): W
       // Työväki päivitetään ensin: palkeet ja kipinät lukevat saman ruudun hahmokelloa.
       updateFolk(dt, focus ?? null);
       for (const chore of chores) chore.update(dt);
+      rite?.update(dt);
       smithyVisuals?.update(dt);
       houseSmoke?.(dt);
       water?.update(dt);

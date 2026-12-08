@@ -2,6 +2,7 @@
 // mahdu mukaan), mikään sen vaikutus ei tule voimaan. Efektit eivät kosketa maailma-aikaa
 // (`worldMinutes`): 3D-kohtaus ei kuluta aikaa.
 import { setSceneItemTakeMode, tryAddItem, tryRemoveItem, tryRemoveTagged, type CampaignState } from "../map/campaign";
+import { tryTakeBronzeRing } from "../bronzeRing";
 import { revealHuntTip } from "../map/huntGrounds";
 import { revealEsker, revealRaiderCamp } from "../map/storySites";
 import { tryAddLongEffect } from "../map/longEffects";
@@ -52,6 +53,14 @@ export function applyEffects(state: CampaignState, effects: readonly Effect[], d
         const inventory = tryRemoveTagged(current.player.inventory, effect.tag, effect.quantity);
         if (!inventory) return fail(state, "missing-item", `${effect.tag} ×${effect.quantity} ei löydy inventaariosta`);
         current = { ...current, player: { ...current.player, inventory } };
+        break;
+      }
+      case "takeBronzeRing": {
+        if (!data.counters[effect.counter]) return fail(state, "unknown-counter", `tuntematon laskuri ${effect.counter}`);
+        const taken = tryTakeBronzeRing(current.player.inventory);
+        if (!taken) return fail(state, "missing-item", "pronssia ei ole täyden renkaan verran");
+        const engine = withCounterSet(current.engine, effect.counter, taken.pieces.length, data.counters[effect.counter].max);
+        current = { ...current, engine, player: { ...current.player, inventory: taken.inventory } };
         break;
       }
       case "setSceneItemTakeMode": {
@@ -148,7 +157,7 @@ function fail(state: CampaignState, reason: EffectFailure, detail: string): Appl
 export function effectRefs(effects: readonly Effect[], out: { flags: string[]; counters: string[]; instances: string[] } = { flags: [], counters: [], instances: [] }) {
   for (const e of effects) {
     if (e.kind === "setFlag") out.flags.push(e.flag);
-    else if (e.kind === "addCounter" || e.kind === "markMoon" || e.kind === "markWorldTime") out.counters.push(e.counter);
+    else if (e.kind === "addCounter" || e.kind === "takeBronzeRing" || e.kind === "markMoon" || e.kind === "markWorldTime") out.counters.push(e.counter);
     else if (e.kind === "setSceneItemTakeMode") out.instances.push(e.instanceId);
   }
   return out;

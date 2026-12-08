@@ -44,11 +44,13 @@ export const SONG = {
   bogDotInterval: 1,
   /** Parannuslaulu: elämää jokaisesta osumasta, heti osuman hetkellä. */
   healPerHit: 5,
+  /** Voimistava laulu: kestävyyttä jokaisesta osumasta, heti osuman hetkellä. */
+  staminaPerHit: 5,
   /** Pohjolan uni hidastaa elossa olevien vastustajien kaikkea toimintaa onnistuneen laulun jälkeen. */
   sleepSlowScale: 0.5,
   sleepSlowSeconds: 6,
   /** Säekaarten hiipumisaika laulun päätyttyä, laulukohtaisesti (sekunteja, reaaliaikaa). */
-  fade: { bog: 1.2, heal: 1.2, sleep: 1.6 },
+  fade: { bog: 1.2, heal: 1.2, sleep: 1.6, strength: 1.2 },
 };
 
 /** Pienin osuus pairPause-maksimista, jonka arvottu tauko saa: tauon pitää aina erottua. */
@@ -168,7 +170,22 @@ export const SLEEP_VERSES: readonly VerbatimText[] = [
   verbatim("ja kaiken kyläisen kansan.", "fi", "Kalevala, runo 42"),
 ];
 
-export type SongId = "bog" | "heal" | "sleep";
+/**
+ * Voimistava laulu kolmesta runosta (1849, vapaa käyttää): Ukon ja metsän väen kutsu (12), pyyntö voimaksi ja
+ * tueksi (17) ja heikon urhon vahvistus (18). Säeparit ovat runoissa peräkkäisiä säkeitä.
+ */
+export const STRENGTH_VERSES: readonly VerbatimText[] = [
+  verbatim("Oi Ukko, ylijumala,", "fi", "Kalevala, runo 12"),
+  verbatim("taatto vanha taivahinen,", "fi", "Kalevala, runo 12"),
+  verbatim("Nouse, metsä, miehinesi,", "fi", "Kalevala, runo 12"),
+  verbatim("korpi kaikki, kansoinesi,", "fi", "Kalevala, runo 12"),
+  verbatim("väekseni, voimakseni,", "fi", "Kalevala, runo 17"),
+  verbatim("tuekseni, turvakseni", "fi", "Kalevala, runo 17"),
+  verbatim("väeksi vähän urohon,", "fi", "Kalevala, runo 18"),
+  verbatim("miehen pienen miehuueksi", "fi", "Kalevala, runo 18"),
+];
+
+export type SongId = "bog" | "heal" | "sleep" | "strength";
 export interface SongDef {
   id: SongId;
   name: string;
@@ -193,21 +210,27 @@ export const SONGS: Record<SongId, SongDef> = {
     id: "sleep", name: t("song.sleep.name"), rune: "ᛋ", verses: SLEEP_VERSES, needsEnemy: false,
     peaceful: true, peaceTargets: ["louhi"], combatTargets: ["louhi"],
   },
+  strength: { id: "strength", name: t("song.strength.name"), rune: "ᚢ", verses: STRENGTH_VERSES, needsEnemy: false },
 };
 
 /** Laulu, joka avautuu laulupaikkaan vasta, kun moottorin lippu on asetettu (opeteltu). */
-export const SONG_UNLOCK_FLAG: Partial<Record<SongId, string>> = { heal: "song.heal.learned", sleep: "song.sleep.learned" };
+export const SONG_UNLOCK_FLAG: Partial<Record<SongId, string>> = {
+  heal: "song.heal.learned", sleep: "song.sleep.learned", strength: "song.strength.learned",
+};
+
+/** Laulun kiinteä paikka (indeksi). Voimistava laulu on aina neljäntenä, opittiin se missä järjestyksessä tahansa. */
+export const SONG_FIXED_SLOT: Partial<Record<SongId, number>> = { strength: 3 };
 
 /** Laulupaikat valintaringissä. null = tyhjä paikka. */
 export const SONG_SLOTS: readonly (SongId | null)[] = ["bog", null, null, null, null];
 
-/** Laulupaikat kampanjan lippujen mukaan: opeteltu laulu ilmestyy ensimmäiseen vapaaseen paikkaan. */
+/** Laulupaikat kampanjan lippujen mukaan: opeteltu laulu ilmestyy omaan kiinteään tai ensimmäiseen vapaaseen paikkaan. */
 export function songSlots(flags: Readonly<Record<string, boolean>>): (SongId | null)[] {
   const slots: (SongId | null)[] = [...SONG_SLOTS];
   for (const id of Object.keys(SONG_UNLOCK_FLAG) as SongId[]) {
     const flag = SONG_UNLOCK_FLAG[id];
     if (!flag || flags[flag] !== true || slots.includes(id)) continue;
-    const free = slots.indexOf(null);
+    const free = SONG_FIXED_SLOT[id] ?? slots.indexOf(null);
     if (free >= 0) slots[free] = id;
   }
   return slots;
@@ -216,6 +239,11 @@ export function songSlots(flags: Readonly<Record<string, boolean>>): (SongId | n
 /** Parannuslaulun yhden osuman vaikutus: palauttaa uuden elämän, enintään maksimin. */
 export function healOnHit(hp: number, maxHp: number): number {
   return Math.min(maxHp, hp + SONG.healPerHit);
+}
+
+/** Voimistavan laulun yhden osuman vaikutus: palauttaa uuden kestävyyden, enintään maksimin. */
+export function staminaOnHit(stamina: number, maxStamina: number): number {
+  return Math.min(maxStamina, stamina + SONG.staminaPerHit);
 }
 
 /**

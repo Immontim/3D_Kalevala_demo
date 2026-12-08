@@ -203,11 +203,12 @@ const VANISH_SECONDS = 2.2;
  * kykyjä voidaan myöhemmin lisätä tähän rajapintaan ilman Fighter/Actor-kytkentää.
  */
 export type VillagerAction = "idle" | "sing" | "hit" | "hammer" | "bellows" | "quench" | "chop" | "present" | "pet" | "bend"
-  | "singHips" | "play" | "listen";
+  | "singHips" | "lay" | "bless" | "play" | "listen";
 
 /** Toiminnat, joissa kädet ratkaistaan käänteiskinematiikalla kohteeseen (`folkRoutine.ts`). */
-function isReachAction(action: VillagerAction): action is "chop" | "present" | "pet" | "bend" | "singHips" {
-  return action === "chop" || action === "present" || action === "pet" || action === "bend" || action === "singHips";
+function isReachAction(action: VillagerAction): action is "chop" | "present" | "pet" | "bend" | "singHips" | "lay" | "bless" {
+  return action === "chop" || action === "present" || action === "pet" || action === "bend" || action === "singHips"
+    || action === "lay" || action === "bless";
 }
 
 /** Istuen tehtävät toiminnat (`folkSeat.ts`). */
@@ -419,6 +420,12 @@ class Villager implements Living, FolkBody, VillagerHandle {
 
   event(name: string) {
     this.def.onEvent?.(name, this);
+  }
+
+  release() {
+    this.turn.engaged = false;
+    this.turn.away = 0;
+    this.turnAfterRising = null;
   }
 
   get id() { return this.def.id ?? this.def.character; }
@@ -1011,6 +1018,13 @@ class Villager implements Living, FolkBody, VillagerHandle {
     } else if (a === "bend" || a === "chop") { lean = 0.5; spineLean = 0.35; headPitch = 0.35; }
     else if (a === "pet") { lean = 0.45; spineLean = 0.3; headPitch = 0.3; }
     else if (a === "present") lean = 0.06;
+    else if (a === "lay") { lean = 0.55; spineLean = 0.62; headPitch = 0.1; }
+    else if (a === "bless") {
+      // Kädet kiven yllä: selkä hieman eteen, katse kivessä, hengitys näkyy kevyenä huojuntana.
+      lean = 0.1 + 0.02 * Math.sin(this.actionTime * Math.PI * 2 / 4.6);
+      spineLean = 0.06;
+      headPitch = 0.26;
+    }
     else if (a === "singHips") {
       // Laulu: rinta avautuu sisäänhengityksessä, leuka nousee säkeen ajaksi.
       const breath = Math.sin(this.actionTime * Math.PI * 2 / 4.6);
@@ -1132,6 +1146,31 @@ class Villager implements Living, FolkBody, VillagerHandle {
           new THREE.Matrix4().makeBasis(palmAxis, fingers, palmAxis.clone().cross(fingers)));
         const hipY = arms[side].shoulder.y + HIPS_HAND.wrist[1];
         solve(side, local(HIPS_HAND.wrist[0] * m, hipY, HIPS_HAND.wrist[2]), handQ, new THREE.Vector3(m, -0.1, -0.35).applyQuaternion(rootQ));
+      }
+    } else if ((a === "lay" || a === "bless") && this.aim) {
+      const target = this.root.worldToLocal(new THREE.Vector3(this.aim.x, this.aim.y, this.aim.z));
+      const rootW = this.root.getWorldQuaternion(new THREE.Quaternion());
+      for (const side of ["L", "R"] as const) {
+        const m = side === "L" ? 1 : -1;
+        const arm = arms[side];
+        // Kämmenet alaspäin, sormet eteen ja hieman sisäänpäin.
+        const fingers = new THREE.Vector3(-0.16 * m, a === "lay" ? -0.45 : -0.12, 1).normalize();
+        const palm = new THREE.Vector3(0, -1, 0);
+        palm.addScaledVector(fingers, -palm.dot(fingers)).normalize();
+        const wrist = new THREE.Vector3(target.x + 0.1 * m, target.y + 0.1, target.z - 0.15);
+        if (a === "bless") {
+          // Lähes suorat käsivarret: ranteen korkeus on kiinteä, ja ulottuma tulee käsivarren mitasta.
+          wrist.y = arm.shoulder.y - 0.2 + 0.015 * Math.sin(this.actionTime * Math.PI * 2 / 4.6);
+          const shoulder = this.root.worldToLocal(arm.upper.getWorldPosition(new THREE.Vector3()));
+          const reach = (arm.l1 + arm.l2) * 0.96;
+          const dx = wrist.x - shoulder.x, dy = wrist.y - shoulder.y;
+          wrist.z = shoulder.z + Math.sqrt(Math.max(0.01, reach * reach - dx * dx - dy * dy));
+        }
+        fingers.applyQuaternion(rootW);
+        const palmAxis = palm.applyQuaternion(rootW).multiplyScalar(-m);      // kämmenen normaali: vasen −x, oikea +x
+        const handQ = new THREE.Quaternion().setFromRotationMatrix(
+          new THREE.Matrix4().makeBasis(palmAxis, fingers, palmAxis.clone().cross(fingers)));
+        solve(side, local(wrist.x, wrist.y, wrist.z), handQ);
       }
     } else if (a === "bend" || a === "chop") {
       solve("L", local(0.13, 0.42, 0.45));

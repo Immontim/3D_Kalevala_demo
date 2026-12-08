@@ -33,6 +33,8 @@ export const FLAGS: Record<string, FlagDef> = {
   "sage.robbed": { label: "tietäjä tietää, että tuohikontti vietiin luvatta" },
   "sage.forgiven": { label: "tietäjä on antanut varkauden anteeksi" },
   "song.sleep.learned": { label: "pelaaja on oppinut laulun Pohjolan uni" },
+  "song.strength.learned": { label: "pelaaja on oppinut voimistavan laulun käräjäkivillä" },
+  "sagehome.lessonFailed": { label: "pelaajan viimeisin voimistavan laulun harjoitus käräjäkivillä epäonnistui" },
   "campaign.won": { label: "kampanja on voitettu (leirin viimeinen aalto kaatui)" },
   "campaign.endSeen": { label: "pelaaja on nähnyt loppuruudun" },
   "archer.healed": { label: "jousineito on parannettu laululla ja nousee seisomaan" },
@@ -67,6 +69,8 @@ export const COUNTERS: Record<string, CounterDef> = {
   "ambush.encounters": { label: "kohdatut satunnaiset polkuväijytykset", max: 3 },
   /** Ruudun indeksi + 1 (0 = ei vielä poistunut), jotta toinen leiri ei tule samaan paikkaan. */
   "raiders.emptyCell": { label: "karttaruutu, josta tyhjä vainolaisleiri poistui", max: 99_999 },
+  /** Palojen määrä (1–4) kertoo myös, mitkä palat annettiin (`bronzeRing.ts`); 0 = ei pronssia odottamassa. */
+  "sagehome.bronzePieces": { label: "metsän tietäjälle annetut pronssin palat, joiden laulua ei ole vielä aloitettu", max: 4 },
   "thefts.noticed": { label: "huomatut varkaudet", max: 999 },
   "player.deaths": { label: "sankarin kaatumiset taistelussa", max: 999 },
   /** Loppuruudun tilastot kirjataan voiton hetkellä (`recordVictory`), jotta myöhempi vaeltaminen ei muuta niitä. */

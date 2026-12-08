@@ -2,6 +2,7 @@
 // jotta `__world.explain` voi näyttää epäonnistumisen syyn.
 import { taggedItemCount, type CampaignState, type ItemId } from "../map/campaign";
 import { huntTipAvailable, nearestUnknownHuntGround } from "../map/huntGrounds";
+import { bronzeRingPieces } from "../bronzeRing";
 import { raiderTipAvailable } from "../map/storySites";
 import { mapCalendarTime } from "../map/uiState";
 import { counterValue, flagValue } from "./state";
@@ -143,6 +144,10 @@ export function evaluate(cond: Condition, state: CampaignState, data: WorldData)
         reason: `pelaajalla on ${have} × tyyppiä ${cond.tag}; vaadittiin vähintään ${cond.quantity}${pass ? "" : " (ei täyty)"}`,
       };
     }
+    case "hasBronzeRing": {
+      const pieces = bronzeRingPieces(state.player.inventory);
+      return { pass: pieces !== null, reason: pieces ? `pronssia on renkaan verran (${pieces.join(", ")})` : "pronssia ei ole täyden renkaan verran (ei täyty)" };
+    }
     case "moonChance": {
       const roll = moonRoll(state, cond.salt);
       const pass = roll < cond.chance;
@@ -224,6 +229,7 @@ export function conditionRefs(cond: Condition, out: { flags: string[]; counters:
     case "moonPhase":
     case "hasItem":
     case "hasTagged":
+    case "hasBronzeRing":
     case "moonChance":
     case "siteKnown":
     case "unknownHuntGround":

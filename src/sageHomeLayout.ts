@@ -57,6 +57,25 @@ export const COURT_STONES: readonly CourtStone[] = ([
 /** Tietäjän laulupaikka kivien keskellä, katse kojulle ja polulle päin. */
 export const SAGE_SING: SagePlace = { x: SAGE_HILL.x, z: SAGE_HILL.z, yaw: Math.atan2(-0.62, -0.78) };
 
+/**
+ * Opetuskivi: kehän takalaidan kivi, jolle pronssi lasketaan. Tietäjä seisoo sen ulkopuolella kasvot kehän keskelle,
+ * joten pelaaja näkee kivien keskeltä hänen kasvonsa, kätensä ja kiven savun, ja valo tulee pelaajan takaa.
+ */
+export const RITE_STONE = COURT_STONES[2];
+/** Etäisyys kiven keskeltä (m): lähin kohta, johon kävelijä mahtuu kiven törmäysympyrän viereen. */
+const RITE_REACH = 0.78;
+const RITE_ANGLE = Math.atan2(RITE_STONE.x - SAGE_HILL.x, RITE_STONE.z - SAGE_HILL.z);
+const behindStone = (d: number): SagePlace =>
+  ({ x: RITE_STONE.x + Math.sin(RITE_ANGLE) * d, z: RITE_STONE.z + Math.cos(RITE_ANGLE) * d, yaw: RITE_ANGLE + Math.PI });
+export const SAGE_RITE: SagePlace = behindStone(RITE_REACH);
+/** Pronssin paikka kiven laella, keskeltä tietäjän puolelle, jotta hän yltää siihen. */
+export const RITE_BRONZE: SagePlace = behindStone(0.14);
+
+/** Onko piste käräjäkivillä, eli mäen tasaisella laella. */
+export function atCourtStones(x: number, z: number): boolean {
+  return Math.hypot(x - SAGE_HILL.x, z - SAGE_HILL.z) <= SAGE_HILL.top;
+}
+
 // ---------- Koju, pöytä ja penkit ----------
 /** Kojun etusivu osoittaa aukiolle. Pohjan puolimitat ovat `sagehome.py`:n törmäyslaatikko. */
 export const SAGE_HUT = { x: -6.2, z: 6.0, yaw: Math.atan2(0.45, -1), hx: 1.4, front: 1.3, back: 1.3 } as const;

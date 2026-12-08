@@ -22,6 +22,8 @@ export interface Encounter {
   afterPlayerSongInterrupted?(): void;
   /** Vahingoittumaton kohtauskohde voi kuluttaa pelaajan iskun. */
   onPlayerStrike?(attacker: Actor, combatTarget: Actor | null): boolean;
+  /** Laulun opetus päättyi; kutsutaan ennen kuin tulos kirjataan ja opettajan dialogi avautuu. */
+  onLessonEnd?(songId: SongId): void;
   /** Maailmasääntö poisti paikallisen hahmon kesken kohtaamisen. */
   onNpcRemoved?(npcId: string): void;
   /** Rauhallinen kohtaus: niin kauan kuin kentällä ei ole vastustajia, sankarin ase on huotrassa. */
@@ -45,7 +47,7 @@ export const peace: Encounter = {
 /** Vierailu rauhallisella pihalla: kuin peace, mutta kertoo alussa, missä ollaan. Paikan voi
  *  muuttaa vihamieliseksi vaihtamalla kohtauksen (startEncounter) tai tuomalla yksittäisen
  *  vastustajan (addEnemy); vastustajan mittarit tulevat näkyviin itsestään. */
-function makeVisit(title: TextKey, sub: TextKey): Encounter {
+export function makeVisit(title: TextKey, sub: TextKey): Encounter {
   return {
     peaceful: true,
     start() { peace.start(); showMsg(t(title), t(sub), 3); },
@@ -66,5 +68,3 @@ export const smithyVisit: Encounter = makeVisit("smithy.title", "smithy.sub");
 export const wildsVisit: Encounter = makeVisit("wilds.title", "wilds.sub");
 export const eskerVisit: Encounter = makeVisit("esker.title", "esker.sub");
 export const marketVisit: Encounter = makeVisit("market.title", "market.sub");
-/** Tietäjän koju ja käräjäkivet metsässä. */
-export const sageHomeVisit: Encounter = makeVisit("sagehome.title", "sagehome.sub");

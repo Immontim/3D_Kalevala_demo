@@ -17,6 +17,7 @@ class FakeBody implements FolkBody {
   face(x: number, z: number) { this.facing = { x, z }; }
   act(a: FolkActivity) { this.activity = a; }
   event(name: string) { this.events.push(name); }
+  release() { this.engaged = false; }
   tick(dt: number) {
     if (!this.moving) return;
     this.left -= dt;
