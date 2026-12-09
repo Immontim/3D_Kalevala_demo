@@ -1,5 +1,6 @@
 // Väijytys polulla: kartan kohtaamisrytmi sekä Pohjan soturien joukko, tulopaikat ja saalis.
 import type { FighterLook, PohjaBuild, AxeModel } from "./fighter";
+import { POHJA_ARCHER, type EnemyRosterMember } from "./enemyRoster";
 import type { TextKey } from "./i18n";
 import type { SalvageItemId, TreasureItemId } from "./map/campaign";
 import type { MapDir } from "./sceneLayout";
@@ -10,6 +11,8 @@ import { counterValue, withCounterSet, type EngineState } from "./world/state";
 export const AMBUSH_SIZE_WEIGHTS: readonly number[] = [0.45, 0.35, 0.2];
 /** Kilven todennäköisyys miekka- tai kirvesmiehellä, kunnes ryhmän ainoa kilpi on jaettu. */
 export const AMBUSH_SHIELD_CHANCE = 0.4;
+/** Vain kahden tai kolmen soturin ryhmä voi saada jousimiehen. */
+export const AMBUSH_ARCHER_CHANCE = 0.25;
 
 export const AMBUSH_COOLDOWN_COUNTER = "ambush.cooldown";
 const AMBUSH_CHANCE_STEPS_COUNTER = "ambush.chanceSteps";
@@ -152,12 +155,13 @@ type Weapon = "sword" | AxeModel | "spear";
 /**
  * Väijyjät siemenestä: 1–3 Pohjan soturia koko valikoimasta (vanha char_pohja, tanakka, hoikka) ja aseista
  * (miekka, parrakas kirves, karjalainen kirves, keihäs). Ryhmässä on enintään yksi kilpi ja enintään yksi
- * keihäs, eikä keihäsmiehellä ole kilpeä. Vanhan soturin asu on kiinteä (rengaspaita, säärisuojat, kypärä).
+ * keihäs, eikä keihäsmiehellä ole kilpeä. Monen soturin joukossa viimeinen voi olla panssaripaidaton jousimies.
+ * Vanhan soturin asu on kiinteä (rengaspaita, säärisuojat, kypärä).
  */
-export function ambushRoster(seed: number): FighterLook[] {
+export function ambushRoster(seed: number): EnemyRosterMember[] {
   const rnd = seededRandom(seed);
   const size = ambushSize(rnd());
-  const out: FighterLook[] = [];
+  const out: EnemyRosterMember[] = [];
   let spearTaken = false, shieldTaken = false;
   for (let i = 0; i < size; i++) {
     const b = rnd();
@@ -187,11 +191,19 @@ export function ambushRoster(seed: number): FighterLook[] {
     }
     out.push(look);
   }
+  if (size > 1 && rnd() < AMBUSH_ARCHER_CHANCE) {
+    // Ensimmäinen soturi jää polulle ottamaan pelaajan vastaan. Säilytä muun joukon arvonta.
+    const last = out[size - 1];
+    out[size - 1] = {
+      ...POHJA_ARCHER, build: last.build ?? POHJA_ARCHER.build, tunic: last.tunic ?? "tumma", helmet: last.helmet,
+    };
+  }
   return out;
 }
 
 /** Soturin nimi aseen ja kilven mukaan. */
-export function warriorNameKey(look: FighterLook): TextKey {
+export function warriorNameKey(look: EnemyRosterMember): TextKey {
+  if (look.bowArrows) return "enemy.pohjaBow";
   const shield = look.loadout === "sword_shield";
   if (look.loadout === "spear") return "enemy.pohjaSpear";
   if (look.axe) return shield ? "enemy.pohjaAxeShield" : "enemy.pohjaAxe";

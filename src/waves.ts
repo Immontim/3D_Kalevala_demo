@@ -3,23 +3,20 @@
 // Vastustajat pysyvät perusarvoissaan kaikissa aalloissa: ei elämän tai voiman lisäystä aallon mukaan
 // eikä ryhmäkerrointa monivihuisissa aalloissa (omistajan päätös). Vain tekoälyn taito nousee hitaasti
 // (`aiLevelForWave`): ensimmäinen aalto on aallon 0 arvoilla, ja jokainen seuraava on hieman taitavampi.
-import type { Loadout } from "./combat";
+import { POHJA_ARCHER, type EnemyRosterMember } from "./enemyRoster";
 import type { CharacterId } from "./fighter";
 
-export interface WaveEnemy {
+export interface WaveEnemy extends EnemyRosterMember {
   character: Exclude<CharacterId, "hero">;
-  loadout: Loadout;
-  /** Jousimiehen viini. Varsinainen loadout on lähitaisteluvarustus. */
-  bowArrows?: number;
 }
 
 /** Viisi aaltoa; viimeisessä on kolme vihollista. Voitto = viimeisen aallon kaatuminen. */
 export const CAMPAIGN_WAVES: readonly (readonly WaveEnemy[])[] = [
   /* 1 */ [{ character: "urho", loadout: "sword" }],
   /* 2 */ [{ character: "pohja", loadout: "sword_shield" }],
-  /* 3 */ [{ character: "urho", loadout: "spear" }, { character: "pohja", loadout: "sword", bowArrows: 4 }],
+  /* 3 */ [{ character: "urho", loadout: "spear" }, { character: "pohja", loadout: "sword" }],
   /* 4 */ [{ character: "pohja", loadout: "spear" }, { character: "pohja", loadout: "sword_shield" }],
-  /* 5 */ [{ character: "urho", loadout: "spear" }, { character: "pohja", loadout: "sword_shield" }, { character: "pohja", loadout: "sword" }],
+  /* 5 */ [{ character: "urho", loadout: "spear" }, { character: "pohja", loadout: "sword_shield" }, POHJA_ARCHER],
 ];
 
 export const FINAL_WAVE = CAMPAIGN_WAVES.length;
