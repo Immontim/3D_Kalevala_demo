@@ -6,19 +6,19 @@ Säännöt: `AGENTS.md`, kohta "Handoff: kontekstiin mahtuva, ei hautausmaa".
 
 ## Nykytila
 
-Päivitetty: 2026-12-09 (Codex, kotikone; pohja `origin/main` `ec097af`)
+Päivitetty: 2026-12-09 (Codex, kotikone; pohja `origin/main` `35a6275`)
 
-- **Jousitaistelu v09.08.00**, branch `codex/bow-combat` (tarkista merge-tila `git merge-base --is-ancestor`).
-  Koodi valmis. Ei deployattu. Codexin selaimessa tarkistettu askeltaen Nuotioaukio ja molempien apajojen laukaus
-  sekä osuma riistaan. Tuotantokooste avattu ja jousi otettu esiin X:llä. Koko taistelua ei pelattu käsin.
-  `bun install --frozen-lockfile`, `bun run test --maxWorkers=4` (767), `bun run lint` ja `bun run build` läpi.
-  Nuotioaukio 60 FPS selaimen HUDissa, kolmannen aallon 30 ruudun piirto 7,9 ms/ruutu. Peliläppäriä ei mitattu.
-  `engine/projectileTrace.ts`: ensimmäinen este-, maa-, riista- tai hahmo-osuma. `engine/arrowCombat.ts`: vartalon
-  luukohtaiset osuma-alueet, nostetun kilven pinta, kiinnitys ja kevyt osumareaktio. Niitä voi käyttää heittokeihään
-  pohjana. Nuolivahinko `arrowCombat.damageToHero` 18 ja `damageToEnemies` 27 ennen panssaria, säädettävissä.
-  `engine/arrowDefense.ts`: liikkuva kilpitorjunta ja lyhyet suojareitit. `engine/enemyBow.ts`: Nuotioaukion
-  kolmannessa aallossa yksi jousimies, neljä nuolta ja miekka varalla. Ohi menneen nuolen voi poimia taistelun
-  tauottua. `__game.hunt` näyttää lennon ja kiinnityskohteen. Avoinna ryhmätaistelun ja laulun tasapaino.
+- **Polut v09.08.01**, branch `codex/trail-wear-and-exits` (tarkista merge-tila `git merge-base --is-ancestor`).
+  Koodi valmis. Ei deployattu. Kaikki 3D-poistumisnäkymät tarkistettu Codexin selaimessa, myös väijytysten
+  molemmat päät. Käsin testattu lyhyt kävely pihalla ja markkinoilla sekä paluu jänisapajalta kartalle.
+  `bun install --frozen-lockfile`, `bun run test --maxWorkers=4` (780), `bun run lint` ja `bun run build` läpi.
+  Markkinoilla ja apajoilla HUD näytti paikallaan parhaimmillaan 60 FPS. Lähtötason vertailua ja läppäritestiä ei ajettu.
+  `sceneTrails.ts` määrittelee keskiviivat kasvustolle ja `trailMask.ts`:n maastomateriaalille. Maskin alue on
+  256 × 256 m. Maaston valaistus ja pohjamateriaali vaikuttavat heikoimmin kuluneiden kohtien erottumiseen.
+- **Jousitaistelu** mainissa (v09.08.00). `engine/projectileTrace.ts` ratkaisee ensimmäisen osuman.
+  `engine/arrowCombat.ts` sisältää luukohtaiset osuma-alueet ja kilven pinnan. Nuolivahingot 18 sankariin ja
+  27 viholliseen ennen panssaria, säädettävissä. `engine/arrowDefense.ts` ohjaa torjuntaa ja suojareittejä.
+  Nuotioaukion kolmannen aallon jousimiehellä on neljä nuolta ja miekka varalla. Ryhmätaistelun tasapaino on auki.
 - **Tietäjän koti `sagehome` ja voimistava laulu** mainissa. Tapahtuma `song.lessonStarted` kuluttaa pronssin,
   jota säilytetään laskurissa `sagehome.bronzePieces`. Opetus ja laulu taistelussa ajettu selaimessa askeltaen.
   Tietäjän istuminen: `seatMotion.ts`, `folkSeat.ts`; eteneminen: `sageRite.ts`, `engine/sageLesson.ts`.
@@ -227,8 +227,8 @@ Päivitetty: 2026-12-09 (Codex, kotikone; pohja `origin/main` `ec097af`)
 
 ## Seuraava tehtävä
 
-Omistajan jousitaistelun pelitesti Nuotioaukiolla toisen ja kolmannen aallon läpi. Arvioi kilven ajoitus
-ja ehtiikö jousimiehen laukaukseen reagoida, kun keihäsmies painostaa ja sankari laulaa.
+Omistajan kävelytesti markkinoilta ulos ja jänisapajalla. Arvioi, erottuuko kulunut ura sopivasti myös
+rajan lähestyessä.
 
 ## Ei vielä aloiteta
 
