@@ -115,10 +115,12 @@ export function ambushCorpsePickables(): Pickable[] {
 function spawnRoster() {
   const roster = ambushRoster(ambushState.seed);
   const spots = ambushSpawns(roster.length, ambushState.seed);
-  roster.forEach((look, i) => {
+  roster.forEach((member, i) => {
+    const { bowArrows, ...look } = member;
     const { x, z } = world.collision.depenetrateDisc(spots[i].x, spots[i].z, 0.6);
     // Perusarvot kuten leirin ensimmäisessä aallossa: taso 0, tekoälyn taito 0.
-    const actor = addEnemy({ name: t(warriorNameKey(look)), look, level: 0, aiLevel: 0 }, new THREE.Vector3(x, groundHeight(x, z), z));
+    const actor = addEnemy({ name: t(warriorNameKey(member)), look, level: 0, aiLevel: 0, bowArrows }, new THREE.Vector3(x, groundHeight(x, z), z));
+    // Jousimiehen oma saalisase on varamiekka.
     const loot = ambushLoot(ambushState.seed, i, ambushWeaponKind(look));
     corpses.set(actor, { actor, spawnIndex: i, loot, fallen: false, resolved: false });
   });

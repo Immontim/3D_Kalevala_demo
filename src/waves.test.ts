@@ -17,10 +17,12 @@ describe("leirin aallot (V7)", () => {
     expect(TOTAL_ENEMIES).toBe(9);
   });
 
-  it("kolmannen aallon Pohjan soturi aloittaa jousella ja vaihtaa miekkaan", () => {
-    const bowmen = CAMPAIGN_WAVES.flat().filter((enemy) => enemy.bowArrows !== undefined);
-    expect(bowmen).toEqual([{ character: "pohja", loadout: "sword", bowArrows: 4 }]);
-    expect(waveEnemies(3)).toContain(bowmen[0]);
+  it("vain viimeisessä aallossa on jousimies, jolla on miekka ja panssaripaidaton vartalo", () => {
+    expect(CAMPAIGN_WAVES.map((wave) => wave.filter((enemy) => enemy.bowArrows !== undefined).length))
+      .toEqual([0, 0, 0, 0, 1]);
+    expect(waveEnemies(FINAL_WAVE)).toContainEqual(expect.objectContaining({
+      character: "pohja", loadout: "sword", build: "hoikka", ringMail: false, bowArrows: 4,
+    }));
   });
 
   it("aaltonumero rajataan listaan (savutestien ohitus ei ylitä loppua)", () => {

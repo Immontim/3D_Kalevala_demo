@@ -59,8 +59,9 @@ function nextWave() {
     ({ x, z } = world.collision.depenetrateDisc(x, z, 0.6));
     const pos = new THREE.Vector3(x, groundHeight(x, z), z);
     // Perusarvot joka aallossa: taso 0 ja ei ryhmäkerrointa. Vain tekoälyn taito kasvaa hitaasti.
-    const name = member.bowArrows ? t("enemy.pohjaBow") : def.name;
-    const enemy = addEnemy({ name, look: def.look, level: 0, aiLevel: aiLevelForWave(wave), bowArrows: member.bowArrows }, pos);
+    const { bowArrows, ...look } = member;
+    const name = bowArrows ? t("enemy.pohjaBow") : def.name;
+    const enemy = addEnemy({ name, look: { ...def.look, ...look }, level: 0, aiLevel: aiLevelForWave(wave), bowArrows }, pos);
     if (enemy.ai && walkableDepth(LAYOUT, x, z) < enemy.radius + 0.1) enemy.ai.arriveUntil = g.gameTime + ARRIVE_TIMEOUT;
     first ||= name;
   });
