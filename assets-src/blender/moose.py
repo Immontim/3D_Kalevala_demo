@@ -2,13 +2,14 @@
 
 Rakenne seuraa metsäjäniksen skriptiä (hare.py): runko, kaula ja pää yhtenä loftina
 soikeista poikkileikkausrenkaista (selkärenkaan harjanne = matala tumma niska- ja
-säkäharja geometriana), erilliset kapenevat pyöreät jalkaputket jatkuvalla
+säkäharja geometriana; lautasen alapuoli venyy kahdeksi pakaralohkoksi, HAM_D, jotka
+painotetaan reisiluihin), erilliset kapenevat pyöreät jalkaputket jatkuvalla
 kehyksellä (ei kiertymää nivelissä), mustat sorkkakuoret litteällä pohjalla, isot
 lehtimäiset korvat, pienet silmät, lyhyt häntä, kupu (parta) leuan alla ja urokselle
 lapiomaiset sarvet piikkeineen (samassa verkossa, painotettu 100 % head-luuhun).
 Kaikki yhdistetään yhdeksi verkoksi, jolla on yksi materiaali: pohjaväri =
 turkkitekstuuri (numpylla laskettu karvaviiru, 512², JPEG GLB:n sisällä) x
-verteksiväri (alueet: ruskeanmusta runko, harmaanruskeammat kyljet ja kuono,
+verteksiväri (alueet: harmaanruskea runko, vaaleampi satula ja kyljet, tummempi vatsa ja kuono,
 harmaanvaaleat sääret, mustat sorkat; sarvet tekstuurin valkoisella kaistaleella,
 jolloin niiden väri tulee pelkästä verteksiväristä). Ei alfaa.
 
@@ -30,7 +31,7 @@ Akselit ja mitat (metrejä): Blenderissä Z ylös ja kuono suuntaan -Y. glTF-vie
 (Y ylös) kääntää kuonon pelissä suuntaan +Z. Origo on maassa jalkojen välissä;
 sorkkien pohjat ovat z = 0 lepoasennossa (idlen ruutu 0). Koko mallitaulukko on
 uroksen mitoissa (säkä 1,85 m harjan kanssa, lantio noin 0,2 m säkää alempana, kuono-peppu
-2,74 m, sarvien kärkiväli 1,14 m); naaras on sama malli kerrottuna SC = 0,92 (säkä 1,69 m, 2,52 m) ja kapeammalla kaulalla,
+2,64 m, sarvien kärkiväli 1,14 m); naaras on sama malli kerrottuna SC = 0,92 (säkä 1,69 m, 2,43 m) ja kapeammalla kaulalla,
 pienemmällä harjalla ja kuvulla, ilman sarvia. Kaikki leikkeiden siirtymät ja
 askelpituudet skaalautuvat samalla kertoimella.
 
@@ -74,15 +75,15 @@ TEX = 512
 # =============================================================================
 SEXES = {
     "uros": dict(name="hirvi_uros", sc=1.0, antlers=True, bell=0.27, mane=1.0, neck_w=1.0, neck_d=0.0, head_w=1.0,
-                 colors=dict(body="#2a221c", flank="#4b4036", belly="#231d18", mane="#15110e", face="#3a3029",
-                             muzzle="#5d5145", nose="#26201b", lip="#1c1814", leg="#3a322b", pale="#bab2a6",
-                             hoof="#191715", ear="#3a3129", earin="#6a5e52", eye="#080706", glint="#ffffff",
-                             bell="#1e1915", tail="#2a221c", ant0="#4a3a29", ant1="#9e8767", ant2="#e9e1cf")),
+                 colors=dict(body="#6c5e4c", flank="#7e705c", belly="#4a4036", saddle="#847662", mane="#3a3229",
+                             face="#645a4c", muzzle="#8c8270", nose="#423a32", lip="#312a23", leg="#5f5548", pale="#9a9288",
+                             hoof="#191715", ear="#625849", earin="#948a7a", eye="#080706", glint="#ffffff",
+                             bell="#4a4036", tail="#6c5e4c", ant0="#4a3a29", ant1="#9e8767", ant2="#e9e1cf")),
     "naaras": dict(name="hirvi_naaras", sc=0.92, antlers=False, bell=0.07, mane=0.65, neck_w=0.86, neck_d=0.035, head_w=0.94,
-                   colors=dict(body="#33291f", flank="#54473b", belly="#2a221b", mane="#1c1611", face="#4a3d31",
-                               muzzle="#75685a", nose="#2c241e", lip="#201b16", leg="#43392f", pale="#c2baae",
-                               hoof="#1a1816", ear="#463a2f", earin="#796b5d", eye="#080706", glint="#ffffff",
-                               bell="#2a221b", tail="#33291f", ant0="#4a3a29", ant1="#9e8767", ant2="#e9e1cf")),
+                   colors=dict(body="#7a7268", flank="#8a8278", belly="#5a534b", saddle="#938b81", mane="#443e37",
+                               face="#766e64", muzzle="#a0978c", nose="#48423c", lip="#36312c", leg="#6a625a", pale="#aaa296",
+                               hoof="#1a1816", ear="#766e66", earin="#aaa298", eye="#080706", glint="#ffffff",
+                               bell="#5a534b", tail="#7a7268", ant0="#4a3a29", ant1="#9e8767", ant2="#e9e1cf")),
 }
 SEX = "uros"
 NAME = "hirvi_uros"
@@ -94,12 +95,13 @@ PREVIEW = None
 # Renkaat takaa (+Y, peppu) eteen (-Y, turpa): y, yläreuna z, alareuna z, puolileveys,
 # muotoeksponentti (2 ellipsi), selkäharja (huippuverteksin nosto), leveimmän kohdan korkeus
 BASE_RINGS = [
-    (1.235, 1.505, 1.425, 0.030, 2.0, 0.000, 0.50),   # hännän tyvi, pyöreä peppu
-    (1.225, 1.555, 1.330, 0.090, 2.0, 0.000, 0.50),
-    (1.195, 1.595, 1.262, 0.140, 2.1, 0.000, 0.50),
-    (1.140, 1.622, 1.220, 0.178, 2.2, 0.000, 0.50),   # takareidet
-    (1.040, 1.638, 1.205, 0.205, 2.3, 0.000, 0.52),   # lantio (noin 0,2 m säkää alempana)
-    (0.860, 1.645, 1.235, 0.222, 2.3, 0.002, 0.54),   # kupeet (vatsa nousee)
+    (1.140, 1.500, 1.330, 0.040, 2.0, 0.000, 0.60),   # hännän tyvi (lautanen laskee lantiosta)
+    (1.132, 1.528, 1.240, 0.120, 1.8, 0.000, 0.55),   # takapinta: pakarat (HAM_D) alas kintereen suuntaan
+    (1.115, 1.552, 1.205, 0.180, 1.9, 0.000, 0.45),
+    (1.080, 1.572, 1.190, 0.215, 2.0, 0.000, 0.40),
+    (1.020, 1.592, 1.183, 0.232, 2.1, 0.000, 0.40),
+    (0.920, 1.615, 1.180, 0.240, 2.2, 0.000, 0.42),   # lautanen
+    (0.780, 1.638, 1.195, 0.245, 2.3, 0.002, 0.46),   # lantio, kupeen poimu edessä
     (0.600, 1.658, 1.140, 0.262, 2.3, 0.005, 0.50),   # lanne
     (0.300, 1.680, 1.050, 0.295, 2.3, 0.008, 0.50),
     (-0.020, 1.722, 0.995, 0.302, 2.3, 0.016, 0.52),  # kylkiluut
@@ -118,6 +120,31 @@ BASE_RINGS = [
     (-1.495, 1.470, 1.272, 0.074, 2.4, 0.000, 0.48),
     (-1.530, 1.400, 1.290, 0.048, 2.4, 0.000, 0.48),  # riippuhuuli
 ]
+# Reisilihakset ovat rungon pintaa: renkaan alapuoli venyy kahdeksi lohkoksi (keskellä x = ±HAM_X)
+# syvyydellä HAM_D(y), keskellä haarojen väli. Lohkot painotetaan reisiluihin (body_weights).
+# Lohkon alapinta laskee taaksepäin ja jatkuu takareunasta säären taakse (ei vaakahyllyä).
+HAM_D = [(0.58, 0.0), (0.66, 0.07), (0.74, 0.14), (0.82, 0.19), (0.92, 0.24), (1.00, 0.28), (1.05, 0.27),
+         (1.09, 0.20), (1.115, 0.09), (1.132, 0.025), (1.14, 0.0)]
+HAM_X = 0.165          # lohkon keskikohta: jalka lähtee lohkon alta, takaa katsottuna U eikä V
+HAM_W = 0.16           # lohkon puolileveys x-suunnassa (ulkoseinä jatkaa kylkeä alas)
+HAM_MID = 0.15         # haarojen välin syvyys suhteessa lohkoon (pakaravako)
+
+
+def ham_depth(y):
+    if y <= HAM_D[0][0] or y >= HAM_D[-1][0]:
+        return 0.0
+    for (y0, d0), (y1, d1) in zip(HAM_D, HAM_D[1:]):
+        if y <= y1:
+            return d0 + (d1 - d0) * _sst(y0, y1, y)
+    return 0.0
+
+
+def ham_bump(x):
+    if abs(x) >= HAM_X:
+        return max(0.0, 1.0 - ((abs(x) - HAM_X) / HAM_W) ** 4)
+    return HAM_MID + (1 - HAM_MID) * max(0.0, 1.0 - ((HAM_X - abs(x)) / HAM_X) ** 3)
+
+
 # Pään muunnos: taulukon pää (y < HEAD_Y0) lyhennetään kertoimella HEAD_K ja pää ja kaula
 # nostetaan (HEAD_RAISE, kasvaa kaulan tyvestä takaraivoon), jolloin päälaki on lähes säkälinjassa.
 HEAD_Y0, HEAD_K, HEAD_RAISE = -0.95, 0.90, 0.12
@@ -150,7 +177,7 @@ def orig(p):
     return Vector((p.x, yo, p.z - 0.87 * hz(yo)))
 RINGS = list(BASE_RINGS)
 RING_SUB = 2
-SEGS = 26
+SEGS = 30
 LSEG = 12
 
 # --- Jalat (y, z); x vakio per jalka ----------------------------------------
@@ -159,14 +186,15 @@ FRONT = [(-0.30, 1.62), (-0.62, 1.22), (-0.44, 0.98), (-0.46, 0.53), (-0.44, 0.1
 #        lavan yläpää    olkanivel     kyynärpää     ranne ("polvi") vuohisnivel   sorkan kärki
 HIND = [(0.86, 1.40), (0.68, 1.02), (0.95, 0.62), (0.91, 0.15), (0.79, 0.0)]
 #        lonkka        polvi         kinner        vuohisnivel   sorkan kärki
-# Putken renkaat: (väli, t välin sisällä, puolileveys x, puolisyvyys, siirto taaksepäin)
+# Putken renkaat: (väli, t välin sisällä, puolileveys x, puolisyvyys, siirto taaksepäin[, vaakatason osuus h])
 FRONT_TUBE = [(1, -0.15, 0.080, 0.115, 0.0), (1, 0.45, 0.082, 0.115, 0.0), (2, 0.0, 0.080, 0.100, 0.0),
               (2, 0.30, 0.072, 0.082, 0.0), (2, 0.65, 0.052, 0.058, 0.0), (2, 0.88, 0.043, 0.048, 0.0),
               (3, 0.0, 0.046, 0.052, 0.004), (3, 0.18, 0.037, 0.041, 0.0), (3, 0.60, 0.031, 0.035, 0.0),
               (3, 0.90, 0.035, 0.040, 0.004), (4, 0.0, 0.039, 0.045, 0.006), (4, 0.32, 0.034, 0.038, 0.0),
               (4, 0.62, 0.037, 0.036, 0.0)]
-HIND_TUBE = [(0, -0.25, 0.120, 0.150, 0.0), (0, 0.25, 0.135, 0.185, 0.0), (0, 0.65, 0.115, 0.155, 0.0),
-             (1, 0.0, 0.100, 0.130, 0.0), (1, 0.30, 0.085, 0.105, 0.01), (1, 0.62, 0.060, 0.072, 0.012),
+# Takajalan ylärenkaat ovat vaakaleikkeitä (6. arvo h = 1); reisi on rungon lohkon sisällä, putki näkyy polvesta alas.
+HIND_TUBE = [(0, -0.25, 0.030, 0.060, 0.035, 1.0), (0, 0.25, 0.040, 0.080, 0.110, 1.0), (0, 0.65, 0.050, 0.100, 0.140, 1.0),
+             (1, 0.0, 0.062, 0.170, 0.190, 1.0), (1, 0.30, 0.075, 0.170, 0.120, 1.0), (1, 0.62, 0.056, 0.115, 0.043, 0.5),
              (1, 0.86, 0.047, 0.056, 0.012), (2, 0.0, 0.045, 0.062, 0.020), (2, 0.15, 0.036, 0.045, 0.006),
              (2, 0.60, 0.031, 0.036, 0.0), (2, 0.90, 0.035, 0.040, 0.004), (3, 0.0, 0.039, 0.045, 0.006),
              (3, 0.32, 0.034, 0.038, 0.0), (3, 0.62, 0.037, 0.036, 0.0)]
@@ -261,6 +289,10 @@ def sect(r, a):
     z = zw + h * math.copysign(abs(c) ** e, c)
     if c > 0 and ridge > 0:
         z += ridge * c ** 30          # harja: vain selkälinjan verteksit ja naapurit nousevat
+    if c < 0:
+        d = ham_depth(y)
+        if d > 0:
+            z -= d * ham_bump(x) * ss(0.0, 0.4, -c)   # ulkoseinä jatkuu suoraan alas
     return Vector((x, y, z))
 
 
@@ -333,13 +365,25 @@ def body_weights(p):
             d = seg_dist(p, a, c)
             if d < R:
                 legw[b] = max(legw.get(b, 0.0), wmax * (1 - d / R) ** 1.5)
-    dt = (p - Vector((0, 1.20, 1.50))).length
+    hd = ham_depth(p.y)
+    if hd > 0:                                   # pakaralohko seuraa reittä
+        hf = ss(1.40, 1.08, p.z) * min(1.0, hd / 0.12)
+        sx = max(-1.0, min(1.0, p.x / 0.10))
+        for s, f in (("L", (1 + sx) / 2), ("R", (1 - sx) / 2)):
+            if hf * f > 0:
+                th = 0.9 * hf * f
+                sh = 0.4 * th * ss(1.02, 0.92, p.z)        # alin osa seuraa osin säärtä
+                legw["thigh_" + s] = max(legw.get("thigh_" + s, 0.0), th - sh)
+                legw["shin_" + s] = sh
+    dt = (p - Vector((0, 1.10, 1.50))).length
     if dt < 0.09:
         legw["tail"] = 0.30 * (1 - dt / 0.09)
     tot = sum(legw.values())
-    if tot > 0.55:
-        legw = {k: v * 0.55 / tot for k, v in legw.items()}
-        tot = 0.55
+    cap = max(0.55, sum(v for k, v in legw.items() if k[:5] in ("thigh", "shin_")) if hd > 0 else 0.55)
+    cap = min(cap, 0.9)
+    if tot > cap:
+        legw = {k: v * cap / tot for k, v in legw.items()}
+        tot = cap
     w = {k: v * (1 - tot) for k, v in w.items()}
     w.update(legw)
     return w
@@ -487,7 +531,9 @@ def build_leg(mb, kind, side):
     rings, ctrs, tans, ws = [], [], [], []
     nr = len(tube_def)
     cum, prev, prev_n = 0.0, None, None
-    for ri, (i, t, rx, ry, back) in enumerate(tube_def):
+    for ri, row in enumerate(tube_def):
+        i, t, rx, ry, back = row[:5]
+        h = row[5] if len(row) > 5 else 0.0
         a, b = P[i], P[i + 1]
         c = a + (b - a) * t
         td = (b - a).normalized()
@@ -499,6 +545,10 @@ def build_leg(mb, kind, side):
             nrm = -nrm                 # jatkuva kehys: renkaat eivät kierry nivelissä
         elif prev_n is None:
             nrm = bk
+        if h > 0:                      # renkaan taso kohti vaakaleikettä (reisilihas)
+            b2 = (bk * (1 - h) + Vector((1.0, 0.0)) * h).normalized()
+            nrm = b2 if nrm.dot(bk) > 0 else -b2
+            bk = b2
         prev_n = nrm.copy()
         c = c + bk * back
         if t <= 0 and i > 0:
@@ -637,9 +687,9 @@ def build_head_parts(mb):
 
 
 def build_tail(mb):
-    """Lyhyt riippuva häntä (noin 0,12 m näkyvissä), turkin väri."""
-    ctrs = [Vector((0, 1.195, 1.515)), Vector((0, 1.245, 1.475)), Vector((0, 1.270, 1.420)),
-            Vector((0, 1.278, 1.370)), Vector((0, 1.280, 1.345))]
+    """Lyhyt riippuva häntä (noin 0,08 m näkyvissä), turkin väri."""
+    ctrs = [Vector((0, 1.100, 1.505)), Vector((0, 1.140, 1.480)), Vector((0, 1.160, 1.440)),
+            Vector((0, 1.166, 1.405)), Vector((0, 1.166, 1.388))]
     rad = [(0.040, 0.046), (0.040, 0.044), (0.034, 0.036), (0.022, 0.024), (0.008, 0.008)]
     ws = [{"hips": 0.5, "tail": 0.5}, {"tail": 0.9, "hips": 0.1}, {"tail": 1.0}, {"tail": 1.0}, {"tail": 1.0}]
     frames = []
@@ -770,9 +820,12 @@ def body_colour(p, a):
     y = orig(p).y
     side = abs(math.sin(a))
     c = C["body"]
-    fl = side ** 1.5 * ss(0.95, 0.45, h) * ss(1.12, 0.75, y) * (1 - ss(-0.62, -0.85, y))
+    fl = side ** 1.5 * ss(0.95, 0.45, h) * ss(0.80, 0.50, y) * (1 - ss(-0.62, -0.85, y))
     c = mix(c, C["flank"], 0.65 * fl)
-    c = mix(c, C["belly"], ss(0.25, 0.06, h) * (1 - ss(-0.9, -1.0, y)))
+    sad = max(0.0, math.cos(a)) ** 2 * ss(0.55, 0.85, h) * ss(-0.40, -0.05, y) * (1 - ss(0.95, 1.12, y))
+    c = mix(c, C["saddle"], 0.8 * sad)                 # vaaleampi, harmaampi satula selässä
+    hamo = ss(0.02, 0.10, ham_depth(p.y)) * ss(0.08, 0.16, abs(p.x))       # pakaran ulkopinta ei ole vatsaa
+    c = mix(c, C["belly"], ss(0.25, 0.06, h) * (1 - ss(-0.9, -1.0, y)) * (1 - hamo))
     mane = max(0.0, math.cos(a)) ** 14 * ss(-0.10, -0.32, y) * (1 - ss(-0.97, -1.03, y))
     c = mix(c, C["mane"], 0.9 * mane)
     c = mix(c, C["face"], ss(-0.97, -1.06, y))
@@ -841,7 +894,7 @@ def make_fur_texture():
     speck = blur(0.8, 1.0)
     mid = blur(1.8, 6.0)
     coarse = blur(10.0, 14.0)
-    L = np.clip(0.80 + 0.08 * fine + 0.04 * speck + 0.04 * mid + 0.03 * coarse, 0.40, 1.0)
+    L = np.clip(0.88 + 0.07 * fine + 0.04 * speck + 0.04 * mid + 0.03 * coarse, 0.40, 1.0)
     v = (np.arange(N) + 0.5) / N
     T = np.where(v[:, None] < 0.765, L, 1.0 - 0.5 * (1.0 - L))
     rgb = np.stack([T ** 0.95, T, T ** 1.08], axis=-1)
@@ -870,7 +923,7 @@ def define_bones():
     B["neck2"] = ((0,) + n1, (0,) + n2, "neck1", True)
     B["head"] = ((0,) + n2, (0,) + h1, "neck2", True)
     B["jaw"] = ((0,) + HM(-1.06, 1.42), (0,) + HM(-1.44, 1.31), "head", False)
-    B["tail"] = ((0, 1.20, 1.50), (0, 1.27, 1.37), "hips", False)
+    B["tail"] = ((0, 1.10, 1.50), (0, 1.165, 1.39), "hips", False)
     for s in (1, -1):
         side = "L" if s > 0 else "R"
         base, d, f, wax = ear_frame(s)

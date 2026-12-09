@@ -57,7 +57,8 @@ Päivitetty: 2026-12-09 (Codex, kotikone; pohja `origin/main` `35a6275`)
   vaihe ja kääntökerroin; kaula painuu (`droopNeck`).
 - **Harju ja hirvet (v08.20).** Puhdas `src/esker.ts` (laki, profiili, suppa, polut, vesakot,
   `terrainLineOfSight`) ja `src/hunt/moose.ts` (`MooseHerd`). `engine/moose.ts`: mallit, leikkeet, osumapallot
-  luista, ruho (`takeMooseCarcass`: liha, sarvet, `moose_hide` 70 %). Verijälki `hunt/blood.ts` + `dropTrail`.
+  luista, ruho (`takeMooseCarcass`: liha, sarvet, `moose_hide` 70 %). Mallin peppu lyheni 2026-12-09 noin 9 cm, joten
+  takimmainen osumapallo (`hips`, säde 0,4 m) voi ulottua hieman sen taakse. Verijälki `hunt/blood.ts` + `dropTrail`.
   `world.ts`: `ESKER`, `HUNT_LAND = WILDS || ESKER` (koko, metsä, sumu, linnut), `placeEsker`, `eskerCover`;
   `put(..., { solid: false })` taimille. Kartta: `esker`-instanssi (`HUNT_RULES.eskerShare` 1/3, ei suolle),
   `isHuntInstance` kattaa molemmat. Kamerapuomi 0,45 m maaston yllä (`camera.ts`); `noise.ts` jakaa `rand`/`noise2`.
