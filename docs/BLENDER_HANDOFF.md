@@ -6,7 +6,7 @@ Kanoninen Blender-mallien ja asset-putkien nykytila. Työtavat ovat `docs/BLENDE
 
 ## Nykytila
 
-Päivitetty: 2026-12-08 (Claude, kotikone; pohja main 5d3c1a5)
+Päivitetty: 2026-12-09 (Claude, kotikone; pohja main 35a6275)
 
 - **Tietäjän koti** (`assets/sagehome.glb`, 0,9 Mt; `sagehome.py`, taustalla alle minuutti; pelissä v09.06:sta): `koju`
   (3 700 kolmiota, seinät 2,5 × 2,3 m, harja 2,5 m, ovi −Y), `poyta_matala` (levy 0,62 m), `penkki_matala` (istuinpinta
@@ -58,7 +58,7 @@ Päivitetty: 2026-12-08 (Claude, kotikone; pohja main 5d3c1a5)
   `metsaseina` ja `juurakko`. Mitat skriptin alussa. Pelissä v06:sta; valaisematon atlas korjataan `world.ts`:n
   `LOD_TINT`illä (`M_BarkLOD` × 0,62).
 - **Järvenrannan kohtaus** (`assets/lakeside.glb`, 0,9 Mt / 9 300 kolmiota; `lakeside.py`, taustalla, lukee
-  `homestead.py`:n ja `household.py`:n; Blender `C:\Program Files (x86)\Blender 5.4.0\blender.exe`): `mokki`
+  `homestead.py`:n ja `household.py`:n): `mokki`
   (ovi −Y), `keittopaikka` (tyhjät `mount_tuli`, `mount_pata`), `istuinhirsi`, `laituri`, `vene`, `mela`,
   `ruoko_a/b`, `kaisla`. Mitat ja törmäykset skriptin alussa. Vesi, rantaviiva ja liekki ovat pelikoodin
   asia. Pelissä paikassa `lakeside`; koiralta puuttuu kävelyleike.
@@ -66,15 +66,9 @@ Päivitetty: 2026-12-08 (Claude, kotikone; pohja main 5d3c1a5)
   (`SHEATH_*`). Tyhjät `mount_huotra` (`hips`-luun lapsi) ja `mount_kilpi_selka` (`chest`): ase tai kilpi pisteen
   lapseksi nollasijaintiin ja -kiertoon. `char_hero_hihna` (72 kolmiota) on kilven kantohihna; `char_`-alkuisena
   `Fighter.build` poistaa sen, rauhassa se jätetään näkyviin. Kypärä on oma kappaleensa.
-- **Otekanavat pysyville hahmoille** (lepoasento, Blenderin koordinaatit;
-  peliin x, z, -y): tietäjällä on miesvartalon koverrettu nyrkki, joten
-  `GRIP_P`/`GRIP_D` (`char_build.py`, pelissä `GRIP_CHANNEL`) käy
-  sellaisenaan ja sauva (ote origossa) kulkee sen läpi. Jousineidon nyrkkiä
-  ei ole koverrettu (`carve=False`). Vasemman käden kanava on arvio, joka
-  on siirretty miehen kädestä luun mukana ja hienosäädetty: piste
-  (0,385; -0,058; 0,769), suunta (-0,283; -0,795; -0,537); oikea käsi on
-  peilikuva x:n suhteen. Jousen kahva uppoaa suljettuun nyrkkiin, mikä
-  näyttää otteelta, mutta kuvista tätä ei ole tarkistettu.
+- **Otekanavat** (lepoasento, Blenderin koordinaatit; peliin x, z, -y): tietäjän koverrettu nyrkki käy `GRIP_P`/`GRIP_D`lla
+  (`char_build.py`, pelissä `GRIP_CHANNEL`). Jousineidon nyrkkiä ei ole koverrettu (`carve=False`); vasen kanava on arvio:
+  piste (0,385; -0,058; 0,769), suunta (-0,283; -0,795; -0,537), oikea peilikuva x:n suhteen. Kahva uppoaa nyrkkiin.
 - **Sormiluut** (`char_rig.py`: `finger_setup`, `add_fingers`, `FINGER_*`): `finger1..3_L/R` kummallakin luurangolla
   (`RIG`, `RIG_F`), vanhempana `hand_*`. Lepoasento on edelleen nyrkki (verkko ei muuttunut); luun paikallinen Z on
   koukistusakseli ja sormet aukeavat kiertämällä luita +1,25/+1,5/+0,9 rad. Sormiverteksit jaetaan `hand_*`n painosta
@@ -107,31 +101,18 @@ Päivitetty: 2026-12-08 (Claude, kotikone; pohja main 5d3c1a5)
   säärisuojat jäävät housujen alle polvessa.
 - **Taivaanrautamiekka** (`sword_sky_iron`, `characters.glb`, 600 kolmiota): sama origo, suunta, terä 0,74 m ja kahva
   kuin `sword`illa; pelissä `look.skyIron`. Ei hohtoa.
-- **Pihapiiri** tehdään skriptillä `assets-src/blender/homestead.py` →
-  `build_homestead()`: `talo`, `kuoppatalo`, `aitta`, `katos`, `aita`,
-  `portinpieli`, `pino`, `polkky`, `haasia` ja `ruukku`. Kuoppatalon
-  kulkukuilun mitat on pidettävä samoina Blender-skriptissä ja
-  `src/world.ts`:ssä. Hirsisalvosta ja savupiippua ei käytetä, koska ne
-  ovat myöhempiä.
-- **Rauhallisen pihan rakennelmat** (`assets/yard.glb`, noin 1,1 Mt;
-  `assets-src/blender/yard.py`, ajetaan taustalla ja lukee ensin
-  `homestead.py`:n): `sikolatti` (940 kolmiota; olkikatos takana,
-  riukuaitaus edessä sisämitoiltaan noin 2,9 × 2,4 m, kaukalo etulaidalla)
-  ja `kanakoppi` (718 kolmiota; paaluilla seisova lautakoppi, kulkulauta
-  ja orsi kyljessä 0,6 m korkeudella). Etusivu -Y, origo pohjan keskellä,
-  samat materiaalit kuin pihapiirissä.
+- **Pihapiiri** (`homestead.py` → `build_homestead()`): `talo`, `kuoppatalo`, `aitta`, `katos`, `aita`, `portinpieli`,
+  `pino`, `polkky`, `haasia`, `ruukku`. Kuoppatalon kulkukuilun mitat samat skriptissä ja `src/world.ts`:ssä. Ei
+  hirsisalvosta eikä savupiippua (myöhempiä). **Rauhallisen pihan** `yard.glb` (`yard.py`, lukee `homestead.py`:n):
+  `sikolatti` (940 kolmiota, aitaus 2,9 × 2,4 m) ja `kanakoppi` (718, orsi 0,6 m); etusivu -Y, origo pohjan keskellä.
 - **Talousesineet** (`assets/household.glb`, 1,42 Mt / 20 100 kolmiota; `assets-src/blender/household.py`):
   `pukkipoyta`, `penkki`, `vuode`, `tuohikontti`, `pata`, `rieska`, `nauriit`, `kuivakalat`, `lyhde`
   (myös emännän käteen), `kulho`, `kuppi`, `kauha`, `lautanen`, `kori` ja `poyta_kattaus` (sama origo kuin
   pöydällä; levyn pinta 0,76 m). `HH` muuntaa sRGB-värit lineaarisiksi. **`vuode`** (2026-11-22, 974 kolmiota,
   2,12 × 0,94 m): kuorelliset sivuhirret haarajaloilla, halkolaudat, olkipatja, tumma talja (olkitekstuuri
   sävytettynä karvaksi) ja olkipielus päädyssä +X; makaavan hahmon pinta `BED_TOP` 0,50 m.
-- **Tietäjä** (`assets/villagers.glb`, noin 2,2 Mt;
-  `char_folk.py` → `run_folk()`): `char_tietaja` (noin 29 700 kolmiota,
-  sama `RIG` ja luiden nimet kuin taistelijoilla) sekä `sauva` (ote
-  origossa, linnunpää -Y, nokka +Z). Viitta ja kanteleen kotelo on
-  painotettu vartaloon. Vasen käsi pidetään viitan alla sivulla ja oikea
-  on vapaa sauvalle.
+- **Tietäjä** (`villagers.glb`, `char_folk.py` → `run_folk()`): `char_tietaja` (29 700 kolmiota, sama `RIG`) ja `sauva`
+  (ote origossa, linnunpää -Y, nokka +Z). Viitta ja kotelo painotettu vartaloon; vasen käsi viitan alla.
 - **Louhi** (`assets/louhi.glb`, 1,7 Mt; `char_louhi.py` → `run_louhi()`, lukee ensin `char_folk.py`:n; ajetaan
   avoimessa `characters.blend`issa, kokoelma LOUHI): `char_louhi` (27 500 kolmiota, sama `RIG`, naisvartalo ja
   lepoasento kuin emännällä): musta mekko, sininen esiliina, kultaiset solet ja ketjut, helmikaulakoru, puukko,
@@ -164,13 +145,23 @@ Päivitetty: 2026-12-08 (Claude, kotikone; pohja main 5d3c1a5)
   leikkeet; säkä 1,85 / 1,69 m, origo maassa, kuono −Y. Leikkeet 30 fps: `idle`, `graze` (turpa noin 0,85 m), `alert` →
   `alert_loop`, `walk` (uros 1,45 m/s, naaras 1,33), `trot` (5,5 / 5,06 m/s), `hit`, `death` (pidä viimeinen ruutu). Riskit:
   jalkaputkien liitos runkoon näkyy reunana, kupu ja kuollut ruho ovat jäykkiä, korvat liikkuvat lähellä lapion alapintaa.
+- **Taustalinnut** (`assets/animals/linnut.glb`, 0,2 Mt; `birds.py`, taustalla alle minuutti; itse mallinnettu, värit
+  Wikimedia Commonsin luontokuvista; **ei vielä pelissä**, korvaamaan `src/engine/birds.ts`:n koodilinnut).
+  Juurisolmut `peippo` (koiras), `rastas` (laulurastas) ja `korppi`, kullakin `<laji>_runko` / `_siivet` / `_paa` =
+  varjostimen `aPart` 0 / 1 / 2. Samassa yksikkökehyksessä kuin koodilinnut (Y ylös, nokka +Z, jalat y = 0, pituus
+  1,04; siiven sarana x ±0,12, y 0,28; niska y 0,30, z 0,20), siivet levällään vaakatasossa. Kolmioita 1 260 / 2 040
+  / 1 310 (rastaan rintapilkut ovat pieniä pyramideja). Yksi materiaali `M_Lintu`, verteksivärit (COLOR_0, RGBA
+  Uint16 normalisoitu). Siipiverkon muotoavain `fold` = siivet oikeasti suppuun kyljillä; nykyinen varjostimen
+  supistus jättää kärjet sivulle, joten integraatiossa `mix(position, fold, aAnim.y)` ennen siiven kiertoa (morph
+  pois ennen `mergeGeometries`ia, joka vaatii samat attribuutit). Rastas 11° ja peippo 7° pystympänä. Tarkistettu:
+  Blender-kuvat istuen ja lentäen, pintojen suunta, GLB three.js:n GLTFLoaderilla; ei pelissä eikä liikkeessä.
 - **Tarkistuksen taso:** Blenderin kuvat; kyläläiset, eläimet, esineet ja rakennelmat myös pelin
   kuvakaappauksista, ei liikkeessä. Eläinten GLB:t on tuotu takaisin Blenderiin ja jokainen leike kuvattu.
 - **Blender-putket** (`assets-src/blender/`): metsä `build_all.py`,
   taistelijat `char_all.py` → `run_chars()`, kyläläiset `char_folk.py` →
   `run_folk()`, suo `bog.py` → `build_bog()`, pihapiiri `homestead.py` ja
   esineet `household.py`, rauhallisen pihan rakennelmat `yard.py`,
-  eläimet `animals.py`, villisika `boar.py` ja sepän paja `smithy.py` (sepän talo `homestead.py`).
+  eläimet `animals.py`, villisika `boar.py`, taustalinnut `birds.py` ja sepän paja `smithy.py` (sepän talo `homestead.py`).
   Ajotavat, hahmon työvaiheet, vienti ja tarkistus: `docs/BLENDER_WORKFLOW.md`.
 
 ## Tunnetut rajoitteet ja riskit
