@@ -7,6 +7,7 @@ import {
   ambushLootFromRolls,
   ambushMapStep,
   ambushExitDir,
+  AMBUSH_ARCHER_CHANCE,
   ambushRoster,
   ambushSize,
   ambushSpawns,
@@ -184,6 +185,28 @@ describe("väijyjien joukko", () => {
         if (l.build) expect(l.tunic).toBeDefined();
         else expect(l.ringMail && l.greaves && l.helmet).toBe(true);
       }
+    }
+  });
+  it("vain kahden ja kolmen joukossa voi olla yksi panssaripaidaton jousimies tukena", () => {
+    const groups = [0, 0, 0, 0];
+    const withArcher = [0, 0, 0, 0];
+    for (const seed of seeds) {
+      const roster = ambushRoster(seed);
+      const archers = roster.filter((member) => member.bowArrows !== undefined);
+      groups[roster.length]++;
+      if (roster.length === 1) expect(archers).toHaveLength(0);
+      expect(archers.length).toBeLessThanOrEqual(1);
+      if (archers.length === 0) continue;
+      withArcher[roster.length]++;
+      expect(archers[0]).toBe(roster.at(-1));
+      expect(archers[0]).toMatchObject({ loadout: "sword", ringMail: false, bowArrows: 4 });
+      expect(archers[0].build).toBeDefined();
+      expect(archers[0].axe).toBeUndefined();
+      expect(warriorNameKey(archers[0])).toBe("enemy.pohjaBow");
+      expect(ambushWeaponKind(archers[0])).toBe("sword");
+    }
+    for (const size of [2, 3]) {
+      expect(withArcher[size] / groups[size]).toBeCloseTo(AMBUSH_ARCHER_CHANCE, 1);
     }
   });
   it("sama siemen antaa saman joukon", () => {

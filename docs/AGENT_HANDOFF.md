@@ -19,6 +19,17 @@ Päivitetty: 2026-12-09 (Codex, kotikone; pohja `origin/main` `35a6275`)
   `engine/arrowCombat.ts` sisältää luukohtaiset osuma-alueet ja kilven pinnan. Nuolivahingot 18 sankariin ja
   27 viholliseen ennen panssaria, säädettävissä. `engine/arrowDefense.ts` ohjaa torjuntaa ja suojareittejä.
   Nuotioaukion kolmannen aallon jousimiehellä on neljä nuolta ja miekka varalla. Ryhmätaistelun tasapaino on auki.
+- **Jousivihollisten kokoonpanot v09.09.00**, branch `codex/archer-rosters` (tarkista merge-tila `git merge-base --is-ancestor`).
+  Koodi valmis. Ei deployattu. Codexin selaimessa varmennettu yksinäinen väijyjä, 2–3 soturin ryhmät jousella
+  ja ilman, noitakaluleirin kilpi- ja keihässoturi sekä aaltojen 3 ja 5 kokoonpanot. Ei pelattu käsin läpi.
+  `bun install --frozen-lockfile`, `bun run test --maxWorkers=4` (768), `bun run lint` ja `bun run build` läpi.
+  Loppuaallon 30 ruudun piirto 8,2 ms/ruutu. Peliläppäriä ei mitattu. `enemyRoster.ts`: panssaripaidaton
+  Pohjan jousimies, neljä nuolta ja varamiekka. `ambushRoster`: 25 % kahden tai kolmen ryhmissä, ryhmän viimeiseen
+  paikkaan. Noitakaluleiri käyttää omaa kokoonpanoaan. `waves.ts`: varma jousimies vain viimeisessä aallossa.
+- **Jousitaistelu:** `engine/projectileTrace.ts`: ensimmäinen este-, maa-, riista- tai hahmo-osuma.
+  `engine/arrowCombat.ts`: vartalon luukohtaiset osuma-alueet, nostetun kilven pinta, kiinnitys ja kevyt osumareaktio.
+  Niitä voi käyttää heittokeihään pohjana. `arrowCombat.damageToHero` 18 ja `damageToEnemies` 27 ennen panssaria.
+  `engine/arrowDefense.ts`: liikkuva kilpitorjunta ja lyhyet suojareitit. `__game.hunt` näyttää lennon ja kiinnityskohteen.
 - **Tietäjän koti `sagehome` ja voimistava laulu** mainissa. Tapahtuma `song.lessonStarted` kuluttaa pronssin,
   jota säilytetään laskurissa `sagehome.bronzePieces`. Opetus ja laulu taistelussa ajettu selaimessa askeltaen.
   Tietäjän istuminen: `seatMotion.ts`, `folkSeat.ts`; eteneminen: `sageRite.ts`, `engine/sageLesson.ts`.
@@ -229,6 +240,8 @@ Päivitetty: 2026-12-09 (Codex, kotikone; pohja `origin/main` `35a6275`)
 
 Omistajan kävelytesti markkinoilta ulos ja jänisapajalla. Arvioi, erottuuko kulunut ura sopivasti myös
 rajan lähestyessä.
+Omistajan jousitaistelun pelitesti Nuotioaukion viimeisessä aallossa. Arvioi ehtiikö jousimiehen
+laukaukseen reagoida, kun keihäs- ja kilpisoturi painostavat ja sankari laulaa.
 
 ## Ei vielä aloiteta
 
@@ -248,7 +261,7 @@ rajan lähestyessä.
 - Eestiläisen kauppiaan omat tuotteet ja ostotarpeet, markkinakalenteri ja varkaus.
 - Kylä ja vihollisten pako. Muut riistalajit ja ruoanlaitto. Hirven
   osumakohtien painotus ja heittokeihäs vasta harjun pelitestin jälkeen.
-- Aseiden laatuerot, vahingon hajonta ja jousimiehet satunnaisväijytyksiin.
+- Aseiden laatuerot ja vahingon hajonta.
 
 ## Pysyvät päätökset
 
@@ -318,7 +331,7 @@ rajan lähestyessä.
 - Väijytys: 1 %, +0,5 prosenttiyksikköä rauhallisesta omasta siirrosta suojajakson ulkopuolella. 3D-paikan
   ruudussa ei arvota. Kohtaaminen palauttaa mahdollisuuden 1 prosenttiin ja suojaa neljä omaa siirtoa.
   Harju ja suo arvotaan tasan, kallio painottaa harjua ja suo suopolkua kertoimella 1,2.
-  Kohtaamisessa on 1–3 Pohjan soturia (45/35/20 %), enintään yksi kilpi ja yksi keihäs.
+  Kohtaamisessa on 1–3 Pohjan soturia (45/35/20 %), enintään yksi kilpi, keihäs ja jousi.
   Pako kumpaa tahansa polkua: eteenpäin jää kohderuutuun, taaksepäin palaa lähtöruutuun (aika kuluu, ei
   uutta arvontaa); väijytykseen ei voi palata. Kuolema palauttaa kartalle ja vie kaikki ruoat (lihat, kalat,
   rieskat). Kaatuneet pysyvät vain kohtauksen ajan; poistuessa nostamaton saalis katoaa. Ruumiskohtainen
