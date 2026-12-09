@@ -8,6 +8,17 @@ Säännöt: `AGENTS.md`, kohta "Handoff: kontekstiin mahtuva, ei hautausmaa".
 
 Päivitetty: 2026-12-09 (Codex, kotikone; pohja `origin/main` `35a6275`)
 
+- **Polut v09.08.01**, branch `codex/trail-wear-and-exits` (tarkista merge-tila `git merge-base --is-ancestor`).
+  Koodi valmis. Ei deployattu. Kaikki 3D-poistumisnäkymät tarkistettu Codexin selaimessa, myös väijytysten
+  molemmat päät. Käsin testattu lyhyt kävely pihalla ja markkinoilla sekä paluu jänisapajalta kartalle.
+  `bun install --frozen-lockfile`, `bun run test --maxWorkers=4` (780), `bun run lint` ja `bun run build` läpi.
+  Markkinoilla ja apajoilla HUD näytti paikallaan parhaimmillaan 60 FPS. Lähtötason vertailua ja läppäritestiä ei ajettu.
+  `sceneTrails.ts` määrittelee keskiviivat kasvustolle ja `trailMask.ts`:n maastomateriaalille. Maskin alue on
+  256 × 256 m. Maaston valaistus ja pohjamateriaali vaikuttavat heikoimmin kuluneiden kohtien erottumiseen.
+- **Jousitaistelu** mainissa (v09.08.00). `engine/projectileTrace.ts` ratkaisee ensimmäisen osuman.
+  `engine/arrowCombat.ts` sisältää luukohtaiset osuma-alueet ja kilven pinnan. Nuolivahingot 18 sankariin ja
+  27 viholliseen ennen panssaria, säädettävissä. `engine/arrowDefense.ts` ohjaa torjuntaa ja suojareittejä.
+  Nuotioaukion kolmannen aallon jousimiehellä on neljä nuolta ja miekka varalla. Ryhmätaistelun tasapaino on auki.
 - **Jousivihollisten kokoonpanot v09.09.00**, branch `codex/archer-rosters` (tarkista merge-tila `git merge-base --is-ancestor`).
   Koodi valmis. Ei deployattu. Codexin selaimessa varmennettu yksinäinen väijyjä, 2–3 soturin ryhmät jousella
   ja ilman, noitakaluleirin kilpi- ja keihässoturi sekä aaltojen 3 ja 5 kokoonpanot. Ei pelattu käsin läpi.
@@ -227,6 +238,8 @@ Päivitetty: 2026-12-09 (Codex, kotikone; pohja `origin/main` `35a6275`)
 
 ## Seuraava tehtävä
 
+Omistajan kävelytesti markkinoilta ulos ja jänisapajalla. Arvioi, erottuuko kulunut ura sopivasti myös
+rajan lähestyessä.
 Omistajan jousitaistelun pelitesti Nuotioaukion viimeisessä aallossa. Arvioi ehtiikö jousimiehen
 laukaukseen reagoida, kun keihäs- ja kilpisoturi painostavat ja sankari laulaa.
 
