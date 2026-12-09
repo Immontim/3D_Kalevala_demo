@@ -14,8 +14,8 @@ import { t } from "../i18n";
 import { ARENA_PEACEFUL, SPAWN, groundHeight, sceneLoadout } from "../world";
 import { applyActiveMapTransition, applyLongEffects } from "../map/transition";
 import { campaignStore } from "./store";
-import { focusedSceneItemId, lockFocusedSceneItem } from "./sceneItems";
-import { bowActive, hunt, rebindHeroBow, setBowOut } from "./hunt";
+import { focusedSceneItemId, hasFocusedArrow, lockFocusedSceneItem } from "./sceneItems";
+import { bowActive, hunt, playerAimingBow, rebindHeroBow, setBowOut } from "./hunt";
 import { ARCHERY } from "../hunt/archery";
 import { dodgeDirection } from "../sidestep";
 import { SNEAK_MOVE_SCALE } from "./playerSneak";
@@ -102,6 +102,7 @@ export function refreshHeroLook() {
   const shieldHp = shieldEquipped ? (campaignShieldEquipped ? previous.shieldHp : SHIELDS.round.durability) : 0;
   campaignShieldEquipped = shieldEquipped;
   const helmetLost = previous.fighter.hasLostHelmet && previous.fighter.look.helmet === PLAYER_LOOK.helmet;
+  const embedded = previous.fighter.takeEmbeddedProjectiles();
   removeActor(previous);
   const visual = makeActor({ ...PLAYER_LOOK }, previous.pos, 0, 0xffd27a);
   previous.fighter = visual.fighter;
@@ -122,6 +123,7 @@ export function refreshHeroLook() {
     }
   }
   if (helmetLost) previous.fighter.markHelmetLost();
+  previous.fighter.restoreEmbeddedProjectiles(embedded);
   if (meleeReady && (activeMeleeSlot === null || weaponQuickSlots[activeMeleeSlot] !== equipment.mainHand)) activeMeleeSlot = equippedMeleeSlot();
   syncEquipmentCarry(heroAtPeace());
   rebindHeroBow();
@@ -194,7 +196,7 @@ export function updatePlayer(dt: number) {
   }
   const bowUp = bowActive();
   // Lukittuna katse seuraa vastustajaa; muuten sitä ohjaa hiiri. Sankari kääntyy katseen suuntaan.
-  const target = lockTarget();
+  const target = playerAimingBow() ? null : lockTarget();
   if (target) aim.yaw = lerpAngle(aim.yaw, bearing(p.pos, target.pos), 1 - Math.exp(-CONTROLS.lockTurn * dt));
   if (!songState) p.yaw = turnToward(p.yaw, aim.yaw, p.stats.turnSpeed * DEG * dt);
   // Liike katseen suhteen: W eteen katseen suuntaan, A ja D sivulle.
@@ -246,6 +248,11 @@ export function updatePlayer(dt: number) {
     }
     // Rauhassa iskunappi puhuu ja torjuntanappi käyttää; kumpikin on lyhyt ele paikallaan seisten.
     // Jousi esillä: vasen painike jännittää ja oikea tähtää (hunt.ts); oikea poimii vain kohdistetun esineen.
+    if (!calm && p.state === "idle" && inputs.useQueued && !g.enemies.length && !g.danger && hasFocusedArrow()) {
+      lockFocusedSceneItem();
+      startGesture(p, "use");
+      return;
+    }
     if (bowUp) {
       // Jousi ohjaa hiiren painikkeita myös vaarassa (hunt.ts); väistö toimii yllä.
       if (calm && p.state === "idle" && inputs.useQueued && focusedSceneItemId()) { lockFocusedSceneItem(); startGesture(p, "use"); return; }

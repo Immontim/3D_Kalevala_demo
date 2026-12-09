@@ -6,6 +6,7 @@ import { effectiveStats } from "../stats";
 import { Actor, makeActor, removeActor } from "./actor";
 import { newAi } from "./ai";
 import { Encounter } from "./encounter";
+import { giveEnemyBow } from "./enemyBow";
 import { aim, g } from "./state";
 
 export interface EnemyDef {
@@ -17,6 +18,7 @@ export interface EnemyDef {
   hpScale?: number;
   /** Tekoälyn taito, jos se eroaa tasosta (leirin aalloissa elämä ja voima pysyvät perusarvoissa, taito kasvaa). */
   aiLevel?: number;
+  bowArrows?: number;
 }
 
 /** Tuo vastustajan kentälle annettuun paikkaan. */
@@ -32,6 +34,7 @@ export function addEnemy(def: EnemyDef, pos: THREE.Vector3): Actor {
     a.hp = a.stats.maxHp;
   }
   a.ai = newAi();
+  if (def.bowArrows) a.ai.bow = giveEnemyBow(a, def.bowArrows);
   g.enemies.push(a);
   return a;
 }
@@ -40,6 +43,11 @@ export function addEnemy(def: EnemyDef, pos: THREE.Vector3): Actor {
 export function enemyDown(e: Actor) {
   const i = g.enemies.indexOf(e);
   if (i >= 0) g.enemies.splice(i, 1);
+  const bow = e.ai?.bow;
+  if (bow) {
+    bow.dispose();
+    e.ai!.bow = null;
+  }
   g.corpses.push({ actor: e, removeAt: g.encounter.keepCorpses ? Infinity : g.gameTime + WAVES.corpseTime });
   g.encounter.onEnemyDown(e);
 }

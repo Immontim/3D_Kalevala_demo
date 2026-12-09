@@ -106,6 +106,7 @@ export function makeActor(look: FighterLook, pos: THREE.Vector3, level: number, 
 /** Poistaa taistelijan näkymästä ja vapauttaa sen omat materiaalit. */
 export function removeActor(a: Actor) {
   scene.remove(a.fighter.root, a.trail.mesh);
+  a.ai?.bow?.dispose();
   a.fighter.dispose();
   a.trail.mesh.geometry.dispose();
   (a.trail.mesh.material as THREE.Material).dispose();

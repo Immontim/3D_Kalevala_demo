@@ -1,0 +1,86 @@
+// Lentävän nuolen tarkistus taistelijoita vasten ja osuessa syntyvät vaikutukset.
+import * as THREE from "three";
+import { BLOCK_RAISE, COMBAT, damageAfterArmour, staminaAfterBlock } from "../combat";
+import { segmentSphere, type Vec3 } from "../hunt/archery";
+import type { FighterProjectileHit } from "../fighter";
+import { ARROW_COMBAT, arrowDamage } from "../projectileDamage";
+import { t } from "../i18n";
+import type { Actor } from "./actor";
+import { emitBlood, emitSparks } from "./effects";
+import { flash, showMsg } from "./hud";
+import { killActor, wearShield } from "./melee";
+import { interruptSong, songState } from "./song";
+import { g, sfx } from "./state";
+
+export interface ActorArrowHit extends Vec3, FighterProjectileHit {
+  actor: Actor;
+}
+
+const start = new THREE.Vector3();
+const end = new THREE.Vector3();
+const center = new THREE.Vector3();
+const hitPoint = new THREE.Vector3();
+
+/** Vain ampuja jätetään pois. Nuoli voi osua toiseen soturiin ampumalinjalla. */
+export function traceActorArrows(from: Vec3, to: Vec3, shooter: Actor): ActorArrowHit | null {
+  start.set(from.x, from.y, from.z);
+  end.set(to.x, to.y, to.z);
+  let nearest: ActorArrowHit | null = null;
+  const inspect = (actor: Actor) => {
+    if (actor === shooter) return;
+    if (segmentSphere(start, end, center.set(actor.pos.x, actor.pos.y + 0.85, actor.pos.z), 1.45) === null) return;
+    const shieldUp = actor.shield && actor.shieldHp > 0 && actor.state === "block"
+      && actor.stateTime >= BLOCK_RAISE[actor.loadout]
+      && withinShieldArc(start, end, actor.yaw, actor.shield.blockArc);
+    const impact = actor.fighter.traceProjectile(start, end, !!shieldUp);
+    if (!impact || (nearest && nearest.t <= impact.t)) return;
+    const p = hitPoint.copy(start).lerp(end, impact.t);
+    nearest = { ...impact, x: p.x, y: p.y, z: p.z, actor };
+  };
+  inspect(g.player);
+  for (const actor of g.enemies) inspect(actor);
+  for (const corpse of g.corpses) inspect(corpse.actor);
+  return nearest;
+}
+
+function withinShieldArc(from: THREE.Vector3, to: THREE.Vector3, yaw: number, arc: number): boolean {
+  const x = from.x - to.x, z = from.z - to.z;
+  const length = Math.hypot(x, z);
+  return length > 1e-8 && (x * Math.sin(yaw) + z * Math.cos(yaw)) / length >= Math.cos(arc);
+}
+
+export function resolveActorArrow(shooter: Actor, impact: ActorArrowHit, draw: number, incoming: Vec3): void {
+  const defender = impact.actor;
+  const playerTarget = defender === g.player;
+  const fromPlayer = shooter === g.player;
+  const at = new THREE.Vector3(impact.x, impact.y, impact.z);
+  g.events.push(`${fromPlayer ? "pelaaja" : "vihollinen"}:nuoli:${impact.kind === "shield" ? "kilpi" : "vartalo"}:${defender.character}`);
+  if (g.events.length > 30) g.events.shift();
+
+  if (impact.kind === "shield") {
+    defender.stamina = staminaAfterBlock(defender.stamina);
+    sfx.clang(false);
+    emitSparks(at, 12, 2.5);
+    showMsg(t(playerTarget ? "combat.guardHeld" : "combat.blocked"), "", 0.6);
+    wearShield(defender, ARROW_COMBAT.shieldWear);
+    return;
+  }
+  if (defender.state === "dead") {
+    sfx.arrowImpact(false);
+    return;
+  }
+
+  const damage = damageAfterArmour(arrowDamage(playerTarget, draw) * defender.stats.damageTaken, defender.armour.ringMail, defender.armour.greaves);
+  defender.hp = Math.max(0, defender.hp - damage);
+  sfx.hit();
+  emitBlood(at, 11, 1.6);
+  if (fromPlayer) g.songPower = Math.min(COMBAT.songMax, g.songPower + COMBAT.songGainHit);
+  if (playerTarget) {
+    flash("#b33a2e", 0.3);
+    if (songState) interruptSong();
+  }
+  if (defender.hp <= 0) {
+    const facingDot = Math.sin(defender.yaw) * incoming.x + Math.cos(defender.yaw) * incoming.z;
+    killActor(defender, facingDot > 0);
+  } else defender.fighter.reactToProjectile(incoming.x, incoming.z);
+}

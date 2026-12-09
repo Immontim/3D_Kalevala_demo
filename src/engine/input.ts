@@ -12,7 +12,7 @@ import { closeDialogue, dialogueOpen } from "./dialogue";
 import { closeLoot, lootOpen } from "./loot";
 import { DEG, aim, bindUi, g, inputs, keys } from "./state";
 import { canvas } from "./view";
-import { hunt } from "./hunt";
+import { cancelDraw, playerAimingBow } from "./hunt";
 import { ARCHERY } from "../hunt/archery";
 
 // ---------- Syöte ----------
@@ -71,6 +71,7 @@ export function clearInputs() {
   inputs.useQueued = false;
   // Kesken jäänyt viritys perutaan, jottei isku laukea itsestään tauon jälkeen.
   if (g.player.state === "windup" && g.player.charging) setState(g.player, "idle");
+  cancelDraw();
   releaseStrikes();
   inputs.strikeQueued = null;
   inputs.dodgeQueued = inputs.songQueued = inputs.beatQueued = inputs.bowQueued = false;
@@ -139,9 +140,9 @@ export function initInput() {
     if (freeCam.active) { if (document.pointerLockElement === canvas || e.buttons) lookFreeCam(freeCam.cam, e.movementX, e.movementY); return; }
     if (!g.running || paused || choosing || dialogueOpen || lootOpen || songState || document.pointerLockElement !== canvas) return;
     // Jousella tähdätessä kamera on lähempänä ja kapeampi: hiiri hieman hitaammin ja laajempi pystykulma.
-    const bowAim = hunt.aiming;
+    const bowAim = playerAimingBow();
     const k = CONTROLS.mouseSens * DEG * (bowAim ? 0.75 : 1);
-    if (!lockTarget()) aim.yaw -= e.movementX * k;
+    if (bowAim || !lockTarget()) aim.yaw -= e.movementX * k;
     const lo = (bowAim ? ARCHERY.aimPitchMin : CONTROLS.pitchMin) * DEG, hi = (bowAim ? ARCHERY.aimPitchMax : CONTROLS.pitchMax) * DEG;
     aim.pitch = Math.max(lo, Math.min(hi, aim.pitch + e.movementY * k));
   });

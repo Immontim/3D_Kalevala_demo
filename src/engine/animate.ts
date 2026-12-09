@@ -7,9 +7,11 @@ import { Actor } from "./actor";
 import { choosing, songState } from "./song";
 import { g } from "./state";
 import { heroBowPose } from "./hunt";
+import { enemyBowPose, syncEnemyBow } from "./enemyBow";
 
 export function targetPose(a: Actor) {
   const k = a.attack.kind, hv = a.attack.weight === "heavy";
+  const enemyPose = enemyBowPose(a);
   switch (a.state) {
     case "windup": {
       const pose = k === "bash" ? POSES.bashWindup : k === "slash" ? POSES.slashWindup : k === "thrust" ? POSES.thrustWindup : hv ? POSES.heavyWindup : POSES.windup;
@@ -35,6 +37,7 @@ export function targetPose(a: Actor) {
         const bow = heroBowPose();
         if (bow) return { pose: bow, rate: 14 };
       }
+      if (enemyPose) return { pose: enemyPose, rate: 14 };
       return a === g.player && (songState || choosing) ? { pose: POSES.sing, rate: 4.5 } : { pose: POSES.guard, rate: 8 };
     }
   }
@@ -69,6 +72,7 @@ export function syncVisual(a: Actor, dt: number) {
   const glow = a !== g.player && a.state === "windup" ? Math.min(1, a.stateTime / a.timing.windup) : 0;
   f.setGlow(glow * (a.attack.weight === "heavy" ? 1.5 : 0.9));
   f.root.updateMatrixWorld(true);
+  syncEnemyBow(a);
   f.bladeBase.getWorldPosition(tmpA);
   f.bladeTip.getWorldPosition(tmpB);
   a.trail.update(tmpA, tmpB, a.attack.kind !== "bash" && (a.state === "release" || (a.state === "recovery" && a.stateTime < a.timing.windup + a.timing.release + 0.05)));

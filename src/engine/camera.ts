@@ -5,7 +5,7 @@ import { aim, fx, g } from "./state";
 import { applyFreeCam, freeCam } from "./freecam";
 import { camera, world } from "./view";
 import { updateFoliageFade } from "./foliageFade";
-import { aimCameraBlend, aimDirection } from "./hunt";
+import { aimCameraBlend, aimDirection, playerAimingBow } from "./hunt";
 import { ARCHERY } from "../hunt/archery";
 import { groundHeight } from "../world";
 
@@ -42,7 +42,7 @@ export function updateCamera(dt: number) {
   }
   if (freeCam.active) { applyFreeCam(); updateFoliageFade(camera, null); return; }
   // Kamera katseen suunnassa sankarin takana; pystykulma nostaa kameraa ja kallistaa katsetta.
-  const locked = lockTarget();
+  const locked = playerAimingBow() ? null : lockTarget();
   const dir = new THREE.Vector3(Math.sin(aim.yaw), 0, Math.cos(aim.yaw));
   const right = new THREE.Vector3(-dir.z, 0, dir.x);
   const singing = songState !== null || choosing;
@@ -93,10 +93,12 @@ export function updateCamera(dt: number) {
   const look = g.player.pos.clone().lerp(ahead, 0.6).setY(g.player.pos.y + 1.2);
   if (bowAim > 0.001) {
     // Tähtäyksessä katse ja paikka seuraavat hiirtä viiveettä: viive siirtäisi tähtäintä.
+    if (bowAim > 0.98) camPos.copy(desired);
+    else camPos.lerp(desired, 1 - Math.exp(-14 * dt));
     const aimLook = camPos.clone().addScaledVector(aimDir, 20);
     look.lerp(aimLook, bowAim);
-    if (bowAim > 0.98) { camPos.copy(desired); camLook.copy(look); }
-    else { camPos.lerp(desired, 1 - Math.exp(-14 * dt)); camLook.lerp(look, 1 - Math.exp(-14 * dt)); }
+    if (bowAim > 0.98) camLook.copy(look);
+    else camLook.lerp(look, 1 - Math.exp(-14 * dt));
   } else camLook.lerp(look, 1 - Math.exp(-8 * dt));
   camera.position.copy(camPos);
   if (fx.shake > 0) {

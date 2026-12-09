@@ -1,0 +1,206 @@
+// Pohjan jousimiehen oma viini, jännitys ja näkyvä laukaisuasento.
+import * as THREE from "three";
+import { angleBetween } from "../combat";
+import { POSES, bowPose } from "../fighter";
+import { BOW_TENSION, dropAt, launchSpeed, launchVelocity } from "../hunt/archery";
+import { ARROW_LEN, buildArrow, buildBow } from "../hunt/models";
+import { startTension, stepTension, type TensionState } from "../tension";
+import { groundHeight } from "../world";
+import { type Actor } from "./actor";
+import { bearing } from "./camera";
+import { isClearArrowLane, launchArrow } from "./hunt";
+import { moveActor } from "./melee";
+import { g } from "./state";
+import { world } from "./view";
+
+const BOWMAN = {
+  fleeToMelee: 3.8,
+  maxDistance: 19,
+  aimSettle: 0.26,
+  holdBeforeRelease: 0.12,
+  maxHold: 0.7,
+  rearm: 1.05,
+  switchTime: 0.30,
+  aimError: 0.16,
+};
+
+export function giveEnemyBow(e: Actor, arrows: number) {
+  const model = buildBow();
+  const nocked = buildArrow();
+  nocked.visible = false;
+  model.group.add(nocked);
+  e.fighter.setBow(model.group);
+  e.fighter.setBowMode(true);
+  e.fighter.setEquipmentCarry(false, false, true);
+  return {
+    model, nocked, arrows, active: true, tension: null as TensionState | null,
+    readyAt: g.gameTime + 0.5 + Math.random() * 0.45, aim: 0,
+    target: null as THREE.Vector3 | null, elev: 0, aimOffset: new THREE.Vector2(),
+    dispose() {
+      this.active = false;
+      this.tension = null;
+      this.target = null;
+      this.aim = 0;
+      e.exerting = false;
+      nocked.visible = false;
+      e.fighter.setBowAim(0, 0, 0);
+      e.fighter.setBowMode(false);
+      e.fighter.setBow(null);
+      nocked.removeFromParent(); // Yhteinen nuoligeometria jää muille nuolille.
+      model.group.traverse((part) => {
+        if (part instanceof THREE.Mesh || part instanceof THREE.Line) {
+          part.geometry.dispose();
+          const materials = Array.isArray(part.material) ? part.material : [part.material];
+          for (const material of materials) material.dispose();
+        }
+      });
+    },
+  };
+}
+
+const Z = new THREE.Vector3(0, 0, 1);
+const hand = new THREE.Vector3();
+const direction = new THREE.Vector3();
+
+export function syncEnemyBow(e: Actor) {
+  const bow = e.ai?.bow;
+  if (!bow?.active) return;
+  const f = e.fighter;
+  const nockVisible = e.state === "idle" && bow.tension !== null && bow.aim > 0.54 && f.bowReady;
+  bow.nocked.visible = nockVisible;
+  if (!nockVisible) { bow.model.setNock(null); return; }
+
+  const fist = f.fistWorld("R", hand);
+  bow.model.setNock(fist ? bow.model.group.worldToLocal(fist) : null);
+  bow.nocked.position.copy(bow.model.group.worldToLocal(bow.model.nockWorld(hand)));
+  bow.nocked.quaternion.setFromUnitVectors(Z, direction.copy(bow.nocked.position).negate().normalize());
+}
+
+export function enemyBowPose(e: Actor) {
+  const bow = e.ai?.bow;
+  if (!bow?.active) return null;
+  if (e.state !== "idle") {
+    e.fighter.setBowAim(0, 0, 0);
+    return null;
+  }
+  e.fighter.setBowAim(bow.aim, bow.elev, bow.tension?.level ?? 0);
+  return bow.aim > 0.001 ? bowPose(bow.aim, bow.tension?.level ?? 0, bow.elev) : POSES.bowCarry;
+}
+
+type EnemyBow = ReturnType<typeof giveEnemyBow>;
+
+function endDraw(e: Actor, bow: EnemyBow, delay: number) {
+  bow.tension = null;
+  bow.target = null;
+  bow.readyAt = g.gameTime + delay;
+  e.exerting = false;
+}
+
+function stopArchery(e: Actor, bow: EnemyBow) {
+  endDraw(e, bow, BOWMAN.switchTime);
+  bow.active = false;
+  bow.nocked.visible = false;
+  e.fighter.setBowMode(false);
+  e.fighter.setBowAim(0, 0, 0);
+  e.fighter.setEquipmentCarry(true, false, true);
+  e.ai!.decide = Math.min(e.ai!.decide, BOWMAN.switchTime);
+}
+
+function roughOrigin(e: Actor) {
+  return new THREE.Vector3(e.pos.x + Math.sin(e.yaw) * 0.6, groundHeight(e.pos.x, e.pos.z) + 1.35, e.pos.z + Math.cos(e.yaw) * 0.6);
+}
+
+function releaseOrigin(e: Actor, bow: EnemyBow) {
+  if (!e.fighter.bowReady || !bow.nocked.visible) return { from: roughOrigin(e) };
+  const nock = bow.nocked.getWorldPosition(new THREE.Vector3());
+  const from = bow.nocked.localToWorld(new THREE.Vector3(0, 0, ARROW_LEN));
+  return { from, nock };
+}
+
+function centerOf(x: number, z: number) {
+  return new THREE.Vector3(x, groundHeight(x, z) + (g.player.state === "rooted" ? 0.76 : 1.14), z);
+}
+
+function compensated(from: THREE.Vector3, to: THREE.Vector3, level: number) {
+  const horizontalDistance = Math.hypot(to.x - from.x, to.z - from.z);
+  return to.clone().addScaledVector(THREE.Object3D.DEFAULT_UP, dropAt(launchSpeed(level), horizontalDistance));
+}
+
+function closeWithBow(e: Actor, toward: THREE.Vector3, dt: number) {
+  const dir = toward.clone().setY(0).normalize();
+  if (world.collision.moveDisc(e.pos.x, e.pos.z, dir.x, dir.z, e.radius, "stop").hit) {
+    const side = e.ai!.strafeDir;
+    const turn = new THREE.Vector3(dir.z * side, 0, -dir.x * side);
+    const sidestep = turn.clone().addScaledVector(dir, 0.35);
+    if (!world.collision.moveDisc(e.pos.x, e.pos.z, sidestep.x, sidestep.z, e.radius, "stop").hit) dir.copy(sidestep);
+    else dir.copy(turn.negate().addScaledVector(dir, 0.35));
+  }
+  moveActor(e, dir, e.stats.moveSpeed * 0.86, dt);
+}
+
+/** Jousimies käyttää omaa toimintalogiikkaa, kunnes hän vetää miekan esiin. */
+export function updateEnemyBow(e: Actor, dist: number, toward: THREE.Vector3, canStart: boolean, dt: number): boolean {
+  const ai = e.ai!;
+  const bow = ai.bow;
+  if (!bow?.active) return false;
+  bow.aim += ((bow.tension ? 1 : 0) - bow.aim) * (1 - Math.exp(-12 * dt));
+  ai.attackAt = -1;
+  ai.blockAt = -1;
+
+  if (e.state !== "idle" || ai.reorient || g.player.state === "dead") {
+    if (bow.tension) endDraw(e, bow, 0.55);
+    bow.aim = 0;
+    e.moveSpeed = 0;
+    return true;
+  }
+  if (dist < BOWMAN.fleeToMelee || bow.arrows === 0 || (!bow.tension && e.stamina < BOW_TENSION.fullCost)) {
+    stopArchery(e, bow);
+    e.moveSpeed = 0;
+    return true;
+  }
+
+  e.moveSpeed = 0;
+  if (!bow.tension) {
+    const lane = ai.arriveUntil < 0 && dist <= BOWMAN.maxDistance
+      && isClearArrowLane(e, g.player, roughOrigin(e), centerOf(g.player.pos.x, g.player.pos.z));
+    if (!lane) closeWithBow(e, toward, dt);
+    if (lane && canStart && e.fighter.bowReady && g.gameTime >= bow.readyAt && Math.abs(angleBetween(e.yaw, bearing(e.pos, ai.seen))) < 0.22) {
+      bow.tension = startTension();
+      e.exerting = true;
+      bow.aimOffset.set((Math.random() * 2 - 1) * BOWMAN.aimError, (Math.random() * 2 - 1) * BOWMAN.aimError);
+    }
+    return true;
+  }
+
+  const step = stepTension(bow.tension, BOW_TENSION, e.stamina, dt);
+  bow.tension = step.state;
+  e.stamina = step.stamina;
+  if (step.spent) { stopArchery(e, bow); return true; }
+
+  // Alkuliikkeessä katse seuraa vielä havaittua paikkaa; sen jälkeen laukaus jää tähän pisteeseen.
+  if (!bow.target || step.state.time < BOWMAN.aimSettle) {
+    bow.target = centerOf(ai.seen.x, ai.seen.z)
+      .addScaledVector(new THREE.Vector3(Math.cos(e.yaw), 0, -Math.sin(e.yaw)), bow.aimOffset.x)
+      .addScaledVector(THREE.Object3D.DEFAULT_UP, bow.aimOffset.y);
+  }
+  const pitchFrom = roughOrigin(e);
+  const displayTarget = compensated(pitchFrom, bow.target, Math.max(0.65, step.state.level));
+  bow.elev = Math.atan2(displayTarget.y - pitchFrom.y, Math.hypot(displayTarget.x - pitchFrom.x, displayTarget.z - pitchFrom.z));
+
+  if (step.state.heldFull < BOWMAN.holdBeforeRelease) return true;
+  const { from, nock } = releaseOrigin(e, bow);
+  const chest = centerOf(g.player.pos.x, g.player.pos.z);
+  // Ajoita laukaus lyöntien väliin. Tarkista myös suora väli pelaajaan ja aiottu ampumalinja.
+  const swinging = g.enemies.some((other) => other !== e && (other.state === "release"
+    || (other.state === "windup" && other.timing.windup - other.stateTime < 0.13)));
+  const bowClear = !nock || isClearArrowLane(e, g.player, nock, from);
+  if (!swinging && bowClear && isClearArrowLane(e, g.player, from, chest) && isClearArrowLane(e, g.player, from, bow.target)) {
+    const velocity = launchVelocity(from, compensated(from, bow.target, step.state.level), launchSpeed(step.state.level));
+    launchArrow({ shooter: e, origin: from, nock, velocity, draw: step.state.level });
+    bow.arrows--;
+    endDraw(e, bow, BOWMAN.rearm + Math.random() * 0.65);
+  } else if (step.state.heldFull > BOWMAN.maxHold) {
+    endDraw(e, bow, 0.6);
+  }
+  return true;
+}

@@ -9,6 +9,8 @@ import kirveetUrl from "../assets/kirveet.glb?url";
 import { FINGER_OPEN, loadGltf } from "./folk";
 import type { Loadout } from "./combat";
 import { SIDESTEP, sidestepPose } from "./sidestep";
+import { ARCHERY } from "./hunt/archery";
+import { segmentEllipsoid, shieldNotchAt } from "./projectileTargets";
 
 // Blenderissä mallinnettu luurankohahmo, jota ohjataan koodilla: asennot (Pose) ovat
 // nivelkulmia, joita kohti hahmo pehmeästi liukuu. Valmiita animaatioleikkeitä ei ole.
@@ -413,6 +415,24 @@ interface BoneInfo {
   world: THREE.Quaternion;
 }
 
+export interface FighterProjectileHit {
+  t: number;
+  kind: "body" | "shield";
+  host: THREE.Object3D;
+}
+
+type ProjectileMount = BoneName | "shield";
+interface ProjectileVolume { mount: THREE.Group; toUnit: THREE.Matrix4 }
+interface EmbeddedProjectile { mount: ProjectileMount; object: THREE.Object3D }
+
+const projectileInverse = new THREE.Matrix4();
+const projectileToUnit = new THREE.Matrix4();
+const shieldRay = new THREE.Raycaster();
+const shieldRayDir = new THREE.Vector3();
+const shieldRayHits: THREE.Intersection[] = [];
+const shieldLocal = new THREE.Vector3();
+const PROJECTILE_FLINCH_TIME = 0.27;
+
 export class Fighter {
   readonly root = new THREE.Group();
   readonly body = new THREE.Group(); // kaatuu kuollessa
@@ -449,6 +469,12 @@ export class Fighter {
   private shieldMats: THREE.MeshStandardMaterial[] = [];
   private shieldBasis = { center: new THREE.Vector3(), u: new THREE.Vector3(1, 0, 0), v: new THREE.Vector3(0, 1, 0), radius: 0.4 };
   private shieldNotched = false;
+  private shieldMeshes: THREE.Mesh[] = [];
+  private projectileMounts = new Map<ProjectileMount, THREE.Group>();
+  private projectileVolumes: ProjectileVolume[] = [];
+  private pendingProjectiles: EmbeddedProjectile[] = [];
+  /** Lyhyt ylävartalon reaktio nuoleen. Ei vaikuta askellukseen tai taistelutilaan. */
+  private projectileFlinch = { age: PROJECTILE_FLINCH_TIME, side: 0, forward: 0 };
   private armLen: [number, number] = [0.28, 0.26];
   /** Onko kilpi kädessä. Hajonnut kilpi poistuu, ja hahmo taistelee kuin ilman kilpeä. */
   hasShield: boolean;
@@ -717,6 +743,8 @@ export class Fighter {
     } else helmet?.removeFromParent();
     this.applyEquipmentCarry();
     this.attachBow();
+    this.prepareProjectileTargets();
+    this.restoreEmbeddedProjectiles(this.pendingProjectiles.splice(0));
     this.apply();
   }
 
@@ -860,6 +888,118 @@ export class Fighter {
     return new FlyingProp(h, dir);
   }
 
+  private createProjectileMount(key: ProjectileMount, parent: THREE.Object3D): THREE.Group {
+    const mount = new THREE.Group();
+    mount.name = `projectile-${key}`;
+    parent.add(mount);
+    this.projectileMounts.set(key, mount);
+    return mount;
+  }
+
+  /** Luissa liikkuvat ellipsoidit mukailevat vartaloa ja raajoja. Varusteiden meshejä ei oteta mukaan. */
+  private prepareProjectileTargets() {
+    const bodyRotation = this.body.getWorldQuaternion(new THREE.Quaternion());
+    const bone = (name: BoneName) => this.bones.get(name)!.bone;
+    const pos = (name: BoneName) => bone(name).getWorldPosition(new THREE.Vector3());
+    const width = pos("upper_arm_L").distanceTo(pos("upper_arm_R"));
+    const torsoScale = pos("head").distanceTo(pos("hips")) / 0.54;
+    const stockiness = this.look.build === "tanakka" ? 1.12 : this.look.build === "hoikka" ? 0.9 : 1;
+    const add = (name: BoneName, center: THREE.Vector3, rotation: THREE.Quaternion, axes: THREE.Vector3) => {
+      const mount = this.createProjectileMount(name, bone(name));
+      const toUnit = new THREE.Matrix4().compose(center, rotation, axes).invert();
+      this.projectileVolumes.push({ mount, toUnit });
+    };
+    const torso = (name: BoneName, y: number, xRadius: number, yRadius: number, zRadius: number, z = 0) => {
+      const rotation = bone(name).getWorldQuaternion(new THREE.Quaternion()).invert().multiply(bodyRotation);
+      const center = new THREE.Vector3(0, y * torsoScale, z).applyQuaternion(rotation);
+      add(name, center, rotation, new THREE.Vector3(xRadius, yRadius * torsoScale, zRadius * stockiness));
+    };
+    torso("hips", -0.035, width * 0.47, 0.15, 0.125);
+    torso("spine", 0.015, width * 0.44, 0.15, 0.12);
+    torso("chest", 0.065, width * 0.5, 0.16, 0.127, 0.012);
+    torso("neck", 0.036, 0.073, 0.083, 0.075);
+    torso("head", 0.092, 0.102, 0.132, 0.117, 0.017);
+    const limb = (name: BoneName, child: BoneName, radius: number) => {
+      const tail = bone(name).worldToLocal(pos(child));
+      const length = tail.length();
+      const direction = tail.clone().normalize();
+      const rotation = new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), direction);
+      const r = radius * stockiness;
+      add(name, tail.multiplyScalar(0.5), rotation, new THREE.Vector3(r, length * 0.5 + r * 0.64, r));
+    };
+    for (const side of ["L", "R"] as const) {
+      limb(`upper_arm_${side}`, `forearm_${side}`, 0.075);
+      limb(`forearm_${side}`, `hand_${side}`, 0.061);
+      limb(`thigh_${side}`, `shin_${side}`, 0.105);
+      limb(`shin_${side}`, `foot_${side}`, 0.076);
+      add(`hand_${side}`, new THREE.Vector3(0, 0.048, 0), new THREE.Quaternion(), new THREE.Vector3(0.059, 0.084, 0.059));
+      add(`foot_${side}`, new THREE.Vector3(0, 0.075, 0), new THREE.Quaternion(), new THREE.Vector3(0.067, 0.125, 0.065));
+    }
+    if (this.shieldModel) this.createProjectileMount("shield", this.shieldModel);
+  }
+
+  /** Aseita ei tarkisteta. Kilpi käyttää oman näkyvän mallinsa pintoja, myös kupuraa ja reunaa. */
+  traceProjectile(from: THREE.Vector3, to: THREE.Vector3, shieldUp: boolean): FighterProjectileHit | null {
+    let best = shieldUp ? this.traceProjectileShield(from, to) : null;
+    for (const { mount, toUnit } of this.projectileVolumes) {
+      projectileInverse.copy(mount.matrixWorld).invert();
+      const t = segmentEllipsoid(from, to, projectileToUnit.multiplyMatrices(toUnit, projectileInverse));
+      if (t !== null && (!best || t < best.t)) best = { t, kind: "body", host: mount };
+    }
+    return best;
+  }
+
+  private traceProjectileShield(from: THREE.Vector3, to: THREE.Vector3): FighterProjectileHit | null {
+    const host = this.projectileMounts.get("shield");
+    const shield = this.shieldModel;
+    if (!this.hasShield || !this.shieldReady || !shield?.visible || !host || shield.parent !== this.shieldHolder) return null;
+    const length = shieldRayDir.subVectors(to, from).length();
+    if (length < 1e-8) return null;
+    shieldRay.set(from, shieldRayDir.divideScalar(length));
+    shieldRay.far = length;
+    shieldRayHits.length = 0;
+    shieldRay.intersectObjects(this.shieldMeshes, false, shieldRayHits);
+    const basis = this.shieldBasis;
+    for (const hit of shieldRayHits) {
+      if (this.shieldNotched) {
+        const q = hit.object.worldToLocal(shieldLocal.copy(hit.point)).sub(basis.center);
+        if (shieldNotchAt(q.dot(basis.u) / basis.radius, q.dot(basis.v) / basis.radius)) continue;
+      }
+      return { t: hit.distance / length, kind: "shield", host };
+    }
+    return null;
+  }
+
+  reactToProjectile(x: number, z: number) {
+    const yaw = this.root.rotation.y, c = Math.cos(yaw), s = Math.sin(yaw);
+    const length = Math.hypot(x, z) || 1;
+    this.projectileFlinch = { age: 0, side: (c * x - s * z) / length, forward: (s * x + c * z) / length };
+  }
+
+  /** Varustevaihto rakentaa hahmomallin uudelleen, mutta luukoordinaatit säilyvät. */
+  takeEmbeddedProjectiles(): EmbeddedProjectile[] {
+    const projectiles = this.pendingProjectiles.splice(0);
+    for (const [mount, group] of this.projectileMounts) {
+      for (const object of group.children) projectiles.push({ mount, object });
+    }
+    for (const { object } of projectiles) object.removeFromParent();
+    return projectiles;
+  }
+
+  restoreEmbeddedProjectiles(projectiles: EmbeddedProjectile[]) {
+    for (const entry of projectiles) {
+      if (!this.rig) {
+        this.body.add(entry.object);
+        entry.object.visible = false;
+        this.pendingProjectiles.push(entry);
+        continue;
+      }
+      const mount = this.projectileMounts.get(entry.mount);
+      if (mount) { mount.add(entry.object); entry.object.visible = true; }
+      else entry.object.removeFromParent();
+    }
+  }
+
   /** Kilven materiaalit omiksi kopioiksi, joihin voi leikata loven ja joista saa sirpaleet. */
   private prepareShield(shield: THREE.Object3D) {
     const box = new THREE.Box3();
@@ -881,7 +1021,10 @@ export class Fighter {
     this.shieldUniforms = patchShield(shield, this.shieldBasis);
     shield.traverse((o) => {
       const m = o as THREE.Mesh;
-      if (m.isMesh) this.shieldMats.push(m.material as THREE.MeshStandardMaterial);
+      if (m.isMesh) {
+        this.shieldMeshes.push(m);
+        this.shieldMats.push(m.material as THREE.MeshStandardMaterial);
+      }
     });
   }
 
@@ -894,8 +1037,17 @@ export class Fighter {
   /** Kilpi hajoaa: se poistuu kädestä ja palaset lentävät maahan. Palauttaa sirpaleet päivitettäviksi. */
   breakShield(): ShieldDebris | null {
     if (!this.hasShield) return null;
-    this.shieldModel?.updateWorldMatrix(true, true);
-    const debris = this.shieldModel ? new ShieldDebris(this.shieldModel, this.shieldBasis) : null;
+    const shield = this.shieldModel;
+    const host = this.projectileMounts.get("shield");
+    if (!shield) { this.hideShield(); return null; }
+    // Irrota nuolten ryhmä kloonauksen ajaksi: sama nuoli ei monistu kuuteen sirpaleeseen.
+    shield.updateWorldMatrix(true, true);
+    host?.removeFromParent();
+    const debris = new ShieldDebris(shield, this.shieldBasis);
+    if (host) {
+      shield.add(host);
+      for (const arrow of [...host.children]) debris.attachProjectile(arrow, shield, this.shieldBasis);
+    }
     this.hideShield();
     return debris;
   }
@@ -1221,8 +1373,18 @@ export class Fighter {
       + (ss ? Math.sign(ss.x) * this.leftX * SIDESTEP.roll * sideBell : 0);
     const hipYaw = Math.sin(t * 0.83 + 2) * G.idleYaw * calm - this.leftX * leftLead * G.hipYaw * w * dir.y;
     const lean = G.lean * w * dir.y * Math.min(1, speed / 3.4);
-    const S = new THREE.Quaternion().setFromEuler(eul.set(p.spinePitch + breath + lean + SNEAK_GAIT.lean * sneak, p.spineYaw - hipYaw * G.counter, fp.spineRoll * fw - hipRoll * G.counter));
-    const H = new THREE.Quaternion().setFromEuler(eul.set(p.headPitch - breath * 0.6 - lean * 0.7 - SNEAK_GAIT.headCounter * sneak, -p.spineYaw * 0.5 + hipYaw * G.counter * 0.8 + fp.headYaw * fw, hipRoll * G.counter * 0.8));
+    const { age, side: hitSide, forward: hitForward } = this.projectileFlinch;
+    const flinchPhase = age / PROJECTILE_FLINCH_TIME;
+    const flinch = Math.sin(Math.PI * flinchPhase) * (1 - flinchPhase) ** 2 * life;
+    const hitPitch = hitForward * flinch * 0.42, hitRoll = -hitSide * flinch * 0.38;
+    const S = new THREE.Quaternion().setFromEuler(eul.set(
+      p.spinePitch + breath + lean + SNEAK_GAIT.lean * sneak + hitPitch,
+      p.spineYaw - hipYaw * G.counter, fp.spineRoll * fw - hipRoll * G.counter + hitRoll,
+    ));
+    const H = new THREE.Quaternion().setFromEuler(eul.set(
+      p.headPitch - breath * 0.6 - lean * 0.7 - SNEAK_GAIT.headCounter * sneak - hitPitch * 0.4,
+      -p.spineYaw * 0.5 + hipYaw * G.counter * 0.8 + fp.headYaw * fw, hipRoll * G.counter * 0.8 - hitRoll * 0.35,
+    ));
     const half = new THREE.Quaternion().slerpQuaternions(IDENT, S, 0.5);
     this.setBone("hips", new THREE.Quaternion().setFromEuler(eul.set(0, hipYaw, hipRoll)));
     this.setBone("spine", half);
@@ -1472,6 +1634,7 @@ export class Fighter {
     this.duty = THREE.MathUtils.lerp(duty, SNEAK_GAIT.duty, this.sneakBlend);
     this.walkPhase = (this.walkPhase + dt * this.duty * speed / this.stepLen) % 1;
     this.idleT += dt;
+    this.projectileFlinch.age = Math.min(PROJECTILE_FLINCH_TIME, this.projectileFlinch.age + dt);
     // Kaatuminen: kiihtyy kuin painovoimassa ja päättyy makuulle selälleen tai vatsalleen.
     const tip = this.fall * this.fall;
     this.body.rotation.x = (this.fallen.prone ? 1 : -1) * tip * (Math.PI / 2);
@@ -1842,6 +2005,7 @@ export class ShieldDebris implements Debris {
   readonly group = new THREE.Group();
   private pieces: { obj: THREE.Object3D; vel: THREE.Vector3; spin: THREE.Vector3; landed: boolean; flat: THREE.Quaternion; normal: THREE.Vector3 }[] = [];
   private age = 0;
+  private projectiles: THREE.Object3D[] = [];
 
   constructor(shield: THREE.Object3D, basis: ShieldBasis) {
     const pos = new THREE.Vector3(), quat = new THREE.Quaternion(), scl = new THREE.Vector3();
@@ -1861,6 +2025,17 @@ export class ShieldDebris implements Debris {
       this.pieces.push({ obj, vel, spin, landed: false, flat: new THREE.Quaternion(), normal: normal.clone() });
       this.group.add(obj);
     }
+  }
+
+  attachProjectile(arrow: THREE.Object3D, shield: THREE.Object3D, basis: ShieldBasis) {
+    const tip = arrow.localToWorld(new THREE.Vector3(0, 0, ARCHERY.arrowLength));
+    const point = shield.worldToLocal(tip).sub(basis.center);
+    const u = point.dot(basis.u), v = point.dot(basis.v);
+    const a = Math.atan2(v, u) + 0.07 * Math.sin(Math.hypot(u, v) / basis.radius * 21);
+    const folded = Math.atan2(Math.sin(a), Math.cos(a));
+    const sector = Math.min(PIECES - 1, Math.floor((folded + Math.PI) / (Math.PI * 2) * PIECES));
+    this.pieces[sector].obj.attach(arrow);
+    this.projectiles.push(arrow);
   }
 
   /** Palauttaa false, kun palaset on aika poistaa. */
@@ -1890,6 +2065,8 @@ export class ShieldDebris implements Debris {
 
   dispose() {
     this.group.removeFromParent();
+    for (const arrow of this.projectiles) arrow.removeFromParent();
+    this.projectiles.length = 0;
     this.group.traverse((o) => {
       const m = o as THREE.Mesh;
       if (!m.isMesh) return;
