@@ -29,6 +29,8 @@ let lockedId: string | null = null;
  */
 export interface Pickable extends GazeTarget {
   label: string;
+  /** Nuolia voi kerätä myös taisteluareenalla, kun se on hetkellisesti tyhjä. */
+  arrow?: boolean;
   /** Valinnainen kohdekohtainen käyttöteksti (esim. ruumiin tutkiminen tavaran ottamisen sijaan). */
   prompt?: string;
   /** Mahtuuko poimittava (viini tai inventaario). */
@@ -98,14 +100,16 @@ function hideFocus() {
 }
 
 /** Päivittää katseesta projisoidun pisteen vasta kameran päivityksen jälkeen. */
-export function updateSceneItemFocus(active: boolean) {
+export function updateSceneItemFocus(active: boolean, arrowsOnly = false) {
   if (!active || aim.override) { hideFocus(); return; }
   const campaign = campaignStore().get();
   const hero = g.player.pos;
   const origin = gazeOrigin(hero);
   const direction = gazeDirection(aim.yaw, aim.pitch);
-  pickables = pickableSource();
-  const focused = pickGazeTarget<GazeTarget>(hero, aim.yaw, aim.pitch, [...eligibleItems(), ...pickables]);
+  const picks = pickableSource();
+  pickables = arrowsOnly ? picks.filter((p) => p.arrow) : picks;
+  const focused = pickGazeTarget<GazeTarget>(hero, aim.yaw, aim.pitch, arrowsOnly ? pickables : [...eligibleItems(), ...pickables]);
+  if (arrowsOnly && !focused) { hideFocus(); return; }
   focusedId = focused?.id ?? null;
 
   // Kohteen kohdalla piste pysyy edelleen katseakselilla, mutta samalla syvyydellä kuin esine.
@@ -153,6 +157,10 @@ export function updateSceneItemFocus(active: boolean) {
 /** Tartuntaele lukitsee juuri sen esineen, jonka leijuteksti näytti painallushetkellä. */
 export function lockFocusedSceneItem() {
   lockedId = focusedId;
+}
+
+export function hasFocusedArrow() {
+  return pickables.some((p) => p.arrow && p.id === focusedId);
 }
 
 /** Tartuntaeleen effectAt-hetki: tallenna ensin, poista renderöity juuri vasta onnistumisen jälkeen. */

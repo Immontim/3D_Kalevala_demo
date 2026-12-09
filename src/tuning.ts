@@ -9,6 +9,7 @@ import { ARMOUR, CHARACTERS, COMBAT, ENEMY_AI, SHIELDS, STAMINA, STRIKES, WAVES,
 import { SONG } from "./songLogic";
 import { CONTROLS } from "./controls";
 import { BOW_TENSION } from "./hunt/archery";
+import { ARROW_COMBAT } from "./projectileDamage";
 import { t } from "./i18n";
 
 type Tree = { [key: string]: Tree | number | unknown };
@@ -27,6 +28,7 @@ export const ROOTS: Record<string, Tree> = {
   song: SONG,
   controls: CONTROLS,
   bowTension: BOW_TENSION as unknown as Tree,
+  arrowCombat: ARROW_COMBAT,
 };
 
 function isTree(v: unknown): v is Tree {
@@ -116,6 +118,8 @@ export const FIELDS: readonly Field[] = [
   { group: t("tune.group.stamina"), label: t("tune.field.bowHoldCost"), path: "bowTension.holdCost", min: 0, max: 50, step: 0.5 },
   { group: t("tune.group.stamina"), label: t("tune.field.bowFillTime"), path: "bowTension.fillTime", min: 0.1, max: 5, step: 0.05 },
   { group: t("tune.group.stamina"), label: t("tune.field.bowTremorAfter"), path: "bowTension.tremorAfter", min: 0, max: 30, step: 0.5 },
+  { group: t("tune.group.weapons"), label: t("tune.field.arrowDamageToHero"), path: "arrowCombat.damageToHero", min: 0, max: 200, step: 1 },
+  { group: t("tune.group.weapons"), label: t("tune.field.arrowDamageToEnemies"), path: "arrowCombat.damageToEnemies", min: 0, max: 200, step: 1 },
   { group: t("tune.group.weapons"), label: t("tune.field.swordDamage"), path: "weapons.sword.damage", min: 0, max: 10, step: 0.05 },
   { group: t("tune.group.weapons"), label: t("tune.field.spearDamage"), path: "weapons.spear.damage", min: 0, max: 10, step: 0.05 },
   { group: t("tune.group.weapons"), label: t("tune.field.skyIronDamage"), path: "weapons.sky_iron_sword.damage", min: 0, max: 10, step: 0.05 },

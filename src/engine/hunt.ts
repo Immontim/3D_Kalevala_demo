@@ -1,12 +1,10 @@
-// Metsästys 3D-kohtauksessa: jousi esiin ja pois, tähtäys ja jännitys, nuolten lento ja osumat,
-// riistaeläimet (jänikset) sekä poimittavat nuolet ja saaliit. Puhdas laskenta on kansiossa src/hunt/.
+// Pelaajan jousi, nuolten elinkaari ja metsästyksen riista. Puhdas laskenta on kansiossa src/hunt/.
 import * as THREE from "three";
 import { codeLabel } from "../bindings";
 import { CONTROLS } from "../controls";
 import { POSES, bowPose, type Pose } from "../fighter";
 import {
-  ARCHERY, BOW_TENSION, type ArrowTraceWorld, type Vec3, arrowBreaks, launchSpeed, launchVelocity,
-  recoverArrows, stepArrow, traceSegment,
+  ARCHERY, BOW_TENSION, type Vec3, arrowBreaks, launchSpeed, launchVelocity, recoverArrows, stepArrow,
 } from "../hunt/archery";
 import * as SkeletonUtils from "three/examples/jsm/utils/SkeletonUtils.js";
 import hareUrl from "../../assets/animals/janis.glb?url";
@@ -20,9 +18,13 @@ import { ITEMS, addUpTo, itemCount, tryAddItem, tryRemoveItem } from "../map/cam
 import { t } from "../i18n";
 import { clampToWalkable, sceneLayout, walkableDepth } from "../sceneLayout";
 import { ARENA, SPAWN, WILDS_ZONES, groundHeight } from "../world";
+import type { Actor } from "./actor";
+import { resolveActorArrow, type ActorArrowHit } from "./arrowCombat";
 import { $ } from "./dom";
 import { showMsg } from "./hud";
 import { bindings, strikeHeld } from "./input";
+import { choosing, songState } from "./song";
+import { traceProjectile, type ProjectileContact } from "./projectileTrace";
 import type { Pickable } from "./sceneItems";
 import { DEG, aim, g, inputs, sfx } from "./state";
 import { isPlayerSneaking } from "./playerSneak";
@@ -30,7 +32,7 @@ import { TensionHold } from "./tension";
 import { campaignStore } from "./store";
 import { camera, scene, world } from "./view";
 
-/** Kohtaukset, joissa jousi on käytössä: erämaa (jänikset ja villisiat) ja harju (hirvet). */
+/** Metsästyskohtaukset: erämaa (jänikset ja villisiat) ja harju (hirvet). */
 export const HUNTING = ARENA === "wilds" || ARENA === "esker";
 
 /** Jänikset eivät synny näin lähelle saapumispaikkaa (m): muuten ensimmäinen pakenisi heti. */
@@ -42,8 +44,25 @@ const HARE_EDGE_MARGIN = 8;
 /** Jäniksen piirtoetäisyys (m): kauempaa 0,5 m:n eläintä ei erota sumun läpi. */
 const HARE_DRAW_RANGE = 75;
 
-interface FlyingArrow { mesh: THREE.Mesh; p: Vec3; v: Vec3; t: number; draw: number; from: { x: number; z: number } }
-interface StuckArrow { id: string; mesh: THREE.Mesh; pickable: boolean; preyId?: string }
+interface ArrowLaunch { shooter: Actor; origin: Vec3; velocity: Vec3; draw: number; nock?: Vec3 }
+interface FlyingArrow {
+  shooter: Actor;
+  mesh: THREE.Mesh;
+  p: Vec3;
+  v: Vec3;
+  t: number;
+  draw: number;
+  from: { x: number; z: number };
+  nock?: Vec3;
+}
+interface StuckArrow {
+  id: string;
+  mesh: THREE.Mesh;
+  pickable: boolean;
+  preyId?: string;
+  actor?: Actor;
+  hitKind?: ActorArrowHit["kind"];
+}
 /**
  * Jäniksen malli (assets/animals/janis.glb) ja sen leikkeet. Leikkeet ovat paikallaan: peli liikuttaa juurta.
  * `clip` on soiva leike, `grazeClip` laidunnusjakson leike (laidunnus tai istuskelu), `bones` nuolen kiinnitys.
@@ -202,10 +221,10 @@ function gutMessage(item: string, arrows: { kept: number; broken: number }) {
 }
 
 export function initHunt() {
-  if (!HUNTING) return;
   nocked = buildArrow();
   nocked.visible = false;
   scene.add(nocked);
+  if (!HUNTING) return;
   // Harjulla on vain hirvilauma (moose.ts).
   if (ARENA === "esker") { initMoose(); return; }
   // Jokainen käynti arpoo eläimet uusiin paikkoihin (tasapainon luvut: hunt/spawns.ts).
@@ -240,11 +259,19 @@ export function rebindHeroBow() {
   cancelDraw();
 }
 
-/**
- * Tähtäys ja ampuminen apajilla, myös villisian hyökätessä. Muualla jousta voi kantaa.
- */
+/** Ampuminen apajilla ja taistelussa. Rauhallisen kohtauksen muuttuessa vaaralliseksi jousi on heti käytössä. */
+function bowAllowed() {
+  return HUNTING || !g.encounter.peaceful || g.enemies.length > 0;
+}
+
 export function bowActive() {
-  return HUNTING && hunt.bowOut && !!g.encounter.peaceful && g.enemies.length === 0 && g.player.state !== "dead";
+  return hunt.bowOut && bowAllowed() && !g.gameOver && !choosing && !songState && g.player.state !== "dead";
+}
+
+/** Lukitus väistyy jo tähtäyksen ensimmäisestä painalluksesta. */
+export function playerAimingBow() {
+  return bowActive() && g.player.state === "idle" &&
+    (inputs.blockHeld || hunt.drawing || (strikeHeld.slash && !hunt.spent && hunt.reload <= 0));
 }
 
 /** Sankarin asento jousen kanssa (animate.ts), tai null. */
@@ -271,11 +298,11 @@ export function setBowOut(on: boolean, announce: boolean) {
   if (announce) {
     const key = bindings.bow.find((c) => c);
     const lowerKey = key ? `5 / ${codeLabel(key)}` : "5";
-    showMsg(on ? t("hunt.bowOut") : t("hunt.bowAway"), on && HUNTING ? t("hunt.bowOutSub", { key: lowerKey }) : "", on ? 3 : 1.2);
+    showMsg(on ? t("hunt.bowOut") : t("hunt.bowAway"), on && bowAllowed() ? t("hunt.bowOutSub", { key: lowerKey }) : "", on ? 3 : 1.2);
   }
 }
 
-function cancelDraw() {
+export function cancelDraw() {
   bowTension.end();
   hunt.drawing = false;
   hunt.draw = 0;
@@ -292,22 +319,21 @@ function endAim() {
   aim.pitch = Math.max(CONTROLS.pitchMin * DEG, Math.min(CONTROLS.pitchMax * DEG, aim.pitch));
 }
 
-function traceWorld(includeDead = true): ArrowTraceWorld {
-  return {
-    groundAt: groundHeight,
-    staticHit: (a, b) => {
-      const h = world.collision.firstProjectileHit(a.x, a.y, a.z, b.x, b.y, b.z);
-      return h ? { t: h.t, id: h.collider.id } : null;
-    },
-    bodies: [...game.filter((e) => includeDead || e.prey.state !== "dead").map((e) => {
-      const def = SPECIES[e.prey.species];
-      const dead = e.prey.state === "dead";
-      // Kuolinleike kaataa jäniksen kyljelleen oman +x:n puolelle: ruhon pallo siirtyy sinne, missä ruho on.
-      const yaw = e.view.root.rotation.y, side = dead ? DEAD_HARE_SIDE : 0;
-      const x = e.prey.x + Math.cos(yaw) * side, z = e.prey.z - Math.sin(yaw) * side;
-      return { id: e.prey.id, x, y: groundHeight(x, z) + (dead ? 0.1 : def.hitHeight), z, radius: dead ? 0.18 : def.hitRadius };
-    }), ...boarBodies(includeDead), ...mooseBodies(includeDead)],
-  };
+function preyBodies() {
+  return [...game.map((e) => {
+    const def = SPECIES[e.prey.species];
+    const dead = e.prey.state === "dead";
+    // Kuolinleike kaataa jäniksen kyljelleen oman +x:n puolelle.
+    const yaw = e.view.root.rotation.y, side = dead ? DEAD_HARE_SIDE : 0;
+    const x = e.prey.x + Math.cos(yaw) * side, z = e.prey.z - Math.sin(yaw) * side;
+    return { id: e.prey.id, x, y: groundHeight(x, z) + (dead ? 0.1 : def.hitHeight), z, radius: dead ? 0.18 : def.hitRadius };
+  }), ...boarBodies(true), ...mooseBodies(true)];
+}
+
+/** Suora näkyvyys kohteeseen päätöksentekoa varten. Osuma ratkeaa vasta kaartuvasta lennosta. */
+export function isClearArrowLane(shooter: Actor, target: Actor, from: Vec3, to: Vec3) {
+  const hit = traceProjectile(from, to, shooter, HUNTING ? preyBodies() : []);
+  return !hit || (hit.kind === "actor" && hit.hit.actor === target);
 }
 
 /** Kohta, johon tähtäin osoittaa: kameran säde lähimpään osumaan (enintään 200 m). */
@@ -318,7 +344,7 @@ function aimPoint(): Vec3 {
   const along = Math.max(0, v3.copy(hero).sub(camera.position).dot(dir));
   const from = { x: camera.position.x + dir.x * along, y: camera.position.y + dir.y * along, z: camera.position.z + dir.z * along };
   const to = { x: from.x + dir.x * 200, y: from.y + dir.y * 200, z: from.z + dir.z * 200 };
-  const hit = traceSegment(from, to, traceWorld());
+  const hit = traceProjectile(from, to, g.player, HUNTING ? preyBodies() : []);
   return hit ? { x: hit.x, y: hit.y, z: hit.z } : to;
 }
 
@@ -332,33 +358,50 @@ function placeArrow(mesh: THREE.Object3D, tip: Vec3, v: Vec3) {
   mesh.position.set(tip.x, tip.y, tip.z).addScaledVector(v1, -ARROW_LEN);
 }
 
-function shoot() {
-  if (!spendArrow()) return;
-  const from = nockedTip();
-  const speed = launchSpeed(hunt.draw);
-  const target = aimPoint();
-  const v = launchVelocity(from, target, speed);
-  lastShot = { from, target, speed };
+export function launchArrow({ shooter, origin, velocity, draw, nock }: ArrowLaunch) {
   const mesh = buildArrow();
-  placeArrow(mesh, from, v);
+  placeArrow(mesh, origin, velocity);
   scene.add(mesh);
-  flying.push({ mesh, p: from, v, t: 0, draw: hunt.draw, from: { x: g.player.pos.x, z: g.player.pos.z } });
-  sfx.bowRelease(hunt.draw);
-  hunt.reload = ARCHERY.reloadTime;
-  g.events.push(`pelaaja:jousi:laukaus:${hunt.draw.toFixed(2)}`);
+  flying.push({
+    shooter, mesh, p: { x: origin.x, y: origin.y, z: origin.z },
+    v: { x: velocity.x, y: velocity.y, z: velocity.z },
+    t: 0, draw, from: { x: shooter.pos.x, z: shooter.pos.z },
+    nock: nock ? { x: nock.x, y: nock.y, z: nock.z } : undefined,
+  });
+  sfx.bowRelease(draw);
+  const side = shooter === g.player ? "pelaaja" : "vihollinen";
+  g.events.push(`${side}:jousi:laukaus:${draw.toFixed(2)}`);
   if (g.events.length > 30) g.events.shift();
 }
 
-/** Jänteellä olevan nuolen kärki (laukauksen lähtöpiste). */
-function nockedTip(): Vec3 {
+function shoot() {
+  if (!spendArrow()) return;
+  const { tip: from, nock } = nockedArrow();
+  const speed = launchSpeed(hunt.draw);
+  let target = aimPoint();
+  const forward = aimDirection(v1);
+  // Olkakameran säde voi osua nuolenkärkeä lähemmäs. Älä käännä laukausta sivulle tai taaksepäin.
+  if (v2.set(target.x - from.x, target.y - from.y, target.z - from.z).dot(forward) < 0.1) {
+    target = { x: from.x + forward.x * 200, y: from.y + forward.y * 200, z: from.z + forward.z * 200 };
+  }
+  const v = launchVelocity(from, target, speed);
+  lastShot = { from, target, speed };
+  launchArrow({ shooter: g.player, origin: from, nock, velocity: v, draw: hunt.draw });
+  hunt.reload = ARCHERY.reloadTime;
+}
+
+/** Jänteellä olevan nuolen kärki ja perä maailman koordinaateissa. */
+function nockedArrow(): { tip: Vec3; nock: Vec3 } {
   if (bow && g.player.fighter.bowReady) {
     const nock = bow.nockWorld(v1);
     const grip = bow.group.getWorldPosition(v2);
     const dir = v3.copy(grip).sub(nock).normalize();
-    return { x: grip.x + dir.x * 0.1, y: grip.y + dir.y * 0.1, z: grip.z + dir.z * 0.1 };
+    const tip = nocked?.visible ? grip.copy(nock).addScaledVector(dir, ARROW_LEN) : grip.addScaledVector(dir, 0.1);
+    return { tip: { x: tip.x, y: tip.y, z: tip.z }, nock: { x: nock.x, y: nock.y, z: nock.z } };
   }
   const d = aimDirection(v1);
-  return { x: g.player.pos.x + d.x * 0.6, y: g.player.pos.y + 1.45, z: g.player.pos.z + d.z * 0.6 };
+  const nock = { x: g.player.pos.x, y: g.player.pos.y + 1.45, z: g.player.pos.z };
+  return { nock, tip: { x: nock.x + d.x * 0.6, y: nock.y + d.y * 0.6, z: nock.z + d.z * 0.6 } };
 }
 
 /** Jousen jänne ja jänteellä oleva nuoli seuraavat oikeaa kättä. */
@@ -381,7 +424,6 @@ function updateBowVisual() {
 }
 
 function updateInput(dt: number) {
-  if (!HUNTING) return;
   const p = g.player;
   const active = bowActive() && p.state === "idle";
   const drawHeld = active && strikeHeld.slash;
@@ -457,53 +499,87 @@ function stickArrow(f: FlyingArrow, hit: { x: number; y: number; z: number }, pr
   stuck.push({ id, mesh: f.mesh, pickable: reach });
 }
 
+function stickCombatArrow(f: FlyingArrow, hit: ActorArrowHit) {
+  const dir = v3.set(f.v.x, f.v.y, f.v.z).normalize();
+  const depth = hit.kind === "shield" ? 0.035 : 0.07;
+  const tip = { x: hit.x + dir.x * depth, y: hit.y + dir.y * depth, z: hit.z + dir.z * depth };
+  placeArrow(f.mesh, tip, f.v);
+  hit.host.attach(f.mesh);
+  stuck.push({ id: `arrow-${++arrowSeq}`, mesh: f.mesh, pickable: false, actor: hit.actor, hitKind: hit.kind });
+}
+
+function isInScene(obj: THREE.Object3D) {
+  let node: THREE.Object3D | null = obj;
+  while (node && node !== scene) node = node.parent;
+  return node === scene;
+}
+
+function settleArrow(f: FlyingArrow, hit: ProjectileContact) {
+  if (hit.kind === "actor") {
+    stickCombatArrow(f, hit.hit);
+    resolveActorArrow(f.shooter, hit.hit, f.draw, f.v);
+    return;
+  }
+  const boar = hit.kind === "body" && isBoarBody(hit.id) ? boarRoot(hit.id!) : null;
+  // Hirvi: nuoli kiinnittyy osumaa lähimpään luuhun, jolloin se seuraa ravia ja kaatumista.
+  const moose = hit.kind === "body" && isMooseBody(hit.id) ? mooseArrowHost(hit.id!, hit) : null;
+  const e = hit.kind === "body" && !boar && !moose ? game.find((x) => x.prey.id === hit.id) ?? null : null;
+  stickArrow(f, hit, e, boar ?? (moose ? { id: moose.id, root: moose.host } : null));
+  sfx.arrowImpact(hit.kind === "static");
+  if (moose) {
+    // Hirvi kaatuu arvotulla 3–5 osumalla ruhoon tai päähän (moose.ts); jalat eivät ole osuma-aluetta.
+    const result = mooseArrowHit(hit.id!, hit, f.from);
+    if (result === "dead") hunt.bag++;
+    g.events.push(`pelaaja:nuoli:hirvi:${result}`);
+  } else if (boar) {
+    const result = boarArrowHit(hit.id!, f.draw, hit, f.from);
+    if (result === "dead") hunt.bag++;
+    g.events.push(`pelaaja:nuoli:villisika:${result}`);
+  } else if (e && e.prey.state !== "dead") {
+    killPrey(e.prey);
+    hunt.bag++;
+    const name = t(SPECIES[e.prey.species].nameKey);
+    showMsg(t("hunt.killed", { animal: name }), t("hunt.killedSub"), 2.6);
+    g.events.push(`pelaaja:saalis:${e.prey.id}`);
+  } else {
+    // Ohi mennyt nuoli kuuluu: lähellä oleva riista säikähtää.
+    if (HUNTING) sounds.push({ kind: "sound", x: hit.x, z: hit.z, loudness: ARCHERY.impactLoudness });
+    const side = f.shooter === g.player ? "pelaaja" : "vihollinen";
+    g.events.push(`${side}:nuoli:${hit.kind}${hit.id ? `:${hit.id}` : ""}`);
+  }
+  if (g.events.length > 30) g.events.shift();
+}
+
 function updateArrows(dt: number) {
+  if (dt <= 0 || flying.length === 0) return;
+  let prey = HUNTING ? preyBodies() : [];
   for (let i = flying.length - 1; i >= 0; i--) {
     const f = flying[i];
-    let remaining = dt, done = false;
-    while (remaining > 1e-6 && !done) {
+    // Kärki saattoi jo jännittäessä työntyä lähellä olevaan puuhun tai vastustajaan.
+    // Tarkista tämä ensimmäinen jana ennen kuin kärki jatkaa eteenpäin.
+    let hit = f.nock ? traceProjectile(f.nock, f.p, f.shooter, prey) : null;
+    f.nock = undefined;
+    let remaining = dt;
+    while (remaining > 1e-6 && !hit) {
       const h = Math.min(remaining, 1 / 120);
       remaining -= h;
       const next = stepArrow(f.p, f.v, h);
-      const hit = traceSegment(f.p, next.p, traceWorld());
+      hit = traceProjectile(f.p, next.p, f.shooter, prey);
       f.t += h;
       if (hit) {
-        done = true;
-        const boar = hit.kind === "body" && isBoarBody(hit.id) ? boarRoot(hit.id!) : null;
-        // Hirvi: nuoli kiinnittyy osumaa lähimpään luuhun, jolloin se seuraa ravia ja kaatumista.
-        const moose = hit.kind === "body" && isMooseBody(hit.id) ? mooseArrowHost(hit.id!, hit) : null;
-        const e = hit.kind === "body" && !boar && !moose ? game.find((x) => x.prey.id === hit.id) ?? null : null;
-        stickArrow(f, hit, e, boar ?? (moose ? { id: moose.id, root: moose.host } : null));
-        sfx.arrowImpact(hit.kind === "static");
-        if (moose) {
-          // Hirvi kaatuu arvotulla 3–5 osumalla ruhoon tai päähän (moose.ts); jalat eivät ole osuma-aluetta.
-          const result = mooseArrowHit(hit.id!, hit, f.from);
-          if (result === "dead") hunt.bag++;
-          g.events.push(`pelaaja:nuoli:hirvi:${result}`);
-        } else if (boar) {
-          // Villisika ei kaadu yhdestä nuolesta: vahinko jännityksen mukaan (boar.ts).
-          const result = boarArrowHit(hit.id!, f.draw, hit, f.from);
-          if (result === "dead") hunt.bag++;
-          g.events.push(`pelaaja:nuoli:villisika:${result}`);
-        } else if (e && e.prey.state !== "dead") {
-          killPrey(e.prey);
-          hunt.bag++;
-          const name = t(SPECIES[e.prey.species].nameKey);
-          showMsg(t("hunt.killed", { animal: name }), t("hunt.killedSub"), 2.6);
-          g.events.push(`pelaaja:saalis:${e.prey.id}`);
-        } else {
-          // Ohi mennyt nuoli kuuluu: lähellä oleva riista säikähtää.
-          sounds.push({ kind: "sound", x: hit.x, z: hit.z, loudness: ARCHERY.impactLoudness });
-          g.events.push(`pelaaja:nuoli:${hit.kind}${hit.id ? `:${hit.id}` : ""}`);
-        }
-        if (g.events.length > 30) g.events.shift();
-        flying.splice(i, 1);
+        // Nuoli jää osumaan lennon senhetkisessä kulmassa, myös jyrkästi laskeutuessaan.
+        f.v = { ...f.v, y: THREE.MathUtils.lerp(f.v.y, next.v.y, hit.t) };
         break;
       }
       f.p = next.p;
       f.v = next.v;
     }
-    if (done) continue;
+    if (hit) {
+      settleArrow(f, hit);
+      if (hit.kind === "body") prey = preyBodies();
+      flying.splice(i, 1);
+      continue;
+    }
     placeArrow(f.mesh, f.p, f.v);
     // Lentänyt pois kohtauksesta: nuoli on menetetty.
     if (f.t > ARCHERY.maxFlight || Math.abs(f.p.x) > 190 || Math.abs(f.p.z) > 190) {
@@ -592,30 +668,47 @@ export function huntDeathPending() { return deathReturn !== null; }
 /** Kenttä aloitetaan alusta (alkuvalikko): odottava paluu ei saa laueta uudessa yrityksessä. */
 export function clearHuntDeath() { deathReturn = null; }
 
-/** Kutsutaan joka ruudulla sankarin päivityksen jälkeen. */
+export function resetArrows() {
+  cancelDraw();
+  hunt.reload = 0;
+  prevDrawHeld = false;
+  lastShot = null;
+  for (const { mesh } of [...flying, ...stuck]) mesh.removeFromParent();
+  flying.length = 0;
+  stuck.length = 0;
+}
+
+/** Ohjaus ja asento päivittyvät ennen hahmojen animointia. */
+export function updateHuntInput(dt: number) {
+  updateInput(dt);
+  // Täyttä pitkään pidettäessä kädet värisevät (vain asento); tähtäin vaeltaa jo syötteessä.
+  g.player.fighter.setBowAim(bowActive() ? hunt.aimBlend : 0, -aim.pitch + bowTension.shake(), hunt.draw);
+}
+
+/** Osumat käyttävät juuri päivitettyä vartalon ja kilven asentoa. */
 export function updateHunt(dt: number) {
-  if (!HUNTING) return;
   if (deathReturn && g.realTime >= deathReturn.at) {
     const go = deathReturn.go;
     deathReturn = null;
     go();
     return;
   }
-  updateInput(dt);
-  // Tähtäyksen kädet (Fighter.bowArms): jousikäsi linjalla, vetokäsi jänteellä.
-  // Täyttä pitkään pidettäessä kädet värisevät (vain asento); hidas vaellus on jo tähtäyksessä (aim).
-  g.player.fighter.setBowAim(bowActive() ? hunt.aimBlend : 0, -aim.pitch + bowTension.shake(), hunt.draw);
+  for (let i = stuck.length - 1; i >= 0; i--) {
+    if (!isInScene(stuck[i].mesh)) {
+      stuck[i].mesh.removeFromParent();
+      stuck.splice(i, 1);
+    }
+  }
   updateArrows(dt);
-  updateGame(dt);
+  if (HUNTING) updateGame(dt);
 }
 
 /** Piirtoa edeltävä päivitys (myös tauolla): jänne, jänteen nuoli ja HUD. */
 export function updateHuntVisuals() {
-  if (!HUNTING) return;
   updateBowVisual();
   const hud = $("huntHud");
   hud.classList.toggle("hidden", !hunt.bowOut && hunt.bag === 0);
-  $("huntArrows").textContent = t("hunt.arrows", { count: arrowsLeft() });
+  if (hunt.bowOut || hunt.bag) $("huntArrows").textContent = t("hunt.arrows", { count: arrowsLeft() });
   $("huntBag").textContent = hunt.bag ? t("hunt.bag", { count: hunt.bag }) : "";
   const cross = $("crosshair");
   cross.classList.toggle("hidden", !(bowActive() && hunt.aimBlend > 0.5));
@@ -629,7 +722,6 @@ export function aimCameraBlend() { return bowActive() ? hunt.aimBlend : 0; }
 
 /** Poimittavat nuolet ja saaliit katsekohdistukseen (sceneItems.ts). */
 export function huntPickables(): Pickable[] {
-  if (!HUNTING) return [];
   const out: Pickable[] = [];
   for (const s of stuck) {
     if (!s.pickable) continue;
@@ -638,9 +730,11 @@ export function huntPickables(): Pickable[] {
     out.push({
       id: `hunt:${s.id}`, x: pos.x, y: Math.max(pos.y, gy + 0.3), z: pos.z, radius: 0.55,
       label: t("hunt.arrow"),
+      arrow: true,
       room: () => tryAddItem(campaignStore().get().player.inventory, "arrow", 1) !== null,
       fullText: t("interact.inventoryFull"),
       take: () => {
+        if (g.enemies.length || g.danger || !stuck.includes(s)) return false;
         // Neljännes poimituista nuolista hajoaa (archery.ts); ehjä palaa inventaarioon.
         if (arrowBreaks(Math.random())) {
           s.mesh.removeFromParent();
@@ -649,11 +743,14 @@ export function huntPickables(): Pickable[] {
           g.events.push("pelaaja:nuoli:hajosi");
           return true;
         }
+        let kept = false;
         const update = campaignStore().update((state) => {
           const inventory = tryAddItem(state.player.inventory, "arrow", 1);
+          kept = !!inventory;
           return inventory ? { ...state, player: { ...state.player, inventory } } : state;
         });
         if (!update.ok) { showMsg(t("interact.saveFailed"), "", 1.6); return false; }
+        if (!kept) return false;
         s.mesh.removeFromParent();
         stuck.splice(stuck.indexOf(s), 1);
         showMsg(t("hunt.arrows", { count: arrowsLeft() }), "", 1);
@@ -705,7 +802,13 @@ export function huntDebug() {
   return {
     lastShot, bowOut: hunt.bowOut, aiming: hunt.aiming, draw: +hunt.draw.toFixed(2), tremor: +bowTension.tremor.toFixed(2),
     spent: hunt.spent, stamina: +g.player.stamina.toFixed(1), exerting: g.player.exerting, arrows: arrowsLeft(), bag: hunt.bag,
-    flying: flying.length, stuck: stuck.map((s) => ({ id: s.id, pickable: s.pickable, prey: s.preyId ?? null, at: s.mesh.getWorldPosition(new THREE.Vector3()).toArray().map((v) => +v.toFixed(2)) })),
+    flying: flying.length, flight: flying.map(({ shooter, p, v, t }) => ({ side: shooter === g.player ? "player" : "enemy", p, v, t })),
+    stuck: stuck.map((s) => ({
+      id: s.id, pickable: s.pickable, prey: s.preyId ?? null,
+      actor: s.actor ? (s.actor === g.player ? "player" : s.actor.name) : null,
+      hit: s.hitKind ?? null, host: s.mesh.parent?.name,
+      at: s.mesh.getWorldPosition(new THREE.Vector3()).toArray().map((v) => +v.toFixed(2)),
+    })),
     prey: game.map((e) => ({ id: e.prey.id, state: e.prey.state, clip: e.view.clip, x: +e.prey.x.toFixed(1), z: +e.prey.z.toFixed(1) })),
     moose: mooseDebug(),
   };

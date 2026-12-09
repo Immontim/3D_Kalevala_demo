@@ -6,25 +6,28 @@ Säännöt: `AGENTS.md`, kohta "Handoff: kontekstiin mahtuva, ei hautausmaa".
 
 ## Nykytila
 
-Päivitetty: 2026-12-08 (Claude, kotikone; pohja `origin/main` `37eede1`)
+Päivitetty: 2026-12-09 (Codex, kotikone; pohja `origin/main` `ec097af`)
 
-- **Voimistava laulu v09.07.00**, branch `claude/strength-song` (tarkista merge-tila `git merge-base --is-ancestor`).
-  Koodi valmis. Ei deployattu. Ajettu selaimessa askeltaen: opastus, pronssin vienti, onnistunut ja epäonnistunut laulu,
-  sivun lataus kesken ja laulu taistelussa; ei pelattu käsin. Testit (756), lint ja build läpi. 4–6 ms/ruutu.
-  Laulu `strength` (`songLogic.ts`, `SONG_FIXED_SLOT`). `bronzeRing.ts`: palojen määrä 1–4 yksilöi annetut palat, laskuri
-  `sagehome.bronzePieces`. Tapahtuma `song.lessonStarted` kuluttaa pronssin; siihen asti se säilyy tietäjällä.
-  `Dialogue.place` (`stones`, `leading`) valitsee dialogin tietäjän paikan mukaan. `sageRite.ts`: asemat, pronssi ja
-  savu; `engine/sageLesson.ts`: milloin laulu alkaa (pelaaja ≤ 6 m kivestä). `Routine.send/settle/resume` = käsky
-  asemalle, pysäytys ja jatko. Savutesti: `__world.sage.rite()`.
-- **Tietäjän koti `sagehome` (v09.06)** mainissa: `sageHomeLayout.ts` (puhdas), `populateSageLife`, NPC `runolaulaja`.
-  Ei tulta, pataa eikä eläimiä (omistajan rajaus). Istuminen `seatMotion.ts` ja `folkSeat.ts`; aseman `hold` = toiminta
-  puhuteltuna. `VillagerDef.slopeFeet` ja `pace`. Kartta: `placeSageHomeInstance` viimeisenä omasta virrastaan, myös
-  vanhaan matkaan. Savutesti: `__world.sage.routine.phase.left = 0`, `__world.folk()`.
+- **Jousitaistelu v09.08.00**, branch `codex/bow-combat` (tarkista merge-tila `git merge-base --is-ancestor`).
+  Koodi valmis. Ei deployattu. Codexin selaimessa tarkistettu askeltaen Nuotioaukio ja molempien apajojen laukaus
+  sekä osuma riistaan. Tuotantokooste avattu ja jousi otettu esiin X:llä. Koko taistelua ei pelattu käsin.
+  `bun install --frozen-lockfile`, `bun run test --maxWorkers=4` (767), `bun run lint` ja `bun run build` läpi.
+  Nuotioaukio 60 FPS selaimen HUDissa, kolmannen aallon 30 ruudun piirto 7,9 ms/ruutu. Peliläppäriä ei mitattu.
+  `engine/projectileTrace.ts`: ensimmäinen este-, maa-, riista- tai hahmo-osuma. `engine/arrowCombat.ts`: vartalon
+  luukohtaiset osuma-alueet, nostetun kilven pinta, kiinnitys ja kevyt osumareaktio. Niitä voi käyttää heittokeihään
+  pohjana. Nuolivahinko `arrowCombat.damageToHero` 18 ja `damageToEnemies` 27 ennen panssaria, säädettävissä.
+  `engine/arrowDefense.ts`: liikkuva kilpitorjunta ja lyhyet suojareitit. `engine/enemyBow.ts`: Nuotioaukion
+  kolmannessa aallossa yksi jousimies, neljä nuolta ja miekka varalla. Ohi menneen nuolen voi poimia taistelun
+  tauottua. `__game.hunt` näyttää lennon ja kiinnityskohteen. Avoinna ryhmätaistelun ja laulun tasapaino.
+- **Tietäjän koti `sagehome` ja voimistava laulu** mainissa. Tapahtuma `song.lessonStarted` kuluttaa pronssin,
+  jota säilytetään laskurissa `sagehome.bronzePieces`. Opetus ja laulu taistelussa ajettu selaimessa askeltaen.
+  Tietäjän istuminen: `seatMotion.ts`, `folkSeat.ts`; eteneminen: `sageRite.ts`, `engine/sageLesson.ts`.
+  Kartta: `placeSageHomeInstance` viimeisenä omasta virrastaan, myös vanhaan matkaan. Savutesti: `__world.sage.rite()`.
 - **Pensaat ja taimet v09.05.00** mainissa: `undergrowth.ts` (`ZONES`), sijoitus `populate`n lopussa; `solid: false`. Pienissä
   kohtauksissa pensaat ovat ≥ 0,9 m kulkualueen ulkopuolella. Pensas ei vaikuta riistan näköön.
 - **Hiipiminen ja asevalinta v09.04.00** mainissa: keihästä hiipiessä ja koko jahtia ei ole pelattu käsin läpi.
 - **Ohjaus 3D:ssä:** `hero.ts` ja `weaponQuickDraw.ts` pitävät kädessä olevan aseen erillään kampanjasta.
-  1–5 kytkevät aseen esiin/pois, X toimii kuten 5. Jousi näkyy muuallakin kuin apajoilla, ampuminen apajilla.
+  1–5 kytkevät aseen esiin/pois, X toimii kuten 5. Jousella voi ampua apajoilla ja taistelussa.
   Hiipiminen C (vaihdettava), nopeus 0,5×. `hunt/senses.ts`: ensihavainto 0,7×, lähireaktiot ja osumaääni säilyvät.
 - **Mainissa, odottavat omistajan pelitestiä:** porrastetut polkukohtaamiset (harju ja suo), vihjeleirien
   poistuminen, urhon hakkuu ja rosoinen kartta.
@@ -137,13 +140,9 @@ Päivitetty: 2026-12-08 (Claude, kotikone; pohja `origin/main` `37eede1`)
   tai koottu peli paikallisessa esikatselussa.
 - **Laulun tahmaus heikolla koneella:** shaderisiirto (v05.00.01) vahvistamatta; jos tahmaa, poista ensin
   säekaarten `verseGlow` (CSS `drop-shadow`). Opetuksen kaaripolku on tarkistettu vain koodina.
-- **Sovellusrakenne ja kartta.** Ilman `scene`-parametria käynnistyy siemenestä generoitu 30 × 30 -saarikartta
-  (`map/generator.ts`, `map/app.ts`, Canvas 2D, 48 px:n tiilet, kamera 17 × 13); `?scene=<id>&return=map` lataa
-  dynaamisesti `scene3d.ts`:n. Generaattori v2 (v09.02, kuvaus `VERSION.md`): kallio ja suo tehdään karkeasta kohinasta
-  erikoisuuksien 3 × 3 -ytimiä varten, niitty ja korpi tiheästä. `validateGeneratedMap`
-  vaatii pääsaaren täyden saavutettavuuden; luoto ≤ 6 ruutua, yhteensä ≤ 18. Pallon torjunta: rannan vaihtelu
-  ≥ 11 % tai järvi; sirpaleita ≤ 12 % maasta. `generateMap` välimuistittaa 16 siementä (`generateMapUncached`
-  testeille); ~9 ms ja ~2 yritystä karttaa kohden. Markkina vaatii avoimen ulkomeren (`minOpenSea`).
+- **Sovellusrakenne ja kartta.** `map/generator.ts` ja `map/app.ts` tekevät siemenestä 30 × 30 -saarikartan
+  (Canvas 2D). `?scene=<id>&return=map` lataa `scene3d.ts`:n. Generaattorin v2:n maastosäännöt ovat
+  `VERSION.md`:ssä. `generateMap` välimuistittaa 16 siementä; testit käyttävät `generateMapUncached`.
 - **Passiiviset karttaerikoisuudet** (`map/features.ts`, `assets/map/map-features.png`): 10 %:ssa kartoista
   enintään yksi viidestä lajista. Niillä ei ole törmäystä tai tapahtumaa; apajat väistävät ruutuja.
 - **Aika ja kylläisyys.** Ei karttavoimaa; piilotettu `worldMinutes` (murto-osat sallittu), kuunkierto 180 yksikköä
@@ -159,10 +158,7 @@ Päivitetty: 2026-12-08 (Claude, kotikone; pohja `origin/main` `37eede1`)
 - **3D-varustuksen kantotavat.** Rauhalliseen kohtaukseen tullaan ase poissa ja kilpi selässä.
   Taistelukohtaus alkaa ase kädessä. Rauhatila ohjaa keskustelua, esineiden käyttöä ja kypärän näkyvyyttä.
 - **Kilpityöntö:** kiinteä 1 HP (`BASH.damage` on HP:ta, ei kerroin), myös Pohjan sotureilla.
-- **Taistelun stamina-arvot:** kevyt isku 6, raskas isku 12, toteutunut
-  torjunta 4 ja torjunta-asento 1,5/s. Tavallisella 1/s palautumisella
-  torjunta kuluttaa nettomääräisesti 0,5/s. Keihään vahinkokerroin on 1,1.
-  Samat stamina- ja asearvot koskevat sankaria ja vihollisia.
+- **Taistelun stamina-arvot:** kevyt isku 6, raskas 12, torjunta 4 ja torjunta-asento 1,5/s. Palautuminen 1/s.
 - **Riippuvuustarkistus:** 2026-12-07: Vite 8.4.1 mainissa, `bun audit` puhdas, mitään ei odota.
 - Debug: kartalla `window.__map` (tila, `move`, `enterSite`, paluukuorma),
   3D:ssä `window.__game`. Selainpaneelin fokus voi pysäyttää 3D-pelin.
@@ -203,15 +199,14 @@ Päivitetty: 2026-12-08 (Claude, kotikone; pohja `origin/main` `37eede1`)
   järjestyspohjaista vuoroa: omistaja haluaa tilannepohjaisen katon.
 - Louhen kilpisoturit ovat tarkoituksella vaarallisia; laulun keskeytys ja tasapaino odottavat omistajan
   testiä. Lumihiutalekarkotus puuttuu suunnitellusti.
-- Torjunta ratkeaa yhä tilan (`block`) eikä asennon mukaan: hetken vielä nouseva asento torjuu. Keihäsmiehen
+- Lähitaistelutorjunta ratkeaa tilan (`block`) eikä asennon mukaan: hetken vielä nouseva asento torjuu. Keihäsmiehen
   hitaampi torjunta-animaatio (tulossa) tehdään suurentamalla `BLOCK_RAISE.spear`ia, joka hidastaa myös
   keihästä kantavaa sankaria; jos vain vihollisen pitää hidastua, erota arvot silloin.
 - Rauhallisen pihan väki ei reagoi taisteluun. Eläinten ja kyläläisten
   mallikohtaiset avoimet asiat ovat `docs/BLENDER_HANDOFF.md`:ssä.
 - Järven vesi on yksinkertainen (ei vaahtoa, syvyysväriä tai aaltoja); rannan koira ei kävele.
-- **FPS:** omistajan mukaan peliläppärillä v06 on "siedettävä"; tarkkaa lukua ei ole. Laatuasetusta ei ole (pikselitiheys,
-  MSAA 4×, hehku, 4096 px:n varjokartta). Vaihtokaistan pikselikuvio voi näkyä liikkeessä. Instanssinippuja ei rajata näkökentän mukaan (kaikki
-  etäisyyden sisällä piirretään). Aukioiden varvut ja heinät ovat yhä kiinteitä kehiä origon ympärillä.
+- **FPS:** vanhalta peliläppäriltä ei ole tarkkaa mittausta. Laatuasetusta ei ole. Instanssinippuja ei rajata
+  näkökentän mukaan. Aukioiden varvut ja heinät ovat kiinteitä kehiä origon ympärillä.
 - Polunsuun käytävä ei katso kohtauksen omia esteitä (esim. pihan aita portin vieressä); polku on
   piirretty vain maaston väriin. Aloitus on aina ensimmäisellä polunsuulla, ei sillä, jonka suunnasta
   kartalta tultiin. Metsästä tuleva vihollinen voi juuttua runkoon (12 s:n jälkeen hyppäys aukiolle).
@@ -232,8 +227,8 @@ Päivitetty: 2026-12-08 (Claude, kotikone; pohja `origin/main` `37eede1`)
 
 ## Seuraava tehtävä
 
-Omistajan metsästystesti molemmilla apajoilla. Arvioi, pääseekö hiipimällä parempaan laukaisupaikkaan
-ja toimiiko kyyryaskel eri suunnissa rinteellä.
+Omistajan jousitaistelun pelitesti Nuotioaukiolla toisen ja kolmannen aallon läpi. Arvioi kilven ajoitus
+ja ehtiikö jousimiehen laukaukseen reagoida, kun keihäsmies painostaa ja sankari laulaa.
 
 ## Ei vielä aloiteta
 
@@ -251,9 +246,9 @@ ja toimiiko kyyryaskel eri suunnissa rinteellä.
 - Git LFS (omistajan päätös 2026-11-10: ei vielä).
 - Isojen skannattujen puiden lataus ja kevennys.
 - Eestiläisen kauppiaan omat tuotteet ja ostotarpeet, markkinakalenteri ja varkaus.
-- Kylä ja vihollisten pako. Jousi ihmisvihollisia vastaan, muut riistalajit ja ruoanlaitto. Hirven
+- Kylä ja vihollisten pako. Muut riistalajit ja ruoanlaitto. Hirven
   osumakohtien painotus ja heittokeihäs vasta harjun pelitestin jälkeen.
-- Aseiden laatuerot ja vahingon hajonta.
+- Aseiden laatuerot, vahingon hajonta ja jousimiehet satunnaisväijytyksiin.
 
 ## Pysyvät päätökset
 
@@ -282,7 +277,7 @@ ja toimiiko kyyryaskel eri suunnissa rinteellä.
 - 3D-kohtauksen kuljettava alue on enintään 200 × 200 m; maisema jatkuu rajan yli. Kohtauksesta poistutaan
   polunsuista (ei koko reunalta); sankari (myöhemmin vihollisetkin) saa paeta kesken taistelun, ja
   häivytyksen aikana vieressä oleva vihollinen voi vielä osua (2026-11-21).
-- Jousi on ensin metsästysase, myöhemmin myös taisteluun. Nuolet ovat kuluva inventaarioresurssi
+- Jousi toimii metsästyksessä ja taistelussa. Nuolet ovat kuluva inventaarioresurssi
   (2026-11-29): pino 15, uusi matka alkaa jousella ja 15 nuolella, ammuttu nuoli kuluu, ja maasta tai
   ruhosta poimituista 25 % hajoaa ("Nuoli hajosi!"). Ammutut nuolet saa poimia samassa kohtauksessa.
 - Jousineito (2026-12-05): terveenä tai parannettuna antaa kerran 5 nuolta, kun omia on ≤ 5.

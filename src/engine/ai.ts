@@ -4,6 +4,8 @@ import { Actor, setState } from "./actor";
 import { bearing } from "./camera";
 import { moveActor, startAttack } from "./melee";
 import { DEG, g } from "./state";
+import { approachUnderBow, moveArrowGuard, newArrowDefense } from "./arrowDefense";
+import { giveEnemyBow, updateEnemyBow } from "./enemyBow";
 
 // ---------- Tekoäly ----------
 export interface Ai {
@@ -23,12 +25,15 @@ export interface Ai {
   attackQuick: boolean;
   /** Hyökkäyskaton takia odottava pysyy kauempana tähän pelin aikaan asti. */
   waitUntil: number;
+  arrowDefense: ReturnType<typeof newArrowDefense>;
+  bow: ReturnType<typeof giveEnemyBow> | null;
 }
 
 export function newAi(): Ai {
   return {
     // Ensimmäinen päätös arvotaan, ettei yhtä aikaa saapuva ryhmä päätä samassa ruudussa.
     decide: 1.0 + Math.random() * 0.6, strafeDir: Math.random() < 0.5 ? 1 : -1, reactedTo: -1, counter: false, reorient: false, resting: false,
+    arrowDefense: newArrowDefense(), bow: null,
     seen: g.player.pos.clone(), arriveUntil: -1, blockAt: -1, advance: false, attackAt: -1, attackQuick: false, waitUntil: -1,
   };
 }
@@ -74,7 +79,7 @@ export function pickEnemyAttack(e: Actor, dist: number, quick = false): { kind: 
  */
 function attackSlotFree(e: Actor) {
   let striking = 0;
-  for (const o of g.enemies) if (o !== e && (o.state === "windup" || o.state === "release")) striking++;
+  for (const o of g.enemies) if (o !== e && (o.state === "windup" || o.state === "release" || o.ai?.bow?.tension)) striking++;
   return mayStartAttack(striking);
 }
 
@@ -91,15 +96,26 @@ function beginAttack(e: Actor, kind: StrikeStyle | "bash", weight: StrikeWeight)
   if (e.ai) e.ai.advance = rollsAdvance(kind, Math.random());
 }
 
+function moveMeleeShield(e: Actor, toward: THREE.Vector3, dist: number, dt: number) {
+  if (!e.shield) return;
+  const dir = toward.clone().setY(0).normalize();
+  const safeDistance = ENEMY_AI.distSword;
+  if (dist > safeDistance + 0.35) moveActor(e, dir, e.stats.moveSpeed * 0.38, dt);
+  else {
+    const side = e.ai!.strafeDir * 0.38;
+    moveActor(e, new THREE.Vector3(dir.z * side, 0, -dir.x * side), e.stats.moveSpeed, dt);
+  }
+}
+
 export function updateAi(e: Actor, dt: number) {
   const ai = e.ai;
-  if (!ai) return;
+  if (!ai || dt <= 0) return;
   const toPlayer = g.player.pos.clone().sub(e.pos);
   const dist = toPlayer.length();
   // Vastustaja kääntyy sinne, missä se näkee pelaajan: hidas reaktio jättää kiertäjän sivulle.
   const r = e.stats.reaction;
   ai.seen.lerp(g.player.pos, r > 0 ? 1 - Math.exp(-dt / r) : 1);
-  const facing = bearing(e.pos, ai.seen);
+  const facing = bearing(e.pos, ai.bow?.target ?? ai.seen);
   if (e.state === "rooted") {
     // Suossa ei käännytä: pelaaja voi kiertää selän taakse.
     ai.reorient = true;
@@ -116,6 +132,9 @@ export function updateAi(e: Actor, dt: number) {
 
   // Odottava torjunta tai isku raukeaa, jos vastustaja ehti sillä välin lyödä, horjahtaa tai juuttua suohon.
   if (e.state !== "idle") { ai.blockAt = -1; ai.attackAt = -1; }
+
+  if (updateEnemyBow(e, dist, toPlayer, attackSlotFree(e) && startSpacingLeft(e) === 0, dt)) return;
+  if (moveArrowGuard(e, dist, toPlayer, dt)) return;
 
   if (e.state === "idle" && ai.reorient) {
     e.moveSpeed = 0;
@@ -141,6 +160,7 @@ export function updateAi(e: Actor, dt: number) {
         const wrong = STYLES.filter((st) => st !== real);
         e.stance = Math.random() < readChance(e) ? real : wrong[Math.floor(Math.random() * wrong.length)];
         e.blockStart = -99; // vihollinen ei tee täydellisiä torjuntoja
+        moveMeleeShield(e, toPlayer, dist, dt);
         return;
       }
     }
@@ -168,6 +188,7 @@ export function updateAi(e: Actor, dt: number) {
     else if (dist < want - 0.4) move.sub(dir);
     // Kaukaa tullaan suoraan kohti; kiertely alkaa vasta lähellä, ettei ryhmä saavu vinossa kaaressa.
     if (dist < ENEMY_AI.strafeRange) move.addScaledVector(side, 0.45);
+    approachUnderBow(e, dist, dir, move);
     // Väli toisiin vastustajiin: ryhmä levittäytyy eikä seiso jonossa.
     for (const o of g.enemies) {
       if (o === e) continue;
@@ -220,6 +241,6 @@ export function updateAi(e: Actor, dt: number) {
     if ((!playerBusy && e.stateTime > 0.25) || exhausted(e.stamina)) {
       setState(e, "idle");
       ai.counter = Math.random() < ENEMY_AI.counterChance;
-    }
+    } else moveMeleeShield(e, toPlayer, dist, dt);
   }
 }

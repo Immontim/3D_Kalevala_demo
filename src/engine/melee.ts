@@ -69,6 +69,14 @@ export function breakShield(a: Actor) {
   else showMsg(t("combat.shieldBroke"), "", 1.1);
 }
 
+/** Samat kestävyyden rajat lähitaistelulle ja nuolten torjunnalle. */
+export function wearShield(a: Actor, wear: number) {
+  if (wear <= 0 || !a.shield) return;
+  a.shieldHp -= wear;
+  if (a.shieldHp <= 0) breakShield(a);
+  else if (a.shieldHp <= a.shield.durability * a.shield.notchAt) a.fighter.setShieldNotch(true);
+}
+
 export function lerpAngle(a: number, b: number, t: number) { return a + angleBetween(a, b) * t; }
 
 export function moveActor(a: Actor, dir: THREE.Vector3, speed: number, dt: number) {
@@ -156,12 +164,7 @@ export function resolveStrike(att: Actor, def: Actor) {
   g.events.push(`${isPlayer ? "pelaaja" : "vihollinen"}:${atk.kind}/${atk.weight}:${res}${graced ? "+suoja" : ""}${helmetSaved ? "+kypärä" : ""}`);
   if (g.events.length > 30) g.events.shift();
   // Kilpi kuluu torjutuista iskuista: puolivälissä siihen tulee lovi, lopussa se hajoaa.
-  const wear = shieldWear(atk, res, defender);
-  if (wear > 0 && def.shield) {
-    def.shieldHp -= wear;
-    if (def.shieldHp <= 0) breakShield(def);
-    else if (def.shieldHp <= def.shield.durability * def.shield.notchAt) def.fighter.setShieldNotch(true);
-  }
+  wearShield(def, shieldWear(atk, res, defender));
   if (res === "blocked" || res === "parried") def.stamina = staminaAfterBlock(def.stamina);
   const died = def.hp <= 0;
   const pushed = atk.kind === "bash" && staggers;

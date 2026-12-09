@@ -9,13 +9,15 @@ import type { CharacterId } from "./fighter";
 export interface WaveEnemy {
   character: Exclude<CharacterId, "hero">;
   loadout: Loadout;
+  /** Jousimiehen viini. Varsinainen loadout on lähitaisteluvarustus. */
+  bowArrows?: number;
 }
 
 /** Viisi aaltoa; viimeisessä on kolme vihollista. Voitto = viimeisen aallon kaatuminen. */
 export const CAMPAIGN_WAVES: readonly (readonly WaveEnemy[])[] = [
   /* 1 */ [{ character: "urho", loadout: "sword" }],
   /* 2 */ [{ character: "pohja", loadout: "sword_shield" }],
-  /* 3 */ [{ character: "urho", loadout: "spear" }, { character: "pohja", loadout: "sword" }],
+  /* 3 */ [{ character: "urho", loadout: "spear" }, { character: "pohja", loadout: "sword", bowArrows: 4 }],
   /* 4 */ [{ character: "pohja", loadout: "spear" }, { character: "pohja", loadout: "sword_shield" }],
   /* 5 */ [{ character: "urho", loadout: "spear" }, { character: "pohja", loadout: "sword_shield" }, { character: "pohja", loadout: "sword" }],
 ];

@@ -263,6 +263,11 @@ export class CollisionWorld {
     return movementOnly ? all.filter((c) => c.blocksMovement) : all;
   }
 
+  /** Läheiset kiinteät liike-esteet suunnittelua varten. */
+  movementObstaclesNear(x: number, z: number, radius: number): StaticCollider[] {
+    return this.nearby(x, z, radius, true).filter((c) => Math.hypot(c.x - x, c.z - z) <= radius);
+  }
+
   depenetrateDisc(x: number, z: number, radius: number): MoveResult {
     let hit: StaticCollider | null = null;
     for (let pass = 0; pass < COLLISION.solvePasses; pass++) {

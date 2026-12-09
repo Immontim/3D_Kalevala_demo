@@ -30,10 +30,11 @@ import { closeDialogue, dialogueOpen } from "./dialogue";
 import { closeLoot, lootOpen } from "./loot";
 import { updateExit } from "./exit";
 import { postLeftBehind } from "./leave";
-import { clearHuntDeath, hunt, huntDeathPending, huntDeathReturn, updateHunt, updateHuntVisuals } from "./hunt";
+import { cancelDraw, clearHuntDeath, hunt, huntDeathPending, huntDeathReturn, resetArrows, updateHunt, updateHuntInput, updateHuntVisuals } from "./hunt";
 
 export function onPlayerDeath() {
   g.gameOver = true;
+  cancelDraw();
   // Kaatuminen kirjataan loppuruudun tilastoon (moottorin sääntö `player.death-counted`).
   worldRuntime().post({ type: "player.died", sceneId: ARENA });
   // Metsästysapajalla kuolema palauttaa kartalle; inventaarioon jo otettu saalis säilyy (omistaja 2026-11-22).
@@ -45,6 +46,7 @@ export function onPlayerDeath() {
 /** Tyhjentää kentän ja luo sankarin uudelleen aloituspaikalleen. */
 function resetField() {
   clearHuntDeath();
+  resetArrows();
   clearEnemies();
   for (const a of [g.player, ...g.corpses.map((c) => c.actor)]) removeActor(a);
   g.corpses.length = 0;
@@ -120,15 +122,16 @@ export function simulate(realDt: number) {
   // Laulun valinta pysäyttää maailman kokonaan; vain laulaja ottaa asentonsa.
   // Dialogi ja saalisikkuna pysäyttävät pelilogiikan (ei taistelua eikä pelin aikaa), mutta eivät maisemaa.
   const talking = (dialogueOpen || lootOpen) && !paused;
+  const advanceWorld = g.running && !paused && !choosing && !talking;
   if (paused || choosing || talking) dt = 0;
   if (g.running && !paused && choosing) updateChoice();
   else if (g.running && talking) { /* hahmo seisoo ja kuuntelee: päivitetään vain visuaalit alla */ }
-  else if (g.running && !paused) {
+  else if (advanceWorld) {
     g.gameTime += dt;
     updateSong();
     updatePlayer(dt);
     updateCombatant(g.player, dt);
-    updateHunt(dt);
+    updateHuntInput(dt);
     // Kopio listasta: kesken kierroksen kaatunut vastustaja poistuu elävien listalta.
     for (const e of [...g.enemies]) {
       if (e.state === "dead") continue;
@@ -139,7 +142,6 @@ export function simulate(realDt: number) {
     keepApartAndInside([g.player, ...g.enemies]);
     updateHazards([g.player, ...g.enemies], dt);
     g.encounter.update(dt, realDt);
-    updateExit(realDt, toStartMenu);
     for (let i = g.corpses.length - 1; i >= 0; i--) {
       if (g.gameTime > g.corpses[i].removeAt) {
         removeActor(g.corpses[i].actor);
@@ -152,6 +154,10 @@ export function simulate(realDt: number) {
   syncVisual(g.player, (songState || choosing || talking) && !paused ? realDt : dt);
   for (const e of g.enemies) syncVisual(e, dt * (g.gameTime < e.tempoUntil ? e.tempoScale : 1));
   for (const c of g.corpses) syncVisual(c.actor, dt);
+  if (advanceWorld) {
+    updateHunt(dt);
+    updateExit(realDt, toStartMenu);
+  }
   updateShowcase(realDt);
   for (let i = g.debris.length - 1; i >= 0; i--) {
     if (!g.debris[i].update(dt, groundHeight)) { g.debris[i].dispose(); g.debris.splice(i, 1); }
@@ -174,7 +180,10 @@ export function simulate(realDt: number) {
   if (freeCam.active) stepFreeCam(freeCam.cam, (code) => keys.has(code), realDt);
   updateHuntVisuals();
   updateCamera(realDt);
-  updateSceneItemFocus(g.running && !paused && !choosing && !dialogueOpen && !lootOpen && songState === null && !freeCam.active && !g.gameOver && heroAtPeace() && !hunt.aiming);
+  const calm = heroAtPeace();
+  const canFocus = g.running && !paused && !choosing && !dialogueOpen && !lootOpen && songState === null &&
+    !freeCam.active && !g.gameOver && !hunt.aiming && (calm || (!g.enemies.length && !g.danger));
+  updateSceneItemFocus(canFocus, !calm);
   updateHud();
 
 
