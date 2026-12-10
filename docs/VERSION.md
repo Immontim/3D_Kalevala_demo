@@ -2,6 +2,7 @@
 
 | Versio | Päivä | Muutos |
 | --- | --- | --- |
+| v09.09.01 | 2026-12-10 | **Reittivihjeet ja juonidialogit.** Hahmot neuvovat reitin sanoin. Uusi kohde nimetään kohtauksen tapahtumatekstissä, joka näkyy 4,5 sekuntia. Rannan tietäjälle annettu noitakalu poistuu repusta. Haavoittunut jousineito voi lähettää sanan kisällille, kun pelaaja on kysynyt hänestä kisälliltä. |
 | v09.08.01 | 2026-12-09 | **Polut maastoutuvat ja jatkuvat poistumisrajan yli.** Markkinapolku kaartaa loivasti siirtolohkareen ohi. Polkujen leveys ja näkyvän paljaan maan määrä vaihtelevat. Jänisapajan kolme polkua ja hirviharjun polut jatkuvat metsään noin 29 metriä poistumisrajan taakse. |
 | v09.09.00 | 2026-12-09 | **Jousimies väijytyksiin ja loppuaaltoon.** Kahden ja kolmen Pohjan soturin polkuväijytyksissä on 25 %:n mahdollisuus yhteen panssaripaidattomaan jousimieheen. Yksinäinen väijyjä taistelee lähietäisyydeltä. Noitakaluleirin kilpi- ja keihässoturi säilyvät. Aaltotaistelun jousimies on nyt viidennessä aallossa. |
 | v09.08.00 | 2026-12-09 | **Jousi käyttöön taistelussa.** Sankari voi ampua eläinten lisäksi ihmisvastustajia. Nuoli kaartuu lennossa ja jää kiinni vartaloon tai nostettuun kilpeen. Vartalo-osuma näkyy lyhyenä tärähdyksenä ilman työntöä. Kilpisoturi voi edetä suojan takana, ja kilvetön lähestyy välillä viistosti tai käyttää puuta tai kiveä suojana. Leirin kolmannessa aallossa yksi Pohjan soturi käyttää jousta ja vaihtaa lähietäisyydellä tai nuolten loputtua miekkaan. Nuolen vahinkoa sankarille ja vihollisille voi säätää erikseen taukovalikon aseasetuksissa. |

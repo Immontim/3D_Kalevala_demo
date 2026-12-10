@@ -192,7 +192,10 @@ describe("tietäjä ja tuohikontti", () => {
     const { store, runtime } = setup(sleepReady);
     const first = runtime.post(lesson(true));
     expect(first.saved).toBe(true);
-    expect(first.result.messages).toHaveLength(1);
+    expect(first.result.messages).toEqual([
+      { text: "song.lesson.learned", sub: "song.lesson.learnedSub" },
+      { text: "world.siteRevealed", sub: "arena.cairnfield.name" },
+    ]);
     expect(store.get().engine.flags["song.sleep.learned"]).toBe(true);
     // Toinen onnistuminen ei toista viestiä.
     expect(runtime.post(lesson(true)).result.messages).toHaveLength(0);
@@ -259,7 +262,10 @@ describe("Louhen karkotus (V5)", () => {
     expect(out.saved).toBe(true);
     expect(out.result.fired.map((f) => f.ruleId)).toEqual(["louhi.banished"]);
     expect(out.result.actions).toEqual([{ kind: "removeNpc", npcId: "louhi" }]);
-    expect(out.result.messages).toHaveLength(1);
+    expect(out.result.messages).toEqual([
+      { text: "world.louhi.banished" },
+      { text: "world.siteRevealed", sub: "raiderCamp.title" },
+    ]);
     const state = store.get();
     expect(state.engine.flags["louhi.banished"]).toBe(true);
     expect(state.world.knownSiteIds).toContain("camp");
@@ -343,7 +349,7 @@ describe("jousineito, emäntä ja nuori urho (V6)", () => {
     const { store, runtime } = setup(healReady);
     const wounded = runtime.startDialogue("yard", "jousineito")!;
     expect(wounded.view.nodeId).toBe("healUrgent");
-    expect(wounded.view.choices.map((c) => c.id)).toEqual(["send-word", "leave"]);
+    expect(wounded.view.choices.map((c) => c.id)).toEqual(["leave"]);
     runtime.post(heal());
     const reward = runtime.startDialogue("yard", "jousineito")!;
     expect(reward.view.nodeId).toBe("reward");
@@ -600,14 +606,16 @@ describe("huhun jälkeen kumpi tahansa emäntä neuvoo metsästysapajan kerran k
       .sort((a, b) => Math.max(Math.abs(a.x - hero.x), Math.abs(a.y - hero.y)) - Math.max(Math.abs(b.x - hero.x), Math.abs(b.y - hero.y)))[0].id;
     const out = ask(runtime);
     expect(out.next?.view.nodeId).toBe("huntTip");
-    expect(out.messages[0].text).toBe("world.emanta.huntTip");
+    expect(out.messages).toEqual([{ text: "world.siteRevealed", sub: "world.site.hunt" }]);
     expect(store.get().world.knownSiteIds).toContain(near);
     expect(store.get().engine.counters["emanta.huntTipMoon"]).toBe(1);
     // Samalla kuulla ei uutta, vaikka toinen apaja on vielä tuntematon.
     expect(ask(runtime).next?.view.nodeId).toBe("noNews");
     // Tällä siemenellä seuraavan kuun vinkki on uusi harju.
     store.update((s) => ({ ...s, world: { ...s.world, worldMinutes: s.world.worldMinutes + WORLD_MINUTES_PER_MOON } }));
-    expect(ask(runtime).next?.view.nodeId).toBe("huntTip");
+    const ridgeTip = ask(runtime);
+    expect(ridgeTip.next?.view.nodeId).toBe("huntTip");
+    expect(ridgeTip.messages).toEqual([{ text: "world.siteRevealed", sub: "world.site.esker" }]);
     const esker = store.get().world.siteInstances.find((site) => site.kind === "esker");
     expect(esker).toBeDefined();
     expect(store.get().world.knownSiteIds).toContain(esker?.id);
@@ -753,9 +761,24 @@ describe("sepän pajan dialogit ja lihavaihto", () => {
     expect(ids(first)).toContain("ask-sweetheart");
     const told = runtime.choose(first, "ask-sweetheart");
     expect(told.saved && told.next?.view.nodeId).toBe("sweetheart");
+    expect(told.saved && told.messages).toEqual([{ text: "world.siteRevealed", sub: "world.site.archerYard" }]);
     expect(store.get().world.knownSiteIds).toContain(archerYard);
     expect(store.get().engine.flags["smithy.salliToldArcherYard"]).toBe(true);
     expect(ids(runtime.startDialogue("smithy", "salli")!)).not.toContain("ask-sweetheart");
+  });
+
+  it("sanan voi viedä vasta jousineidosta kysymisen jälkeen, vaikka hänen pihansa oli jo tiedossa", () => {
+    const { store, runtime } = setup({ "archer.wounded": true });
+    const archerYard = store.get().world.siteInstances.find((site) => site.kind === "yard" && site.archer)!.id;
+    store.update((s) => ({ ...s, world: { ...s.world, knownSiteIds: [...s.world.knownSiteIds, archerYard] } }));
+    const maiden = () => runtime.startDialogue("yard", "jousineito")!;
+    const apprentice = runtime.startDialogue("smithy", "salli")!;
+    expect(ids(maiden())).not.toContain("send-word");
+    expect(runtime.choose(apprentice, "ask-craft").saved).toBe(true);
+    expect(ids(maiden())).not.toContain("send-word");
+    const asked = runtime.choose(apprentice, "ask-sweetheart");
+    expect(asked.saved && asked.messages).toEqual([]);
+    expect(ids(maiden())).toContain("send-word");
   });
 });
 
@@ -970,7 +993,7 @@ describe("tietäjän uhri ennen laulua ja uhrikalmisto (2026-11-22)", () => {
     if (!out.saved) throw new Error("valinta epäonnistui");
     expect(out.next?.view.nodeId).toBe("offeringDemand");
     expect(out.actions).toEqual([]);                                  // ei opetusta vielä
-    expect(out.messages[0].text).toBe("world.sage.offeringCairn");
+    expect(out.messages).toEqual([{ text: "world.siteRevealed", sub: "world.site.offeringCairn" }]);
     expect(store.get().world.knownSiteIds).toContain("cairn-b");
     expect(store.get().world.knownSiteIds).not.toContain("cairnfield");
     // Samalla käynnillä laulua ei tarjota uudelleen eikä kysellä uhreista.

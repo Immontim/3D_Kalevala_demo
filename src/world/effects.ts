@@ -1,12 +1,14 @@
 // Efektien soveltaminen. Efektilista on atominen: jos yksikin epäonnistuu (esim. tavarat eivät
 // mahdu mukaan), mikään sen vaikutus ei tule voimaan. Efektit eivät kosketa maailma-aikaa
 // (`worldMinutes`): 3D-kohtaus ei kuluta aikaa.
-import { setSceneItemTakeMode, tryAddItem, tryRemoveItem, tryRemoveTagged, type CampaignState } from "../map/campaign";
+import { setSceneItemTakeMode, tryAddItem, tryRemoveItem, tryRemoveTagged, type CampaignState, type SiteInstanceKind } from "../map/campaign";
+import type { TextKey } from "../i18n";
 import { tryTakeBronzeRing } from "../bronzeRing";
 import { revealHuntTip } from "../map/huntGrounds";
 import { revealEsker, revealRaiderCamp } from "../map/storySites";
 import { tryAddLongEffect } from "../map/longEffects";
 import { revealSiteOnMap } from "../map/reveal";
+import { OFFERING_CAIRN_ID } from "../map/sites";
 import { currentMoonMark, worldTimeCounterMark } from "./conditions";
 import { resolveInstanceId, resolveSiteId } from "./instances";
 import { totalDays } from "../map/uiState";
@@ -18,6 +20,31 @@ export type EffectFailure = "inventory-full" | "missing-item" | "unknown-flag" |
 export type ApplyResult =
   | { ok: true; state: CampaignState; messages: OutMessage[]; actions: OutAction[] }
   | { ok: false; reason: EffectFailure; detail: string; state: CampaignState; messages: []; actions: [] };
+
+const REVEALED_SITE_NAME: Record<SiteInstanceKind, TextKey> = {
+  yard: "yard.title",
+  smithy: "arena.smithy.name",
+  camp: "raiderCamp.title",
+  raiderCamp: "raiderCamp.title",
+  hunt: "world.site.hunt",
+  esker: "world.site.esker",
+  lakeside: "world.site.lakeside",
+  cairn: "arena.cairnfield.name",
+  market: "arena.market.name",
+  sagehome: "arena.sagehome.name",
+};
+
+function revealedSiteMessages(before: CampaignState, after: CampaignState): OutMessage[] {
+  if (before.world.knownSiteIds === after.world.knownSiteIds) return [];
+  return after.world.siteInstances
+    .filter((site) => after.world.knownSiteIds.includes(site.id) && !before.world.knownSiteIds.includes(site.id))
+    .map((site) => ({
+      text: "world.siteRevealed",
+      sub: site.kind === "yard" && site.archer ? "world.site.archerYard"
+        : site.id === OFFERING_CAIRN_ID ? "world.site.offeringCairn"
+        : REVEALED_SITE_NAME[site.kind],
+    }));
+}
 
 export function applyEffects(state: CampaignState, effects: readonly Effect[], data: WorldData): ApplyResult {
   let current = state;
@@ -146,6 +173,7 @@ export function applyEffects(state: CampaignState, effects: readonly Effect[], d
       }
     }
   }
+  messages.push(...revealedSiteMessages(state, current));
   return { ok: true, state: current, messages, actions };
 }
 

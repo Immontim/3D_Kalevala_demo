@@ -6,24 +6,18 @@ Säännöt: `AGENTS.md`, kohta "Handoff: kontekstiin mahtuva, ei hautausmaa".
 
 ## Nykytila
 
-Päivitetty: 2026-12-09 (Codex, kotikone; pohja `origin/main` `35a6275`)
+Päivitetty: 2026-12-10 (Codex, kotikone; pohja `origin/main` `acb236b`)
 
-- **Polut v09.08.01**, branch `codex/trail-wear-and-exits` (tarkista merge-tila `git merge-base --is-ancestor`).
-  Koodi valmis. Ei deployattu. Kaikki 3D-poistumisnäkymät tarkistettu Codexin selaimessa, myös väijytysten
-  molemmat päät. Käsin testattu lyhyt kävely pihalla ja markkinoilla sekä paluu jänisapajalta kartalle.
-  `bun install --frozen-lockfile`, `bun run test --maxWorkers=4` (780), `bun run lint` ja `bun run build` läpi.
-  Markkinoilla ja apajoilla HUD näytti paikallaan parhaimmillaan 60 FPS. Lähtötason vertailua ja läppäritestiä ei ajettu.
-  `sceneTrails.ts` määrittelee keskiviivat kasvustolle ja `trailMask.ts`:n maastomateriaalille. Maskin alue on
-  256 × 256 m. Maaston valaistus ja pohjamateriaali vaikuttavat heikoimmin kuluneiden kohtien erottumiseen.
-- **Jousitaistelu** mainissa (v09.08.00). `engine/projectileTrace.ts` ratkaisee ensimmäisen osuman.
-  `engine/arrowCombat.ts` sisältää luukohtaiset osuma-alueet ja kilven pinnan. Nuolivahingot 18 sankariin ja
-  27 viholliseen ennen panssaria, säädettävissä. `engine/arrowDefense.ts` ohjaa torjuntaa ja suojareittejä.
-  Nuotioaukion kolmannen aallon jousimiehellä on neljä nuolta ja miekka varalla. Ryhmätaistelun tasapaino on auki.
-- **Jousivihollisten kokoonpanot v09.09.00**, branch `codex/archer-rosters` (tarkista merge-tila `git merge-base --is-ancestor`).
-  Koodi valmis. Ei deployattu. Codexin selaimessa varmennettu yksinäinen väijyjä, 2–3 soturin ryhmät jousella
-  ja ilman, noitakaluleirin kilpi- ja keihässoturi sekä aaltojen 3 ja 5 kokoonpanot. Ei pelattu käsin läpi.
-  `bun install --frozen-lockfile`, `bun run test --maxWorkers=4` (768), `bun run lint` ja `bun run build` läpi.
-  Loppuaallon 30 ruudun piirto 8,2 ms/ruutu. Peliläppäriä ei mitattu. `enemyRoster.ts`: panssaripaidaton
+- **Juonidialogit v09.09.01**, branch `codex/dialogue-reveals` (tarkista merge-tila `git merge-base --is-ancestor`).
+  Koodi valmis. Ei deployattu. Codexin selaimessa klikattu repliikit testitallenteella: kisällin vihje,
+  haavoittuneen neidon valinta ennen ja jälkeen keskustelun, noitakalun luovutus ja uhrikalmiston ilmoitus.
+  Koko juonta ei pelattu käsin. `bun install --frozen-lockfile`, `bun run test --maxWorkers=4` (783),
+  `bun run lint` ja `bun run build` läpi. `world/effects.ts` muodostaa ilmoituksen efektin lisäämille
+  `knownSiteIds`-tunnisteille. `showWorldMessages` näyttää paljastuksen 4,5 s ajan. Sananvienti vaatii
+  `smithy.salliToldArcherYard`-lipun, joka syntyy kysymyksestä riippumatta siitä, tunnetaanko kotitalo.
+- **Polut** mainissa. `sceneTrails.ts` määrittelee keskiviivat kasvustolle ja `trailMask.ts`:n maastomateriaalille.
+  Maskin alue on 256 × 256 m. Valaistus ja pohjamateriaali vaikuttavat heikoimmin kuluneiden kohtien erottumiseen.
+- **Jousivihollisten kokoonpanot** mainissa. `enemyRoster.ts`: panssaripaidaton
   Pohjan jousimies, neljä nuolta ja varamiekka. `ambushRoster`: 25 % kahden tai kolmen ryhmissä, ryhmän viimeiseen
   paikkaan. Noitakaluleiri käyttää omaa kokoonpanoaan. `waves.ts`: varma jousimies vain viimeisessä aallossa.
 - **Jousitaistelu:** `engine/projectileTrace.ts`: ensimmäinen este-, maa-, riista- tai hahmo-osuma.
@@ -88,7 +82,7 @@ Päivitetty: 2026-12-09 (Codex, kotikone; pohja `origin/main` `35a6275`)
   kertadialogi paljastaa neidon maatilan. Paljemorphit ja kisällin IK lukevat samaa `actionTime`-kelloa.
 - **Villisika (v08.04, `hunt/boar.ts` + `engine/boars.ts`).** 0–2 sikaa, luvut `BOAR`-vakiossa; lyönnit
   `melee.setCreatureStrike`. `g.danger` kumoaa `heroAtPeace`n. Lukitus ei tunne sikaa.
-- **Pohjolan uni (`content.ts` `ASK_SONG`).** Noitakalun näyttö → `sage.charmSeen`; laulupyyntö →
+- **Pohjolan uni (`content.ts` `ASK_SONG`).** Noitakalun luovutus tietäjälle kuluttaa esineen ja kirjaa `sage.charmSeen`. Laulupyyntö →
   `sage.offeringAsked` + `revealSite cairn-b`; vasta sitten kaksi lihaa → `offering.made` → opetus.
 - **Pitkäkestoiset efektit (v08.01, `map/longEffects.ts`)**: kolme paikkaa, `addLongEffect`,
   `transition.applyLongEffects`. **Kuppikivi** (`cupstoneDialogue`): `ukko_blessing` + `markMoon`.
@@ -239,8 +233,6 @@ Päivitetty: 2026-12-09 (Codex, kotikone; pohja `origin/main` `35a6275`)
 
 ## Seuraava tehtävä
 
-Omistajan kävelytesti markkinoilta ulos ja jänisapajalla. Arvioi, erottuuko kulunut ura sopivasti myös
-rajan lähestyessä.
 Omistajan jousitaistelun pelitesti Nuotioaukion viimeisessä aallossa. Arvioi ehtiikö jousimiehen
 laukaukseen reagoida, kun keihäs- ja kilpisoturi painostavat ja sankari laulaa.
 
