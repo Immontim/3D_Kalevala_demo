@@ -6,15 +6,18 @@ Säännöt: `AGENTS.md`, kohta "Handoff: kontekstiin mahtuva, ei hautausmaa".
 
 ## Nykytila
 
-Päivitetty: 2026-12-10 (Claude, kotikone; pohja `origin/main` `99311cd`). Kaikki branchit mergattu ja main deployattu
-Pagesiin (v09.09.01, Pages-ajo 2026-12-10 onnistui).
+Päivitetty: 2026-12-10 (Codex, kotikone; pohja `origin/main` `9694ba3`). Pagesissa v09.09.01.
 
-- **Juonidialogit (v09.09.01)** mainissa ja deployattu, omistaja ei ole testannut. `world/effects.ts` muodostaa ilmoituksen
-  efektin lisäämille `knownSiteIds`-tunnisteille, ja `showWorldMessages` näyttää paljastuksen 4,5 s. Sananvienti vaatii
-  `smithy.salliToldArcherYard`-lipun (syntyy kysymyksestä, vaikkei kotitaloa tunneta). Repliikit klikattu selaimessa,
-  koko juonta ei pelattu käsin.
-- **Polut (v09.08.01)** mainissa: `sceneTrails.ts` antaa keskiviivat kasvustolle ja `trailMask.ts`:lle (256 × 256 m).
-  Heikosti kuluneet kohdat erottuvat huonosti.
+- **Metsälinnut ja hirvet v09.10.00**, branch `codex/forest-bird-models` (tarkista merge-tila). Valmis, ei deployattu.
+  Selaimessa tarkistettu parvet, lento- ja lepoasennot sekä kummankin hirven kontrolloidut nuoliosumat ja ohilaukaukset.
+  Koko jahtia ei pelattu käsin. `bun install --frozen-lockfile`, `bun run test --maxWorkers=4` (785),
+  `bun run lint` ja `bun run build` läpi. HUD 60 FPS (1280 × 720). Vanha/uusi lintupiirto erämaassa 4,0/3,6,
+  harjulla 2,6/2,8 ms/ruutu (lämpimien 30 ruudun ottojen mediaani). Peliläppäriä ei mitattu.
+  `birdModels.ts` lataa GLB:n apajoilla. Piirtokutsu per laji. Korpin latvapaikat vähintään 8 m:n puissa.
+  Jos metsä-GLB:n rungot muuttuvat, tarkista `birds.ts`:n runkopisteet. Debug: `__world.birds.list`.
+- **Juonidialogit:** `world/effects.ts` ilmoittaa uudesta `knownSiteIds`-tunnisteesta 4,5 s. Sananvienti
+  vaatii `smithy.salliToldArcherYard`-lipun (syntyy kysymyksestä, vaikkei kotitaloa tunneta).
+- **Polut:** `sceneTrails.ts` antaa keskiviivat kasvustolle ja 256 × 256 m:n `trailMask.ts`:lle.
 - **Jousiviholliset (v09.09.00)** mainissa. `enemyRoster.ts`: panssaripaidaton jousimies, neljä nuolta ja varamiekka.
   `ambushRoster`: 25 % kahden tai kolmen ryhmissä (viimeinen paikka); noitakaluleirillä oma kokoonpano;
   `waves.ts`: varma jousimies vain viimeisessä aallossa.
@@ -48,8 +51,8 @@ Pagesiin (v09.09.01, Pages-ajo 2026-12-10 onnistui).
   vaihe ja kääntökerroin; kaula painuu (`droopNeck`).
 - **Harju ja hirvet (v08.20).** Puhdas `src/esker.ts` (laki, profiili, suppa, polut, vesakot,
   `terrainLineOfSight`) ja `src/hunt/moose.ts` (`MooseHerd`). `engine/moose.ts`: mallit, leikkeet, osumapallot
-  luista, ruho (`takeMooseCarcass`: liha, sarvet, `moose_hide` 70 %). Malli lyheni 12-09 noin 9 cm:
-  takimmainen osumapallo (`hips`, 0,4 m) voi ulottua hieman pepun taakse. Verijälki `hunt/blood.ts` + `dropTrail`.
+  luista, ruho (`takeMooseCarcass`: liha, sarvet, `moose_hide` 70 %). Lantion pallot sovitettu lyhennetyn mallin
+  ruhoon. Verijälki `hunt/blood.ts` + `dropTrail`.
   `world.ts`: `ESKER`, `HUNT_LAND = WILDS || ESKER` (koko, metsä, sumu, linnut), `placeEsker`, `eskerCover`;
   `put(..., { solid: false })` taimille. Kartta: `esker`-instanssi (`HUNT_RULES.eskerShare` 1/3, ei suolle),
   `isHuntInstance` kattaa molemmat. Kamerapuomi 0,45 m maaston yllä (`camera.ts`); `noise.ts` jakaa `rand`/`noise2`.
@@ -230,8 +233,8 @@ Pagesiin (v09.09.01, Pages-ajo 2026-12-10 onnistui).
 
 ## Seuraava tehtävä
 
-Omistajan jousitaistelun pelitesti Nuotioaukion viimeisessä aallossa. Arvioi ehtiikö jousimiehen
-laukaukseen reagoida, kun keihäs- ja kilpisoturi painostavat ja sankari laulaa.
+Omistajan kävely- ja metsästystesti harjulla. Arvioi, näyttävätkö korpin laskeutuminen latvukseen ja
+hirven takaosan osumat luontevilta normaalilta etäisyydeltä.
 
 ## Ei vielä aloiteta
 

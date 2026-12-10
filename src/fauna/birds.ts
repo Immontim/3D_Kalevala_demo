@@ -51,7 +51,7 @@ export const BIRD_SPECIES: Record<SpeciesId, SpeciesTuning> = {
   },
   korppi: {
     count: 3, length: 0.62, flySpeed: 9, walkSpeed: 0.7, hops: false, fleeDist: 9,
-    groundChance: 0.3, topChance: 0.85, perchTime: [6, 22], groundTime: [6, 18], flight: [10, 40],
+    groundChance: 0.3, topChance: 1, perchTime: [6, 22], groundTime: [6, 18], flight: [10, 40],
     flapHz: 3.2, flapOn: 1.3, flapOff: 1.2, flapAmp: 0.6, glideFold: 0, peckRate: 5,
   },
 };
@@ -72,6 +72,8 @@ export const BIRD_FLOCK = {
   lowPerchFlee: 2.5,
   /** …ja oksa on enintään näin korkealla maasta (m). */
   lowPerchHeight: 3.5,
+  /** Haetaan korpille isoa puuta pidemmältä, jos lähistöllä ei ole sopivaa paikkaa. */
+  ravenSearchRange: 60,
   /** Lennon aikana lintu pysyy vähintään näin korkealla maan yllä (m, ei lähtö- ja laskeutumishetkellä). */
   flightClearance: 0.5,
   /** Hypyn korkeus (m, kerrotaan lajin pituudella / 0.15). */
@@ -86,7 +88,9 @@ export interface BirdEnv {
   groundFree(x: number, z: number): boolean;
 }
 
-/** Puiden istumapaikat litteänä taulukkona: x, y, z, laji (0 oksa, 1 latva) per paikka. */
+export const PERCH_KIND = { branch: 0, top: 1, ravenCrown: 2 } as const;
+
+/** Puiden istumapaikat litteänä taulukkona: x, y, z, PERCH_KIND per paikka. */
 export class PerchSet {
   readonly count: number;
   private grid = new Map<number, number[]>();
@@ -107,7 +111,8 @@ export class PerchSet {
   x(i: number) { return this.data[i * 4]; }
   y(i: number) { return this.data[i * 4 + 1]; }
   z(i: number) { return this.data[i * 4 + 2]; }
-  isTop(i: number) { return this.data[i * 4 + 3] > 0.5; }
+  isTop(i: number) { return this.data[i * 4 + 3] === PERCH_KIND.top; }
+  isRavenCrown(i: number) { return this.data[i * 4 + 3] === PERCH_KIND.ravenCrown; }
 
   /** Istumapaikat vaakaetäisyydellä [rMin, rMax] pisteestä. */
   candidates(x: number, z: number, rMin: number, rMax: number): number[] {
@@ -237,9 +242,9 @@ export class Flock {
     for (const sp of Object.keys(this.species) as SpeciesId[]) {
       for (let i = 0; i < this.species[sp].count; i++) {
         const b = blankBird(id++, sp, this.rng);
-        this.birds.push(b);
-        if (this.rng() < BIRD_FLOCK.spawnGround && this.landOnGroundNear(b, px, pz, BIRD_FLOCK.spawnRing)) continue;
-        if (!this.sitAtRandomPerch(b, px, pz, BIRD_FLOCK.spawnRing)) this.landOnGroundNear(b, px, pz, BIRD_FLOCK.spawnRing);
+        const startsOnGround = this.rng() < BIRD_FLOCK.spawnGround && this.landOnGroundNear(b, px, pz, BIRD_FLOCK.spawnRing);
+        if (startsOnGround || this.sitAtRandomPerch(b, px, pz, BIRD_FLOCK.spawnRing)
+          || this.landOnGroundNear(b, px, pz, BIRD_FLOCK.spawnRing)) this.birds.push(b);
       }
     }
   }
@@ -368,16 +373,17 @@ export class Flock {
     const sp = this.species[b.species];
     const away = Math.hypot(b.x - px, b.z - pz);
     // Puu, joka on kauempana sankarista kuin lintu nyt; jos sellaista ei ole, mikä tahansa vapaa puu.
-    const cands = this.perches.candidates(b.x, b.z, 4, Math.max(25, sp.flight[1]))
-      .filter((i) => !this.occupied.has(i) && Math.hypot(this.perches.x(i) - px, this.perches.z(i) - pz) > away + 3);
-    const target = this.pick(cands, b) ?? this.pick(this.freePerches(b.x, b.z, 4, 40), b);
+    const reach = Math.max(25, sp.flight[1]);
+    const cands = this.freePerches(b, b.x, b.z, 4, reach);
+    const awayFromPlayer = cands.filter((i) => Math.hypot(this.perches.x(i) - px, this.perches.z(i) - pz) > away + 3);
+    const target = this.pick(awayFromPlayer) ?? this.pick(reach === 40 ? cands : this.freePerches(b, b.x, b.z, 4, 40));
     if (target === undefined) return;
     this.startFlight(b, target);
   }
 
   private flyToTree(b: Bird, px: number, pz: number) {
     const sp = this.species[b.species];
-    let cands = this.freePerches(b.x, b.z, sp.flight[0], sp.flight[1]);
+    let cands = this.freePerches(b, b.x, b.z, sp.flight[0], sp.flight[1]);
     // Pysytään sankarin lähellä: kaukana olevalle kelpaavat vain lähemmäs vievät puut.
     const now = Math.hypot(b.x - px, b.z - pz);
     const near = cands.filter((i) => {
@@ -385,9 +391,7 @@ export class Flock {
       return d < BIRD_FLOCK.keepNear || d < now;
     });
     if (near.length) cands = near;
-    const wantTop = this.rng() < sp.topChance;
-    const kind = cands.filter((i) => this.perches.isTop(i) === wantTop);
-    const target = this.pick(kind.length ? kind : cands, b);
+    const target = this.pickTree(b, cands);
     if (target === undefined) { b.timer = 2; return; }
     this.startFlight(b, target);
   }
@@ -464,11 +468,7 @@ export class Flock {
   }
 
   private sitAtRandomPerch(b: Bird, px: number, pz: number, ring: readonly [number, number]): boolean {
-    const sp = this.species[b.species];
-    const cands = this.freePerches(px, pz, ring[0], ring[1]);
-    const wantTop = this.rng() < sp.topChance;
-    const kind = cands.filter((i) => this.perches.isTop(i) === wantTop);
-    const target = this.pick(kind.length ? kind : cands, b);
+    const target = this.pickTree(b, this.freePerches(b, px, pz, ring[0], ring[1]));
     if (target === undefined) return false;
     this.releasePerch(b);
     this.occupied.add(target);
@@ -477,7 +477,7 @@ export class Flock {
     b.path = null;
     b.x = this.perches.x(target); b.y = this.perches.y(target); b.z = this.perches.z(target);
     b.yaw = this.rng() * Math.PI * 2;
-    b.timer = range(this.rng, sp.perchTime);
+    b.timer = range(this.rng, this.species[b.species].perchTime);
     b.wing = 0; b.fold = 1; b.pitch = 0;
     return true;
   }
@@ -504,13 +504,23 @@ export class Flock {
     b.perch = -1;
   }
 
-  private freePerches(x: number, z: number, rMin: number, rMax: number) {
-    return this.perches.candidates(x, z, rMin, rMax).filter((i) => !this.occupied.has(i));
+  private freePerches(b: Bird, x: number, z: number, rMin: number, rMax: number) {
+    const raven = b.species === "korppi";
+    const available = (i: number) => !this.occupied.has(i) && this.perches.isRavenCrown(i) === raven;
+    const near = this.perches.candidates(x, z, rMin, rMax).filter(available);
+    if (!raven || near.length || rMax >= BIRD_FLOCK.ravenSearchRange) return near;
+    return this.perches.candidates(x, z, rMax, BIRD_FLOCK.ravenSearchRange).filter(available);
   }
 
-  private pick(list: number[], b: Bird): number | undefined {
-    const own = list.filter((i) => i !== b.perch);
-    return own.length ? own[Math.floor(this.rng() * own.length)] : undefined;
+  private pickTree(b: Bird, cands: number[]): number | undefined {
+    if (b.species === "korppi") return this.pick(cands);
+    const wantTop = this.rng() < this.species[b.species].topChance;
+    const kind = cands.filter((i) => this.perches.isTop(i) === wantTop);
+    return this.pick(kind.length ? kind : cands);
+  }
+
+  private pick(list: number[]): number | undefined {
+    return list.length ? list[Math.floor(this.rng() * list.length)] : undefined;
   }
 }
 

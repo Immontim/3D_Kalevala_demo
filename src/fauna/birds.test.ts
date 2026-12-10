@@ -1,15 +1,16 @@
 import { describe, expect, it } from "vitest";
-import { BIRD_FLOCK, BIRD_SPECIES, Flock, PerchSet, bezier, makeRng, planFlight, type BirdEnv } from "./birds";
+import { BIRD_FLOCK, BIRD_SPECIES, Flock, PERCH_KIND, PerchSet, bezier, makeRng, planFlight, type BirdEnv } from "./birds";
 
-/** Metsä ruudukossa 5 m:n välein: latva 12 m:ssä ja kaksi oksaa 7 m:ssä jokaisella puulla. */
+/** Metsä ruudukossa 5 m:n välein, jokaisella puulla paikat pikkulinnuille ja korpille. */
 function forestPerches(extent = 150, step = 5): PerchSet {
   const out: number[] = [];
   for (let x = -extent; x <= extent; x += step) {
     for (let z = -extent; z <= extent; z += step) {
       const g = ground(x, z);
-      out.push(x, g + 12, z, 1);
-      out.push(x + 0.8, g + 7, z, 0);
-      out.push(x - 0.6, g + 6.5, z + 0.5, 0);
+      out.push(x, g + 12, z, PERCH_KIND.top);
+      out.push(x + 0.8, g + 7, z, PERCH_KIND.branch);
+      out.push(x - 0.6, g + 6.5, z + 0.5, PERCH_KIND.branch);
+      out.push(x + 0.25, g + 10, z, PERCH_KIND.ravenCrown);
     }
   }
   return new PerchSet(new Float32Array(out));
@@ -90,6 +91,7 @@ describe("Flock", () => {
       const perched = new Set<number>();
       for (const b of flock.birds) {
         seen.add(`${b.id}:${b.state}`);
+        if (b.perch >= 0) expect(flock.perches.isRavenCrown(b.perch)).toBe(b.species === "korppi");
         const g = ground(b.x, b.z);
         if (b.state === "perch") {
           expect(b.perch).toBeGreaterThanOrEqual(0);
@@ -141,6 +143,38 @@ describe("Flock", () => {
     expect(b.state).toBe("ground");
   });
 
+  it("korppi ohittaa taimet ja hakee tarvittaessa latvuksen kauempaa lähtiessään maasta", () => {
+    const perches = new PerchSet(new Float32Array([
+      12, 3, 0, PERCH_KIND.top,
+      54, 10, 0, PERCH_KIND.ravenCrown,
+    ]));
+    const flock = new Flock(perches, env, () => 0.5, {
+      peippo: { ...BIRD_SPECIES.peippo, count: 0 },
+      rastas: { ...BIRD_SPECIES.rastas, count: 0 },
+      korppi: { ...BIRD_SPECIES.korppi, count: 1 },
+    });
+    flock.spawn(0, 0);
+    const [raven] = flock.birds;
+    expect(raven.perch).toBe(1);
+    for (const playerX of [-2, -15]) { // Säikähdys ja tavallinen lähtö.
+      flock.occupied.clear();
+      Object.assign(raven, { state: "ground", perch: -1, x: 0, y: ground(0, 0), z: 0, timer: 0 });
+      flock.step(1 / 60, playerX, 0);
+      expect(raven.state).toBe("fly");
+      expect(raven.perch).toBe(1);
+    }
+  });
+
+  it("täysin taimikkoisella alueella korppi aloittaa maasta", () => {
+    const flock = makeFlock(7, new PerchSet(new Float32Array([10, 2, 0, PERCH_KIND.top])));
+    const ravens = flock.birds.filter((b) => b.species === "korppi");
+    expect(ravens).toHaveLength(BIRD_SPECIES.korppi.count);
+    for (const raven of ravens) {
+      expect(raven.state).toBe("ground");
+      expect(raven.perch).toBe(-1);
+    }
+  });
+
   it("räpyttää lennossa ja pitää siivet suppuun istuessa", () => {
     const flock = makeFlock(5);
     const b = flock.birds.find((x) => x.species === "peippo")!;
@@ -162,6 +196,7 @@ describe("Flock", () => {
     for (const b of flock.birds) {
       if (b.state === "fly") continue;
       expect(Math.hypot(b.x - 180, b.z)).toBeLessThanOrEqual(BIRD_FLOCK.relocateBeyond);
+      if (b.state === "perch") expect(flock.perches.isRavenCrown(b.perch)).toBe(b.species === "korppi");
     }
   });
 

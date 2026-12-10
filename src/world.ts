@@ -54,6 +54,7 @@ import { birdLevelAtDistance } from "./ambience";
 import { parseAppRoute, SCENE_IDS, type SceneId } from "./app/route";
 import { Forest, ScatterField, placeForestWall, type ScatterItem, type TreeSpot } from "./forest";
 import { createBirds, type BirdsView } from "./engine/birds";
+import { loadBirdGeometries } from "./engine/birdModels";
 import { addFoliageFade } from "./engine/foliageFade";
 import { AMBUSH_RX, AMBUSH_RZ, ambushRim, ambushShape, entrySpawn, sceneLayout, walkableDepth } from "./sceneLayout";
 import { SMITHY_TRADE_SPOTS, planSmithyLife, type SmithyLifePlan } from "./smithyLife";
@@ -3301,11 +3302,15 @@ export function buildWorld(scene: THREE.Scene, renderer: THREE.WebGLRenderer): W
     forest = built.forest;
     scatter = built.scatter;
     props = built.props;
-    // Erämaan taustalinnut istuvat oikeiden puiden oksilla ja tepastelevat vapaalla maalla (engine/birds.ts).
-    if (HUNT_LAND) birds = createBirds(scene, built.treeSpots.filter((t) => !(t.type in BUSH_RADIUS)), (n) => protos.get(n), {
-      ground: groundHeight,
-      groundFree: (x, z) => walkableDepth(LAYOUT, x, z) > 1.5 && collision.depenetrateDisc(x, z, 0.3).hit === null,
-    }, SPAWN);
+    // Taustalintujen lataus voi valmistua maiseman jälkeen. Mallivirhe ei estä apajan käynnistymistä.
+    if (HUNT_LAND) {
+      void loadBirdGeometries().then((geometries) => {
+        birds = createBirds(scene, built.treeSpots.filter((t) => !(t.type in BUSH_RADIUS)), (n) => protos.get(n), {
+          ground: groundHeight,
+          groundFree: (x, z) => walkableDepth(LAYOUT, x, z) > 1.5 && collision.depenetrateDisc(x, z, 0.3).hit === null,
+        }, SPAWN, geometries);
+      }).catch((err) => console.warn("Lintumallit eivät latautuneet:", err));
+    }
     // Liitetään tilastot samaan `__world`-olioon, jossa on maailmamoottorin konsoli (engine/worldConsole.ts).
     const host = window as unknown as { __world?: object };
     Object.assign(host.__world ??= {}, { ...built.stats, collision: collision.stats() });
