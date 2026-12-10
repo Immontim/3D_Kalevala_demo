@@ -6,8 +6,7 @@ Kanoninen Blender-mallien ja asset-putkien nykytila. Työtavat ovat `docs/BLENDE
 
 ## Nykytila
 
-Päivitetty: 2026-12-09 (Claude, kotikone; pohja main acb236b)
-Päivitetty: 2026-12-09 (Claude, kotikone; pohja main 35a6275)
+Päivitetty: 2026-12-10 (Claude, kotikone; pohja main 99311cd). Hirvet ja linnut mainissa.
 
 - **Tietäjän koti** (`assets/sagehome.glb`, 0,9 Mt; `sagehome.py`, taustalla alle minuutti; pelissä v09.06:sta): `koju`
   (3 700 kolmiota, seinät 2,5 × 2,3 m, harja 2,5 m, ovi −Y), `poyta_matala` (levy 0,62 m), `penkki_matala` (istuinpinta
@@ -142,28 +141,18 @@ Päivitetty: 2026-12-09 (Claude, kotikone; pohja main 35a6275)
   `alert_loop`, `hop` (liukumaton 1,6 m/s), `run` (6,67 m/s), `hit` (ei käytössä) ja `death` (pidä viimeinen ruutu).
   Riskit: kuolemassa jalat jäykät; laukkaa ei ole katsottu lähikuvassa.
 - **Hirvet** (`assets/animals/hirvi_uros.glb` 0,99 Mt / 6 080 kolmiota, `hirvi_naaras.glb` 0,89 Mt / 4 950; `moose.py`,
-  taustalla 1–3 min, `KALEVALA_SEX=uros|naaras`; `engine/moose.ts`). 29 luuta, säkä 1,85 / 1,69 m, kuono–peppu 2,64 / 2,43 m,
-  origo maassa, kuono −Y. Leikkeet 30 fps: `idle`, `graze`, `alert` → `alert_loop`, `walk` (1,45 / 1,33 m/s), `trot`
-  (5,5 / 5,06 m/s), `hit`, `death`. Takaosa (12-09): reisilihakset ovat rungon lohkoja (`HAM_D`), jotka on painotettu
-  reiteen ja osin sääreen. Turkki on harmaanruskea, ja pelivalossa uroksen kylki on noin 66/255 auringossa ja 28/255
-  varjossa (ennen 19 ja 4). Riskit: peppu ulkonee 0,08 × säkäkorkeuden kintereen taakse, pakaran ja säären välissä on
-  2–3 cm:n reunus, ja turkin raidat säteilevät hännästä (ympärysmitan mukainen UV hylättiin). Säkäkyttyrä
-  puuttuu, pää on putkimainen, kuollut ruho jäykkä.
-- **Hirvet** (`assets/animals/hirvi_uros.glb` 0,93 Mt / 5 600 kolmiota, `hirvi_naaras.glb` 0,83 Mt / 4 470; `moose.py`,
-  taustalla noin 3 min, `KALEVALA_SEX=uros|naaras` ajaa vain toisen; pelissä v08.20:stä, `engine/moose.ts`). Samat 29 luuta ja
-  leikkeet; säkä 1,85 / 1,69 m, origo maassa, kuono −Y. Leikkeet 30 fps: `idle`, `graze` (turpa noin 0,85 m), `alert` →
-  `alert_loop`, `walk` (uros 1,45 m/s, naaras 1,33), `trot` (5,5 / 5,06 m/s), `hit`, `death` (pidä viimeinen ruutu). Riskit:
-  jalkaputkien liitos runkoon näkyy reunana, kupu ja kuollut ruho ovat jäykkiä, korvat liikkuvat lähellä lapion alapintaa.
+  taustalla 1–3 min, `KALEVALA_SEX=uros|naaras`). 29 luuta, säkä 1,85 / 1,69 m, kuono–peppu 2,64 / 2,43 m, origo maassa,
+  kuono −Y. Leikkeet 30 fps: `idle`, `graze`, `alert` → `alert_loop`, `walk`, `trot`, `hit`, `death`. Reisilihakset ovat
+  rungon lohkoja (`HAM_D`), painotus reiteen ja osin sääreen. Pelivalossa uroksen kylki noin 66/255 auringossa, 28 varjossa.
+  Riskit: peppu ulkonee 0,08 × säkä kintereen taakse, pakaran ja säären välissä 2–3 cm:n reunus, turkin raidat
+  säteilevät hännästä (ympärysmitan mukainen UV hylättiin), säkäkyttyrä puuttuu, pää putkimainen, kuollut ruho jäykkä.
 - **Taustalinnut** (`assets/animals/linnut.glb`, 0,2 Mt; `birds.py`, taustalla alle minuutti; itse mallinnettu, värit
-  Wikimedia Commonsin luontokuvista; **ei vielä pelissä**, korvaamaan `src/engine/birds.ts`:n koodilinnut).
-  Juurisolmut `peippo` (koiras), `rastas` (laulurastas) ja `korppi`, kullakin `<laji>_runko` / `_siivet` / `_paa` =
-  varjostimen `aPart` 0 / 1 / 2. Samassa yksikkökehyksessä kuin koodilinnut (Y ylös, nokka +Z, jalat y = 0, pituus
-  1,04; siiven sarana x ±0,12, y 0,28; niska y 0,30, z 0,20), siivet levällään vaakatasossa. Kolmioita 1 260 / 2 040
-  / 1 310 (rastaan rintapilkut ovat pieniä pyramideja). Yksi materiaali `M_Lintu`, verteksivärit (COLOR_0, RGBA
-  Uint16 normalisoitu). Siipiverkon muotoavain `fold` = siivet oikeasti suppuun kyljillä; nykyinen varjostimen
-  supistus jättää kärjet sivulle, joten integraatiossa `mix(position, fold, aAnim.y)` ennen siiven kiertoa (morph
-  pois ennen `mergeGeometries`ia, joka vaatii samat attribuutit). Rastas 11° ja peippo 7° pystympänä. Tarkistettu:
-  Blender-kuvat istuen ja lentäen, pintojen suunta, GLB three.js:n GLTFLoaderilla; ei pelissä eikä liikkeessä.
+  Wikimedia Commonsin kuvista; **ei vielä pelissä**, korvaa `src/engine/birds.ts`:n koodilinnut). Juuret `peippo`, `rastas`,
+  `korppi`; osat `<laji>_runko`/`_siivet`/`_paa` = varjostimen `aPart` 0/1/2. Koodilintujen kehys (Y ylös, nokka +Z, jalat
+  y = 0, pituus 1,04; siiven sarana x ±0,12, y 0,28; niska y 0,30, z 0,20), siivet vaakatasossa. 1 260 / 2 040 / 1 310
+  kolmiota, materiaali `M_Lintu`, verteksivärit. Siipien muotoavain `fold` (suppuun): integraatiossa
+  `mix(position, fold, aAnim.y)` ennen siiven kiertoa, morph pois ennen `mergeGeometries`ia. Tarkistettu Blenderissä ja
+  three.js:n GLTFLoaderilla, ei pelissä eikä liikkeessä.
 - **Tarkistuksen taso:** Blenderin kuvat; kyläläiset, eläimet, esineet ja rakennelmat myös pelin
   kuvakaappauksista, ei liikkeessä. Eläinten GLB:t on tuotu takaisin Blenderiin ja jokainen leike kuvattu.
 - **Blender-putket** (`assets-src/blender/`): metsä `build_all.py`,
