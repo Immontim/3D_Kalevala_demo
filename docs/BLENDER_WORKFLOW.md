@@ -79,6 +79,14 @@ Painot eivät yksin riitä: helma venyy reisien välissä. Toimiva tapa (`drape_
 - Jaa ranteen kierto osin kyynärvarrelle. Laske lepäävä käsi pinnalle mittaamalla, ei silmämäärin.
 - Mieti, mihin esine jää, kun hahmo puhuu: usein tarvitaan oma asento, jossa esine on mukana mutta kädet lepäävät.
 
+## Eläimet
+
+- Älä liimaa raajan yläpäätä erillisenä putkena rungon kylkeen: liitos näkyy paneelina, ja normaalien taivuttaminen
+  rungon suuntaan tummentaa putken yläpinnan. Tee lihasmassa (reisi, pakara) rungon poikkileikkaukseen ja painota se
+  raajan luuhun. Näkyvä raajaputki alkaa massan alta (malli `moose.py`: `HAM_D`, `ham_bump`).
+- Mittaa turkin väri three.js-sivulla pelin valoilla (`world.ts`: ACES 1,05, hemi ja aurinko). Blenderin Standard-kuva
+  näyttää tumman turkin moninkertaisesti vaaleampana.
+
 ## Kasvit
 
 Malliesimerkit `trees.py` ja `bushes.py`: oikeat varret, lehvästö oksakorteista, kortin kuva renderöity mallinnetusta oksasta.
