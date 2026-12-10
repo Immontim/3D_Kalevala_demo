@@ -6,30 +6,27 @@ Säännöt: `AGENTS.md`, kohta "Handoff: kontekstiin mahtuva, ei hautausmaa".
 
 ## Nykytila
 
-Päivitetty: 2026-12-10 (Codex, kotikone; pohja `origin/main` `acb236b`)
+Päivitetty: 2026-12-10 (Claude, kotikone; pohja `origin/main` `99311cd`). Kaikki branchit mergattu ja main deployattu
+Pagesiin (v09.09.01, Pages-ajo 2026-12-10 onnistui).
 
-- **Juonidialogit v09.09.01**, branch `codex/dialogue-reveals` (tarkista merge-tila `git merge-base --is-ancestor`).
-  Koodi valmis. Ei deployattu. Codexin selaimessa klikattu repliikit testitallenteella: kisällin vihje,
-  haavoittuneen neidon valinta ennen ja jälkeen keskustelun, noitakalun luovutus ja uhrikalmiston ilmoitus.
-  Koko juonta ei pelattu käsin. `bun install --frozen-lockfile`, `bun run test --maxWorkers=4` (783),
-  `bun run lint` ja `bun run build` läpi. `world/effects.ts` muodostaa ilmoituksen efektin lisäämille
-  `knownSiteIds`-tunnisteille. `showWorldMessages` näyttää paljastuksen 4,5 s ajan. Sananvienti vaatii
-  `smithy.salliToldArcherYard`-lipun, joka syntyy kysymyksestä riippumatta siitä, tunnetaanko kotitalo.
-- **Polut** mainissa. `sceneTrails.ts` määrittelee keskiviivat kasvustolle ja `trailMask.ts`:n maastomateriaalille.
-  Maskin alue on 256 × 256 m. Valaistus ja pohjamateriaali vaikuttavat heikoimmin kuluneiden kohtien erottumiseen.
-- **Jousivihollisten kokoonpanot** mainissa. `enemyRoster.ts`: panssaripaidaton
-  Pohjan jousimies, neljä nuolta ja varamiekka. `ambushRoster`: 25 % kahden tai kolmen ryhmissä, ryhmän viimeiseen
-  paikkaan. Noitakaluleiri käyttää omaa kokoonpanoaan. `waves.ts`: varma jousimies vain viimeisessä aallossa.
-- **Jousitaistelu:** `engine/projectileTrace.ts`: ensimmäinen este-, maa-, riista- tai hahmo-osuma.
-  `engine/arrowCombat.ts`: vartalon luukohtaiset osuma-alueet, nostetun kilven pinta, kiinnitys ja kevyt osumareaktio.
-  Niitä voi käyttää heittokeihään pohjana. `arrowCombat.damageToHero` 18 ja `damageToEnemies` 27 ennen panssaria.
-  `engine/arrowDefense.ts`: liikkuva kilpitorjunta ja lyhyet suojareitit. `__game.hunt` näyttää lennon ja kiinnityskohteen.
-- **Tietäjän koti `sagehome` ja voimistava laulu** mainissa. Tapahtuma `song.lessonStarted` kuluttaa pronssin,
-  jota säilytetään laskurissa `sagehome.bronzePieces`. Opetus ja laulu taistelussa ajettu selaimessa askeltaen.
+- **Juonidialogit (v09.09.01)** mainissa ja deployattu, omistaja ei ole testannut. `world/effects.ts` muodostaa ilmoituksen
+  efektin lisäämille `knownSiteIds`-tunnisteille, ja `showWorldMessages` näyttää paljastuksen 4,5 s. Sananvienti vaatii
+  `smithy.salliToldArcherYard`-lipun (syntyy kysymyksestä, vaikkei kotitaloa tunneta). Repliikit klikattu selaimessa,
+  koko juonta ei pelattu käsin.
+- **Polut (v09.08.01)** mainissa: `sceneTrails.ts` antaa keskiviivat kasvustolle ja `trailMask.ts`:lle (256 × 256 m).
+  Heikosti kuluneet kohdat erottuvat huonosti.
+- **Jousiviholliset (v09.09.00)** mainissa. `enemyRoster.ts`: panssaripaidaton jousimies, neljä nuolta ja varamiekka.
+  `ambushRoster`: 25 % kahden tai kolmen ryhmissä (viimeinen paikka); noitakaluleirillä oma kokoonpano;
+  `waves.ts`: varma jousimies vain viimeisessä aallossa.
+- **Jousitaistelu:** `projectileTrace.ts` (ensimmäinen este-, maa-, riista- tai hahmo-osuma), `arrowCombat.ts`
+  (luukohtaiset osuma-alueet, kilven pinta, kiinnitys; pohja heittokeihäälle; vahinko sankariin 18, vihollisiin 27
+  ennen panssaria), `arrowDefense.ts` (kilpitorjunta, suojareitit). `__game.hunt` näyttää lennon.
+- **Tietäjän koti `sagehome` ja voimistava laulu** mainissa. `song.lessonStarted` kuluttaa pronssin
+  (`sagehome.bronzePieces`). Opetus ja taistelulaulu ajettu selaimessa.
   Tietäjän istuminen: `seatMotion.ts`, `folkSeat.ts`; eteneminen: `sageRite.ts`, `engine/sageLesson.ts`.
   Kartta: `placeSageHomeInstance` viimeisenä omasta virrastaan, myös vanhaan matkaan. Savutesti: `__world.sage.rite()`.
-- **Pensaat ja taimet v09.05.00** mainissa: `undergrowth.ts` (`ZONES`), sijoitus `populate`n lopussa; `solid: false`. Pienissä
-  kohtauksissa pensaat ovat ≥ 0,9 m kulkualueen ulkopuolella. Pensas ei vaikuta riistan näköön.
+- **Pensaat (v09.05)**: `undergrowth.ts` (`ZONES`), `populate`n lopussa, `solid: false`, pienissä kohtauksissa ≥ 0,9 m
+  kulkualueen ulkopuolella. Pensas ei vaikuta riistan näköön.
 - **Hiipiminen ja asevalinta v09.04.00** mainissa: keihästä hiipiessä ja koko jahtia ei ole pelattu käsin läpi.
 - **Ohjaus 3D:ssä:** `hero.ts` ja `weaponQuickDraw.ts` pitävät kädessä olevan aseen erillään kampanjasta.
   1–5 kytkevät aseen esiin/pois, X toimii kuten 5. Jousella voi ampua apajoilla ja taistelussa.
@@ -51,8 +48,8 @@ Päivitetty: 2026-12-10 (Codex, kotikone; pohja `origin/main` `acb236b`)
   vaihe ja kääntökerroin; kaula painuu (`droopNeck`).
 - **Harju ja hirvet (v08.20).** Puhdas `src/esker.ts` (laki, profiili, suppa, polut, vesakot,
   `terrainLineOfSight`) ja `src/hunt/moose.ts` (`MooseHerd`). `engine/moose.ts`: mallit, leikkeet, osumapallot
-  luista, ruho (`takeMooseCarcass`: liha, sarvet, `moose_hide` 70 %). Mallin peppu lyheni 2026-12-09 noin 9 cm, joten
-  takimmainen osumapallo (`hips`, säde 0,4 m) voi ulottua hieman sen taakse. Verijälki `hunt/blood.ts` + `dropTrail`.
+  luista, ruho (`takeMooseCarcass`: liha, sarvet, `moose_hide` 70 %). Malli lyheni 12-09 noin 9 cm:
+  takimmainen osumapallo (`hips`, 0,4 m) voi ulottua hieman pepun taakse. Verijälki `hunt/blood.ts` + `dropTrail`.
   `world.ts`: `ESKER`, `HUNT_LAND = WILDS || ESKER` (koko, metsä, sumu, linnut), `placeEsker`, `eskerCover`;
   `put(..., { solid: false })` taimille. Kartta: `esker`-instanssi (`HUNT_RULES.eskerShare` 1/3, ei suolle),
   `isHuntInstance` kattaa molemmat. Kamerapuomi 0,45 m maaston yllä (`camera.ts`); `noise.ts` jakaa `rand`/`noise2`.
