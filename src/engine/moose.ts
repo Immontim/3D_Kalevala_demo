@@ -153,8 +153,9 @@ function computeSpheres(v: MooseView) {
   b.chest.getWorldPosition(chest);
   const out: MooseView["spheres"] = [];
   const at = (p: THREE.Vector3, r: number) => out.push({ x: p.x, y: p.y, z: p.z, r: r * k });
-  at(hips.clone().lerp(spine, -0.5), 0.4);                 // takapää
-  at(hips, 0.43);
+  // Lyhennetyn takapään muoto kapenee lantion taakse. Tiiviimpi peitto jättää ilmatilan ruhon takana vapaaksi.
+  at(hips, 0.28);
+  at(hips.clone().lerp(spine, 0.44), 0.34);
   at(spine, 0.45);
   at(chest, 0.45);
   at(chest.clone().lerp(spine, -0.8), 0.37);               // rinta lapojen edessä

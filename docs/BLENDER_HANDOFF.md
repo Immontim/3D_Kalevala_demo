@@ -6,7 +6,8 @@ Kanoninen Blender-mallien ja asset-putkien nykytila. Työtavat ovat `docs/BLENDE
 
 ## Nykytila
 
-Päivitetty: 2026-12-10 (Claude, kotikone; pohja main 99311cd). Hirvet ja linnut mainissa.
+Päivitetty: 2026-12-10 (Codex, kotikone; pohja main `9694ba3`). Uudet hirvi- ja lintumallit mainissa.
+Lintujen pelintegraation ja hirvien osumien tarkistukset ovat `AGENT_HANDOFF.md`:ssä.
 
 - **Tietäjän koti** (`assets/sagehome.glb`, 0,9 Mt; `sagehome.py`, taustalla alle minuutti; pelissä v09.06:sta): `koju`
   (3 700 kolmiota, seinät 2,5 × 2,3 m, harja 2,5 m, ovi −Y), `poyta_matala` (levy 0,62 m), `penkki_matala` (istuinpinta
@@ -147,12 +148,10 @@ Päivitetty: 2026-12-10 (Claude, kotikone; pohja main 99311cd). Hirvet ja linnut
   Riskit: peppu ulkonee 0,08 × säkä kintereen taakse, pakaran ja säären välissä 2–3 cm:n reunus, turkin raidat
   säteilevät hännästä (ympärysmitan mukainen UV hylättiin), säkäkyttyrä puuttuu, pää putkimainen, kuollut ruho jäykkä.
 - **Taustalinnut** (`assets/animals/linnut.glb`, 0,2 Mt; `birds.py`, taustalla alle minuutti; itse mallinnettu, värit
-  Wikimedia Commonsin kuvista; **ei vielä pelissä**, korvaa `src/engine/birds.ts`:n koodilinnut). Juuret `peippo`, `rastas`,
-  `korppi`; osat `<laji>_runko`/`_siivet`/`_paa` = varjostimen `aPart` 0/1/2. Koodilintujen kehys (Y ylös, nokka +Z, jalat
-  y = 0, pituus 1,04; siiven sarana x ±0,12, y 0,28; niska y 0,30, z 0,20), siivet vaakatasossa. 1 260 / 2 040 / 1 310
-  kolmiota, materiaali `M_Lintu`, verteksivärit. Siipien muotoavain `fold` (suppuun): integraatiossa
-  `mix(position, fold, aAnim.y)` ennen siiven kiertoa, morph pois ennen `mergeGeometries`ia. Tarkistettu Blenderissä ja
-  three.js:n GLTFLoaderilla, ei pelissä eikä liikkeessä.
+  Wikimedia Commonsin kuvista). Juuret `peippo`, `rastas`, `korppi`; osat `<laji>_runko`/`_siivet`/`_paa`.
+  Y ylös, nokka +Z, jalat y = 0, pituus 1,04. Siiven sarana x ±0,12, y 0,28 ja niska y 0,30, z 0,20.
+  1 260 / 2 039 / 1 308 kolmiota, materiaali `M_Lintu`, verteksivärit. Siipiverkon `fold` taittaa siivet suppuun
+  ja sisältää verteksien sekä normaalien suhteelliset siirtymät. Tarkistettu Blenderissä ja GLTFLoaderilla.
 - **Tarkistuksen taso:** Blenderin kuvat; kyläläiset, eläimet, esineet ja rakennelmat myös pelin
   kuvakaappauksista, ei liikkeessä. Eläinten GLB:t on tuotu takaisin Blenderiin ja jokainen leike kuvattu.
 - **Blender-putket** (`assets-src/blender/`): metsä `build_all.py`,
