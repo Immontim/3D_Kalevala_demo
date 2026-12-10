@@ -5,10 +5,9 @@ import { turnVillagerToward } from "../folk";
 import { t, type TextKey } from "../i18n";
 import { ARENA, sageRite } from "../world";
 import type { ActiveDialogue, WorldRuntime } from "../world/runtime";
-import type { OutMessage } from "../world/types";
 import { setState } from "./actor";
 import { $ } from "./dom";
-import { showMsg } from "./hud";
+import { showMsg, showWorldMessages } from "./hud";
 import { clearInputs, lockPointer } from "./input";
 import { paused, toStartMenu } from "./loop";
 import { beginLesson } from "./sageLesson";
@@ -56,11 +55,6 @@ function pickChoiceVariants(view: ActiveDialogue["view"]): TextKey[] {
     lastVariant.set(key, chosen);
     return chosen;
   });
-}
-
-function show(messages: readonly OutMessage[]) {
-  const first = messages[0];
-  if (first) showMsg(t(first.text), first.sub ? t(first.sub) : "", 3);
 }
 
 function render() {
@@ -127,7 +121,7 @@ export function talkTo(npcId: string, name: string, runtime: WorldRuntime = worl
   const posted = runtime.post({ type: "npc.talked", npcId, sceneId: ARENA });
   const start = runtime.startDialogue(ARENA, npcId, rite?.place());
   if (!start) {
-    if (posted.saved) show(posted.result.messages);
+    if (posted.saved) showWorldMessages(posted.result.messages);
     return false;
   }
   active = start;
@@ -157,7 +151,7 @@ function choose(index: number) {
     showMsg(t(failureText(outcome.reason)), "", 1.6);
     return;
   }
-  show(outcome.messages);
+  showWorldMessages(outcome.messages);
   const lesson = outcome.actions.find((a) => a.kind === "songLesson");
   const npcId = active.view.npcId;
   if (outcome.next) {

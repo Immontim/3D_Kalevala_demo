@@ -356,7 +356,7 @@ export const RULES: Rule[] = [
       { kind: "setFlag", flag: "louhi.banished" },
       { kind: "revealSite", siteId: "camp" },
       { kind: "removeNpc", npcId: "louhi" },
-      { kind: "message", text: "world.louhi.banished", sub: "world.louhi.banishedSub" },
+      { kind: "message", text: "world.louhi.banished" },
     ],
   },
 ];
@@ -383,16 +383,18 @@ const ASK_SONG: DialogueChoice[] = [
     effects: [
       { kind: "setFlag", flag: "sage.offeringAsked" },
       { kind: "revealSite", siteId: "cairn-b" },
-      { kind: "message", text: "world.sage.offeringCairn", sub: "world.sage.offeringCairnSub" },
     ],
     next: "offeringDemand",
   },
   { id: "ask-song-taught", text: "dialogue.sage.askSong", when: { kind: "all", of: [CHARM_SEEN, NOT_LEARNED, OFFERING_MADE] }, next: "songIntro" },
 ];
-const SHOW_CHARM: DialogueChoice = {
-  id: "show-charm", text: lines("dialogue.sage.showCharm"),
-  when: { kind: "all", of: [HAS_CHARM, { kind: "not", of: CHARM_SEEN }] },
-  effects: [{ kind: "setFlag", flag: "sage.charmSeen" }],
+const GIVE_CHARM: DialogueChoice = {
+  id: "give-charm", text: lines("dialogue.sage.giveCharm"),
+  when: HAS_CHARM,
+  effects: [
+    { kind: "takeItem", itemId: "pohja_charm", quantity: 1 },
+    { kind: "setFlag", flag: "sage.charmSeen" },
+  ],
   next: "charm",
 };
 const ASK_HEAL: DialogueChoice[] = [
@@ -419,7 +421,7 @@ const ASK_HEAL: DialogueChoice[] = [
     next: "healIntro",
   },
 ];
-const SAGE_QUEST_CHOICES = [SHOW_CHARM, ...ASK_SONG, ...ASK_HEAL];
+const SAGE_QUEST_CHOICES = [GIVE_CHARM, ...ASK_SONG, ...ASK_HEAL];
 const LEAVE: DialogueChoice = { id: "leave", text: "dialogue.sage.leave" };
 const LESSON_CHOICES: DialogueChoice[] = [
   { id: "ready", text: "dialogue.sage.ready", effects: [{ kind: "startSongLesson", songId: "sleep" }] },
@@ -442,7 +444,7 @@ export const SAGE_DIALOGUE: Dialogue = {
   id: "sage.lakeside",
   sceneId: "lakeside",
   npcId: "tietaja",
-  intent: "Tietäjä opettaa Pohjolan unen noitakalun näyttämisen ja lihauhrin jälkeen. Haavoittuneen neidon parannuslauluun tarvitaan sarvet, ja tietäjä neuvoo varman hirviapajan. Tuohikonttia saa yhä pyytää.",
+  intent: "Tietäjä opettaa Pohjolan unen saatuaan noitakalun ja lihauhrin jälkeen. Haavoittuneen neidon parannuslauluun tarvitaan sarvet, ja tietäjä neuvoo varman hirviapajan. Tuohikonttia saa yhä pyytää.",
   entries: [
     { when: { kind: "flag", flag: "sage.robbed" }, node: "robbed" },
     { when: { kind: "flag", flag: "song.sleep.learned" }, node: "taught" },
@@ -507,6 +509,7 @@ export const SAGE_DIALOGUE: Dialogue = {
         },
         { id: "offering-not-yet", text: "dialogue.sage.offeringNotYet", when: { kind: "not", of: OFFERING_MADE }, next: "offeringPending" },
         { ...ASK_PACK, when: PACK_FREE },
+        GIVE_CHARM,
         ...ASK_HEAL,
         { id: "leave", text: "dialogue.sage.leave" },
       ],
@@ -517,6 +520,7 @@ export const SAGE_DIALOGUE: Dialogue = {
       text: lines("dialogue.sage.taught"),
       choices: [
         { ...ASK_PACK, when: PACK_FREE },
+        GIVE_CHARM,
         ...ASK_HEAL,
         { id: "leave", text: "dialogue.sage.leave" },
       ],
@@ -585,7 +589,6 @@ const ARCHER_ARROW_TALK: DialogueChoice[] = [
     effects: [
       { kind: "setFlag", flag: "archer.toldSmithy" },
       { kind: "revealSite", siteId: SMITHY_SITE },
-      { kind: "message", text: "world.archer.smithyRevealed", sub: "world.archer.smithyRevealedSub" },
     ],
     next: "smithy",
   },
@@ -607,6 +610,7 @@ const ARCHER_ESKER: DialogueChoice = {
 };
 const ASK_SMITHY_WOUNDED: DialogueChoice = {
   id: "send-word", text: lines("dialogue.archer.sendWord"),
+  when: { kind: "flag", flag: "smithy.salliToldArcherYard" },
   effects: [{ kind: "revealSite", siteId: SMITHY_SITE }],
   next: "sendWord",
 };
@@ -621,7 +625,7 @@ export const ARCHER_DIALOGUE: Dialogue = {
   id: "archer.yard",
   sceneId: "yard",
   npcId: "jousineito",
-  intent: "Terve neito kehuu taitojaan, neuvoo pajan ja hirviapajan sekä antaa kerran nuolia. Haavoittuneena hän pyytää apua ja neuvoo tien kisällille. Parannettuna hän antaa taivaanrautamiekan ja puhuu taas arkisista asioista.",
+  intent: "Terve neito kehuu taitojaan, neuvoo pajan ja hirviapajan sekä antaa kerran nuolia. Haavoittuneena hän pyytää apua ja voi lähettää terveiset kisällille, jos pelaaja on kysynyt hänestä kisälliltä. Parannettuna hän antaa taivaanrautamiekan ja puhuu taas arkisista asioista.",
   entries: [
     { when: { kind: "flag", flag: "archer.gaveSword" }, node: "after" },
     { when: { kind: "flag", flag: "archer.healed" }, node: "reward" },
@@ -772,7 +776,6 @@ function housewifeDialogue(npc: HousewifeId): Dialogue {
       effects: [
         { kind: "revealHuntGround", eskerChance: 0.25 },
         { kind: "markMoon", counter: "emanta.huntTipMoon" },
-        { kind: "message", text: "world.emanta.huntTip", sub: "world.emanta.huntTipSub" },
       ],
       next: "huntTip",
     },
@@ -939,7 +942,7 @@ export const SMITHY_APPRENTICE_DIALOGUE: Dialogue = {
   id: "salli.smithy",
   sceneId: "smithy",
   npcId: "salli",
-  intent: "Sepän aikuinen sälli paljastaa kerran jousineidon maatilan, jos se ei ole vielä tiedossa, ja kertoo muuten sepäntyön oppimisesta.",
+  intent: "Sepän kisälliltä voi kysyä kerran jousineidosta myös silloin, kun tämän kotipaikka on jo tiedossa. Kisälli kertoo myös sepäntyön oppimisesta.",
   entries: [{ node: "greet" }],
   nodes: {
     greet: {
@@ -948,13 +951,7 @@ export const SMITHY_APPRENTICE_DIALOGUE: Dialogue = {
         {
           id: "ask-sweetheart",
           text: "dialogue.smithy.apprentice.askSweetheart",
-          when: {
-            kind: "all",
-            of: [
-              { kind: "flag", flag: "smithy.salliToldArcherYard", value: false },
-              { kind: "not", of: { kind: "siteKnown", siteId: "@archerYard" } },
-            ],
-          },
+          when: { kind: "flag", flag: "smithy.salliToldArcherYard", value: false },
           effects: [
             { kind: "setFlag", flag: "smithy.salliToldArcherYard" },
             { kind: "revealSite", siteId: "@archerYard" },

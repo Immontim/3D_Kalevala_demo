@@ -1,5 +1,6 @@
 import { AttackDef, COMBAT, StrikeStyle, angleBetween, canStrikeHeavy, chargeLevel, exhausted, makeAttack } from "../combat";
 import { t } from "../i18n";
+import type { OutMessage } from "../world/types";
 import { Actor } from "./actor";
 import { focusEnemy, lockTarget } from "./enemies";
 import { paused } from "./loop";
@@ -9,6 +10,7 @@ import { updateTensionMeter } from "./tension";
 import { camera } from "./view";
 
 // ---------- HUD ----------
+const SITE_REVEAL_MESSAGE_SECONDS = 4.5;
 export let msgTimer = 0;
 export function showMsg(text: string, sub = "", dur = 1.6) {
   // Laulun aikana viesti on säekaarten sisällä; muuten tavallisella paikallaan.
@@ -18,6 +20,18 @@ export function showMsg(text: string, sub = "", dur = 1.6) {
   $("msg").style.opacity = "1";
   $("sub").style.opacity = "1";
   msgTimer = dur;
+}
+
+export function showWorldMessages(messages: readonly OutMessage[], seconds = 3) {
+  const [first, ...rest] = messages;
+  if (!first) return;
+  const sub = first.sub ? [t(first.sub)] : [];
+  for (const message of rest) {
+    if (message.text !== first.text) sub.push(t(message.text));
+    if (message.sub) sub.push(t(message.sub));
+  }
+  const hasReveal = messages.some((message) => message.text === "world.siteRevealed");
+  showMsg(t(first.text), sub.join(" · "), hasReveal ? SITE_REVEAL_MESSAGE_SECONDS : seconds);
 }
 export function flash(color: string, strength: number) {
   const f = $("flash");

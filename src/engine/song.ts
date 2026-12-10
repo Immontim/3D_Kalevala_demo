@@ -7,7 +7,7 @@ import { setState } from "./actor";
 import { talkTo } from "./dialogue";
 import { $, isTouch } from "./dom";
 import { focusEnemy } from "./enemies";
-import { flash, showMsg } from "./hud";
+import { flash, showMsg, showWorldMessages } from "./hud";
 import { bindings, clearInputs, lockPointer } from "./input";
 import { paused } from "./loop";
 import { beginSongArcs, fadeSongArcs, revealVerse } from "./songArcs";
@@ -297,11 +297,11 @@ export function endLesson(id: SongId, lesson: SongLesson, success: boolean, hits
   closeSong();
   g.encounter.onLessonEnd?.(id);
   const posted = worldRuntime().post({ type: "song.performed", songId: id, context: "lesson", success, hits, sceneId: ARENA });
-  const message = posted.result.messages[0];
+  const messages = posted.result.messages;
   // Dialogi ensin: sen avaus tyhjentää ruudun viestin, joten tulos näytetään vasta sen jälkeen.
   talkTo(lesson.npcId, lesson.name);
   if (!posted.saved) showMsg(t("dialogue.saveFailed"), "", 2);
-  else if (message) showMsg(t(message.text), message.sub ? t(message.sub) : "", 2.6);
+  else if (messages.length) showWorldMessages(messages, 2.6);
   else showMsg(t("song.lesson.failed"), t("song.lesson.failedSub"), 2.2);
 }
 
@@ -342,8 +342,11 @@ export function endSong(id: SongId, success: boolean, rootTime: number, hits: nu
       }
     }
     // Vaikutus tulee sääntöjen kautta (Louhen karkotus); ilman kuulijaa laulu vain kaikuu.
-    const consequence = posted.saved ? posted.result.messages[0] : undefined;
-    if (success && consequence) { sfx.swamp(); fx.shake = 0.2; showMsg(t(consequence.text), consequence.sub ? t(consequence.sub) : "", 3.6); }
+    if (success && posted.saved && posted.result.messages.length) {
+      sfx.swamp();
+      fx.shake = 0.2;
+      showWorldMessages(posted.result.messages, 3.6);
+    }
     else if (success) showMsg(t("song.sleepSuccess"), t("song.sleepNoListener"), 2.4);
     else showMsg(t("song.failed"), t("song.rhythmFailed"), 1.6);
   } else if (success && target) {
