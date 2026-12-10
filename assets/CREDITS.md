@@ -282,3 +282,11 @@ kansion `ground/` sammal- ja maatekstuureja sekä `forest.glb`:n heinämalleja.
 
 Ladattu mutta ei käytössä pelissä: `moss_01`, `boulder_01`,
 `pine_tree_01` (vain tekstuurit).
+
+## `animals/linnut.glb`
+
+Itse tehty Blenderissä (skripti `assets-src/blender/birds.py`): peipon, laulurastaan ja korpin geometria,
+verteksivärit ja siipien taittomuoto. Värit ja mittasuhteet katsottiin Wikimedia Commonsin luontokuvista
+(`Chaffinch (Fringilla coelebs).jpg`, `Song thrush (Turdus philomelos philomelos).jpg`,
+`Common raven (Corvus corax) in flight Uckermark.jpg`); kuvia ei ole jäljennetty eikä käytetty tekstuurina.
+Ei ulkopuolisia lähteitä, ei CC-BY-velvoitetta.

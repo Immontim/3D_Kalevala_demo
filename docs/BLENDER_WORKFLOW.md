@@ -106,6 +106,9 @@ Malliesimerkit `trees.py` ja `bushes.py`: oikeat varret, lehvästö oksakorteist
 - Blender 5.4 kirjoitti muotoavaimen kanavan **vain yhteen leikkeeseen** kolmesta ja jätti avaimen oletusarvoksi 1.
   `share_morph_track()` korjaa molemmat GLB:hen. Tarkista `weights`-kanava jokaisesta leikkeestä.
 
+- Verteksiväreillä pientä kuviota (pilkut) ei saa pintojen väreistä: tulee ruutuja tai möhkäleitä. Matala pieni
+  pyramidi pinnalla antaa terävän pisaran muutamalla kolmiolla (`birds.py`, rastaan rinta).
+
 ## Tarkistus
 
 Katso kuvat itse jokaisen muutoksen jälkeen ja korjaa ennen seuraavaa vaihetta.
