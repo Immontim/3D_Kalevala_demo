@@ -42,7 +42,7 @@ koskee useampaa kuin yhtä mallia, ja poista vanhentunut.
 
 ## Uusi hahmo vaihe vaiheelta
 
-Malliesimerkki on `char_runolaulaja.py`.
+Malliesimerkit: `char_runolaulaja.py` (istuva, yksi kappale) ja `char_travel.py` (kävelevä, irrotettavat osat ja asut).
 
 1. **Kokoa vakiomiehen mitoissa** (`BODY`, `RIG`, 1,70 m), koska osafunktioiden korkeusrajat on kirjoitettu niihin.
    `Ctx()` antaa vartalon ja painot, `shell()` tekee vaatteen vartalon pinnasta ja `assemble()` yhdistää osat.
@@ -71,6 +71,24 @@ Painot eivät yksin riitä: helma venyy reisien välissä. Toimiva tapa (`drape_
 2. Törmäyspinnaksi vartalo **ja oikeat housut**. Kiinnitä vyötärö ja istuimen alle jäävä takahelma.
 3. Paina vatsan eteen kasautuva kangas sylin tasolle, muuten vyön viereen jää aukko.
 4. Tallenna tulos muotoavaimeksi käänteisen painotuksen kautta. Seisova muoto säilyy perusmuotona.
+
+### Kävelevä helma
+
+Painot reisiin eivät riitä: kangas venyy jalkojen välissä. Toimiva tapa (`travel_anim.py`):
+
+1. Simuloi helma viiden kävelysyklin ajan luurangon mukana ja tallenna viimeisistä sykleistä 12 vaihetta muotoavaimiksi
+   käänteisen painotuksen kautta. Leike vaihtaa avaimia lineaarisesti. Päällyskerrokset lasketaan helman pinnasta.
+2. Aloita simulointi **seisovasta asennosta** (30 ruudun liuku), muuten kangas jää jalkojen väliin. Törmäyspinnaksi yksi
+   yhtenäinen jalka: kahden sisäkkäisen pinnan väliin kangas tarttuu.
+3. Puske jokainen avain lopuksi jalkojen ulkopuolelle (`push_grid`, `cover_legs`) ja mittaa läpimenot **joka ruudusta**.
+4. Vyöllä riippuvat esineet ja kantolaite omiin luihinsa. Niiden ja käsien ulospäin kallistus ratkaistaan ruuduittain
+   mittaamalla (`fit_gear`, `fit_arms`), ei silmämäärin.
+
+### Vaihdettavat värit ja osat
+
+- Neutraali tekstuuri ja valkoiset verteksivärit, sävy vain perusväriin (`baseColorFactor`): peli vaihtaa asun värin yhdellä
+  rivillä. Koristenauhat yhteen atlakseen, josta tekstuurin siirto valitsee rivin.
+- Jokainen irrotettava osa omaksi solmukseen samaan luurankoon. Osan alle tarvitaan ehjä pinta (paljaat jalat kengän alle).
 
 ### Kädet ja leikkeet
 
@@ -105,6 +123,10 @@ Malliesimerkit `trees.py` ja `bushes.py`: oikeat varret, lehvästö oksakorteist
   (`RIG_F`, `RIG__tmp`); ne ovat harmittomia.
 - Blender 5.4 kirjoitti muotoavaimen kanavan **vain yhteen leikkeeseen** kolmesta ja jätti avaimen oletusarvoksi 1.
   `share_morph_track()` korjaa molemmat GLB:hen. Tarkista `weights`-kanava jokaisesta leikkeestä.
+
+- Usean leikkeen muotoavaimet on varminta kirjoittaa GLB:hen itse (`finish_glb`). Samalla painot ja värit tavuiksi
+  (`compact`): noin viidennes pois tiedostosta.
+- Rinnakkaisilla ajoilla pitää olla omat `KALEVALA_TEXDIR`-kansiot, muuten välitekstuurit menevät ristiin.
 
 - Verteksiväreillä pientä kuviota (pilkut) ei saa pintojen väreistä: tulee ruutuja tai möhkäleitä. Matala pieni
   pyramidi pinnalla antaa terävän pisaran muutamalla kolmiolla (`birds.py`, rastaan rinta).
