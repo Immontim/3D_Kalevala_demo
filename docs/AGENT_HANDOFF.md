@@ -6,14 +6,16 @@ Säännöt: `AGENTS.md`, kohta "Handoff: kontekstiin mahtuva, ei hautausmaa".
 
 ## Nykytila
 
-Päivitetty: 2026-12-11 (Codex, kotikone; pohja `origin/main` `b880d33`).
+Päivitetty: 2026-12-11 (Codex, kotikone; pohja `origin/main` `a76a2eb`).
 
-- **Kulkukauppias v09.11.00**, branch `codex/travelling-merchant` (tarkista merge-tila). Koodi valmis.
-  Deployattu: ei. Käsin testattu: harjupolun puhe, maatilan viittaus, karttapaluu ja tyhjä varasto sekä
-  suopolun tervehdys, ohitus, englanninkielinen dialogi ja kelpaamattoman tavaran torjunta. @Browser 54–60 FPS
-  (1280 × 720, kotikone). `bun run test --maxWorkers=4` (803), `bun run lint` ja `bun run build` läpi.
-  Markkinavihjeen portti, lahjan kulutus, ostotinkimisetu, hyväksytty kauppa ja varaston pysyvyys testattu
-  automaattisesti. Hinnat ja kohtaamisten rytmi kaipaavat pidempää pelitestiä.
+- **Jousiryhmän yhteistyö v09.11.01**, branch `codex/archer-squad` (tarkista merge-tila). Koodi valmis.
+  Deployattu: ei. Selaimessa askellettu omiin osuminen (80 → 57,05 HP rengaspaidalla), paikanhaku, vedon
+  peruminen ja lähitaistelijan lähtö kolmannen laukauksen jälkeen. Koko väijytystä ei pelattu käsin.
+  `bun install --frozen-lockfile`, `bun run test --maxWorkers=4` (806), `bun run lint` ja `bun run build` läpi.
+  Nuotioaukio @Browser 59 FPS (1280 × 720), 30 ruudun piirto 5,6 ms/ruutu. Peliläppäriä ei mitattu.
+  `archerSupport.ts`: 3 laukausta, enintään 10 s, purku lähitaistelijalle 5,2 m:stä. `enemyBow.ts` varaa
+  ampumalinjaan tilaa, etsii kuljettavan sivuaskeleen ja tarkistaa liittolaiset uudelleen ennen laukaisua.
+  Lentävä nuoli voi osua liittolaiseen. Tiheiden väijytysmaastojen rytmi odottaa pelitestiä.
 - **Polun rauhallinen kohtaaminen** käyttää `ambush`-maastoa `merchant-...`-tunnisteella. Sama suojajakso
   kuin väijytyksissä. Jousineidon haavoittumiseen lasketaan vain vihamieliset kohtaamiset.
   `world/merchantDialogue.ts` ja `world/merchantAdvice.ts`: maatila suorasta karttaetäisyydestä, markkinavihje
@@ -221,7 +223,8 @@ Päivitetty: 2026-12-11 (Codex, kotikone; pohja `origin/main` `b880d33`).
 
 ## Seuraava tehtävä
 
-Omistajan pelitesti kulkukauppiaalle tavallisella karttamatkalla. Tarkista kohtaamisrytmi, ohitusetäisyys ja hinnat.
+Omistajan jousiryhmän pelitesti metsä-, suo- ja harjuväijytyksissä. Arvioi, ehtiikö jousimies avata
+tulen ja lähteekö lähiryhmä paineeseen ajoissa etenkin esteisessä maastossa.
 
 ## Ei vielä aloiteta
 
