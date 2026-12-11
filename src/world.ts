@@ -43,7 +43,10 @@ import { BUSH_RADIUS, pickPlant, planUndergrowth, plantRadius } from "./undergro
 import { TRAIL_MASK_SIZE, TRAIL_MASK_SPAN, rasterizeTrails } from "./trailMask";
 import { MARKET_TRAIL_BOULDER, sceneTrails } from "./sceneTrails";
 import kirveetUrl from "../assets/kirveet.glb?url";
-import { folkBody, folkDebug, loadGltf, setFolkNav, spawnAnimal, spawnVillager, updateFolk, vanishVillager, villagerWorkState, type VillagerDef } from "./folk";
+import { animalDebug, animalPose, dogGreetNext, folkBody, folkDebug, folkPath, loadGltf, setFolkNav, spawnAnimal, spawnVillager, updateFolk, vanishVillager, villagerWorkState, type VillagerDef } from "./folk";
+import type { DogConfig, DogPlace } from "./dogLife";
+import type { PigPen } from "./pigLife";
+import { wrapAngle } from "./npcTurn";
 import { NavGrid } from "./navGrid";
 import { Routine, type Station } from "./folkRoutine";
 import { SmithyBlanks, WoodChopping } from "./yardChores";
@@ -2230,14 +2233,82 @@ function installFolkNav(collision: CollisionWorld, area = { minX: -14, maxX: 14,
     free: (x, z) => walkableDepth(LAYOUT, x, z) > inset && collision.discFree(x, z, 0.3, (c) => walkerColliders.has(c.id)),
   }));
   const host = window as unknown as { __world?: object };
-  Object.assign(host.__world ??= {}, { folk: folkDebug, folkBody });
+  Object.assign(host.__world ??= {}, { folk: folkDebug, folkBody, animals: animalDebug, dogGreet: dogGreetNext });
+}
+
+// ---------- Koira ja possu (v09.13) ----------
+/** Todennäköisyys, että koira juoksee saapuvaa pelaajaa vastaan (omistaja 2026-12-11: 50–50). */
+const DOG_GREET_CHANCE = 0.5;
+
+/** Koiran reitinhaku ja vapaat paikat: samat esteet kuin kävelevällä väellä (`installFolkNav` ensin). */
+function dogPlace(collision: CollisionWorld): DogPlace {
+  return {
+    path: (from, to) => folkPath(from, to),
+    free: (x, z) => walkableDepth(LAYOUT, x, z) > 0.45 && collision.discFree(x, z, 0.32, (c) => walkerColliders.has(c.id)),
+  };
+}
+
+/** Liikkuva koira: este ja puhuteltava seuraavat sitä. Vastaan juokseminen arvotaan käynnittäin. */
+function spawnDog(
+  scene: THREE.Scene, collision: CollisionWorld, at: { x: number; z: number; yaw: number },
+  cfg: Omit<DogConfig, "greet">, extra: { leader?: string; petter?: { id: string; station: string } } = {},
+) {
+  const follow = walkerPresence(collision, "koira", "koira", at.x, at.z, 0.3, folkName("koira"), true);
+  return spawnAnimal(scene, {
+    url: dogUrl, id: "koira", x: at.x, y: groundHeight(at.x, at.z), z: at.z, yaw: at.yaw, behavior: "dog", ground: groundHeight, follow,
+    dog: { cfg: { ...cfg, greet: Math.random() < DOG_GREET_CHANCE }, place: dogPlace(collision), ...extra },
+  });
+}
+
+/**
+ * Lapsen silitysasema liikkuvan koiran kyljessä (`Station.live`). Paikka lasketaan uudelleen vain, kun
+ * koira on siirtynyt tai kääntynyt selvästi, jotta lapsen reitti ei heilu. Lapsi menee sille kyljelle,
+ * joka on häntä lähempänä, ja silittää selkää 0,42 m:n korkeudelta.
+ */
+function petStation(collision: CollisionWorld, childId: string, start: { x: number; z: number; yaw: number }): Station {
+  let cache: { dx: number; dz: number; yaw: number; x: number; z: number; aim: Point & { y: number } } | null = null;
+  const free = (x: number, z: number) => walkableDepth(LAYOUT, x, z) > 0.4 && collision.discFree(x, z, 0.3, (c) => walkerColliders.has(c.id));
+  const solve = () => {
+    const dog = animalPose("koira") ?? start;
+    if (cache && Math.hypot(dog.x - cache.dx, dog.z - cache.dz) < 0.25 && Math.abs(wrapAngle(dog.yaw - cache.yaw)) < 0.35) return cache;
+    const fx = Math.sin(dog.yaw), fz = Math.cos(dog.yaw), rx = fz, rz = -fx;
+    const child = folkBody(childId);
+    const near = child && (child.x - dog.x) * rx + (child.z - dog.z) * rz < 0 ? -1 : 1;
+    let spot = { x: dog.x + rx * near * 0.62, z: dog.z + rz * near * 0.62 }, side = near;
+    search: for (const k of [near, -near]) {
+      for (const along of [0, -0.18, 0.18, -0.36]) {
+        const p = { x: dog.x + rx * k * 0.62 + fx * along, z: dog.z + rz * k * 0.62 + fz * along };
+        if (free(p.x, p.z)) { spot = p; side = k; break search; }
+      }
+    }
+    const ax = dog.x + rx * side * 0.14, az = dog.z + rz * side * 0.14;
+    cache = { dx: dog.x, dz: dog.z, yaw: dog.yaw, ...spot, aim: { x: ax, z: az, y: groundHeight(dog.x, dog.z) + 0.42 } };
+    return cache;
+  };
+  return {
+    key: "dog", weight: 3, dwell: [8, 16], activity: "pet", run: true, live: true,
+    get x() { return solve().x; },
+    get z() { return solve().z; },
+    get face() { const a = solve().aim; return { x: a.x, z: a.z }; },
+    get aim() { return solve().aim; },
+  };
+}
+
+/**
+ * Pikkusällin repliikki riippuu siitä, onko koira hänen vierellään vai juoksentelemassa (`world/content.ts`,
+ * paikka `dogAway`). Muilla hahmoilla null.
+ */
+export function dialoguePlace(npcId: string): string | null {
+  if (npcId !== "pikkusalli-koira") return null;
+  const dog = animalPose("koira"), child = folkBody(npcId);
+  return dog && child && Math.hypot(dog.x - child.x, dog.z - child.z) > 2.2 ? "dogAway" : null;
 }
 
 /** Kävelevän kyläläisen este ja puhuteltava; molemmat seuraavat hahmoa (`VillagerDef.follow`). */
-function walkerPresence(collision: CollisionWorld, id: string, talkId: string, x: number, z: number, radius: number, name: string) {
+function walkerPresence(collision: CollisionWorld, id: string, talkId: string, x: number, z: number, radius: number, name: string, animal = false) {
   const collider = collision.addDynamic({ id: `folk:${id}`, kind: "circle", x, z, radius, blocksMovement: true, blocksMelee: false });
   walkerColliders.add(collider.id);
-  const talk = { id: talkId, x, z, name };
+  const talk = { id: talkId, x, z, name, ...(animal ? { animal } : {}) };
   addTalkable(talk);
   return [collider, talk];
 }
@@ -2275,6 +2346,9 @@ export const smithyDebug: {
   people: {},
   motion: null,
 };
+
+/** Sepän pihan koiran juoksentelualue: aidatun pihan etelä- ja keskiosa (`SMITHY_TRADE_SPOTS`). */
+const SMITHY_DOG_ROAM = { x: -2.2, z: 3.6, r: 6.2 };
 
 function populateSmithyLife(scene: THREE.Scene, collision: CollisionWorld, plan = planSmithyLife()) {
   smithyDebug.plan = plan;
@@ -2357,24 +2431,17 @@ function populateSmithyLife(scene: THREE.Scene, collision: CollisionWorld, plan 
     ], "stand", Math.random, smithTalk);
     person("seppa", "seppa", smithfolkUrl, smith.x, smith.z, SMITHY.yaw + 2 * Math.PI, "idle", undefined, "seppa", smithRoutine);
     const spot = plan.yardSpot!;
-    // Pikkusälli kulkee pihan paikoissa ja juoksee välillä koiran luo silittämään sitä.
-    const toChild = Math.atan2(spot.child.x - spot.dog.x, spot.child.z - spot.dog.z);
-    const petAt = freeNear(collision, spot.dog.x + Math.sin(toChild) * 0.7, spot.dog.z + Math.cos(toChild) * 0.7, 0.3);
-    const dogBack = {
-      x: spot.dog.x + Math.sin(toChild) * 0.2, z: spot.dog.z + Math.cos(toChild) * 0.2,
-      y: groundHeight(spot.dog.x, spot.dog.z) + 0.42,
-    };
+    // Pikkusälli kulkee pihan paikoissa ja juoksee välillä koiran luo silittämään sitä. Koira juoksentelee
+    // pihalla, joten silityspaikka seuraa sitä (`petStation`), ja koira pysähtyy, kun lapsi tulee.
     const childRoutine = new Routine([
       stationAt("home", spot.child.x, spot.child.z, spot.child.yaw, { dwell: [6, 12] }),
-      { key: "dog", ...petAt, face: { x: spot.dog.x, z: spot.dog.z }, weight: 3, dwell: [8, 16], activity: "pet", aim: dogBack, run: true },
+      petStation(collision, "pikkusalli-koira", spot.dog),
       ...SMITHY_TRADE_SPOTS.filter((s) => s.key !== spot.key).map((s) => stationAt(s.key, s.child.x, s.child.z, s.child.yaw, { dwell: [6, 12] })),
     ], "home");
     person("pikkusalli-koira", "lapsi", smithfolkChildUrl, spot.child.x, spot.child.z, spot.child.yaw, "idle", undefined, "pikkusalli-koira", childRoutine);
-    jobs.push(spawnAnimal(scene, {
-      url: dogUrl, x: spot.dog.x, y: groundHeight(spot.dog.x, spot.dog.z), z: spot.dog.z,
-      yaw: spot.dog.yaw, behavior: "dog", ground: groundHeight,
-    }));
-    collision.add({ id: "folk:smithy-dog", kind: "circle", x: spot.dog.x, z: spot.dog.z, radius: 0.32, blocksMovement: true, blocksMelee: false });
+    jobs.push(spawnDog(scene, collision, spot.dog, {
+      style: "runner", spots: SMITHY_TRADE_SPOTS.map((s) => s.dog), roam: SMITHY_DOG_ROAM,
+    }, { petter: { id: "pikkusalli-koira", station: "dog" } }));
   }
   const host = window as unknown as { __world?: object };
   Object.assign(host.__world ??= {}, { smithy: smithyDebug });
@@ -2393,7 +2460,7 @@ function populateYardLife(scene: THREE.Scene, collision: CollisionWorld) {
   const solid = (id: string, x: number, z: number, radius: number) => {
     collision.add({ id: `folk:${id}`, kind: "circle", x, z, radius, blocksMovement: true, blocksMelee: false });
     // Pihan ja rannan väelle voi puhua (src/interact.ts).
-    addTalkable({ id, x, z, name: folkName(id) });
+    addTalkable({ id, x, z, name: folkName(id), ...(id.startsWith("kana") ? { animal: true } : {}) });
   };
   const jobs: Promise<void>[] = [];
   const avoid: Circle[] = [];
@@ -2497,24 +2564,24 @@ function populateYardLife(scene: THREE.Scene, collision: CollisionWorld) {
   yardDebug.people.housewife = housewife.key;
 
   // Kanat ja koira arvotaan joka käynnillä.
+  const dogSpots = [
+    { x: 1.9, z: FENCE_R - 1.4 }, { x: -1.9, z: FENCE_R - 1.4 },          // portinpielet sisäpuolella
+    { x: FIRE.x - 0.6, z: FIRE.z + 2.4 },                                 // nuotion etelälaidalla
+    { x: 1.2, z: -10.8 }, { x: -1.5, z: -10.9 },                          // talon ovensuu
+    (() => { const [x, z] = fromLocal(COOP, -1.4, 3.6); return { x, z }; })(), // kanoja vahtimassa
+    (() => { const [x, z] = fromLocal(STOREHOUSE, 0.6, 4.1); return { x, z }; })(), // aitan edusta
+  ];
   const plan = planYardAnimals({
     coop: COOP,
     housewife: { x: ex, z: ez },
     table: { x: TABLE.x, z: TABLE.z },
-    dogSpots: [
-      { x: 1.9, z: FENCE_R - 1.4 }, { x: -1.9, z: FENCE_R - 1.4 },          // portinpielet sisäpuolella
-      { x: FIRE.x - 0.6, z: FIRE.z + 2.4 },                                 // nuotion etelälaidalla
-      { x: 1.2, z: -10.8 }, { x: -1.5, z: -10.9 },                          // talon ovensuu
-      (() => { const [x, z] = fromLocal(COOP, -1.4, 3.6); return { x, z }; })(), // kanoja vahtimassa
-      (() => { const [x, z] = fromLocal(STOREHOUSE, 0.6, 4.1); return { x, z }; })(), // aitan edusta
-    ],
+    dogSpots,
     blocked,
     avoid,
     fenceRadius: FENCE_R,
   });
-  const dog = plan.dog;
-  jobs.push(spawnAnimal(scene, { url: dogUrl, x: dog.x, y: groundHeight(dog.x, dog.z), z: dog.z, yaw: dog.yaw, behavior: "dog" }));
-  solid("koira", dog.x, dog.z, 0.3);
+  // Koira aloittaa arvotusta paikasta ja seuraa sitten emäntää (`dogLife.ts`, companion).
+  jobs.push(spawnDog(scene, collision, plan.dog, { style: "companion", spots: dogSpots }, { leader: housewifeId }));
 
   const roost = (spot: keyof typeof COOP_ROOST, node: "kukko" | "kana_b", dlz: number, yaw: number) => {
     const r = COOP_ROOST[spot];
@@ -2529,9 +2596,24 @@ function populateYardLife(scene: THREE.Scene, collision: CollisionWorld) {
   });
   yardDebug.animals = plan;
 
-  // Possu kiertää aitauksen avointa puolta; kaukalo jää ympyrän ulkopuolelle.
+  // Possu tonkii, seisoo ja siirtyy välillä aitauksessa (`pigLife.ts`). Lätin oma kehys (yard.py `build_sty`):
+  // aitaus eteen (lz −0,45…2,0) ja katos taakse, sisäleveys ±1,5; kaukalo lx 0…1,1, lz 1,42…1,74.
   const [px, pz] = fromLocal(STY, -0.4, 0.5);
-  jobs.push(spawnAnimal(scene, { url: pigUrl, x: px, y: groundHeight(px, pz), z: pz, yaw: 0, behavior: "circle", radius: 0.62, speed: 0.3, ground: groundHeight }));
+  const [cx, cz] = fromLocal(STY, 0, 0.1);
+  const pen: PigPen = {
+    center: { x: cx, z: cz }, r: 1.5,
+    inside: (x, z) => {
+      const [lx, lz] = toLocal(STY, x, z);
+      return Math.abs(lx) < 1.1 && lz > -1.45 && lz < 1.6 && !(lx > -0.3 && lx < 1.4 && lz > 1.12);
+    },
+    snoutOk: (x, z) => {
+      const [lx, lz] = toLocal(STY, x, z);
+      return Math.abs(lx) < 1.42 && lz > -1.75 && lz < 1.9 && !(lx > -0.05 && lx < 1.15 && lz > 1.37);
+    },
+  };
+  jobs.push(spawnAnimal(scene, {
+    url: pigUrl, id: "possu", x: px, y: groundHeight(px, pz), z: pz, yaw: STY.yaw + Math.random() * Math.PI * 2, behavior: "pig", pen, ground: groundHeight,
+  }));
 
   return Promise.all(jobs).then(() => undefined);
 }
@@ -2557,7 +2639,7 @@ function populateLakeLife(scene: THREE.Scene, collision: CollisionWorld) {
   const solid = (id: string, x: number, z: number, radius: number) => {
     collision.add({ id: `folk:${id}`, kind: "circle", x, z, radius, blocksMovement: true, blocksMelee: false });
     // Pihan ja rannan väelle voi puhua (src/interact.ts).
-    addTalkable({ id, x, z, name: folkName(id) });
+    addTalkable({ id, x, z, name: folkName(id), ...(id.startsWith("kana") ? { animal: true } : {}) });
   };
   const jobs: Promise<void>[] = [];
 
@@ -2594,8 +2676,11 @@ function populateLakeLife(scene: THREE.Scene, collision: CollisionWorld) {
   solid("tietaja", sage.x, sage.z, 0.4);
 
   // Koiran paikat; `near` = tietäjän paikka, jonka lähellä tämä on (silloin todennäköisempi).
-  const dogSpot = (key: string, near: string | null, at: [number, number]) =>
-    ({ ...spot(key, 0.15 + (near === sage.key ? 0.4 : 0), at, sage.x, sage.z), near });
+  const dogSpotNear = new Map<string, string | null>();
+  const dogSpot = (key: string, near: string | null, at: [number, number]) => {
+    dogSpotNear.set(key, near);
+    return { ...spot(key, 0.15 + (near === sage.key ? 0.4 : 0), at, sage.x, sage.z), near };
+  };
   const dog = pickSpot(listed("dog", [
     dogSpot("fire", "pot", [FIRE.x - 1.15, FIRE.z - 1.2]),
     dogSpot("door", "door", fromLocal(CABIN, 0.6, 3.4)),
@@ -2603,8 +2688,10 @@ function populateLakeLife(scene: THREE.Scene, collision: CollisionWorld) {
     dogSpot("rack", null, [RACK_LAKE.x + 1.3, RACK_LAKE.z + 0.9]),
   ]));
   lakeDebug.people.dog = dog.key;
-  jobs.push(spawnAnimal(scene, { url: dogUrl, x: dog.x, y: groundHeight(dog.x, dog.z), z: dog.z, yaw: dog.yaw, behavior: "dog" }));
-  solid("koira", dog.x, dog.z, 0.3);
+  // Koira makoilee ja kävelee välillä toiseen paikkaan; tietäjän lähellä oleva paikka on kahdesti listalla.
+  installFolkNav(collision);
+  const lakeDogSpots = lakeDebug.spots.dog.flatMap((p) => (dogSpotNear.get(p.key) === sage.key ? [p, p] : [p]));
+  jobs.push(spawnDog(scene, collision, dog, { style: "loafer", spots: lakeDogSpots }));
 
   return Promise.all(jobs).then(() => undefined);
 }
@@ -2656,10 +2743,13 @@ function populateMarketLife(scene: THREE.Scene, collision: CollisionWorld) {
   }
   const solid = (id: string, x: number, z: number, radius: number) => {
     collision.add({ id: `folk:${id}`, kind: "circle", x, z, radius, blocksMovement: true, blocksMelee: false });
-    addTalkable({ id, x, z, name: folkName(id) });
+    addTalkable({ id, x, z, name: folkName(id), ...(id.startsWith("kana") ? { animal: true } : {}) });
   };
-  jobs.push(spawnAnimal(scene, { url: dogUrl, x: MARKET_DOG.x, y: groundHeight(MARKET_DOG.x, MARKET_DOG.z), z: MARKET_DOG.z, yaw: MARKET_DOG.yaw, behavior: "dog" }));
-  solid("koira", MARKET_DOG.x, MARKET_DOG.z, 0.3);
+  // Koira makoilee tulella ja käy välillä aukiolla tai tulen toisella puolella.
+  jobs.push(spawnDog(scene, collision, MARKET_DOG, {
+    style: "loafer",
+    spots: [MARKET_DOG, MARKET_DOG, { x: MARKET_FIRE.x + 2.3, z: MARKET_FIRE.z - 1.1 }, { x: MARKET_SQUARE.x + 1.2, z: MARKET_SQUARE.z - 0.6 }],
+  }));
   MARKET_HENS.forEach((hen, i) => {
     jobs.push(spawnAnimal(scene, { url: henUrl, x: hen.x, y: groundHeight(hen.x, hen.z), z: hen.z, yaw: hen.yaw, behavior: "idle", clip: "olo" }));
     solid(i === 0 ? "kana" : `kana_${i + 1}`, hen.x, hen.z, 0.18);

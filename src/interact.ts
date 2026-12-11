@@ -12,6 +12,8 @@ export interface Talkable {
   name: string;
   x: number;
   z: number;
+  /** Eläin (koira, kana): puhe valitsee sen vain, jos sektorissa ei ole ihmistä. */
+  animal?: boolean;
 }
 
 export interface Zone {
@@ -39,6 +41,11 @@ export function removeTalkable(id: string): boolean {
 
 /** Lähin puhuteltava hahmo annetun etäisyyden sisällä (esim. laulun kuulija), tai null. */
 export function nearestTalkable(from: { x: number; z: number }, range: number, list: readonly Talkable[] = TALKABLES): Talkable | null {
+  // Ihminen kuulijana ennen eläintä: viereen istahtanut koira ei vie laulua.
+  return nearestOf(from, range, list.filter((t) => !t.animal)) ?? nearestOf(from, range, list.filter((t) => t.animal));
+}
+
+function nearestOf(from: { x: number; z: number }, range: number, list: readonly Talkable[]): Talkable | null {
   let best: Talkable | null = null;
   let bestD = range;
   for (const t of list) {
@@ -48,8 +55,16 @@ export function nearestTalkable(from: { x: number; z: number }, range: number, l
   return best;
 }
 
-/** Lähin kohde kantaman ja sektorin sisällä, tai null. yaw on katse (0 = +z, kasvaa kohti +x). */
+/**
+ * Lähin kohde kantaman ja sektorin sisällä, tai null. yaw on katse (0 = +z, kasvaa kohti +x). Ihminen
+ * voittaa eläimen: emännän vieressä istuva koira ei vie puhetta.
+ */
 export function pickTarget(from: { x: number; z: number; yaw: number }, list: readonly Talkable[], zone: Zone): Talkable | null {
+  const person = nearestInZone(from, list.filter((t) => !t.animal), zone);
+  return person ?? nearestInZone(from, list.filter((t) => t.animal), zone);
+}
+
+function nearestInZone(from: { x: number; z: number; yaw: number }, list: readonly Talkable[], zone: Zone): Talkable | null {
   let best: Talkable | null = null;
   let bestD = Infinity;
   for (const t of list) {

@@ -6,13 +6,17 @@ Säännöt: `AGENTS.md`, kohta "Handoff: kontekstiin mahtuva, ei hautausmaa".
 
 ## Nykytila
 
-Päivitetty: 2026-12-11 (Codex, kotikone; pohja `origin/main` `bdd4d28`).
+Päivitetty: 2026-12-11 (Claude, kotikone; pohja `origin/main` `4c390ab`).
 
-- **Inventaarion taisteluluvut v09.12.00**, branch `codex/inventory-combat-stats` (tarkista merge-tila).
-  Koodi valmis. Deployattu: ei. @Browser (1280 × 720): kartan I, panssarin vaihto (15 % → 0 % → 15 %),
-  3D:n I ja O. Nuotioaukio 60 FPS. Konsolissa tunnettu vanhan v3-tallennuksen hylkäys.
-  `bun install --frozen-lockfile`, `bun run test --maxWorkers=4` (809), `bun run lint` ja `bun run build` läpi.
-  Nälkä ja suolaulun vahinko testattu automaattisesti. Taistelun tasapaino odottaa pelitestiä.
+- **Koira ja possu liikkuvat v09.13.00**, branch `claude/dog-pig-life` (tarkista merge-tila). Koodi valmis.
+  Deployattu: ei. Käsin pelattu: ei. Clauden selain (dev, `?scene=yard|smithy|lakeside|market`, `__game.tick`):
+  vastaantulo ja tassu, emännän seuraaminen 5 min (keskietäisyys 2 m), pajan silitys liikkuvalle koiralle, ranta,
+  markkinat, possu, pikkusällin `dogAway`-repliikki. Ei konsolivirheitä; piirto ennallaan. Test (821), lint ja build läpi.
+  Rakenne: `dogLife.ts` (DogBrain: `companion` piha, `runner` paja, `loafer` ranta ja markkinat; vastaantulo
+  `DOG_GREET_CHANCE` 0,5), `pigLife.ts`, `animalMove.ts` (leikkeen nopeus = maanopeus). `folk.ts`:n `Animal`
+  sekoittaa leikkeet painoilla. Koiran este ja puhuteltava ovat liikkuvia (`walkerPresence`, `animal: true`),
+  ja reitti tulee kyläläisten `NavGrid`istä. Pikkusällin silitysasema on liikkuva (`Station.live`,
+  `petStation`). Debug: `__world.animals()`, `__world.dogGreet()`.
 - **Jousiryhmän yhteistyö.** `archerSupport.ts`: 3 laukausta, enintään 10 s, purku lähitaistelijalle
   5,2 m:stä. `enemyBow.ts` varaa
   ampumalinjaan tilaa, etsii kuljettavan sivuaskeleen ja tarkistaa liittolaiset uudelleen ennen laukaisua.
@@ -165,14 +169,15 @@ Päivitetty: 2026-12-11 (Codex, kotikone; pohja `origin/main` `bdd4d28`).
 ## Tunnetut rajoitteet ja riskit
 
 - Sepän pajalla ei ole vielä omaa karttakuvaketta, vaan se käyttää pihan merkkiä. Työliikkeet ovat koodilla
-  tehtyjä asentoja, eivät GLB-klippejä. Koiran assetissa ei ole kävelyklippiä, joten koira pysyy pihapaikassaan.
+  tehtyjä asentoja, eivät GLB-klippejä. Työpäivänä koira on sisällä (repliikki), joten se näkyy vain kauppapäivänä.
   Uuden kauppatuotteen lisääminen vaatii toistaiseksi myös sepän kahden takeMode-efektilistan laajentamisen.
 - Generoidut kartat, matkavauhti ja kylläisyys 3,6 pistettä/päivä kaipaavat pidempää pelitestiä.
   Pihaniitty voi liittyä valmiiseen aukeaan. Kerää
   Esc-valikon arviot useista kartoista ennen sääntöjen kiristämistä.
 - Jokigrafiikassa ei vielä haaroja, koskia, venettä eikä vesianimaatiota; generaattori tukee 1–2 siltaa.
 - Kävely (v08.14): kävelijät eivät väistä toisiaan reitinhaussa (odottavat 2 s ja kulkevat läpi) eivätkä
-  kanoja tai koiraa; pelaajan seistessä tiellä kävelijä odottaa. Vasarapäivänä seppä ei
+  kanoja; koiraa ne odottavat 2 s, ja koira väistää itse. Pelaajan seistessä tiellä kävelijä odottaa.
+  Koira ei laukkaa eikä haistele, ja kääntyminen paikallaan on kävelyleike. Vasarapäivänä seppä ei
   osoita oikealla olevaa telinettä, vaan ojentaa vasemman kätensä vartalon eteen. Emännän helma pullistuu askeleessa hieman (ei repeämää lähikuvassa).
 - Paperinukke ei kerrostu vaatekappaleittain; hansikkailla ei 3D-meshiä eikä kengillä/hansikkailla
   pelivaikutusta. Rauhassa kypärä on tarkoituksella pois. Naissankari ja pihan jousineito-NPC näyttävät samalta.
@@ -202,7 +207,7 @@ Päivitetty: 2026-12-11 (Codex, kotikone; pohja `origin/main` `bdd4d28`).
   keihästä kantavaa sankaria; jos vain vihollisen pitää hidastua, erota arvot silloin.
 - Rauhallisen pihan väki ei reagoi taisteluun. Eläinten ja kyläläisten
   mallikohtaiset avoimet asiat ovat `docs/BLENDER_HANDOFF.md`:ssä.
-- Järven vesi on yksinkertainen (ei vaahtoa, syvyysväriä tai aaltoja); rannan koira ei kävele.
+- Järven vesi on yksinkertainen (ei vaahtoa, syvyysväriä tai aaltoja).
 - **FPS:** vanhalta peliläppäriltä ei ole tarkkaa mittausta. Laatuasetusta ei ole. Instanssinippuja ei rajata
   näkökentän mukaan. Aukioiden varvut ja heinät ovat kiinteitä kehiä origon ympärillä.
 - Polunsuun käytävä ei katso kohtauksen omia esteitä (esim. pihan aita portin vieressä); polku on
@@ -223,8 +228,8 @@ Päivitetty: 2026-12-11 (Codex, kotikone; pohja `origin/main` `bdd4d28`).
 
 ## Seuraava tehtävä
 
-Omistajan pelitesti väijytyksessä nälkäisenä ja kylläisenä. Tarkista inventaarion luvut aseita vaihtaessa
-sekä nälän ja suolaulun vaikutus taistelun rytmiin.
+Omistajan pelitesti väijytyksessä nälkäisenä ja kylläisenä (inventaarion luvut, nälän ja suolaulun vaikutus
+taistelun rytmiin); samalla pihan ja pajan koira (vastaantulo, seuraaminen, silitys).
 
 ## Ei vielä aloiteta
 
@@ -236,7 +241,7 @@ sekä nälän ja suolaulun vaikutus taistelun rytmiin.
 - 3D-palkintojen tai ruokien lisääminen paluukuormasta inventaarioon.
 - Yleinen quest-editori, laaja dialogipuu, ajastimet ja `unless`. Rannan tietäjän, jousineidon ja uusien
   matkalaisten kävely vasta näiden rauhallisten kohtaamisten pelitestin jälkeen.
-- Sepän pajan uudet kauppatuotteet, koiran kävely tai uudet Blender-animaatiot ennen v08.06:n omistajatestiä.
+- Sepän pajan uudet kauppatuotteet ennen v08.06:n omistajatestiä.
 - Inventaarion pudotus-UI ja pudotettujen esineiden 3D-instanssit.
 - 3D-kohtausten mount/dispose ilman sivun uudelleenlatausta.
 - Git LFS (omistajan päätös 2026-11-10: ei vielä).

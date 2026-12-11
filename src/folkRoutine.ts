@@ -49,6 +49,11 @@ export interface Station extends Point {
   onArrive?: string;
   /** Tapahtuma, kun viipymä päättyy ja hahmo lähtee (esim. "dropAxe", "take", "drop"). */
   onLeave?: string;
+  /**
+   * Asema liikkuu (koira, jota lapsi menee silittämään): `x`, `z`, `face` ja `aim` ovat gettereitä, ja
+   * matkalla reitti päivitetään, kun asema siirtyy. Jos perille ei päästä, hahmo luovuttaa hetkeksi.
+   */
+  live?: boolean;
 }
 
 export interface FolkBody {
@@ -80,7 +85,8 @@ export interface TalkPlan {
 
 type Phase =
   | { kind: "dwell"; left: number }
-  | { kind: "travel" }
+  /** `to` = paikka, johon reitti on laskettu (liikkuva asema), `retry` = seuraavan tarkistuksen viive. */
+  | { kind: "travel"; to?: Point; retry?: number; tries?: number }
   | { kind: "paused" }
   /** Pysyy paikallaan pelaajan etäisyydestä riippumatta, kunnes `resume` päästää jatkamaan. */
   | { kind: "parked" }
@@ -130,7 +136,7 @@ export class Routine {
     body.act("idle");
     this.station = to;
     if (near) this.arrive(body);
-    else this.phase = { kind: "travel" };
+    else this.phase = { kind: "travel", to: { x: to.x, z: to.z } };
     return true;
   }
 
@@ -163,7 +169,7 @@ export class Routine {
     if (near || body.goTo(to.x, to.z, !!to.run)) {
       this.station = to;
       if (near) this.arrive(body);
-      else this.phase = { kind: "travel" };
+      else this.phase = { kind: "travel", to: { x: to.x, z: to.z }, retry: 0.4, tries: 0 };
       return;
     }
     // Ei reittiä (joku tai jokin tukkii): jäädään nykyiselle asemalle hetkeksi ja yritetään myöhemmin.
@@ -229,14 +235,28 @@ export class Routine {
         if (this.station.onLeave) body.event(this.station.onLeave);
         this.travel(body, this.pickNext());
         return;
-      case "travel":
+      case "travel": {
+        const s = this.station;
+        if (s.live) {
+          const goal = { x: s.x, z: s.z };
+          const off = p.to ? Math.hypot(goal.x - p.to.x, goal.z - p.to.z) : 0;
+          p.retry = (p.retry ?? 0) - dt;
+          if (off > 0.3 && (p.retry <= 0 || !body.moving)) {
+            p.retry = 0.4;
+            // Liikkuva kohde karkasi: uusi reitti; jos sitä ei löydy muutamaan kertaan, luovutetaan hetkeksi.
+            if (body.goTo(goal.x, goal.z, !!s.run)) { p.to = goal; p.tries = 0; return; }
+            p.tries = (p.tries ?? 0) + 1;
+            if (p.tries > 4 || !body.moving) { body.halt(); this.phase = { kind: "dwell", left: 3 + this.rng() * 3 }; return; }
+          }
+        }
         if (!body.moving) this.arrive(body);
         return;
+      }
       case "paused":
         if (body.engaged) return;
         // Pelaaja lähti: jatketaan kesken jäänyttä matkaa.
         if (Math.hypot(this.station.x - body.x, this.station.z - body.z) < 0.05) this.arrive(body);
-        else if (body.goTo(this.station.x, this.station.z, !!this.station.run)) this.phase = { kind: "travel" };
+        else if (body.goTo(this.station.x, this.station.z, !!this.station.run)) this.phase = { kind: "travel", to: { x: this.station.x, z: this.station.z } };
         else this.phase = { kind: "dwell", left: 3 + this.rng() * 3 };     // tie tukossa: yritetään hetken päästä
         return;
       case "talkTravel":

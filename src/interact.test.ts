@@ -42,6 +42,13 @@ describe("puheen kantama ja sektori", () => {
     expect(pickTarget(hero(), [at(0, 2, "far"), at(0.3, 1, "near")], TALK_ZONE)?.id).toBe("near");
   });
 
+  it("ihminen voittaa lähemmänkin eläimen; eläin valitaan, jos ihmistä ei ole", () => {
+    const dog = { ...at(0.2, 1, "koira"), animal: true };
+    expect(pickTarget(hero(), [dog, at(0, 2, "emanta")], TALK_ZONE)?.id).toBe("emanta");
+    expect(pickTarget(hero(), [dog], TALK_ZONE)?.id).toBe("koira");
+    expect(nearestTalkable({ x: 0, z: 0 }, 6, [dog, at(0, 4, "neito")])?.id).toBe("neito");
+  });
+
   it("käytön ulottuma on lyhyempi kuin puheen", () => {
     expect(USE_ZONE.range).toBeLessThan(TALK_ZONE.range);
     expect(pickTarget(hero(), [at(0, 2)], USE_ZONE)).toBeNull();

@@ -3,7 +3,7 @@
 // Dialogin aikana maailma on pysäytetty (ei taistelua, ei aikaa), ja hiiren lukitus vapautetaan.
 import { turnVillagerToward } from "../folk";
 import { t, type TextKey } from "../i18n";
-import { ARENA, sageRite } from "../world";
+import { ARENA, dialoguePlace, sageRite } from "../world";
 import type { ActiveDialogue, WorldRuntime } from "../world/runtime";
 import { setState } from "./actor";
 import { $ } from "./dom";
@@ -135,7 +135,7 @@ export function talkTo(npcId: string, name: string, runtime: WorldRuntime = worl
   // Selän takaa puhuteltu kyläläinen kääntyy puhujaan; dialogin aikana kyläläiset elävät reaaliajassa.
   if (g.player) turnVillagerToward(npcId, g.player.pos.x, g.player.pos.z);
   const posted = runtime.post({ type: "npc.talked", npcId, sceneId: ARENA });
-  const start = runtime.startDialogue(ARENA, npcId, rite?.place());
+  const start = runtime.startDialogue(ARENA, npcId, rite?.place() ?? dialoguePlace(npcId));
   if (!start) {
     if (posted.saved) showWorldMessages(posted.result.messages);
     return false;
