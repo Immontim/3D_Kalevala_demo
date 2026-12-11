@@ -6,17 +6,17 @@ Säännöt: `AGENTS.md`, kohta "Handoff: kontekstiin mahtuva, ei hautausmaa".
 
 ## Nykytila
 
-Päivitetty: 2026-12-11 (Claude, kotikone; pohja `origin/main` `4c390ab`).
+Päivitetty: 2026-12-11 (Codex, kotikone; pohja `origin/main` `70d96cc`).
 
-- **Koira ja possu liikkuvat v09.13.00**, branch `claude/dog-pig-life` (tarkista merge-tila). Koodi valmis.
-  Deployattu: ei. Käsin pelattu: ei. Clauden selain (dev, `?scene=yard|smithy|lakeside|market`, `__game.tick`):
-  vastaantulo ja tassu, emännän seuraaminen 5 min (keskietäisyys 2 m), pajan silitys liikkuvalle koiralle, ranta,
-  markkinat, possu, pikkusällin `dogAway`-repliikki. Ei konsolivirheitä; piirto ennallaan. Test (821), lint ja build läpi.
-  Rakenne: `dogLife.ts` (DogBrain: `companion` piha, `runner` paja, `loafer` ranta ja markkinat; vastaantulo
-  `DOG_GREET_CHANCE` 0,5), `pigLife.ts`, `animalMove.ts` (leikkeen nopeus = maanopeus). `folk.ts`:n `Animal`
-  sekoittaa leikkeet painoilla. Koiran este ja puhuteltava ovat liikkuvia (`walkerPresence`, `animal: true`),
-  ja reitti tulee kyläläisten `NavGrid`istä. Pikkusällin silitysasema on liikkuva (`Station.live`,
-  `petStation`). Debug: `__world.animals()`, `__world.dogGreet()`.
+- **Kartan raahaus ja paluuvihjeet v09.14.00**, branch `codex/map-pan-site-hints` (tarkista merge-tila).
+  Koodi valmis. Deployattu: ei. Käsin testattu @Browserissa (1280 × 720): valikkopaluu kahdella testissä paljastetulla
+  kohteella, pajan ahjo, kehä ja reunavihje, hiipuminen ja kartan uudelleenlataus ilman uutta vihjettä.
+  Kartan liuku ~60 FPS, myös vapautus ikkunan ulkopuolella. Sankarin sijainti ja aika säilyivät. Ei konsolivirheitä.
+  `bun install --frozen-lockfile`, `bun run test --maxWorkers=4` (829), `bun run lint` ja `bun run build` läpi.
+  Vihje on 8 s. 3D-sivun uudelleenlataus aloittaa uuden vertailun, mutta säilyttää tunnetut paikat.
+- **Koira ja possu.** `dogLife.ts`: piha `companion`, paja `runner`, ranta ja markkinat `loafer`.
+  `pigLife.ts`, `animalMove.ts`. Koiran este ja puhuteltava liikkuvat (`walkerPresence`, `animal: true`).
+  Pikkusällin silityspaikka seuraa koiraa (`Station.live`, `petStation`). Debug: `__world.animals()`, `__world.dogGreet()`.
 - **Jousiryhmän yhteistyö.** `archerSupport.ts`: 3 laukausta, enintään 10 s, purku lähitaistelijalle
   5,2 m:stä. `enemyBow.ts` varaa
   ampumalinjaan tilaa, etsii kuljettavan sivuaskeleen ja tarkistaa liittolaiset uudelleen ennen laukaisua.
@@ -59,13 +59,9 @@ Päivitetty: 2026-12-11 (Claude, kotikone; pohja `origin/main` `4c390ab`).
   sisämaahan; `pickFleeTarget` arvioi 24 suuntaa. Haavoittunut: `runOut` → `alone` (oma koti ja vahti, ei palaa
   laumaan) → `rest`; lauma väistää yksinäisiä (`awayFromLoners`). Yksilöt (v08.22.01): viiveet, askellaji,
   vaihe ja kääntökerroin; kaula painuu (`droopNeck`).
-- **Harju ja hirvet (v08.20).** Puhdas `src/esker.ts` (laki, profiili, suppa, polut, vesakot,
-  `terrainLineOfSight`) ja `src/hunt/moose.ts` (`MooseHerd`). `engine/moose.ts`: mallit, leikkeet, osumapallot
-  luista, ruho (`takeMooseCarcass`: liha, sarvet, `moose_hide` 70 %). Lantion pallot sovitettu lyhennetyn mallin
-  ruhoon. Verijälki `hunt/blood.ts` + `dropTrail`.
-  `world.ts`: `ESKER`, `HUNT_LAND = WILDS || ESKER` (koko, metsä, sumu, linnut), `placeEsker`, `eskerCover`;
-  `put(..., { solid: false })` taimille. Kartta: `esker`-instanssi (`HUNT_RULES.eskerShare` 1/3, ei suolle),
-  `isHuntInstance` kattaa molemmat. Kamerapuomi 0,45 m maaston yllä (`camera.ts`); `noise.ts` jakaa `rand`/`noise2`.
+- **Harju ja hirvet.** `esker.ts` (maasto, polut, `terrainLineOfSight`), `hunt/moose.ts` (lauma).
+  `engine/moose.ts`: luukohtaiset osumapallot, `takeMooseCarcass`, verijälki `hunt/blood.ts` + `dropTrail`.
+  `world.ts`: `HUNT_LAND = WILDS || ESKER`, `placeEsker`, `eskerCover`. Kamerapuomi 0,45 m maan yllä.
 - **Rantamarkkinat `market`** (friendly) ovat pysyvä karttainstanssi suuren, kartan reunaan liittyvän meren
   rannalla. Sijainti arvotaan omasta virrastaan; Esc-oikotie käyttää samaa varastoa. `marketLayout.ts`: kojut,
   laiva ja väen asemat; `world.ts` näyttää keihäät, kilvet, kontin ja pöytäruuan tallennetun varaston mukaan.
@@ -100,7 +96,7 @@ Päivitetty: 2026-12-11 (Claude, kotikone; pohja `origin/main` `4c390ab`).
   ja polunsuut `exits` (`mapDir`); kuljettava = monikulmio tai polunsuun käytävä, rajaus `clampToWalkable`.
   Vanhat kohtaukset ovat 11 m:n ympyröitä. Konventio: 3D:n −z = pohjoinen, +x = itä.
 - **Polunsuusta poistuminen (`src/engine/exit.ts`).** 1 s:n häivytys (`#exitFade`), jonka aikana peli jatkuu;
-  kuolema tai paluu peruu. `?return=map`: `postLeftBehind` → `createEmptySceneReturn(scene, mapDir)` → kartta
+  kuolema tai paluu peruu. `?return=map`: `postLeftBehind` → `returnToMap(scene, mapDir)` → kartta
   astuu ruudun `exitDir`iin. Vihje "Polku vie pois" alle 6 m:stä. `__game.exitState()`.
 - **Metsä ja kamera.** `Forest` vaihtaa lähimallit `forest_lod.glb`:hen Bayer-kaistalla (`nearR` 48,
   erämaa 38; `farR` 135). Kamera vetäytyy rungon eteen; `foliageFade.ts` häivyttää lähilehvästöä.
@@ -150,6 +146,7 @@ Päivitetty: 2026-12-11 (Claude, kotikone; pohja `origin/main` `4c390ab`).
   säekaarten `verseGlow` (CSS `drop-shadow`). Opetuksen kaaripolku on tarkistettu vain koodina.
 - **Kartta:** `map/generator.ts` ja `map/app.ts` piirtävät 30 × 30 -saarikartan Canvas 2D:llä.
   `?scene=<id>&return=map` lataa `scene3d.ts`:n. `generateMap` välimuistittaa 16 siementä.
+  `mapPan.ts` liikuttaa näkymää ja `siteHints.ts` piirtää vihjeet erilliselle tasolle.
 - **Aika ja kylläisyys.** Kulku kohderuudun mukaan (niitty 1/6 päivää, kallio 1/2, silta 0,4),
   kylläisyys −3,6/päivä.
 - **Kampanjatallennus** (`campaign.ts`, `storage.ts`): `campaign.v12` hyväksyy vain
@@ -158,7 +155,8 @@ Päivitetty: 2026-12-11 (Claude, kotikone; pohja `origin/main` `4c390ab`).
   ja arvioiden JSON-kopiointi (`map/review.ts`) sekä FI/GB-kieli, sukupuoli, uudelleenaloitus ja 3D-oikotiet.
 - **2D↔3D-sillat.** `transition.ts` vähentää nälkäisessä taistelussa HP- ja staminakattoa 20,
   nääntyneenä 40; vaikutus on idempotentti eikä koske ystävällisiä kohtauksia. Paluukuorma
-  `laulun-miekka.scene-return.v1` kulutetaan kerran; `rewards` on vielä tyhjä varaus.
+  `laulun-miekka.scene-return.v1` kulutetaan kerran. Valikko, polunsuu ja voitto välittävät
+  `revealedSiteIds`-listan käynnin tunnetuista uusista paikoista. `rewards` on tyhjä varaus.
 - **Taistelun kestävyys:** kevyt isku 6, raskas 12, torjunta 4 ja torjunta-asento 1,5/s. Palautuminen 1/s.
   Pelaajan lisähinta koskee myös ohilyöntejä, raskaita iskuja ja kilpityöntöjä. Tauko lasketaan viime iskun
   laukeamisesta. Jos kestävyys ei riitä lisähinnalliseen kevyeen iskuun, pelaaja lyö heikon iskun.
@@ -168,8 +166,7 @@ Päivitetty: 2026-12-11 (Claude, kotikone; pohja `origin/main` `4c390ab`).
 
 ## Tunnetut rajoitteet ja riskit
 
-- Sepän pajalla ei ole vielä omaa karttakuvaketta, vaan se käyttää pihan merkkiä. Työliikkeet ovat koodilla
-  tehtyjä asentoja, eivät GLB-klippejä. Työpäivänä koira on sisällä (repliikki), joten se näkyy vain kauppapäivänä.
+- Sepän työliikkeet ovat koodilla tehtyjä asentoja. Työpäivänä koira on sisällä (repliikki).
   Uuden kauppatuotteen lisääminen vaatii toistaiseksi myös sepän kahden takeMode-efektilistan laajentamisen.
 - Generoidut kartat, matkavauhti ja kylläisyys 3,6 pistettä/päivä kaipaavat pidempää pelitestiä.
   Pihaniitty voi liittyä valmiiseen aukeaan. Kerää
@@ -228,8 +225,8 @@ Päivitetty: 2026-12-11 (Claude, kotikone; pohja `origin/main` `4c390ab`).
 
 ## Seuraava tehtävä
 
-Omistajan pelitesti väijytyksessä nälkäisenä ja kylläisenä (inventaarion luvut, nälän ja suolaulun vaikutus
-taistelun rytmiin); samalla pihan ja pajan koira (vastaantulo, seuraaminen, silitys).
+Omistajan pelitesti karttamatkalla, kun jousineito tai kauppias neuvoo ruudun ulkopuolisen kohteen.
+Arvioi utuvihjeen kesto ja kartan paluunopeus.
 
 ## Ei vielä aloiteta
 

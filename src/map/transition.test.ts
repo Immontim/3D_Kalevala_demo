@@ -1,12 +1,14 @@
 import { describe, expect, it } from "vitest";
 import { baseStats } from "../stats";
 import { SCENE_IDS } from "../app/route";
+import { initCampaignStore, newlyKnownSceneSiteIds } from "../engine/store";
+import { createCampaign } from "./campaign";
 import {
   applyMapToSceneTransition,
   campaignSatiety,
   consumeSceneReturn,
   parseSceneReturn,
-  createEmptySceneReturn,
+  createSceneReturn,
   createMapToSceneTransition,
   saveSceneReturn,
   satietyPenalty,
@@ -67,7 +69,7 @@ describe("2D- ja 3D-kohtauksen siirtymä", () => {
   });
 
   it("luo tyhjän, tyypitetyn paluukuorman tulevia palkintoja varten", () => {
-    expect(createEmptySceneReturn("clearing")).toEqual({
+    expect(createSceneReturn("clearing")).toEqual({
       schemaVersion: 1,
       scene: "clearing",
       rewards: [],
@@ -76,7 +78,7 @@ describe("2D- ja 3D-kohtauksen siirtymä", () => {
 
   it("kuljettaa tyhjän paluukuorman sivunlatauksen yli ja kuluttaa sen kerran", () => {
     const storage = memoryStorage();
-    const payload = createEmptySceneReturn("clearing");
+    const payload = createSceneReturn("clearing");
     expect(saveSceneReturn(payload, storage)).toBe(true);
     expect(consumeSceneReturn(storage)).toEqual(payload);
     expect(consumeSceneReturn(storage)).toBeNull();
@@ -123,14 +125,50 @@ describe("poistumissuunta paluukuoressa", () => {
   });
 
   it("säilyttää kelvollisen exitDirin ja pudottaa tuntemattoman", () => {
-    expect(createEmptySceneReturn("wilds", "e")).toEqual({ schemaVersion: 1, scene: "wilds", rewards: [], exitDir: "e" });
+    expect(createSceneReturn("wilds", { exitDir: "e" })).toEqual({ schemaVersion: 1, scene: "wilds", rewards: [], exitDir: "e" });
     expect(parseSceneReturn({ schemaVersion: 1, scene: "wilds", rewards: [], exitDir: "n" })?.exitDir).toBe("n");
     const bad = parseSceneReturn({ schemaVersion: 1, scene: "wilds", rewards: [], exitDir: "up" });
     expect(bad).toEqual({ schemaVersion: 1, scene: "wilds", rewards: [] });
   });
   it("kulkee tallennuksen läpi", () => {
     const storage = memoryStorage();
-    saveSceneReturn(createEmptySceneReturn("yard", "s"), storage);
+    saveSceneReturn(createSceneReturn("yard", { exitDir: "s" }), storage);
     expect(consumeSceneReturn(storage)?.exitDir).toBe("s");
+  });
+});
+
+describe("3D-käynnillä paljastuneet karttapaikat", () => {
+  it("vie kartalle vain onnistuneesti tallennetut uudet paikat ja kuluttaa vihjeen kerran", () => {
+    let canSave = false;
+    const store = initCampaignStore(createCampaign({ knownSiteIds: ["yard"] }), () => canSave);
+    const reveal = (id: string) => store.update((state) => ({
+      ...state, world: { ...state.world, knownSiteIds: [...state.world.knownSiteIds, id] },
+    }));
+    expect(reveal("lakeside").ok).toBe(false);
+    canSave = true;
+    reveal("smithy");
+    reveal("cairn-b");
+
+    const storage = memoryStorage();
+    saveSceneReturn(createSceneReturn("yard", { exitDir: "e", revealedSiteIds: newlyKnownSceneSiteIds() }), storage);
+    expect(consumeSceneReturn(storage)).toEqual({
+      schemaVersion: 1, scene: "yard", rewards: [], exitDir: "e", revealedSiteIds: ["smithy", "cairn-b"],
+    });
+    expect(consumeSceneReturn(storage)).toBeNull();
+
+    initCampaignStore(store.get(), () => true);
+    expect(newlyKnownSceneSiteIds()).toEqual([]);
+  });
+
+  it("pudottaa epäkelvot ja toistuvat tunnisteet samalla kun palkinnot ja polunsuun suunta säilyvät", () => {
+    const rewards = [{ itemId: "food", quantity: 1 }];
+    expect(parseSceneReturn({
+      schemaVersion: 1, scene: "yard", rewards, exitDir: "e",
+      revealedSiteIds: ["smithy", "", 4, "smithy", "cairn-b", "a".repeat(81)],
+    })).toEqual({
+      schemaVersion: 1, scene: "yard", rewards, exitDir: "e", revealedSiteIds: ["smithy", "cairn-b"],
+    });
+    expect(parseSceneReturn({ schemaVersion: 1, scene: "yard", rewards, revealedSiteIds: "smithy" }))
+      .toEqual({ schemaVersion: 1, scene: "yard", rewards });
   });
 });

@@ -7,6 +7,7 @@ import cairnSiteEmptyUrl from "../../assets/map/cairn-site-empty.png?url";
 import huntSiteUrl from "../../assets/map/hunt-site.png?url";
 import marketSiteUrl from "../../assets/map/market-site.png?url";
 import sageHomeSiteUrl from "../../assets/map/sagehome-site.png?url";
+import smithySiteUrl from "../../assets/map/smithy-site.png?url";
 import redHandUrl from "../../assets/map/red-hand-site.png?url";
 import femaleSatietyFacesUrl from "../../assets/map/satiety-faces.png?url";
 import maleSatietyFacesUrl from "../../assets/map/satiety-faces-male.png?url";
@@ -15,11 +16,11 @@ import { getLanguage, setLanguage, t } from "../i18n";
 import { mapUrl, sceneKind, sceneUrl, type SceneId } from "../app/route";
 import { activateWeaponQuickSlot, setPlayerGender, type CampaignState, type PlayerGender } from "./campaign";
 import { advanceHuntGrounds, isHuntInstance, removeHuntGround } from "./huntGrounds";
-import { createWorldMapState, mapCell, moveOnMap, type MapDirection } from "./domain";
+import { createWorldMapState, mapCell, moveOnMap, type MapDirection, type MapPosition } from "./domain";
 import { generateMap } from "./generator";
 import { featureBlockers, placeMapFeature, type MapFeatureKind, type MapFeaturePartId, type MapFeaturePlacement } from "./features";
 import { yardMeadowMap } from "./yardMeadows";
-import { LOUHI_CAIRN_ID, discoverVisibleSites, mapSiteDefinition, mapSiteDisplay, sceneForMapSite, siteIdAt } from "./sites";
+import { LOUHI_CAIRN_ID, discoverVisibleSites, mapSiteDefinition, mapSiteDisplay, sceneForMapSite, siteIdAt, siteUnlocked } from "./sites";
 import { removeFinishedRaiderCamps } from "./storySites";
 import { clearCampaign, loadCampaignReport, newCampaign, saveCampaign } from "./storage";
 import { riverTile, shoreEdgeTurns, terrainFrame, waterShoreMask, type AtlasFrame } from "./tiles";
@@ -40,6 +41,8 @@ import { INVENTORY_KEY } from "../bindings";
 import { loadSavedTuning } from "../tuning";
 import { drawBridge } from "./bridgeArt";
 import { mapReviewFor, recordMapReview, serializeMapReviews, type MapReviewVerdict } from "./review";
+import { bindMapPan, clampMapOrigin } from "./mapPan";
+import { drawSiteHints } from "./siteHints";
 
 const TILE = 48;
 const VIEW_COLS = 17;
@@ -62,6 +65,20 @@ let settingsOpen = false;
 let settingsReturnFocus: HTMLElement | null = null;
 let message = "";
 let inventoryView: InventoryView | null = null;
+let mapPan: ReturnType<typeof bindMapPan>;
+let siteHintIds: ReadonlySet<string> | null = null;
+let siteHintFade: Animation | null = null;
+
+function mapViewLimit(): MapPosition {
+  return { x: (journeyMap.width - VIEW_COLS) * TILE, y: (journeyMap.height - VIEW_ROWS) * TILE };
+}
+
+function centeredMapOrigin(): MapPosition {
+  return clampMapOrigin({
+    x: (campaign.world.x - Math.floor(VIEW_COLS / 2)) * TILE,
+    y: (campaign.world.y - Math.floor(VIEW_ROWS / 2)) * TILE,
+  }, mapViewLimit());
+}
 
 function h<K extends keyof HTMLElementTagNameMap>(tag: K, cls?: string, text?: string) {
   const el = document.createElement(tag);
@@ -99,8 +116,16 @@ function buildUi(root: HTMLElement) {
   canvas.id = "mapCanvas";
   canvas.width = VIEW_COLS * TILE;
   canvas.height = VIEW_ROWS * TILE;
+  canvas.tabIndex = -1;
   canvas.setAttribute("aria-label", t("map.canvasLabel"));
-  mapFrame.append(canvas);
+  const hints = h("canvas", "map-site-hints");
+  hints.id = "mapSiteHints";
+  hints.width = canvas.width;
+  hints.height = canvas.height;
+  hints.hidden = true;
+  hints.setAttribute("aria-hidden", "true");
+  mapFrame.append(canvas, hints);
+  mapPan = bindMapPan(canvas, centeredMapOrigin, mapViewLimit, renderMap);
 
   const paper = h("aside", "map-panel map-paper");
   paper.id = "mapInventory";
@@ -210,7 +235,8 @@ function renderMapReviewPreview() {
   }
   for (const site of campaign.world.siteInstances) {
     const px = site.x * TILE, py = site.y * TILE;
-    if (site.kind === "yard" || site.kind === "smithy") sprite(ctx, [2, 1], px, py);
+    if (site.kind === "yard") sprite(ctx, [2, 1], px, py);
+    else if (site.kind === "smithy") imageTile(ctx, smithySite, px, py);
     else if (site.kind === "lakeside") sprite(ctx, [3, 1], px, py);
     else if (site.kind === "camp" || site.kind === "raiderCamp") drawRedHand(ctx, px, py);
     else if (site.kind === "cairn") drawCairnSite(ctx, px, py, site.id === LOUHI_CAIRN_ID);
@@ -375,6 +401,7 @@ let endingOpen = false;
 function openEnding() {
   const summary = endingSummary(campaign);
   if (!summary) return;
+  mapPan.release();
   const stats: string[] = [
     t(summary.days === 1 ? "ending.daysOne" : "ending.daysMany", { days: summary.days }),
   ];
@@ -422,6 +449,7 @@ function toggleSettings(open = !settingsOpen) {
   document.getElementById("mapSettings")!.classList.toggle("hidden", !open);
   background.forEach((element) => { element.inert = open; });
   if (open) {
+    mapPan.release();
     document.getElementById("mapSettingsError")!.textContent = "";
     settingsReturnFocus = document.activeElement instanceof HTMLElement ? document.activeElement : null;
     document.getElementById("closeSettings")!.focus();
@@ -435,6 +463,8 @@ function toggleSettings(open = !settingsOpen) {
 
 function restartJourney(confirmFirst = true) {
   if (confirmFirst && !confirm(t("map.newJourneyConfirm"))) return;
+  mapPan.reset();
+  showSiteHints([]);
   clearCampaign();
   campaign = newCampaign();
   rebuildJourneyMap();
@@ -543,6 +573,9 @@ marketSite.addEventListener("load", renderMap);
 const sageHomeSite = new Image();
 sageHomeSite.src = sageHomeSiteUrl;
 sageHomeSite.addEventListener("load", renderMap);
+const smithySite = new Image();
+smithySite.addEventListener("load", () => { renderMap(); renderMapReviewPreview(); });
+smithySite.src = smithySiteUrl;
 const femaleMapHero = new Image();
 femaleMapHero.src = femaleMapHeroUrl;
 femaleMapHero.addEventListener("load", renderMap);
@@ -700,6 +733,33 @@ function drawAntlers(ctx: CanvasRenderingContext2D, x: number, y: number) {
   ctx.restore();
 }
 
+function showSiteHints(ids: readonly string[]) {
+  const layer = document.getElementById("mapSiteHints") as HTMLCanvasElement;
+  siteHintFade?.cancel();
+  siteHintIds = ids.length ? new Set(ids) : null;
+  layer.hidden = !siteHintIds;
+  if (!siteHintIds) { siteHintFade = null; return; }
+  renderSiteHints(mapPan.origin());
+  siteHintFade = layer.animate([
+    { opacity: 1 }, { opacity: 1, offset: 0.7 }, { opacity: 0 },
+  ], { duration: 8000, fill: "forwards" });
+  siteHintFade.onfinish = () => showSiteHints([]);
+}
+
+function renderSiteHints(origin: MapPosition) {
+  if (!siteHintIds) return;
+  const layer = document.getElementById("mapSiteHints") as HTMLCanvasElement;
+  const ctx = layer.getContext("2d")!;
+  const points = [];
+  for (const id of siteHintIds) {
+    const site = mapSiteDefinition(id, campaign.world.siteInstances);
+    if (!site || !siteUnlocked(site, campaign.engine.flags) || !campaign.world.knownSiteIds.includes(id)) continue;
+    points.push({ x: (site.position.x + 0.5) * TILE - origin.x, y: (site.position.y + 0.5) * TILE - origin.y });
+  }
+  ctx.clearRect(0, 0, layer.width, layer.height);
+  drawSiteHints(ctx, points, layer.width, layer.height, TILE, 1);
+}
+
 function renderMap() {
   const canvas = document.getElementById("mapCanvas") as HTMLCanvasElement | null;
   if (!canvas) return;
@@ -707,14 +767,13 @@ function renderMap() {
   ctx.imageSmoothingEnabled = false;
   ctx.fillStyle = "#16130f";
   ctx.fillRect(0, 0, canvas.width, canvas.height);
-  const maxX = journeyMap.width - VIEW_COLS;
-  const maxY = journeyMap.height - VIEW_ROWS;
-  const originX = Math.max(0, Math.min(maxX, campaign.world.x - Math.floor(VIEW_COLS / 2)));
-  const originY = Math.max(0, Math.min(maxY, campaign.world.y - Math.floor(VIEW_ROWS / 2)));
+  const origin = mapPan.origin();
+  const lastX = Math.ceil((origin.x + canvas.width) / TILE);
+  const lastY = Math.ceil((origin.y + canvas.height) / TILE);
   const knownSiteIds = new Set(campaign.world.knownSiteIds);
-  for (let vy = 0; vy < VIEW_ROWS; vy++) {
-    for (let vx = 0; vx < VIEW_COLS; vx++) {
-      const x = originX + vx, y = originY + vy;
+  for (let y = Math.floor(origin.y / TILE); y < lastY; y++) {
+    for (let x = Math.floor(origin.x / TILE); x < lastX; x++) {
+      const px = x * TILE - origin.x, py = y * TILE - origin.y;
       const cell = mapCell(journeyMap, x, y)!;
       const i = y * journeyMap.width + x;
       const visibility = mapCellVisibility(
@@ -724,24 +783,24 @@ function renderMap() {
       );
       if (visibility === "unknown") {
         ctx.fillStyle = (x + y) % 2 ? "#17140f" : "#1c1812";
-        ctx.fillRect(vx * TILE, vy * TILE, TILE, TILE);
+        ctx.fillRect(px, py, TILE, TILE);
         continue;
       }
       if (cell.terrainId === "river") {
         const tile = riverTile(journeyMap, x, y);
-        sprite(ctx, tile.frame, vx * TILE, vy * TILE, tile.quarterTurns);
+        sprite(ctx, tile.frame, px, py, tile.quarterTurns);
         if (cell.crossingId === "bridge") {
-          drawBridge(ctx, vx * TILE, vy * TILE, tile.quarterTurns);
+          drawBridge(ctx, px, py, tile.quarterTurns);
         }
       } else {
-        sprite(ctx, terrainFrame(cell.terrainId, x, y), vx * TILE, vy * TILE);
+        sprite(ctx, terrainFrame(cell.terrainId, x, y), px, py);
         if (cell.terrainId === "water") {
           for (const turns of shoreEdgeTurns(waterShoreMask(journeyMap, x, y))) {
-            imageTile(ctx, lakeShoreEdge, vx * TILE, vy * TILE, turns);
+            imageTile(ctx, lakeShoreEdge, px, py, turns);
           }
         }
       }
-      drawMapFeature(ctx, x, y, vx * TILE, vy * TILE);
+      drawMapFeature(ctx, x, y, px, py);
       const siteId = siteIdAt(journeyMap, campaign.world.siteInstances, x, y);
       const siteDisplay = mapSiteDisplay(siteId, {
         active: true,
@@ -750,22 +809,24 @@ function renderMap() {
       }, campaign.world.siteInstances, campaign.engine.flags);
       if (siteDisplay !== "hidden") {
         const sceneId = mapSiteDefinition(siteId, campaign.world.siteInstances)?.sceneId;
-        if (sceneId === "yard" || sceneId === "smithy") sprite(ctx, [2, 1], vx * TILE, vy * TILE);
-        if (sceneId === "lakeside") sprite(ctx, [3, 1], vx * TILE, vy * TILE);
-        if (sceneId === "clearing") drawRedHand(ctx, vx * TILE, vy * TILE);
-        if (sceneId === "cairnfield") drawCairnSite(ctx, vx * TILE, vy * TILE, siteId === LOUHI_CAIRN_ID);
-        if (sceneId === "wilds") drawHuntSite(ctx, vx * TILE, vy * TILE);
-        if (sceneId === "esker") drawHuntSite(ctx, vx * TILE, vy * TILE, true);
-        if (sceneId === "market") imageTile(ctx, marketSite, vx * TILE, vy * TILE, 0);
-        if (sceneId === "sagehome") imageTile(ctx, sageHomeSite, vx * TILE, vy * TILE, 0);
+        if (sceneId === "yard") sprite(ctx, [2, 1], px, py);
+        if (sceneId === "smithy") imageTile(ctx, smithySite, px, py);
+        if (sceneId === "lakeside") sprite(ctx, [3, 1], px, py);
+        if (sceneId === "clearing") drawRedHand(ctx, px, py);
+        if (sceneId === "cairnfield") drawCairnSite(ctx, px, py, siteId === LOUHI_CAIRN_ID);
+        if (sceneId === "wilds") drawHuntSite(ctx, px, py);
+        if (sceneId === "esker") drawHuntSite(ctx, px, py, true);
+        if (sceneId === "market") imageTile(ctx, marketSite, px, py);
+        if (sceneId === "sagehome") imageTile(ctx, sageHomeSite, px, py);
       }
       if (visibility === "remembered") {
         ctx.fillStyle = "rgba(20, 17, 13, 0.44)";
-        ctx.fillRect(vx * TILE, vy * TILE, TILE, TILE);
+        ctx.fillRect(px, py, TILE, TILE);
       }
     }
   }
-  drawHero(ctx, (campaign.world.x - originX) * TILE, (campaign.world.y - originY) * TILE);
+  drawHero(ctx, campaign.world.x * TILE - origin.x, campaign.world.y * TILE - origin.y);
+  renderSiteHints(origin);
 }
 
 function onKeyDown(event: KeyboardEvent) {
@@ -826,8 +887,7 @@ export function initMap() {
   root.style.setProperty("--satiety-faces-female", `url(${JSON.stringify(femaleSatietyFacesUrl)})`);
   root.classList.add("has-satiety-art");
   root.classList.remove("hidden");
-  // 3D-puoli kirjoittaa toistaiseksi tyhjän paluukuorman. Kulutuskohta on
-  // valmiina myöhemmille ruoka- ja esinepalkinnoille ilman reittirefaktorointia.
+  // Paluukuormasta saadaan polunsuun askel ja tuoreiden karttapaikkojen vihjeet.
   const sceneReturn = consumeSceneReturn();
   const loaded = loadCampaignReport();
   // Tutkittu tyhjä leiri ja tyhjennetty täysi leiri poistuvat kartalta ennen ensimmäistä piirtoa.
@@ -847,6 +907,7 @@ export function initMap() {
     const dir = EXIT_TO_MAP_DIR[sceneReturn.exitDir];
     if (moveOnMap(journeyMap, currentMapState(), dir).moved) move(dir, true);
   }
+  if (!loaded.rejected) showSiteHints(sceneReturn?.revealedSiteIds ?? []);
   window.addEventListener("keydown", onKeyDown);
   if (shouldShowEnding(campaign)) openEnding();
   (window as unknown as { __map: unknown }).__map = {
