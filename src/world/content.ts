@@ -907,20 +907,24 @@ export const SMITH_DIALOGUE: Dialogue = {
   },
 };
 
-function smithyChildDialogue(npcId: "pikkusalli" | "pikkusalli-koira", dogAbsent: boolean): Dialogue {
+/** `dogAway`: kauppapäivänä koira juoksentelee pihalla eikä ole lapsen vierellä (`world.ts` `dialoguePlace`). */
+function smithyChildDialogue(npcId: "pikkusalli" | "pikkusalli-koira", dogAbsent: boolean, dogAway = false): Dialogue {
   const returnChoices: DialogueChoice[] = [
     { id: "ask-another", text: "dialogue.smithy.askAnother", next: "greet" },
     { id: "leave", text: "dialogue.sage.leave" },
   ];
   return {
-    id: `${npcId}.smithy`,
+    id: `${npcId}.smithy${dogAway ? ".dogAway" : ""}`,
     sceneId: "smithy",
     npcId,
-    intent: `Pikkusälli kertoo pajatyöstään ja oppimisestaan${dogAbsent ? " sekä sisällä olevasta koirasta" : "; koira on hänen vierellään"}.`,
+    ...(dogAway ? { place: "dogAway" } : {}),
+    intent: `Pikkusälli kertoo pajatyöstään ja oppimisestaan${dogAbsent ? " sekä sisällä olevasta koirasta"
+      : dogAway ? "; koira juoksentelee pihalla" : "; koira on hänen vierellään"}.`,
     entries: [{ node: "greet" }],
     nodes: {
       greet: {
-        text: dogAbsent ? lines("dialogue.smithy.child.greetWork") : lines("dialogue.smithy.child.greetDog"),
+        text: dogAbsent ? lines("dialogue.smithy.child.greetWork")
+          : lines(dogAway ? "dialogue.smithy.child.greetDogAway" : "dialogue.smithy.child.greetDog"),
         choices: [
           ...(dogAbsent ? [{ id: "ask-dog", text: "dialogue.smithy.child.askDog" as TextKey, next: "dog" }] : []),
           { id: "ask-water", text: "dialogue.smithy.child.askWater", next: "water" },
@@ -937,6 +941,7 @@ function smithyChildDialogue(npcId: "pikkusalli" | "pikkusalli-koira", dogAbsent
 
 export const SMITHY_CHILD_DIALOGUE = smithyChildDialogue("pikkusalli", true);
 export const SMITHY_CHILD_DOG_DIALOGUE = smithyChildDialogue("pikkusalli-koira", false);
+export const SMITHY_CHILD_DOG_AWAY_DIALOGUE = smithyChildDialogue("pikkusalli-koira", false, true);
 
 /** Aikuinen sälli: maatilahuhu on kertakäyttöinen, pajatyöstä voi kysellä aina. */
 export const SMITHY_APPRENTICE_DIALOGUE: Dialogue = {
@@ -1197,7 +1202,7 @@ export const GAME_WORLD: WorldData = {
   rules: RULES,
   dialogues: [
     SAGE_DIALOGUE, ARCHER_DIALOGUE, HOUSEWIFE_DIALOGUE, HOUSEWIFE_B_DIALOGUE, YOUNG_WARRIOR_DIALOGUE,
-    SMITH_DIALOGUE, SMITHY_CHILD_DIALOGUE, SMITHY_CHILD_DOG_DIALOGUE, SMITHY_APPRENTICE_DIALOGUE,
+    SMITH_DIALOGUE, SMITHY_CHILD_DIALOGUE, SMITHY_CHILD_DOG_DIALOGUE, SMITHY_CHILD_DOG_AWAY_DIALOGUE, SMITHY_APPRENTICE_DIALOGUE,
     LOUHI_DIALOGUE, CUPSTONE_DIALOGUE, OFFERING_STONE_DIALOGUE, COLD_CAMPFIRE_DIALOGUE, SAGE_HOME_DIALOGUE, SAGE_LEADING_DIALOGUE, SAGE_STONES_DIALOGUE,
     ...MARKET_DIALOGUES,
     ...MERCHANT_DIALOGUES,

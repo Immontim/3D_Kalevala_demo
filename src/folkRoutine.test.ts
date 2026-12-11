@@ -140,4 +140,27 @@ describe("kyläläisen päivärutiini", () => {
     expect(b.x).toBe(0);
     expect(b.activity).toBe("hammer");
   });
+
+  it("liikkuva asema: reitti päivittyy matkalla, kun kohde siirtyy", () => {
+    const target = { x: 6, z: 0 };
+    const pet: Station = {
+      key: "dog", weight: 1, dwell: [3, 3], activity: "pet", live: true, face: null,
+      get x() { return target.x; }, get z() { return target.z; },
+    };
+    const r = new Routine([st("home", 0), pet], "home", () => 0);
+    const b = new FakeBody(3);
+    const goals: number[] = [];
+    const goTo = b.goTo.bind(b);
+    b.goTo = (x: number, z: number) => { goals.push(x); return goTo(x, z); };
+    r.begin(b);
+    run(r, b, 1);                       // alkuviipymä 0 s: lähtee heti
+    expect(goals).toEqual([6]);
+    target.x = 9;                        // koira juoksi kauemmas
+    run(r, b, 0.6);
+    expect(goals).toEqual([6, 9]);
+    run(r, b, 4);
+    expect(r.key).toBe("dog");
+    expect(b.x).toBe(9);
+    expect(b.activity).toBe("pet");
+  });
 });

@@ -15,6 +15,8 @@ import { CHOP_PERIOD, CHOP_PLACE_AT, CHOP_RESUME_AT, CHOP_STRIKE_AT, LOG, axeAxe
 import { presentPose, presentSide, type ArmSide } from "./presentGesture";
 import { aimBone, solveTwoBone } from "./boneIk";
 import { SeatPose, type SeatDef } from "./folkSeat";
+import { DogBrain, type DogConfig, type DogPlace, type DogSenses, type Walker } from "./dogLife";
+import { PigBrain, type PigPen } from "./pigLife";
 
 const loader = new GLTFLoader();
 const cache = new Map<string, Promise<GLTF>>();
@@ -96,6 +98,12 @@ export function setFolkNav(builder: (() => NavGrid) | null) { navBuilder = build
 function folkNav(): NavGrid | null {
   if (!nav && navBuilder) nav = navBuilder();
   return nav;
+}
+
+/** Reitti kohtauksen reitinhaulla (koira käyttää samaa kuin kyläläiset), tai null. Ilman reitinhakua suora viiva. */
+export function folkPath(from: Point, to: Point): Point[] | null {
+  const grid = folkNav();
+  return grid ? grid.path(from, to) : [{ x: to.x, z: to.z }];
 }
 
 const q1 = new THREE.Quaternion(), q2 = new THREE.Quaternion(), q3 = new THREE.Quaternion();
@@ -262,6 +270,7 @@ export function vanishVillager(id: string, instant = false): boolean {
  */
 export function turnVillagerToward(id: string, x: number, z: number): boolean {
   const villager = villagers.get(id);
+  if (!villager) animals.get(id)?.attend(x, z);
   return villager ? villager.turnToward(x, z) : false;
 }
 
@@ -357,6 +366,8 @@ class Villager implements Living, FolkBody, VillagerHandle {
   onGone: (() => void) | null = null;
 
   get currentAction(): VillagerAction { return this.action; }
+  /** Rutiinin asema ja vaihe (koira tietää, onko lapsi tulossa silittämään). */
+  routineState() { return this.routine ? { key: this.routine.key, phase: this.routine.phase.kind } : null; }
   get turnState(): Readonly<TurnState> { return this.turn; }
 
   turnToward(x: number, z: number): boolean {
@@ -381,6 +392,11 @@ class Villager implements Living, FolkBody, VillagerHandle {
   get x() { return this.root.position.x; }
   get z() { return this.root.position.z; }
   get moving() { return this.move.path.length > 0; }
+  /** Kulkusuunta: suunta seuraavaan reittipisteeseen (lähtiessä vartalo katsoo vielä muualle). */
+  get heading() {
+    const p = this.move.path[0];
+    return p ? yawToward(this.x, this.z, p.x, p.z) : this.root.rotation.y;
+  }
   get engaged() { return this.turn.engaged; }
   /** Hakkuusta lähdetään vasta, kun kirves on iskeytynyt pölkkyyn. */
   get busy() { return this.action === "chop" && !!this.tool && !!this.aim && !(this.actionTime > 1 && axeLodged(this.chopClock)); }
@@ -1268,7 +1284,7 @@ class Villager implements Living, FolkBody, VillagerHandle {
     }
   }
 
-  /** Onko pelaaja tai toinen kyläläinen kulkusuunnassa edessä. Toinen kyläläinen ohitetaan 2 s:n odotuksen jälkeen. */
+  /** Onko pelaaja, toinen kyläläinen tai koira kulkusuunnassa edessä. Kyläläinen ja koira ohitetaan 2 s:n odotuksen jälkeen. */
   private blockedAhead(focus: THREE.Vector3 | null): boolean {
     const m = this.move;
     if (!m.path.length) return false;
@@ -1280,6 +1296,14 @@ class Villager implements Living, FolkBody, VillagerHandle {
     };
     if (focus && inWay(focus.x, focus.z)) return true;
     if (m.waited < 2) for (const v of villagers.values()) if (v !== this && inWay(v.x, v.z)) return true;
+    // Koira väistää itse (`dogLife.ts`); sitä odotetaan hetki, paitsi kun koira on määränpäässä (silitys).
+    const goal = m.path[m.path.length - 1];
+    if (m.waited < 2) {
+      for (const a of animals.values()) {
+        const d = a.dog;
+        if (d && Math.hypot(d.x - goal.x, d.z - goal.z) > 1.1 && inWay(d.x, d.z)) return true;
+      }
+    }
     return false;
   }
 
@@ -1442,31 +1466,43 @@ export function spawnVillager(scene: THREE.Scene, def: VillagerDef): Promise<voi
 
 export interface AnimalDef {
   url: string;
+  /** Tunniste (puhuttelu ja savutestit), esim. "koira". */
+  id?: string;
   /** Solmun nimi, jos tiedostossa on useita eläimiä (kukko ja kana); muuten koko tiedosto. */
   node?: string;
   x: number; y: number; z: number; yaw: number;
   scale?: number;
-  /** idle = toistaa leikettä `clip` paikallaan; dog = seisoo ja istuu vuorotellen;
-   *  circle = kävelee ympyrää (keskipiste x, z; säde radius). */
-  behavior?: "idle" | "dog" | "circle";
+  /** idle = toistaa leikettä `clip` paikallaan; dog = koiran käytös (`dogLife.ts`); pig = possu aitauksessa (`pigLife.ts`). */
+  behavior?: "idle" | "dog" | "pig";
   clip?: string;
-  radius?: number;
-  speed?: number;
+  /** Koiran tyyli, paikat ja reitinhaku. */
+  dog?: {
+    cfg: DogConfig;
+    place: DogPlace;
+    /** Kenen perässä koira kulkee (emännän tunniste). */
+    leader?: string;
+    /** Lapsi, joka käy silittämässä: tunniste ja rutiinin asema. */
+    petter?: { id: string; station: string };
+  };
+  pen?: PigPen;
   /** Maan korkeus liikkuvalle eläimelle. */
   ground?: (x: number, z: number) => number;
+  /** Oliot, joiden x ja z siirretään eläimen mukana (liikkuva este, puhuteltava). */
+  follow?: { x: number; z: number }[];
 }
 
-/** Koiran leikkeet kierrossa; ensimmäinen vaihto on istuminen, koska koira alkaa seisten. */
-const DOG_CYCLE = ["istuu", "seisoo", "tassu", "seisoo"];
+interface Brain { readonly m: { x: number; z: number; yaw: number }; clip: string; timeScale: number; fade: number }
+
+const animals = new Map<string, Animal>();
 
 class Animal implements Living {
   readonly root = new THREE.Group();
   private mixer: THREE.AnimationMixer | null = null;
   private actions = new Map<string, THREE.AnimationAction>();
+  private weights = new Map<string, number>();
   private current = "";
-  private nextSwitch = 6 + Math.random() * 8;
-  private angle = Math.random() * Math.PI * 2;
-  private dogStep = 0;
+  readonly dog: DogBrain | null = null;
+  readonly pig: PigBrain | null = null;
 
   constructor(private def: AnimalDef, gltf: GLTF) {
     const source = def.node ? gltf.scene.getObjectByName(def.node) : gltf.scene;
@@ -1479,42 +1515,103 @@ class Animal implements Living {
     this.root.position.set(def.x, def.y, def.z);
     this.root.rotation.y = def.yaw;
     this.root.scale.setScalar(def.scale ?? 1);
+    if (def.behavior === "dog" && def.dog) this.dog = new DogBrain(def.x, def.z, def.yaw, def.dog.cfg, def.dog.place);
+    if (def.behavior === "pig" && def.pen) this.pig = new PigBrain(def.x, def.z, def.yaw, def.pen);
     if (gltf.animations.length && !def.node) {
       this.mixer = new THREE.AnimationMixer(model);
-      for (const clip of gltf.animations) this.actions.set(clip.name, this.mixer.clipAction(clip));
-      const first = def.behavior === "dog" ? "seisoo" : def.clip ?? gltf.animations[0].name;
-      const a = this.actions.get(first);
-      if (a) { a.play(); a.time = Math.random() * a.getClip().duration; this.current = first; }
-    }
-    if (def.behavior === "circle") this.walk(0);
-  }
-
-  private walk(dt: number) {
-    const d = this.def, r = d.radius ?? 0.7;
-    this.angle += ((d.speed ?? 0.3) / r) * dt;
-    const x = d.x + Math.sin(this.angle) * r, z = d.z + Math.cos(this.angle) * r;
-    this.root.position.set(x, d.ground ? d.ground(x, z) : d.y, z);
-    this.root.rotation.y = this.angle + Math.PI / 2;   // kulkusuunta on ympyrän tangentti
-  }
-
-  update(dt: number) {
-    this.mixer?.update(dt);
-    if (this.def.behavior === "circle") this.walk(dt);
-    if (this.def.behavior === "dog") {
-      this.nextSwitch -= dt;
-      if (this.nextSwitch <= 0) {
-        // Koira vaihtaa vuorotellen asentoa: seisoo, istuu, seisoo, nostaa tassua.
-        const next = DOG_CYCLE[this.dogStep++ % DOG_CYCLE.length];
-        const from = this.actions.get(this.current), to = this.actions.get(next);
-        if (from && to && from !== to) {
-          to.reset().play();
-          from.crossFadeTo(to, 0.6, false);
-          this.current = next;
-        }
-        this.nextSwitch = next === "tassu" ? Math.max(3, (to?.getClip().duration ?? 2) * 2) : 9 + Math.random() * 9;
+      for (const clip of gltf.animations) {
+        const a = this.mixer.clipAction(clip);
+        a.play();
+        a.setEffectiveWeight(0);
+        a.time = Math.random() * clip.duration;
+        this.actions.set(clip.name, a);
+        this.weights.set(clip.name, 0);
       }
+      const first = this.brain?.clip ?? def.clip ?? gltf.animations[0].name;
+      if (this.actions.has(first)) { this.weights.set(first, 1); this.actions.get(first)!.setEffectiveWeight(1); this.current = first; }
     }
   }
+
+  private get brain(): Brain | null { return this.dog ?? this.pig; }
+
+  /** Puhuteltu koira istahtaa ja katsoo puhujaa. */
+  attend(x: number, z: number) { this.dog?.attend(x, z); }
+
+  private senses(focus: THREE.Vector3 | null): DogSenses {
+    const d = this.def.dog!;
+    const walker = (v: Villager) => ({ x: v.x, z: v.z, yaw: v.heading, moving: v.moving });
+    const leaderV = d.leader ? villagers.get(d.leader) : undefined;
+    const petterV = d.petter ? villagers.get(d.petter.id) : undefined;
+    const r = petterV?.routineState();
+    const coming = r && r.key === d.petter!.station && (r.phase === "travel" || r.phase === "dwell" || r.phase === "held");
+    const petter = coming ? { x: petterV!.x, z: petterV!.z, petting: r!.phase !== "travel" } : null;
+    const walkers: Walker[] = [];
+    for (const v of villagers.values()) if (v.moving && !(coming && v === petterV)) walkers.push(walker(v));
+    return { player: focus ? { x: focus.x, z: focus.z } : null, leader: leaderV ? walker(leaderV) : null, walkers, petter };
+  }
+
+  /** Leikkeiden painot liukuvat kohti nykyistä leikettä; summa pysyy yhtenä. */
+  private blend(dt: number, clip: string, timeScale: number, fade: number) {
+    if (!this.mixer || !this.actions.has(clip)) return;
+    if (clip !== this.current) {
+      const a = this.actions.get(clip)!;
+      // Kertaliike (tassu) alkaa alusta; silmukat jatkavat omasta kohdastaan.
+      if ((this.weights.get(clip) ?? 0) < 0.05 && clip === "tassu") a.time = 0;
+      this.current = clip;
+    }
+    const k = Math.min(1, dt / Math.max(0.05, fade));
+    let sum = 0;
+    for (const [name, w] of this.weights) {
+      const next = name === clip ? w + (1 - w) * k : w * (1 - k);
+      this.weights.set(name, next < 0.002 ? 0 : next);
+      sum += next < 0.002 ? 0 : next;
+    }
+    for (const [name, w] of this.weights) {
+      const a = this.actions.get(name)!;
+      a.setEffectiveWeight(sum > 0 ? w / sum : 0);
+      a.setEffectiveTimeScale(name === clip ? timeScale : a.getEffectiveTimeScale());
+    }
+  }
+
+  update(dt: number, focus: THREE.Vector3 | null) {
+    if (this.dog) this.dog.update(dt, this.senses(focus));
+    else if (this.pig) this.pig.update(dt);
+    const b = this.brain;
+    if (!b) { this.mixer?.update(dt); return; }
+    this.blend(dt, b.clip, b.timeScale, b.fade);
+    this.mixer?.update(dt);
+    const { x, z, yaw } = b.m;
+    this.root.position.set(x, this.def.ground ? this.def.ground(x, z) : this.def.y, z);
+    this.root.rotation.y = yaw;
+    for (const f of this.def.follow ?? []) { f.x = x; f.z = z; }
+  }
+
+  debug(id: string) {
+    const d = this.dog, p = this.pig;
+    return {
+      id, x: +this.root.position.x.toFixed(2), z: +this.root.position.z.toFixed(2), clip: this.current,
+      ...(d ? { task: d.task.k, pose: d.pose, greeting: d.greeting, speed: +d.m.speed.toFixed(2) } : {}),
+      ...(p ? { state: p.state } : {}),
+    };
+  }
+}
+
+/** Liikkuvan eläimen paikka ja suunta (lapsen silitysasema seuraa koiraa), tai null ennen latausta. */
+export function animalPose(id: string): { x: number; z: number; yaw: number; moving: boolean } | null {
+  const a = animals.get(id)?.dog;
+  return a ? { x: a.x, z: a.z, yaw: a.yaw, moving: a.moving } : null;
+}
+
+/** Savutesteille: koira juoksee vastaan seuraavalla pelaajan liikkeellä (`__world.dogGreet()`). */
+export function dogGreetNext(): boolean {
+  const d = animals.get("koira")?.dog;
+  d?.greetNext();
+  return !!d;
+}
+
+/** Savutesteille: liikkuvien eläinten tila (`__world.animals()`). */
+export function animalDebug() {
+  return [...animals.entries()].map(([id, a]) => a.debug(id));
 }
 
 /** Tuo eläimen näkymään, kun malli on ladattu. */
@@ -1523,5 +1620,6 @@ export function spawnAnimal(scene: THREE.Scene, def: AnimalDef): Promise<void> {
     const a = new Animal(def, gltf);
     scene.add(a.root);
     living.push(a);
+    if (def.id && (a.dog || a.pig)) animals.set(def.id, a);
   });
 }

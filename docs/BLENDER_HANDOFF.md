@@ -6,15 +6,15 @@ Kanoninen Blender-mallien ja asset-putkien nykytila. Työtavat ovat `docs/BLENDE
 
 ## Nykytila
 
-Päivitetty: 2026-12-11 (Claude, kotikone; pohja `origin/main` `a76a2eb`, branch `claude/dog-pig-clips`). Matkaväen assetit ovat
-mainissa, kulkukauppiaan käyttöönotto `AGENT_HANDOFF.md`:ssä. Koiran ja possun uudet leikkeet: **peli ei vielä käytä niitä**.
+Päivitetty: 2026-12-11 (Claude, kotikone; pohja `origin/main` `4c390ab`). Matkaväen assetit ovat mainissa, kulkukauppiaan
+käyttöönotto `AGENT_HANDOFF.md`:ssä. Koiran ja possun leikkeet ovat pelissä v09.13:sta (`dogLife.ts`, `pigLife.ts`).
 
 - **Koiran ja possun uudet leikkeet** (`animal_clips.py`, ajetaan `animals.py`:n osana; vanha verkko ja vanhat leikkeet bitilleen
   ennallaan). Koira: `kavely` (0,583 s, **0,72 m/s**) ja `ravi` eli pihajuoksu (0,417 s, **1,78 m/s**). Possu: `seisoo` ja `tonkii`
   (4 s, sorkat paikallaan, kärsä maassa). Kaikki ovat paikallaan tehtyjä silmukoita; peli siirtää eläintä leikkeen nopeudella
   (muu vauhti = `timeScale`), häivytys 0,25–0,5 s. Possun vanha `kavely` vastaa vain noin 0,2 m/s, joten nykyinen 0,3 m/s liukuu.
-  Tukitassun liuku 0,4–0,5 mm/ruutu (mediaani). Katsottu three.js:ssä, myös häivytykset. Peliin ottajalle: koiran törmäysympyrä ja
-  pikkusällin silityspaikka ovat kiinteitä (`world.ts`). Puutteet: ei laukkaa, kääntymistä eikä haistelua; possu ei mene makuulle.
+  Tukitassun liuku 0,4–0,5 mm/ruutu (mediaani). `istuu` on staattinen istuma-asento ja `tassu` (6,5 s) nostaa tassun istuen.
+  Puutteet: ei laukkaa, kääntymistä eikä haistelua; possu ei mene makuulle.
 
 - **Matkaväki** (`kulkukauppias.glb` 4,4 Mt, `matkamies.glb` 3,3 Mt, `matkanainen.glb` 4,0 Mt, `matkavaki.json`; `char_travel.py` +
   `travel_*.py`, taustalla `characters.blend`in kopiolla noin minuutti/hahmo; omat lähteet `assets-src/matkavaki_*.blend`, ei Gitissä).
@@ -71,7 +71,7 @@ mainissa, kulkukauppiaan käyttöönotto `AGENT_HANDOFF.md`:ssä. Koiran ja poss
   `homestead.py`:n ja `household.py`:n): `mokki`
   (ovi −Y), `keittopaikka` (tyhjät `mount_tuli`, `mount_pata`), `istuinhirsi`, `laituri`, `vene`, `mela`,
   `ruoko_a/b`, `kaisla`. Mitat ja törmäykset skriptin alussa. Vesi, rantaviiva ja liekki ovat pelikoodin
-  asia. Pelissä paikassa `lakeside`; koira ei vielä liiku.
+  asia. Pelissä paikassa `lakeside`.
 - **Sankarin rauhan varustus** (`characters.glb`, `char_build.py`): huotra 0,80 m, painotettu vain lantioon
   (`SHEATH_*`). Tyhjät `mount_huotra` (`hips`-luun lapsi) ja `mount_kilpi_selka` (`chest`): ase tai kilpi pisteen
   lapseksi nollasijaintiin ja -kiertoon. `char_hero_hihna` (72 kolmiota) on kilven kantohihna; `char_`-alkuisena

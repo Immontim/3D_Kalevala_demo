@@ -754,6 +754,14 @@ describe("sepän pajan dialogit ja lihavaihto", () => {
     expect(ids(runtime.startDialogue("smithy", "pikkusalli-koira")!)).not.toContain("ask-dog");
   });
 
+  it("pikkusällin tervehdys kertoo juoksentelevasta koirasta, kun koira ei ole hänen vierellään", () => {
+    const { runtime } = setup();
+    expect(runtime.startDialogue("smithy", "pikkusalli-koira")!.view.text).toBe("dialogue.smithy.child.greetDog");
+    const away = runtime.startDialogue("smithy", "pikkusalli-koira", "dogAway")!;
+    expect(away.view.text).toBe("dialogue.smithy.child.greetDogAway");
+    expect(ids(away)).not.toContain("ask-dog");
+  });
+
   it("sälli paljastaa jousineidon satunnaistetun maatilan vain kerran", () => {
     const { store, runtime } = setup();
     const archerYard = store.get().world.siteInstances.find((site) => site.kind === "yard" && site.archer)!.id;
