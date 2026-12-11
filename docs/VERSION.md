@@ -2,6 +2,7 @@
 
 | Versio | Päivä | Muutos |
 | --- | --- | --- |
+| v09.10.01 | 2026-12-11 | **Kevyet iskut eivät enää pidä kilvetöntä lähitaistelijaa jatkuvasti horjuvana.** Kevyestä osumasta toivuttuaan se saa 0,6 sekunnin suojan uudelta kevyen iskun horjahdukselta. Osuma tekee edelleen vahinkoa. Pelaajan peräkkäisten lähitaisteluiskujen lisähinta nousee ensin kahteen ja sitten enintään neljään kestävyyspisteeseen. Onnistunut torjunta tai kaksi pelisekuntia lyöntien välillä nollaa lisähinnan. |
 | v09.10.00 | 2026-12-10 | **Peippo, laulurastas ja korppi saivat omat mallit.** Erämaan ja hirviharjun linnut taittavat siipensä kyljille laskeutuessaan. Korppi istuu suurten puiden latvuksissa rungon vieressä. Uros- ja naarashirven takaosan osuma-alue seuraa lyhennettyä ruhoa tarkemmin. |
 | v09.09.01 | 2026-12-10 | **Reittivihjeet ja juonidialogit.** Hahmot neuvovat reitin sanoin. Uusi kohde nimetään kohtauksen tapahtumatekstissä, joka näkyy 4,5 sekuntia. Rannan tietäjälle annettu noitakalu poistuu repusta. Haavoittunut jousineito voi lähettää sanan kisällille, kun pelaaja on kysynyt hänestä kisälliltä. |
 | v09.08.01 | 2026-12-09 | **Polut maastoutuvat ja jatkuvat poistumisrajan yli.** Markkinapolku kaartaa loivasti siirtolohkareen ohi. Polkujen leveys ja näkyvän paljaan maan määrä vaihtelevat. Jänisapajan kolme polkua ja hirviharjun polut jatkuvat metsään noin 29 metriä poistumisrajan taakse. |
