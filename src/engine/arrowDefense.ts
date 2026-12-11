@@ -54,7 +54,7 @@ function observeBow(e: Actor, dist: number, d: ReturnType<typeof newArrowDefense
 }
 
 /** Käsittelee jousen vuoksi nostettua kilpeä. Muu torjunta pysyy tavallisessa taistelulogiikassa. */
-export function moveArrowGuard(e: Actor, dist: number, toward: THREE.Vector3, dt: number): boolean {
+export function moveArrowGuard(e: Actor, dist: number, toward: THREE.Vector3, dt: number, holdingForArcher: boolean): boolean {
   const d = e.ai!.arrowDefense;
   observeBow(e, dist, d);
   if (e.state !== "block") d.guard = false;
@@ -67,7 +67,7 @@ export function moveArrowGuard(e: Actor, dist: number, toward: THREE.Vector3, dt
       return false;
     }
     const move = toward.clone().setY(0).normalize();
-    moveActor(e, move, dist > 1.95 ? e.stats.moveSpeed * 0.63 : 0, dt);
+    moveActor(e, move, dist > 1.95 && !holdingForArcher ? e.stats.moveSpeed * 0.63 : 0, dt);
     return true;
   }
   if (!valid || e.state !== "idle" || e.ai!.reorient || dist < 2.8 || g.gameTime - d.lastDrawAt > 0.27) {
@@ -84,11 +84,11 @@ export function moveArrowGuard(e: Actor, dist: number, toward: THREE.Vector3, dt
   e.stance = "overhead";
   e.blockStart = -99; // Vain jousen laukaukseen reagoiva puolustus; ei lähitaistelun täydellistä torjuntaa.
   setState(e, "block");
-  moveActor(e, toward.clone().setY(0).normalize(), e.stats.moveSpeed * 0.63, dt);
+  moveActor(e, toward.clone().setY(0).normalize(), holdingForArcher ? 0 : e.stats.moveSpeed * 0.63, dt);
   return true;
 }
 
-function routeClear(e: Actor, dest: Vec2) {
+export function routeClear(e: Actor, dest: Vec2) {
   const dx = dest.x - e.pos.x, dz = dest.z - e.pos.z;
   const steps = Math.ceil(Math.hypot(dx, dz) / 0.5);
   for (let i = 1; i <= steps; i++) {

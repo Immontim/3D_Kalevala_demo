@@ -1,11 +1,12 @@
 import * as THREE from "three";
+import { ARCHER_SUPPORT } from "../archerSupport";
 import { BLOCK_RAISE, ENEMY_AI, STYLES, StrikeStyle, StrikeWeight, advancesInWindup, angleBetween, attackStartDelay, blockReactionDelay, canStrikeHeavy, exhausted, makeAttack, mayStartAttack, rollsAdvance, shouldShieldBash, styleFor, threatenedBy, timeToImpact, turnToward } from "../combat";
 import { Actor, setState } from "./actor";
 import { bearing } from "./camera";
 import { moveActor, startAttack } from "./melee";
 import { DEG, g } from "./state";
 import { approachUnderBow, moveArrowGuard, newArrowDefense } from "./arrowDefense";
-import { giveEnemyBow, updateEnemyBow } from "./enemyBow";
+import { giveEnemyBow, holdForArcher, supportingArcher, updateEnemyBow } from "./enemyBow";
 
 // ---------- Tekoäly ----------
 export interface Ai {
@@ -27,13 +28,14 @@ export interface Ai {
   waitUntil: number;
   arrowDefense: ReturnType<typeof newArrowDefense>;
   bow: ReturnType<typeof giveEnemyBow> | null;
+  archerSupportBroken: boolean;
 }
 
 export function newAi(): Ai {
   return {
     // Ensimmäinen päätös arvotaan, ettei yhtä aikaa saapuva ryhmä päätä samassa ruudussa.
     decide: 1.0 + Math.random() * 0.6, strafeDir: Math.random() < 0.5 ? 1 : -1, reactedTo: -1, counter: false, reorient: false, resting: false,
-    arrowDefense: newArrowDefense(), bow: null,
+    arrowDefense: newArrowDefense(), bow: null, archerSupportBroken: false,
     seen: g.player.pos.clone(), arriveUntil: -1, blockAt: -1, advance: false, attackAt: -1, attackQuick: false, waitUntil: -1,
   };
 }
@@ -134,7 +136,14 @@ export function updateAi(e: Actor, dt: number) {
   if (e.state !== "idle") { ai.blockAt = -1; ai.attackAt = -1; }
 
   if (updateEnemyBow(e, dist, toPlayer, attackSlotFree(e) && startSpacingLeft(e) === 0, dt)) return;
-  if (moveArrowGuard(e, dist, toPlayer, dt)) return;
+  // Lähestyvä sankari voi pakottaa ryhmän lähitaisteluun ennen yhteislaukauksia.
+  if (dist <= ARCHER_SUPPORT.chargeDistance) ai.archerSupportBroken = true;
+  const archer = ai.archerSupportBroken || ai.arriveUntil >= 0 ? undefined : supportingArcher(e, dist);
+  if (moveArrowGuard(e, dist, toPlayer, dt, !!archer)) return;
+  if (archer && e.state === "idle" && !ai.reorient) {
+    holdForArcher(e, archer, dt);
+    return;
+  }
 
   if (e.state === "idle" && ai.reorient) {
     e.moveSpeed = 0;

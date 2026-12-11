@@ -1,12 +1,14 @@
 // Pohjan jousimiehen oma viini, jännitys ja näkyvä laukaisuasento.
 import * as THREE from "three";
+import { ARCHER_SUPPORT, holdsForArcher, inArrowCorridor } from "../archerSupport";
 import { angleBetween } from "../combat";
 import { POSES, bowPose } from "../fighter";
-import { BOW_TENSION, dropAt, launchSpeed, launchVelocity } from "../hunt/archery";
+import { BOW_TENSION, dropAt, launchSpeed, launchVelocity, type Vec3 } from "../hunt/archery";
 import { ARROW_LEN, buildArrow, buildBow } from "../hunt/models";
 import { startTension, stepTension, type TensionState } from "../tension";
 import { groundHeight } from "../world";
 import { type Actor } from "./actor";
+import { routeClear } from "./arrowDefense";
 import { bearing } from "./camera";
 import { isClearArrowLane, launchArrow } from "./hunt";
 import { moveActor } from "./melee";
@@ -36,6 +38,8 @@ export function giveEnemyBow(e: Actor, arrows: number) {
     model, nocked, arrows, active: true, tension: null as TensionState | null,
     readyAt: g.gameTime + 0.5 + Math.random() * 0.45, aim: 0,
     target: null as THREE.Vector3 | null, elev: 0, aimOffset: new THREE.Vector2(),
+    shotsFired: 0, supportUntil: g.gameTime + ARCHER_SUPPORT.maxWait,
+    sidestep: null as THREE.Vector3 | null, nextLaneSearch: 0,
     dispose() {
       this.active = false;
       this.tension = null;
@@ -126,6 +130,62 @@ function compensated(from: THREE.Vector3, to: THREE.Vector3, level: number) {
   return to.clone().addScaledVector(THREE.Object3D.DEFAULT_UP, dropAt(launchSpeed(level), horizontalDistance));
 }
 
+function allyInLine(shooter: Actor, from: Vec3, to: Vec3, margin = 0) {
+  return g.enemies.some((ally) => ally !== shooter && ally.state !== "dead"
+    && inArrowCorridor(from, to, ally.pos, ally.radius + margin));
+}
+
+function findSidestep(e: Actor, toward: THREE.Vector3, from: THREE.Vector3, target: THREE.Vector3) {
+  const side = new THREE.Vector3(toward.z, 0, -toward.x).normalize().multiplyScalar(e.ai!.strafeDir);
+  const height = from.y - groundHeight(e.pos.x, e.pos.z);
+  for (const distance of [0.85, 1.65, 2.45]) {
+    for (const sign of [1, -1]) {
+      const spot = e.pos.clone().addScaledVector(side, distance * sign);
+      if (!routeClear(e, spot)) continue;
+      const origin = from.clone().addScaledVector(side, distance * sign);
+      origin.y = groundHeight(spot.x, spot.z) + height;
+      if (!allyInLine(e, origin, target, 0.2) && isClearArrowLane(e, g.player, origin, target)) return spot;
+    }
+  }
+  return null;
+}
+
+function walkToLane(e: Actor, bow: EnemyBow, dt: number) {
+  const spot = bow.sidestep;
+  if (!spot) return false;
+  const step = spot.clone().sub(e.pos).setY(0);
+  if (step.lengthSq() < 0.12 ** 2 || !routeClear(e, spot)) {
+    bow.sidestep = null;
+    return false;
+  }
+  moveActor(e, step, e.stats.moveSpeed * 0.7, dt);
+  return true;
+}
+
+/** Lähitaistelijat antavat jousimiehelle muutaman laukauksen ja väistävät ampumalinjaa. */
+export function supportingArcher(e: Actor, distance: number): Actor | undefined {
+  return g.enemies.find((ally) => {
+    const bow = ally.ai?.bow;
+    return ally !== e && ally.state !== "dead" && bow?.active && bow.arrows > 0
+      && holdsForArcher(bow.shotsFired, g.gameTime, bow.supportUntil, distance);
+  });
+}
+
+export function holdForArcher(e: Actor, archer: Actor, dt: number) {
+  const target = g.player.pos;
+  const origin = roughOrigin(archer);
+  e.moveSpeed = 0;
+  e.ai!.attackAt = -1;
+  if (!inArrowCorridor(origin, target, e.pos, e.radius + 0.15)) return;
+  const side = new THREE.Vector3(target.z - origin.z, 0, origin.x - target.x).normalize();
+  const off = (e.pos.x - origin.x) * side.x + (e.pos.z - origin.z) * side.z;
+  side.multiplyScalar(Math.abs(off) > 0.05 ? Math.sign(off) : e.ai!.strafeDir);
+  if (!routeClear(e, e.pos.clone().addScaledVector(side, 0.7))) side.negate();
+  if (routeClear(e, e.pos.clone().addScaledVector(side, 0.7))) {
+    moveActor(e, side, e.stats.moveSpeed * 0.6, dt);
+  }
+}
+
 function closeWithBow(e: Actor, toward: THREE.Vector3, dt: number) {
   const dir = toward.clone().setY(0).normalize();
   if (world.collision.moveDisc(e.pos.x, e.pos.z, dir.x, dir.z, e.radius, "stop").hit) {
@@ -161,9 +221,18 @@ export function updateEnemyBow(e: Actor, dist: number, toward: THREE.Vector3, ca
 
   e.moveSpeed = 0;
   if (!bow.tension) {
-    const lane = ai.arriveUntil < 0 && dist <= BOWMAN.maxDistance
-      && isClearArrowLane(e, g.player, roughOrigin(e), centerOf(g.player.pos.x, g.player.pos.z));
-    if (!lane) closeWithBow(e, toward, dt);
+    if (walkToLane(e, bow, dt)) return true;
+    const origin = roughOrigin(e);
+    const target = centerOf(g.player.pos.x, g.player.pos.z);
+    const inRange = ai.arriveUntil < 0 && dist <= BOWMAN.maxDistance;
+    const allyBlocks = inRange && allyInLine(e, origin, target);
+    const lane = inRange && !allyBlocks && isClearArrowLane(e, g.player, origin, target);
+    if (inRange && !lane && g.gameTime >= bow.nextLaneSearch) {
+      bow.sidestep = findSidestep(e, toward, origin, target);
+      bow.nextLaneSearch = g.gameTime + 0.25;
+      if (walkToLane(e, bow, dt)) return true;
+    }
+    if (!lane && !allyBlocks) closeWithBow(e, toward, dt);
     if (lane && canStart && e.fighter.bowReady && g.gameTime >= bow.readyAt && Math.abs(angleBetween(e.yaw, bearing(e.pos, ai.seen))) < 0.22) {
       bow.tension = startTension();
       e.exerting = true;
@@ -194,12 +263,20 @@ export function updateEnemyBow(e: Actor, dist: number, toward: THREE.Vector3, ca
   const swinging = g.enemies.some((other) => other !== e && (other.state === "release"
     || (other.state === "windup" && other.timing.windup - other.stateTime < 0.13)));
   const bowClear = !nock || isClearArrowLane(e, g.player, nock, from);
+  // Lentävä nuoli voi silti osua liittolaiseen, joka astuu linjalle laukauksen jälkeen.
+  if (allyInLine(e, nock ?? from, bow.target) || allyInLine(e, from, chest)) {
+    bow.sidestep = findSidestep(e, toward, nock ?? from, chest);
+    endDraw(e, bow, 0.25);
+    return true;
+  }
   if (!swinging && bowClear && isClearArrowLane(e, g.player, from, chest) && isClearArrowLane(e, g.player, from, bow.target)) {
     const velocity = launchVelocity(from, compensated(from, bow.target, step.state.level), launchSpeed(step.state.level));
     launchArrow({ shooter: e, origin: from, nock, velocity, draw: step.state.level });
     bow.arrows--;
+    bow.shotsFired++;
     endDraw(e, bow, BOWMAN.rearm + Math.random() * 0.65);
   } else if (step.state.heldFull > BOWMAN.maxHold) {
+    if (!swinging) bow.sidestep = findSidestep(e, toward, nock ?? from, chest);
     endDraw(e, bow, 0.6);
   }
   return true;
