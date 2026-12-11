@@ -1,0 +1,374 @@
+{
+ "hahmot": {
+  "kulkukauppias": {
+   "tiedosto": "kulkukauppias.glb",
+   "pituus": 1.653,
+   "kavelynopeus": 1.02,
+   "vaihtoehdot": {
+    "tukka": [
+     "char_kulkukauppias_tukka_a",
+     "char_kulkukauppias_tukka_b",
+     "char_kulkukauppias_tukka_c"
+    ],
+    "parta": [
+     "char_kulkukauppias_parta_a",
+     "char_kulkukauppias_parta_b",
+     "char_kulkukauppias_parta_c"
+    ],
+    "kantamus": [
+     "char_kulkukauppias_kontti",
+     "char_kulkukauppias_sakki"
+    ]
+   },
+   "irrotettavat": [
+    "char_kulkukauppias_lakki",
+    "char_kulkukauppias_liivi",
+    "char_kulkukauppias_liivi_helma",
+    "char_kulkukauppias_vyo",
+    "char_kulkukauppias_pussit",
+    "char_kulkukauppias_puukko",
+    "char_kulkukauppias_kontti",
+    "char_kulkukauppias_sakki",
+    "kavelysauva"
+   ],
+   "piilossa_oletuksena": [
+    "char_kulkukauppias_tukka_b",
+    "char_kulkukauppias_tukka_c",
+    "char_kulkukauppias_parta_b",
+    "char_kulkukauppias_parta_c",
+    "char_kulkukauppias_jalat",
+    "char_kulkukauppias_sakki",
+    "char_kulkukauppias_veri"
+   ],
+   "ryostetty": {
+    "piiloon": [
+     "char_kulkukauppias_lakki",
+     "char_kulkukauppias_liivi",
+     "char_kulkukauppias_liivi_helma",
+     "char_kulkukauppias_vyo",
+     "char_kulkukauppias_pussit",
+     "char_kulkukauppias_puukko",
+     "char_kulkukauppias_kontti",
+     "char_kulkukauppias_sakki",
+     "char_kulkukauppias_kaareet",
+     "char_kulkukauppias_kengat",
+     "kavelysauva"
+    ],
+    "esiin": [
+     "char_kulkukauppias_jalat",
+     "char_kulkukauppias_veri"
+    ],
+    "leike": "kuollut"
+   },
+   "oletusvarit": {
+    "V_Paita": "#dacbaf",
+    "V_Paallys": "#637782",
+    "V_Housut": "#8e7963",
+    "V_Kaareet": "#c5b8a0",
+    "V_Lakki": "#937155",
+    "V_Hius": "#937155",
+    "V_Iho": "#d1a88d",
+    "V_Turkis": "#bca286"
+   },
+   "asut": [
+    {
+     "nimi": "oletus",
+     "varit": {},
+     "nauha": 0,
+     "osat": {}
+    },
+    {
+     "nimi": "matara",
+     "varit": {
+      "V_Paallys": "#a24d3f",
+      "V_Housut": "#95938b",
+      "V_Hius": "#48382d",
+      "V_Turkis": "#594d42",
+      "V_Lakki": "#4d4842"
+     },
+     "nauha": 2,
+     "osat": {
+      "tukka": "c",
+      "parta": "c",
+      "kantamus": "sakki"
+     }
+    },
+    {
+     "nimi": "vihrea",
+     "varit": {
+      "V_Paallys": "#7c8257",
+      "V_Paita": "#bfb195",
+      "V_Hius": "#adaaa4",
+      "V_Turkis": "#cec4b6"
+     },
+     "nauha": 1,
+     "osat": {
+      "tukka": "a",
+      "parta": "b"
+     }
+    },
+    {
+     "nimi": "paljas_paa",
+     "varit": {
+      "V_Paallys": "#735b45",
+      "V_Paita": "#ddd1ba",
+      "V_Hius": "#ad6538",
+      "V_Kaareet": "#95938b"
+     },
+     "nauha": 2,
+     "osat": {
+      "tukka": "b",
+      "parta": "b",
+      "lakki": null
+     }
+    }
+   ]
+  },
+  "matkamies": {
+   "tiedosto": "matkamies.glb",
+   "pituus": 1.765,
+   "kavelynopeus": 1.15,
+   "vaihtoehdot": {
+    "tukka": [
+     "char_matkamies_tukka_a",
+     "char_matkamies_tukka_b",
+     "char_matkamies_tukka_c"
+    ],
+    "parta": [
+     "char_matkamies_parta_a",
+     "char_matkamies_parta_b"
+    ],
+    "kantamus": [
+     "char_matkamies_kontti"
+    ]
+   },
+   "irrotettavat": [
+    "char_matkamies_lakki",
+    "char_matkamies_vyo",
+    "char_matkamies_pussit",
+    "char_matkamies_puukko",
+    "char_matkamies_kontti",
+    "kavelysauva"
+   ],
+   "piilossa_oletuksena": [
+    "char_matkamies_tukka_b",
+    "char_matkamies_tukka_c",
+    "char_matkamies_parta_b",
+    "char_matkamies_jalat",
+    "char_matkamies_veri"
+   ],
+   "ryostetty": {
+    "piiloon": [
+     "char_matkamies_lakki",
+     "char_matkamies_vyo",
+     "char_matkamies_pussit",
+     "char_matkamies_puukko",
+     "char_matkamies_kontti",
+     "char_matkamies_kaareet",
+     "char_matkamies_kengat",
+     "kavelysauva"
+    ],
+    "esiin": [
+     "char_matkamies_jalat",
+     "char_matkamies_veri"
+    ],
+    "leike": "kuollut"
+   },
+   "oletusvarit": {
+    "V_Paita": "#ddd1ba",
+    "V_Paallys": "#a26a4d",
+    "V_Housut": "#7e7d7a",
+    "V_Kaareet": "#aaa79e",
+    "V_Lakki": "#737c86",
+    "V_Hius": "#c5a676",
+    "V_Iho": "#d8b297",
+    "V_Turkis": "#cec4b3"
+   },
+   "asut": [
+    {
+     "nimi": "oletus",
+     "varit": {},
+     "nauha": 0,
+     "osat": {}
+    },
+    {
+     "nimi": "sininen",
+     "varit": {
+      "V_Paallys": "#637782",
+      "V_Housut": "#735b45",
+      "V_Hius": "#845f3f",
+      "V_Lakki": "#a24d3f"
+     },
+     "nauha": 2,
+     "osat": {
+      "tukka": "b",
+      "parta": "b"
+     }
+    },
+    {
+     "nimi": "harmaa",
+     "varit": {
+      "V_Paallys": "#95938b",
+      "V_Housut": "#4d4842",
+      "V_Hius": "#48382d",
+      "V_Lakki": "#735b45",
+      "V_Kaareet": "#cec5b1"
+     },
+     "nauha": 1,
+     "osat": {
+      "tukka": "c",
+      "parta": null
+     }
+    },
+    {
+     "nimi": "kanerva",
+     "varit": {
+      "V_Paallys": "#a28e55",
+      "V_Housut": "#425263",
+      "V_Hius": "#ad6538"
+     },
+     "nauha": 2,
+     "osat": {
+      "tukka": "a",
+      "parta": "a",
+      "lakki": null
+     }
+    }
+   ]
+  },
+  "matkanainen": {
+   "tiedosto": "matkanainen.glb",
+   "pituus": 1.632,
+   "kavelynopeus": 0.95,
+   "vaihtoehdot": {
+    "tukka": [
+     "char_matkanainen_tukka_a",
+     "char_matkanainen_tukka_b",
+     "char_matkanainen_tukka_c"
+    ],
+    "kantamus": [
+     "char_matkanainen_nyytti"
+    ]
+   },
+   "irrotettavat": [
+    "char_matkanainen_lakki",
+    "char_matkanainen_esiliina",
+    "char_matkanainen_korut",
+    "char_matkanainen_vyo",
+    "char_matkanainen_pussit",
+    "char_matkanainen_puukko",
+    "char_matkanainen_nyytti",
+    "kasikori"
+   ],
+   "piilossa_oletuksena": [
+    "char_matkanainen_tukka_b",
+    "char_matkanainen_tukka_c",
+    "char_matkanainen_jalat",
+    "char_matkanainen_veri"
+   ],
+   "ryostetty": {
+    "piiloon": [
+     "char_matkanainen_lakki",
+     "char_matkanainen_esiliina",
+     "char_matkanainen_korut",
+     "char_matkanainen_vyo",
+     "char_matkanainen_pussit",
+     "char_matkanainen_puukko",
+     "char_matkanainen_nyytti",
+     "char_matkanainen_kaareet",
+     "char_matkanainen_kengat",
+     "kasikori"
+    ],
+    "esiin": [
+     "char_matkanainen_jalat",
+     "char_matkanainen_veri"
+    ],
+    "leike": "kuollut"
+   },
+   "oletusvarit": {
+    "V_Paita": "#e2d7c0",
+    "V_Paallys": "#7c8257",
+    "V_Housut": "#959595",
+    "V_Kaareet": "#bc9e86",
+    "V_Lakki": "#e5d8c0",
+    "V_Hius": "#845f3f",
+    "V_Iho": "#ddb8a1",
+    "V_Turkis": "#bcaa95"
+   },
+   "asut": [
+    {
+     "nimi": "oletus",
+     "varit": {},
+     "nauha": 0,
+     "osat": {}
+    },
+    {
+     "nimi": "sininen",
+     "varit": {
+      "V_Paallys": "#637782",
+      "V_Hius": "#c5a676",
+      "V_Lakki": "#ddd1ba"
+     },
+     "nauha": 1,
+     "osat": {
+      "tukka": "b",
+      "lakki": null
+     }
+    },
+    {
+     "nimi": "matara",
+     "varit": {
+      "V_Paallys": "#a24d3f",
+      "V_Hius": "#48382d",
+      "V_Lakki": "#95938b",
+      "V_Paita": "#ddd1ba"
+     },
+     "nauha": 2,
+     "osat": {
+      "tukka": "c"
+     }
+    },
+    {
+     "nimi": "ruskea",
+     "varit": {
+      "V_Paallys": "#735b45",
+      "V_Hius": "#ad6538",
+      "V_Lakki": "#a28e55"
+     },
+     "nauha": 1,
+     "osat": {
+      "tukka": "b",
+      "esiliina": null
+     }
+    }
+   ]
+  }
+ },
+ "varikartta": {
+  "kankaat": {
+   "morsinko": "#637782",
+   "tumma_morsinko": "#425263",
+   "matara": "#a24d3f",
+   "haalea_matara": "#a26a4d",
+   "kanerva": "#a28e55",
+   "koivunlehti": "#7c8257",
+   "kuori": "#735b45",
+   "jakala": "#816565",
+   "harmaa_villa": "#95938b",
+   "tumma_villa": "#4d4842",
+   "vaalea_villa": "#cec5b1",
+   "pellava": "#ddd1ba",
+   "raakapellava": "#bfb195"
+  },
+  "hiukset": {
+   "vaalea": "#c5a676",
+   "pellava": "#ddc59b",
+   "ruskea": "#845f3f",
+   "tumma": "#48382d",
+   "punainen": "#ad6538",
+   "maantie": "#937759",
+   "harmaa": "#adaaa4",
+   "valkea": "#dddad3"
+  }
+ }
+}

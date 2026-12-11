@@ -6,8 +6,15 @@ Kanoninen Blender-mallien ja asset-putkien nykytila. Työtavat ovat `docs/BLENDE
 
 ## Nykytila
 
-Päivitetty: 2026-12-10 (Codex, kotikone; pohja main `9694ba3`). Uudet hirvi- ja lintumallit mainissa.
-Lintujen pelintegraation ja hirvien osumien tarkistukset ovat `AGENT_HANDOFF.md`:ssä.
+Päivitetty: 2026-12-10 (Claude, kotikone; pohja main `b14102f`, branch `claude/traveller-folk`). Matkaväki valmis
+asseteina: **koodi ei vielä lataa sitä, ei käsin testattu pelissä**. Uudet hirvi- ja lintumallit mainissa.
+
+- **Matkaväki** (`kulkukauppias.glb` 4,4 Mt, `matkamies.glb` 3,3 Mt, `matkanainen.glb` 4,0 Mt, `matkavaki.json`; `char_travel.py` +
+  `travel_*.py`, taustalla `characters.blend`in kopiolla noin minuutti/hahmo; omat lähteet `assets-src/matkavaki_*.blend`, ei Gitissä).
+  Toteutusohje pelikoodille, solmut, värit, leikkeet, mittaukset ja puutteet: `docs/TRAVELLERS_INTEGRATION.md`. Hahmo koostuu
+  irrotettavista osista (kantamus, pussit, puukko, lakki, kengät), tukka- ja partavaihtoehdoista ja värjättävistä
+  `V_`-materiaaleista. Kävelyssä helma on kangassimulaatiosta, varusteet heiluvat omissa luissaan. Uusi hahmo = rivi
+  `PEOPLE`-tauluun ja oma `build_<nimi>`; uusi asu = rivi `OUTFITS`iin (`travel_export.py`).
 
 - **Tietäjän koti** (`assets/sagehome.glb`, 0,9 Mt; `sagehome.py`, taustalla alle minuutti; pelissä v09.06:sta): `koju`
   (3 700 kolmiota, seinät 2,5 × 2,3 m, harja 2,5 m, ovi −Y), `poyta_matala` (levy 0,62 m), `penkki_matala` (istuinpinta
@@ -15,8 +22,7 @@ Lintujen pelintegraation ja hirvien osumien tarkistukset ovat `AGENT_HANDOFF.md`
   talousesineiden `M_HH_Bark` mustuu metsän varjossa. Karttakuvake: `tools/sagehome-icon.py`.
 - **Pensaat** (`assets/bushes.glb`, 0,56 Mt; `bushes.py`, taustalla alle minuutti; pelissä v09.05:stä, sijoittelu
   AGENT_HANDOFF). Lehtipensaat `pensas_a`/`_b` (900 / 610 kolmiota, 2,0 / 1,5 m) ja katajikot `kataja_a`/`_b`
-  (1 320 / 820, 2,35 / 1,45 m) sekä `_lod1` (24 kolmiota) kullekin. Kaukoversio oli pelissä 2–4 kertaa liian vaalea, ja
-  peli tummentaa sen. Jyrkässä rinteessä pensaan alareunasta näkyy varsia alarinteen puolella.
+  (1 320 / 820, 2,35 / 1,45 m) sekä `_lod1` (24 kolmiota) kullekin. Peli tummentaa kaukoversion. Jyrkässä rinteessä pensaan alareunasta näkyy varsia alarinteen puolella.
 
 - **Runolaulaja eli toinen tietäjä** (`assets/runolaulaja.glb`, 2,4 Mt; `char_runolaulaja.py` + `runo_kirjonta.py`, taustalla
   `characters.blend`in kopiolla alle minuutti; oma lähde `assets-src/runolaulaja.blend`, ei Gitissä). Pelissä v09.06:sta (`folkSeat.ts`).
@@ -25,7 +31,6 @@ Lintujen pelintegraation ja hirvien osumien tarkistukset ovat `AGENT_HANDOFF.md`
   sylissä**, kädet menisivät läpi), `soitto` ja `kuuntelee` (kädet lepäävät kielillä, katse edessä; puheen ajaksi).
   Helman istuva muoto on muotoavain `istuu` (kangassimulaatio); leikkeet asettavat sen, mutta jos luut asetetaan koodilla,
   `morphTargetInfluences[0] = 1` kaikille hahmon osille. Istuinpinta 0,38 m (`istuinhirsi`), keskilinja origossa.
-  Tarkistettu: GLB uudelleen Blenderissä ja three.js:ssä (leikkeet, materiaalit), sormenpäät enintään 7 mm kielistä.
   Riskit: silmät eivät käänny kanteleeseen, suu ei liiku laulaessa, jäykkä helma nousee edestä pitkässä askeleessa, vyö jää istuessa edestä kankaan alle, kymmenen
   materiaalia = kymmenen piirtokutsua. Kanteleen kätisyys (ponsi soittajan oikealla) on oletus, ei lähteestä.
 - **Nurin olevat pinnat vanhoissa malleissa** (mitattu GLB:istä, ei katsottu pelissä eikä korjattu; syy ja mittaus
@@ -44,8 +49,7 @@ Lintujen pelintegraation ja hirvien osumien tarkistukset ovat `AGENT_HANDOFF.md`
   - Tiedostot: `market_boat.glb` (laiva, masto pysty/laskettu, lasti, telat, airo), `market.glb` (katokset, pöytä,
     turkisteline, aseteline tyhjin `mount_*`-pistein), `market_goods.glb` (kimpiastiat, korit, maavaate, kuivakalat),
     `marketfolk.glb` ja `marketfolk_f.glb` (kauppias, sepän väen ja emännän markkina-asut, arkinen nainen).
-  - Pelissä ei tarvittu mallimuutoksia. Toinen viltti on koodilla (maavaatteen villakangas); lisää vilttejä
-    varten tyhjä `viltti`-malli olisi hyödyllisin seuraava asset.
+  - Toinen viltti on koodilla (maavaatteen villakangas); tyhjä `viltti`-malli olisi hyödyllinen.
 - **Pohjan soturit ja kirveet** (`pohja_tanakka.glb`, `pohja_hoikka.glb`, `kirveet.glb`; `char_pohja.py`):
   toteutusohje ja mittaukset `docs/POHJA_WARRIORS.md`. Pelissä v08.07:stä (taistelijoina; integraatio
   AGENT_HANDOFF). Osat, kypärät ja keihään otekanavat toimivat sellaisinaan; kirves kierretään pelissä
@@ -152,8 +156,6 @@ Lintujen pelintegraation ja hirvien osumien tarkistukset ovat `AGENT_HANDOFF.md`
   Y ylös, nokka +Z, jalat y = 0, pituus 1,04. Siiven sarana x ±0,12, y 0,28 ja niska y 0,30, z 0,20.
   1 260 / 2 039 / 1 308 kolmiota, materiaali `M_Lintu`, verteksivärit. Siipiverkon `fold` taittaa siivet suppuun
   ja sisältää verteksien sekä normaalien suhteelliset siirtymät. Tarkistettu Blenderissä ja GLTFLoaderilla.
-- **Tarkistuksen taso:** Blenderin kuvat; kyläläiset, eläimet, esineet ja rakennelmat myös pelin
-  kuvakaappauksista, ei liikkeessä. Eläinten GLB:t on tuotu takaisin Blenderiin ja jokainen leike kuvattu.
 - **Blender-putket** (`assets-src/blender/`): metsä `build_all.py`,
   taistelijat `char_all.py` → `run_chars()`, kyläläiset `char_folk.py` →
   `run_folk()`, suo `bog.py` → `build_bog()`, pihapiiri `homestead.py` ja

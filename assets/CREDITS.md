@@ -290,3 +290,11 @@ verteksivärit ja siipien taittomuoto. Värit ja mittasuhteet katsottiin Wikimed
 (`Chaffinch (Fringilla coelebs).jpg`, `Song thrush (Turdus philomelos philomelos).jpg`,
 `Common raven (Corvus corax) in flight Uckermark.jpg`); kuvia ei ole jäljennetty eikä käytetty tekstuurina.
 Ei ulkopuolisia lähteitä, ei CC-BY-velvoitetta.
+
+## `kulkukauppias.glb`, `matkamies.glb`, `matkanainen.glb`
+
+Vartalot, päät, kädet ja silmät: Human Base Meshes v1.4.1, `GEO-body_male_realistic` ja `GEO-body_female_realistic` (CC0), kasvot ja
+mittasuhteet muotoiltu hahmoittain. Kankaiden ja nahan rakenne Poly Havenista (CC0, väri poistettu): `rough_linen`,
+`poly_wool_herringbone`, `cotton_jersey`, `brown_leather`. Itse tehty (`assets-src/blender/char_travel.py`, `travel_*.py`): vaatteet,
+koristenauhat, hiukset, parrat, päähineet, kontit, säkki, nyytti, pussit, puukot, sauva, kori, tuohi-, turkis-, neule- ja kasvotekstuurit,
+kangassimulaatio ja leikkeet. Nauhakuviot on piirretty itse kansanomaisten kirjonta-aiheiden hengessä, ei jäljennetty.
