@@ -2,7 +2,7 @@
 import { SONG } from "../songLogic";
 import { stepFreeCam } from "../freecam";
 import { t } from "../i18n";
-import { mapUrl, parseAppRoute } from "../app/route";
+import { parseAppRoute } from "../app/route";
 import { openTune, renderBinds, setMetersUnlocked, showTab, type PauseTab } from "../ui/pauseMenu";
 import { ARENA, birdSongLevel, groundHeight } from "../world";
 import { removeActor } from "./actor";
@@ -23,14 +23,13 @@ import { choosing, closeChoice, closeSong, songState, updateChoice, updateSong }
 import { clearSongArcs, updateSongArcs } from "./songArcs";
 import { aim, bindUi, fx, g, inputs, keys, sfx } from "./state";
 import { camera, canvas, composer, updateSongLook, world } from "./view";
-import { createEmptySceneReturn, saveSceneReturn } from "../map/transition";
 import { worldRuntime } from "./store";
 import { updateSceneItemFocus } from "./sceneItems";
 import { closeDialogue, dialogueOpen } from "./dialogue";
 import { updateMerchantDialogue } from "./merchant";
 import { closeLoot, lootOpen } from "./loot";
 import { updateExit } from "./exit";
-import { postLeftBehind } from "./leave";
+import { postLeftBehind, returnToMap } from "./leave";
 import { cancelDraw, clearHuntDeath, hunt, huntDeathPending, huntDeathReturn, resetArrows, updateHunt, updateHuntInput, updateHuntVisuals } from "./hunt";
 
 export function onPlayerDeath() {
@@ -79,8 +78,7 @@ export function toStartMenu() {
   const route = parseAppRoute(location.href);
   if (route.mode === "scene" && route.returnToMap) {
     postLeftBehind();
-    saveSceneReturn(createEmptySceneReturn(route.scene));
-    location.href = mapUrl(location.href).href;
+    returnToMap(route.scene);
     return;
   }
   resetField();

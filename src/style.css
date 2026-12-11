@@ -307,8 +307,10 @@ body.mode-scene > #mapRoot { display: none !important; }
 .map-panel h2, .map-panel h3 { margin: 0 0 10px; color: #8f2f18; font-weight: normal; text-align: center; letter-spacing: 0.05em; }
 .map-panel button, .map-panel select, .map-modal-card button, .map-modal-card select { font: inherit; color: #f2e5c6; background: #8f2f18; border: 2px solid #5b2c1d; padding: 7px 10px; cursor: pointer; }
 .map-panel button:hover, .map-modal-card button:hover { filter: brightness(1.12); }
-.map-frame { border: 6px double #8f2f18; background: #17140f; box-shadow: 0 4px 14px rgba(42, 28, 17, 0.42); line-height: 0; }
-#mapCanvas { display: block; width: 100%; height: auto; max-width: 816px; image-rendering: pixelated; }
+.map-frame { position: relative; border: 6px double #8f2f18; background: #17140f; box-shadow: 0 4px 14px rgba(42, 28, 17, 0.42); line-height: 0; }
+#mapCanvas { display: block; width: 100%; height: auto; max-width: 816px; image-rendering: pixelated; cursor: grab; }
+#mapCanvas.dragging { cursor: grabbing; }
+.map-site-hints { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
 #moonCanvas { display: block; margin: 2px auto; }
 #mapTime, #satietyText { text-align: center; margin: 5px 0 13px; }
 .satiety-face { position: relative; width: 92px; height: 92px; margin: 5px auto 8px; overflow: hidden; border: 3px solid #9c351c; border-radius: 50%;

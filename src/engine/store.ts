@@ -8,11 +8,17 @@ import { createWorldRuntime, type WorldRuntime } from "../world/runtime";
 
 let store: CampaignStore | null = null;
 let runtime: WorldRuntime | null = null;
+let knownSiteIdsAtEntry: ReadonlySet<string> = new Set();
 
 export function initCampaignStore(initial: CampaignState, save: (state: CampaignState) => boolean = saveCampaign) {
+  knownSiteIdsAtEntry = new Set(initial.world.knownSiteIds);
   store = createCampaignStore(initial, save);
   runtime = createWorldRuntime(store, GAME_WORLD);
   return store;
+}
+
+export function newlyKnownSceneSiteIds(): string[] {
+  return campaignStore().get().world.knownSiteIds.filter((id) => !knownSiteIdsAtEntry.has(id));
 }
 
 export function campaignStore(): CampaignStore {

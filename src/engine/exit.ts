@@ -1,13 +1,12 @@
 // Polunsuusta poistuminen: kun sankari kävelee polunsuuhun, ruutu häipyy mustaksi noin sekunnissa
 // PELIN JATKUESSA (vihollinen voi vielä lyödä). Kuolema häivytyksen aikana peruu poistumisen.
 // Häivytys kulkee oikeassa ajassa (realDt), joten laulun hidastus ei venytä sitä.
-import { mapUrl, parseAppRoute } from "../app/route";
+import { parseAppRoute } from "../app/route";
 import { t } from "../i18n";
-import { createEmptySceneReturn, saveSceneReturn } from "../map/transition";
 import { exitCrossed, nearestExit, sceneLayout, type MapDir, type SceneExit } from "../sceneLayout";
 import { ARENA } from "../world";
 import { showMsg } from "./hud";
-import { postLeftBehind } from "./leave";
+import { postLeftBehind, returnToMap } from "./leave";
 import { g } from "./state";
 
 export const EXIT_FADE_SECONDS = 1.0;
@@ -70,8 +69,7 @@ export function updateExit(realDt: number, fallback: () => void) {
   const route = parseAppRoute(location.href);
   if (route.mode === "scene" && route.returnToMap) {
     postLeftBehind();
-    saveSceneReturn(createEmptySceneReturn(route.scene, resolveMapDir(hit)));
-    location.href = mapUrl(location.href).href;
+    returnToMap(route.scene, resolveMapDir(hit));
   } else {
     finished = false;
     cancel();

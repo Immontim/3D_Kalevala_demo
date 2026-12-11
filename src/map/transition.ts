@@ -42,6 +42,8 @@ export interface SceneToMapTransition {
   rewards: SceneReward[];
   /** Polunsuun suunta, jos kohtauksesta poistuttiin polkua pitkin; kartta siirtää sankaria yhden ruudun. */
   exitDir?: MapDir;
+  /** Tällä 3D-käynnillä uutena tunnetuksi tulleet karttapaikat. */
+  revealedSiteIds?: string[];
 }
 
 export const SCENE_RETURN_STORAGE_KEY = "laulun-miekka.scene-return.v1";
@@ -89,8 +91,15 @@ export function createMapToSceneTransition(
   };
 }
 
-export function createEmptySceneReturn(scene: SceneId, exitDir?: MapDir | null): SceneToMapTransition {
-  return exitDir ? { schemaVersion: 1, scene, rewards: [], exitDir } : { schemaVersion: 1, scene, rewards: [] };
+export function createSceneReturn(
+  scene: SceneId,
+  options: { exitDir?: MapDir | null; revealedSiteIds?: readonly string[] } = {},
+): SceneToMapTransition {
+  const { exitDir, revealedSiteIds } = options;
+  const result: SceneToMapTransition = { schemaVersion: 1, scene, rewards: [] };
+  if (exitDir) result.exitDir = exitDir;
+  if (revealedSiteIds?.length) result.revealedSiteIds = [...revealedSiteIds];
+  return result;
 }
 
 /** Tallentaa 3D:n paluukuorman sivunlatauksen yli. Tallennuksen esto ei estä kartalle palaamista. */
@@ -136,6 +145,12 @@ export function parseSceneReturn(value: unknown): SceneToMapTransition | null {
   // Tuntematon suunta pudotetaan, mutta muuta kuorta ei hylätä.
   if (typeof data.exitDir === "string" && (MAP_DIRS as readonly string[]).includes(data.exitDir)) {
     result.exitDir = data.exitDir as MapDir;
+  }
+  if (Array.isArray(data.revealedSiteIds)) {
+    const ids = data.revealedSiteIds.slice(0, 2048).filter(
+      (id): id is string => typeof id === "string" && id.length > 0 && id.length <= 80,
+    );
+    if (ids.length) result.revealedSiteIds = [...new Set(ids)];
   }
   return result;
 }
