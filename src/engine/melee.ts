@@ -1,6 +1,6 @@
 // Lähitaistelu: iskun kulku, osuman seuraukset ja törmäykset.
 import * as THREE from "three";
-import { ActionState, BASH, COMBAT, StrikeStyle, StrikeWeight, angleBetween, bashPushStep, damageAfterArmour, graceAfter, graceCovers, helmetAbsorbsOverhead, hitStaggers, inStrikeZone, attackPhase, enemyAttackTiming, lungeProgress, makeAttack, resolveHit, shieldWear, staminaAfterBlock, staminaTick, strikeCost, strikeDamage, strikeLands, strikeTier, styleFor, weakened } from "../combat";
+import { ActionState, BASH, COMBAT, StrikeStyle, StrikeWeight, angleBetween, bashPushStep, damageAfterArmour, graceAfter, graceCovers, helmetAbsorbsOverhead, hitStaggers, inStrikeZone, attackPhase, enemyAttackTiming, extendStrikeChain, lungeProgress, makeAttack, resolveHit, shieldWear, staminaAfterBlock, staminaTick, strikeCost, strikeDamage, strikeLands, strikeSurcharge, strikeTier, styleFor, weakened } from "../combat";
 import { FALLEN, GESTURE_TIME, Gesture } from "../fighter";
 import { t } from "../i18n";
 import { effectiveStats } from "../stats";
@@ -77,6 +77,11 @@ export function wearShield(a: Actor, wear: number) {
   else if (a.shieldHp <= a.shield.durability * a.shield.notchAt) a.fighter.setShieldNotch(true);
 }
 
+export function spendOnBlock(a: Actor) {
+  a.stamina = staminaAfterBlock(a.stamina);
+  a.strikeChain = null;
+}
+
 export function lerpAngle(a: number, b: number, t: number) { return a + angleBetween(a, b) * t; }
 
 export function moveActor(a: Actor, dir: THREE.Vector3, speed: number, dt: number) {
@@ -139,11 +144,13 @@ export function resolveStrike(att: Actor, def: Actor) {
     && graceCovers(g.gameTime, def.graceUntil, def.graceFrom === att, angleToAttacker, arc, angleBetween(def.graceDir, fromDef));
   if (graced) res = "blocked";
   else if (graceAfter(res) > 0) { def.graceUntil = g.gameTime + graceAfter(res); def.graceFrom = att; def.graceDir = fromDef; }
-  // Jo horjuva ei horjahda uudelleen eikä työnny: jatko-osuma tekee vain vahingon.
-  const staggers = hitStaggers(atk.kind, res, defState, g.gameTime, def.staggerFreeUntil);
-  const contact = att.pos.clone().lerp(def.pos, 0.55).setY(groundHeight(def.pos.x, def.pos.z) + 1.3);
   const isPlayer = att === g.player;
   const heavy = atk.weight === "heavy";
+  const lightAgainstUnshielded = isPlayer && !def.shield && !def.ai?.bow?.active && atk.kind !== "bash" && !heavy;
+  const staggerFreeUntil = def === g.player || lightAgainstUnshielded ? def.staggerFreeUntil : -1;
+  // Suojan aikana ja kesken horjahduksen jatko-osuma tekee vain vahingon.
+  const staggers = hitStaggers(atk.kind, res, defState, g.gameTime, staggerFreeUntil);
+  const contact = att.pos.clone().lerp(def.pos, 0.55).setY(groundHeight(def.pos.x, def.pos.z) + 1.3);
   // Kilpityönnön vahinko on kiinteä (combat.ts BASH): ei vahinkokerrointa eikä panssaria.
   const damage = atk.kind === "bash"
     ? strikeDamage(att.stats.power, atk, res, defState, def.rootedDamageMultiplier)
@@ -165,7 +172,7 @@ export function resolveStrike(att: Actor, def: Actor) {
   if (g.events.length > 30) g.events.shift();
   // Kilpi kuluu torjutuista iskuista: puolivälissä siihen tulee lovi, lopussa se hajoaa.
   wearShield(def, shieldWear(atk, res, defender));
-  if (res === "blocked" || res === "parried") def.stamina = staminaAfterBlock(def.stamina);
+  if (res === "blocked" || res === "parried") spendOnBlock(def);
   const died = def.hp <= 0;
   const pushed = atk.kind === "bash" && staggers;
   if (pushed && !died) {
@@ -196,6 +203,7 @@ export function resolveStrike(att: Actor, def: Actor) {
     // Lyhyt horjahdus keskeyttää noston; kilpityöntö pysäyttää myös jo alkaneen iskun.
     if (!died && staggers) {
       setState(def, "stagger");
+      def.staggeredByLight = lightAgainstUnshielded;
       def.stateTime = COMBAT.staggerTime - COMBAT.hitStagger;
     }
   } else if (res === "guardbreak") {
@@ -238,10 +246,12 @@ export function resolveStrike(att: Actor, def: Actor) {
 
 /** Lyönti laukeaa: kestävyys ratkaisee, onko se raskas, kevyt vai uupuneen heikko, ja hinta maksetaan. */
 export function spendOnStrike(a: Actor) {
-  const tier = strikeTier(a.stamina, a.attack.weight);
+  const surcharge = strikeSurcharge(a.strikeChain, g.gameTime);
+  const tier = strikeTier(a.stamina, a.attack.weight, surcharge);
   if (tier !== "heavy" && a.attack.weight === "heavy" && a.attack.kind !== "bash") a.attack = makeAttack(a.weapon, a.attack.kind, "light");
   if (tier === "weak") a.attack = weakened(a.attack);
-  a.stamina = Math.max(0, a.stamina - strikeCost(tier));
+  a.stamina = Math.max(0, a.stamina - strikeCost(tier, surcharge));
+  if (a === g.player) a.strikeChain = extendStrikeChain(surcharge, g.gameTime);
 }
 
 /**
@@ -359,9 +369,10 @@ export function updateCombatant(a: Actor, dt: number) {
     if (a.stateTime >= T.total) setState(a, "idle");
   } else if (a.state === "stagger") {
     if (a.stateTime >= COMBAT.staggerTime) {
-      setState(a, "idle");
       // Usea lyöjä ei saa pitää sankaria horjahdusketjussa: hetken rauha ennen seuraavaa horjahdusta.
       if (a === g.player) a.staggerFreeUntil = g.gameTime + COMBAT.staggerImmunity;
+      else if (a.staggeredByLight) a.staggerFreeUntil = g.gameTime + COMBAT.lightStaggerImmunity;
+      setState(a, "idle");
     }
   } else if (a.state === "dodge") {
     // Vartalo kulkee askeleen käyrää pitkin samassa tahdissa kuin jalat (fighter.ts), jottei maassa oleva jalka liu'u.

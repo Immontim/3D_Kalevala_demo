@@ -6,13 +6,17 @@ Säännöt: `AGENTS.md`, kohta "Handoff: kontekstiin mahtuva, ei hautausmaa".
 
 ## Nykytila
 
-Päivitetty: 2026-12-10 (Codex, kotikone; pohja `origin/main` `9694ba3`). Pagesissa v09.09.01.
+Päivitetty: 2026-12-11 (Codex, kotikone; pohja `origin/main` `d32a1a2`).
 
-- **Metsälinnut ja hirvet v09.10.00**, branch `codex/forest-bird-models` (tarkista merge-tila). Valmis, ei deployattu.
-  Selaimessa tarkistettu parvet, lento- ja lepoasennot sekä kummankin hirven kontrolloidut nuoliosumat ja ohilaukaukset.
-  Koko jahtia ei pelattu käsin. `bun install --frozen-lockfile`, `bun run test --maxWorkers=4` (785),
-  `bun run lint` ja `bun run build` läpi. HUD 60 FPS (1280 × 720). Vanha/uusi lintupiirto erämaassa 4,0/3,6,
-  harjulla 2,6/2,8 ms/ruutu (lämpimien 30 ruudun ottojen mediaani). Peliläppäriä ei mitattu.
+- **Taistelukorjaus v09.10.01**, branch `codex/combat-attack-chains` (tarkista merge-tila). Koodi valmis.
+  Deployattu: ei. Käsin testattu: Nuotioaukion ensimmäinen aalto selaimessa J-näppäintä toistamalla.
+  Urho kaatui yhdellä sarjalla ja pelaajalle jäi 23/100 kestävyyttä. Hallittu selaintesti varmisti,
+  että kevyt osuma tekee suojan aikana vahingon ja nosto jatkuu, raskas keskeyttää ja kilvellinen
+  käyttää aiempaa horjahdussääntöä. Samalla varmistui hintasarja 6/8/10/10 ja nollaus onnistuneesta
+  torjunnasta, täydellisestä torjunnasta, kilvellä pysäytetystä nuolesta ja kahden pelisekunnin tauosta.
+  `bun run test --maxWorkers=4` (787), `bun run lint` ja `bun run build` läpi.
+  Laajempi pelitasapaino, etenkin ryhmätaistelu ja nälkäisen pelaajan kestävyys, odottaa omistajan testiä.
+- **Metsälinnut ja hirvet v09.10.00** mainissa. Koko jahtia ei pelattu käsin.
   `birdModels.ts` lataa GLB:n apajoilla. Piirtokutsu per laji. Korpin latvapaikat vähintään 8 m:n puissa.
   Jos metsä-GLB:n rungot muuttuvat, tarkista `birds.ts`:n runkopisteet. Debug: `__world.birds.list`.
 - **Juonidialogit:** `world/effects.ts` ilmoittaa uudesta `knownSiteIds`-tunnisteesta 4,5 s. Sananvienti
@@ -164,7 +168,9 @@ Päivitetty: 2026-12-10 (Codex, kotikone; pohja `origin/main` `9694ba3`). Pagesi
 - **3D-varustuksen kantotavat.** Rauhalliseen kohtaukseen tullaan ase poissa ja kilpi selässä.
   Taistelukohtaus alkaa ase kädessä. Rauhatila ohjaa keskustelua, esineiden käyttöä ja kypärän näkyvyyttä.
 - **Kilpityöntö:** kiinteä 1 HP (`BASH.damage` on HP:ta, ei kerroin), myös Pohjan sotureilla.
-- **Taistelun stamina-arvot:** kevyt isku 6, raskas 12, torjunta 4 ja torjunta-asento 1,5/s. Palautuminen 1/s.
+- **Taistelun kestävyys:** kevyt isku 6, raskas 12, torjunta 4 ja torjunta-asento 1,5/s. Palautuminen 1/s.
+  Pelaajan lisähinta koskee myös ohilyöntejä, raskaita iskuja ja kilpityöntöjä. Tauko lasketaan viime iskun
+  laukeamisesta. Jos kestävyys ei riitä lisähinnalliseen kevyeen iskuun, pelaaja lyö heikon iskun.
 - **Riippuvuustarkistus:** 2026-12-07: Vite 8.4.1 mainissa, `bun audit` puhdas, mitään ei odota.
 - Debug: kartalla `window.__map` (tila, `move`, `enterSite`, paluukuorma),
   3D:ssä `window.__game`. Selainpaneelin fokus voi pysäyttää 3D-pelin.
@@ -233,8 +239,7 @@ Päivitetty: 2026-12-10 (Codex, kotikone; pohja `origin/main` `9694ba3`). Pagesi
 
 ## Seuraava tehtävä
 
-Omistajan kävely- ja metsästystesti harjulla. Arvioi, näyttävätkö korpin laskeutuminen latvukseen ja
-hirven takaosan osumat luontevilta normaalilta etäisyydeltä.
+Omistajan taistelutesti. Vertaa kevyiden iskujen putkea ja torjuntaa vuorottelevaa rytmiä Nuotioaukiolla ja väijytyksessä.
 
 ## Ei vielä aloiteta
 

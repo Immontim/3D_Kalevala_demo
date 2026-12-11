@@ -1,7 +1,7 @@
 // Taistelija pelitilanteessa: sankari tai vastustaja.
 import * as THREE from "three";
 import type { Ai } from "./ai";
-import { ActionState, AttackDef, AttackTiming, COMBAT, Loadout, SHIELDS, ShieldDef, StrikeStyle, WeaponDef, makeAttack, styleFor, weaponOf } from "../combat";
+import { ActionState, AttackDef, AttackTiming, COMBAT, Loadout, SHIELDS, ShieldDef, StrikeChain, StrikeStyle, WeaponDef, makeAttack, styleFor, weaponOf } from "../combat";
 import { CharacterId, Fighter, FighterLook, SwordTrail } from "../fighter";
 import { Modifier, Stats, baseStats, effectiveStats } from "../stats";
 import { COLLISION } from "../collision";
@@ -35,6 +35,8 @@ export interface Actor {
   hp: number;
   /** Kestävyys: kuluu lyönneistä ja torjunnoista, palautuu itsestään. */
   stamina: number;
+  /** Pelaajan peräkkäisten lähitaisteluiskujen lisähinta. */
+  strikeChain: StrikeChain | null;
   /** Jatkuva ponnistus (jousen jännitys, tension.ts): kestävyys ei palaudu sillä aikaa. */
   exerting: boolean;
   /** Hahmon perusarvot (hahmon rivi ja aalto). */
@@ -66,8 +68,10 @@ export interface Actor {
   graceFrom: Actor | null;
   /** Suunta (maailman kulma), josta torjuttu isku tuli: suoja-aika koskee vain sen ympäristöä. */
   graceDir: number;
-  /** Horjahduksen jälkeen osumat eivät horjuta tähän pelin aikaan asti (vain sankarilla). */
+  /** Horjahduksen jälkeinen suoja: sankarilla kaikilta osumilta, kilvettömällä vihollisella kevyiltä aseiskuilta. */
   staggerFreeUntil: number;
+  /** Alkaako nykyisestä horjahduksesta toivuttaessa suoja kevyiltä osumilta. */
+  staggeredByLight: boolean;
   /** Nimi mittarissa (vastustajilla). */
   name: string;
   /** Taso: 0 sankarilla; vastustajilla kasvattaa elämää, voimaa ja tekoälyn taitoa. */
@@ -91,7 +95,7 @@ export function makeActor(look: FighterLook, pos: THREE.Vector3, level: number, 
   const base = baseStats(look.character, level);
   const stats = effectiveStats(base, [], 0);
   return {
-    base, mods: [], stats, stamina: stats.maxStamina, exerting: false,
+    base, mods: [], stats, stamina: stats.maxStamina, strikeChain: null, exerting: false,
     weapon, shield, shieldHp: shield ? shield.durability : 0,
     armour: { ringMail: !!look.ringMail, greaves: !!look.greaves }, stance: "slash", charging: false,
     fighter, trail, pos: pos.clone(), radius: COLLISION.actorRadius, yaw: 0, state: "idle", stateTime: 0, timing: { windup: 0.3, release: 0.1, recovery: 0.3 },
@@ -99,6 +103,7 @@ export function makeActor(look: FighterLook, pos: THREE.Vector3, level: number, 
     blockStart: -99, rootTime: 0, rootedDamageMultiplier: COMBAT.rootedDamage, bogDot: null, dotPulse: 0, dodgeDir: new THREE.Vector3(), dodgeCd: 0,
     bashPushDir: new THREE.Vector3(), bashPushLeft: 0, moveSpeed: 0, extraRecovery: 0,
     lunged: 0, stepFrom: pos.clone(), graceUntil: -1, graceFrom: null, graceDir: 0, staggerFreeUntil: -1, name: "", level, ai: null,
+    staggeredByLight: false,
     tempoScale: 1, tempoUntil: -1,
   };
 }
@@ -118,4 +123,5 @@ export function setState(a: Actor, s: ActionState) {
   a.stateTime = 0;
   a.struck = false;
   a.charging = false;
+  a.staggeredByLight = false;
 }

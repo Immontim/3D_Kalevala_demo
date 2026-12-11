@@ -33,6 +33,8 @@ import {
   staminaAfterBlock,
   staminaTick,
   strikeCost,
+  strikeSurcharge,
+  extendStrikeChain,
   strikeTier,
   shouldShieldBash,
   bashPushStep,
@@ -90,6 +92,21 @@ describe("kestävyys", () => {
   it("raskas lyönti jää kevyeksi, jos voimat eivät riitä siihen", () => {
     expect(strikeTier(11.9, "heavy")).toBe("light");
     expect(strikeTier(12, "heavy")).toBe("heavy");
+  });
+  it("peräkkäiset iskut maksavat +2 ja enintään +4, ja lisähinta raukeaa kahdessa sekunnissa", () => {
+    let chain = extendStrikeChain(strikeSurcharge(null, 0), 0);
+    expect(strikeCost("light", strikeSurcharge(chain, 0.8))).toBe(8);
+    chain = extendStrikeChain(strikeSurcharge(chain, 0.8), 0.8);
+    expect(strikeCost("light", strikeSurcharge(chain, 1.6))).toBe(10);
+    chain = extendStrikeChain(strikeSurcharge(chain, 1.6), 1.6);
+    expect(strikeCost("heavy", strikeSurcharge(chain, 3.59))).toBe(16);
+    expect(strikeCost("light", strikeSurcharge(chain, 3.6))).toBe(6);
+  });
+  it("lisähinta vaikuttaa myös siihen, mihin lyöntiin kestävyys riittää", () => {
+    expect(strikeTier(15, "heavy", 4)).toBe("light");
+    expect(strikeTier(16, "heavy", 4)).toBe("heavy");
+    expect(strikeCost(strikeTier(9, "light", 4), 4)).toBe(0);
+    expect(strikeCost(strikeTier(10, "light", 4), 4)).toBe(10);
   });
   it("uupunut lyö heikosti ja ilmaiseksi: neljännes vahingosta", () => {
     expect(exhausted(5.9)).toBe(true);

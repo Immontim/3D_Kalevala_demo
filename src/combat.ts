@@ -45,6 +45,8 @@ export const COMBAT = {
   guardbreakStagger: 0.9,
   /** Sankarin horjahduksen jälkeen näin moneen sekuntiin osumat tekevät vain vahingon eivätkä horjuta uudelleen. */
   staggerImmunity: 0.4,
+  /** Kilvettömän lähitaistelijan suoja uudelta kevyeltä horjahdukselta toipumisen jälkeen. */
+  lightStaggerImmunity: 0.6,
   /** Suojan murtanut pääsee jatkamaan näin paljon nopeammin (lyhentää palautumista). */
   guardbreakAdvantage: 0.25,
   /** Torjuttu lyöjä palautuu näin paljon hitaammin. */
@@ -465,6 +467,10 @@ export const STAMINA = {
   light: 6,
   /** Raskaan lyönnin hinta. */
   heavy: 12,
+  /** Pelaajan peräkkäisten lähitaisteluiskujen lisähinta ja tauko, jonka jälkeen se raukeaa. */
+  repeatStep: 2,
+  repeatMax: 4,
+  repeatTimeout: 2,
   /** Toteutuneen torjunnan hinta osumahetkellä (myös täydellinen torjunta). */
   blockHit: 4,
   /** Torjunta-asennon ylläpito sekunnissa. Palautuminen (hahmon staminaRegen) jatkuu samalla. */
@@ -478,20 +484,36 @@ export function exhausted(stamina: number): boolean {
   return stamina < STAMINA.light;
 }
 
-export function canStrikeHeavy(stamina: number): boolean {
-  return stamina >= STAMINA.heavy;
+export function canStrikeHeavy(stamina: number, surcharge = 0): boolean {
+  return stamina >= STAMINA.heavy + surcharge;
 }
 
 /** Millainen lyönti näillä voimilla syntyy: raskas, kevyt vai uupuneen heikko lyönti. */
 export type StrikeTier = "heavy" | "light" | "weak";
-export function strikeTier(stamina: number, weight: StrikeWeight): StrikeTier {
-  if (exhausted(stamina)) return "weak";
-  return weight === "heavy" && canStrikeHeavy(stamina) ? "heavy" : "light";
+export function strikeTier(stamina: number, weight: StrikeWeight, surcharge = 0): StrikeTier {
+  if (stamina < STAMINA.light + surcharge) return "weak";
+  return weight === "heavy" && canStrikeHeavy(stamina, surcharge) ? "heavy" : "light";
 }
 
 /** Heikko lyönti ei maksa mitään: sen hinta on jo maksettu vahingossa. */
-export function strikeCost(tier: StrikeTier): number {
-  return tier === "heavy" ? STAMINA.heavy : tier === "light" ? STAMINA.light : 0;
+export function strikeCost(tier: StrikeTier, surcharge = 0): number {
+  return tier === "weak" ? 0 : (tier === "heavy" ? STAMINA.heavy : STAMINA.light) + surcharge;
+}
+
+export interface StrikeChain {
+  surcharge: number;
+  expiresAt: number;
+}
+
+export function strikeSurcharge(chain: StrikeChain | null, now: number): number {
+  return chain && now < chain.expiresAt ? chain.surcharge : 0;
+}
+
+export function extendStrikeChain(surcharge: number, now: number): StrikeChain {
+  return {
+    surcharge: Math.min(surcharge + STAMINA.repeatStep, STAMINA.repeatMax),
+    expiresAt: now + STAMINA.repeatTimeout,
+  };
 }
 
 /** Uupuneen lyönti: sama isku, mutta vain neljännes vahingosta. */

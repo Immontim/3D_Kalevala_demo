@@ -1,6 +1,6 @@
 // Lentävän nuolen tarkistus taistelijoita vasten ja osuessa syntyvät vaikutukset.
 import * as THREE from "three";
-import { BLOCK_RAISE, COMBAT, damageAfterArmour, staminaAfterBlock } from "../combat";
+import { BLOCK_RAISE, COMBAT, damageAfterArmour } from "../combat";
 import { segmentSphere, type Vec3 } from "../hunt/archery";
 import type { FighterProjectileHit } from "../fighter";
 import { ARROW_COMBAT, arrowDamage } from "../projectileDamage";
@@ -8,7 +8,7 @@ import { t } from "../i18n";
 import type { Actor } from "./actor";
 import { emitBlood, emitSparks } from "./effects";
 import { flash, showMsg } from "./hud";
-import { killActor, wearShield } from "./melee";
+import { killActor, spendOnBlock, wearShield } from "./melee";
 import { interruptSong, songState } from "./song";
 import { g, sfx } from "./state";
 
@@ -58,7 +58,7 @@ export function resolveActorArrow(shooter: Actor, impact: ActorArrowHit, draw: n
   if (g.events.length > 30) g.events.shift();
 
   if (impact.kind === "shield") {
-    defender.stamina = staminaAfterBlock(defender.stamina);
+    spendOnBlock(defender);
     sfx.clang(false);
     emitSparks(at, 12, 2.5);
     showMsg(t(playerTarget ? "combat.guardHeld" : "combat.blocked"), "", 0.6);

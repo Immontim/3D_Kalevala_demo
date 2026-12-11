@@ -1,6 +1,6 @@
 // Sankari: varusteet, luonti ja ohjaus.
 import * as THREE from "three";
-import { COMBAT, Loadout, SHIELDS, STYLES, canStrikeHeavy, exhausted, makeAttack, styleFor, turnToward } from "../combat";
+import { COMBAT, Loadout, SHIELDS, STYLES, canStrikeHeavy, exhausted, makeAttack, strikeSurcharge, styleFor, turnToward } from "../combat";
 import { CONTROLS } from "../controls";
 import { FighterLook } from "../fighter";
 import { makeActor, removeActor, setState } from "./actor";
@@ -219,7 +219,10 @@ export function updatePlayer(dt: number) {
     const style = p.attack.kind;
     const heavy = makeAttack(p.weapon, style, "heavy");
     const full = p.stateTime >= heavy.timing.windup;
-    if (full && p.attack.weight === "light" && canStrikeHeavy(p.stamina)) { p.attack = heavy; sfx.tick(); }
+    if (full && p.attack.weight === "light" && canStrikeHeavy(p.stamina, strikeSurcharge(p.strikeChain, g.gameTime))) {
+      p.attack = heavy;
+      sfx.tick();
+    }
     // Nappi lasketaan pohjassa olevaksi myös, jos ase muunsi painetun suunnan toiseksi (keihäs).
     const held = STYLES.some((st) => strikeHeld[st] && styleFor(p.weapon, st) === style);
     if (!held || p.stateTime >= heavy.timing.windup + COMBAT.chargeHoldMax) {
