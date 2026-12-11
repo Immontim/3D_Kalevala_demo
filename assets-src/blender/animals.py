@@ -15,12 +15,14 @@ tarkistuskuville), KALEVALA_ONLY (pilkuin erotetut nimet, esim. "koira,possu").
 
 Toisin kuin ihmishahmoilla, eläimillä on mukana lähdemallin animaatioleikkeet:
 koira `seisoo`, `istuu`, `tassu` (antaa tassua); kana `olo`; possu `kavely`.
+Itse tehdyt lisäleikkeet ovat tiedostossa animal_clips.py: koiran `kavely` ja `ravi`, possun `seisoo` ja `tonkii`.
 """
 import bpy, math, os
 import numpy as np
 from mathutils import Matrix, Vector
 
 _HERE = os.path.dirname(os.path.abspath(__file__)) if "__file__" in globals() else r"C:\Data\3D Kalevala\assets-src\blender"
+exec(open(os.path.join(_HERE, "animal_clips.py"), encoding="utf-8").read())
 ROOT = os.path.dirname(os.path.dirname(_HERE))
 SRC = os.environ.get("KALEVALA_DOWNLOADS", os.path.join(ROOT, "assets-src", "_downloads"))
 SRC = os.path.join(SRC, "animals")
@@ -306,13 +308,18 @@ def build_animal(name, cfg):
     dropped = drop_stretched(ob)
     tris = decimate(ob, cfg["tris"])
     size = place(arm, [ob], cfg["height"], cfg["yaw"])
+    new, ik = add_clips(name, arm)
+    checks = clip_checks(name, arm, ob) if new else {}
+    set_action(arm, keep[0])
+    bpy.context.scene.frame_set(int(keep[0].frame_range[0]))
+    keep += new
     arm.name = name
     ob.name = name + "_malli"
     ob.data.name = name
     mb = export(os.path.join(OUT, name + ".glb"), [arm, ob], True)
     if PREVIEW:
         preview(os.path.join(PREVIEW, name + ".png"), size)
-    return dict(tris=tris, dropped=dropped, static=static, size=size, mb=mb, bones=len(arm.data.bones),
+    return dict(tris=tris, dropped=dropped, static=static, size=size, mb=mb, bones=len(arm.data.bones), ik_mm=ik, mitat=checks,
                 clips={a.name: int(a.frame_range[1] - a.frame_range[0]) for a in keep})
 
 

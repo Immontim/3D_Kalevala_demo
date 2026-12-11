@@ -99,6 +99,9 @@ Painot reisiin eivät riitä: kangas venyy jalkojen välissä. Toimiva tapa (`tr
 
 ## Eläimet
 
+- Ladatun eläimen puuttuva leike tehdään samaan luurankoon (`animal_clips.py`): tassun kohde maassa tasaisesti taaksepäin, kahden luun
+  IK joka ruutuun, varpaat vaakaan tukivaiheessa. Etujalka on lähes suora, joten lavan pitää kiertyä askeleen suuntaan; tarkista
+  IK:n jäännösvirhe, koska väärä suunta ei näy heti kuvasta. Vertaa lopuksi, että vanhat leikkeet pysyivät samoina.
 - Älä liimaa raajan yläpäätä erillisenä putkena rungon kylkeen: liitos näkyy paneelina, ja normaalien taivuttaminen
   rungon suuntaan tummentaa putken yläpinnan. Tee lihasmassa (reisi, pakara) rungon poikkileikkaukseen ja painota se
   raajan luuhun. Näkyvä raajaputki alkaa massan alta (malli `moose.py`: `HAM_D`, `ham_bump`).
