@@ -98,9 +98,9 @@ Kaikkia malleja on muokattu (skripti `assets-src/blender/animals.py`).
 
 | Tiedosto | Alkuperäinen teos | Tekijä | Muutokset |
 | --- | --- | --- | --- |
-| `koira.glb` | [Animated Dog, Shiba Inu](https://sketchfab.com/3d-models/animated-dog-shiba-inu-9abfce885a834399b2c3ccaed51cd474) | [quander](https://sketchfab.com/quander) | Kevennetty 33 400 → 8 000 kolmioon, tekstuuri 1024 px ja hieman himmennetty, mukana kolme viidestä animaatiosta |
+| `koira.glb` | [Animated Dog, Shiba Inu](https://sketchfab.com/3d-models/animated-dog-shiba-inu-9abfce885a834399b2c3ccaed51cd474) | [quander](https://sketchfab.com/quander) | Kevennetty 33 400 → 8 000 kolmioon, tekstuuri 1024 px ja hieman himmennetty, mukana kolme viidestä animaatiosta; kävely ja ravi lisätty itse (`animal_clips.py`) |
 | `kana.glb` | [Halva the Chicken](https://sketchfab.com/3d-models/halva-the-chicken-ab37ae9021dc4aa29c4cee9778646470) | [Pia Heugel](https://sketchfab.com/piaheugel) | Vain värikartta, 1024 px, hieman himmennetty |
-| `possu.glb` | [Piglet](https://sketchfab.com/3d-models/piglet-8343f141936f4c799ed980a3c7c3ae27) | [grs](https://sketchfab.com/sgrosjean) | Kevennetty 17 600 → 7 000 kolmioon, väri tummennettu ruskeaksi, vain värikartta 1024 px |
+| `possu.glb` | [Piglet](https://sketchfab.com/3d-models/piglet-8343f141936f4c799ed980a3c7c3ae27) | [grs](https://sketchfab.com/sgrosjean) | Kevennetty 17 600 → 7 000 kolmioon, väri tummennettu ruskeaksi, vain värikartta 1024 px; seisominen ja tonkiminen lisätty itse (`animal_clips.py`) |
 | `kukko_kana.glb` | [Handpainted rooster and hen](https://sketchfab.com/3d-models/handpainted-rooster-and-hen-34b79d3f8adb43c583d08babf3ef6dc0) | [Enkarra](https://sketchfab.com/Enkarra) | Jaettu kahdeksi malliksi (`kukko`, `kana_b`), värejä himmennetty, tekstuuri 1024 px |
 
 Kaikki on lisäksi skaalattu luonnolliseen kokoon ja käännetty nokka suuntaan -Y.

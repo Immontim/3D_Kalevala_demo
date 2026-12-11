@@ -6,8 +6,15 @@ Kanoninen Blender-mallien ja asset-putkien nykytila. Työtavat ovat `docs/BLENDE
 
 ## Nykytila
 
-Päivitetty: 2026-12-11 (Codex, kotikone; pohja `origin/main` `b880d33`). Matkaväen assetit ovat mainissa.
-Kulkukauppiaan käyttöönotto ja pelitarkistus: `AGENT_HANDOFF.md`.
+Päivitetty: 2026-12-11 (Claude, kotikone; pohja `origin/main` `a76a2eb`, branch `claude/dog-pig-clips`). Matkaväen assetit ovat
+mainissa, kulkukauppiaan käyttöönotto `AGENT_HANDOFF.md`:ssä. Koiran ja possun uudet leikkeet: **peli ei vielä käytä niitä**.
+
+- **Koiran ja possun uudet leikkeet** (`animal_clips.py`, ajetaan `animals.py`:n osana; vanha verkko ja vanhat leikkeet bitilleen
+  ennallaan). Koira: `kavely` (0,583 s, **0,72 m/s**) ja `ravi` eli pihajuoksu (0,417 s, **1,78 m/s**). Possu: `seisoo` ja `tonkii`
+  (4 s, sorkat paikallaan, kärsä maassa). Kaikki ovat paikallaan tehtyjä silmukoita; peli siirtää eläintä leikkeen nopeudella
+  (muu vauhti = `timeScale`), häivytys 0,25–0,5 s. Possun vanha `kavely` vastaa vain noin 0,2 m/s, joten nykyinen 0,3 m/s liukuu.
+  Tukitassun liuku 0,4–0,5 mm/ruutu (mediaani). Katsottu three.js:ssä, myös häivytykset. Peliin ottajalle: koiran törmäysympyrä ja
+  pikkusällin silityspaikka ovat kiinteitä (`world.ts`). Puutteet: ei laukkaa, kääntymistä eikä haistelua; possu ei mene makuulle.
 
 - **Matkaväki** (`kulkukauppias.glb` 4,4 Mt, `matkamies.glb` 3,3 Mt, `matkanainen.glb` 4,0 Mt, `matkavaki.json`; `char_travel.py` +
   `travel_*.py`, taustalla `characters.blend`in kopiolla noin minuutti/hahmo; omat lähteet `assets-src/matkavaki_*.blend`, ei Gitissä).
@@ -15,13 +22,10 @@ Kulkukauppiaan käyttöönotto ja pelitarkistus: `AGENT_HANDOFF.md`.
   irrotettavista osista (kantamus, pussit, puukko, lakki, kengät), tukka- ja partavaihtoehdoista ja värjättävistä
   `V_`-materiaaleista. Kävelyssä helma on kangassimulaatiosta, varusteet heiluvat omissa luissaan. Uusi hahmo = rivi
   `PEOPLE`-tauluun ja oma `build_<nimi>`; uusi asu = rivi `OUTFITS`iin (`travel_export.py`).
-  Kauppiaan olemassa olevan GLB:n solmut, kävely- ja seisontaleikkeet sekä vaatteiden muotoavainten
-  sidokset tarkistettu Three.js:ssä. Molemmilla sauvatyyleillä tervehtivä käsi nousi noin 1,48 m:iin.
 
 - **Tietäjän koti** (`assets/sagehome.glb`, 0,9 Mt; `sagehome.py`, taustalla alle minuutti; pelissä v09.06:sta): `koju`
   (3 700 kolmiota, seinät 2,5 × 2,3 m, harja 2,5 m, ovi −Y), `poyta_matala` (levy 0,62 m), `penkki_matala` (istuinpinta
-  0,38 m, runolaulajan leikkeille) ja `karajakivi_a`–`c` (728, laki 0,42–0,48 m). Oma vaaleampi puu ja kaarna, koska
-  talousesineiden `M_HH_Bark` mustuu metsän varjossa. Karttakuvake: `tools/sagehome-icon.py`.
+  0,38 m, runolaulajan leikkeille) ja `karajakivi_a`–`c` (728, laki 0,42–0,48 m). Karttakuvake: `tools/sagehome-icon.py`.
 - **Pensaat** (`bushes.glb`, `bushes.py`): kaksi lehtipensasta ja kaksi katajaa, kullekin `_lod1`.
   Jyrkässä rinteessä pensaan alareunasta näkyy varsia alarinteen puolella.
 
@@ -67,7 +71,7 @@ Kulkukauppiaan käyttöönotto ja pelitarkistus: `AGENT_HANDOFF.md`.
   `homestead.py`:n ja `household.py`:n): `mokki`
   (ovi −Y), `keittopaikka` (tyhjät `mount_tuli`, `mount_pata`), `istuinhirsi`, `laituri`, `vene`, `mela`,
   `ruoko_a/b`, `kaisla`. Mitat ja törmäykset skriptin alussa. Vesi, rantaviiva ja liekki ovat pelikoodin
-  asia. Pelissä paikassa `lakeside`; koiralta puuttuu kävelyleike.
+  asia. Pelissä paikassa `lakeside`; koira ei vielä liiku.
 - **Sankarin rauhan varustus** (`characters.glb`, `char_build.py`): huotra 0,80 m, painotettu vain lantioon
   (`SHEATH_*`). Tyhjät `mount_huotra` (`hips`-luun lapsi) ja `mount_kilpi_selka` (`chest`): ase tai kilpi pisteen
   lapseksi nollasijaintiin ja -kiertoon. `char_hero_hihna` (72 kolmiota) on kilven kantohihna; `char_`-alkuisena
@@ -134,8 +138,8 @@ Kulkukauppiaan käyttöönotto ja pelitarkistus: `AGENT_HANDOFF.md`.
   kokeiltu. Jousineidon olkaviitta ei kestä käsien nostoa jousen
   jännitysasentoon ilman läpimenoa.
 - **Eläimet** (`assets/animals/`, 3,1 Mt; `animals.py`, taustalla; lähteet Sketchfab CC-BY 4.0 kansiossa
-  `assets-src/_downloads/animals/<nimi>/`): `koira.glb` (8 000 kolmiota, 191 luuta, 0,56 m; `seisoo`, `istuu`, `tassu`),
-  `kana.glb` (5 000, 0,37 m; `olo`), `possu.glb` (7 000, 0,50 m; `kavely` paikallaan) ja `kukko_kana.glb` (liikkumattomat
+  `assets-src/_downloads/animals/<nimi>/`): `koira.glb` (8 000 kolmiota, 191 luuta, 0,56 m; `seisoo`, `istuu`, `tassu`, `kavely`, `ravi`),
+  `kana.glb` (5 000, 0,37 m; `olo`), `possu.glb` (7 000, 0,50 m; `kavely`, `seisoo`, `tonkii`) ja `kukko_kana.glb` (liikkumattomat
   `kukko` ja `kana_b`). Juurisolmu on eläimen nimi, origo jalkojen välissä, nokka -Y, koko metreinä. Omissa tiedostoissa
   (luiden nimet menevät päällekkäin), materiaali `M_AN_*`. `key_static_channels` kirjoittaa leikkeisiin luiden
   avaimettomat kanavat (muuten viikset ja varpaat siirtyvät viennissä). Uusi eläin = rivi `ANIMALS`-taulukkoon.
