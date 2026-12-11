@@ -7,6 +7,7 @@ import { raiderTipAvailable } from "../map/storySites";
 import { mapCalendarTime } from "../map/uiState";
 import { counterValue, flagValue } from "./state";
 import { resolveInstanceId, resolveSiteId } from "./instances";
+import { merchantDestination } from "./merchantAdvice";
 import { MOON_PHASE_NAMES, SCENE_ITEM_LABELS } from "./registry";
 import type { Condition, CounterOp, WorldData } from "./types";
 
@@ -179,6 +180,10 @@ export function evaluate(cond: Condition, state: CampaignState, data: WorldData)
       const pass = raiderTipAvailable(state, cond.npcId);
       return { pass, reason: `${cond.npcId}: vainolaisleirin vihje ${pass ? "on" : "ei ole"} saatavilla` };
     }
+    case "merchantDirectionAvailable": {
+      const site = merchantDestination(state, cond.destination);
+      return { pass: site !== null, reason: site ? `kauppias voi neuvoa paikan ${site.id}` : "kauppiaalla ei ole paikkaa neuvottavaksi" };
+    }
     case "unknownHuntGround": {
       const ground = nearestUnknownHuntGround(state);
       const pass = huntTipAvailable(state, cond.eskerChance);
@@ -232,6 +237,7 @@ export function conditionRefs(cond: Condition, out: { flags: string[]; counters:
     case "hasBronzeRing":
     case "moonChance":
     case "siteKnown":
+    case "merchantDirectionAvailable":
     case "unknownHuntGround":
     case "raiderTipAvailable": break;
   }

@@ -4,6 +4,7 @@ import { createCampaignStore } from "./map/campaignStore";
 import { WORLD_MINUTES_PER_DAY } from "./map/uiState";
 import { evaluateTrade, haggleAcceptanceChance, offerableItems, type TradeOffer } from "./marketTrade";
 import { sellerBargaining, sellerStock } from "./marketTradeStock";
+import { createMerchantTrade, rollMerchantStock } from "./merchantTrade";
 
 describe("market barter", () => {
   it("exchanges a whole ring for a shield and a real quarter from the rack seller", () => {
@@ -212,6 +213,24 @@ describe("market haggling", () => {
     expect(evaluateTrade(state, "smith", arrows, "proposal").ok).toBe(true);
   });
 
+  it("adds five percentage points for the traveller's meat gift on purchases", () => {
+    const state = customer(8);
+    expect(evaluateTrade(state, "smith", arrows, "proposal")).toMatchObject({ ok: false, reason: "haggle-refused" });
+    state.engine.flags["merchant.meatGift"] = true;
+    expect(haggleAcceptanceChance(state, () => 0)).toBeCloseTo(0.55);
+    expect(haggleAcceptanceChance(state, () => 1)).toBeCloseTo(0.55);
+    expect(haggleAcceptanceChance(state, () => 0, false)).toBe(0.5);
+    const loaded = parseCampaign(serializeCampaign(state))!;
+    expect(evaluateTrade(loaded, "smith", arrows, "proposal").ok).toBe(true);
+
+    loaded.player.inventory.stacks.push({ itemId: "dried_fish", quantity: 4 });
+    loaded.marketStock = { smith: { cycle: 0, items: { broken_bronze_ring_quarter: 1 } } };
+    expect(evaluateTrade(loaded, "smith", {
+      offer: [{ itemId: "dried_fish", quantity: 4 }],
+      request: [{ itemId: "broken_bronze_ring_quarter", quantity: 1 }],
+    }, "proposal")).toMatchObject({ ok: false, reason: "haggle-refused" });
+  });
+
   it("cannot reroll a proposal by reloading or failing to save", () => {
     const state = customer(1);
     const store = createCampaignStore(state, () => false);
@@ -221,5 +240,64 @@ describe("market haggling", () => {
     expect(store.get()).toBe(state);
     expect(evaluateTrade(store.get(), "smith", arrows, "proposal")).toEqual(attempt);
     expect(evaluateTrade(parseCampaign(serializeCampaign(state))!, "smith", arrows, "proposal")).toEqual(attempt);
+  });
+});
+
+describe("travelling merchant", () => {
+  const siteId = "merchant-5-n-esker";
+  const merchant = createMerchantTrade(siteId);
+
+  function customer() {
+    const state = createCampaign();
+    state.player.inventory.stacks.push(
+      { itemId: "broken_bronze_ring_quarter", quantity: 1 },
+      { itemId: "broken_bronze_ring_half", quantity: 1 },
+      { itemId: "bronze_ring", quantity: 1 },
+    );
+    state.marketStock = { traveller: { siteId, items: { birch_bark_pack: 1, arrow: 15, barley_flatbread: 6 } } };
+    return state;
+  }
+
+  it("rolls its three goods independently, including full and empty packs", () => {
+    const roll = (...values: number[]) => () => values.shift()!;
+    expect(rollMerchantStock(roll(0.33, 0.66, 0.33))).toEqual({});
+    expect(rollMerchantStock(roll(0.32, 0.65, 0.32, 0.99))).toEqual({ birch_bark_pack: 1, arrow: 15, barley_flatbread: 6 });
+    expect(rollMerchantStock(roll(0.99, 0.65, 0.99, 0))).toEqual({ arrow: 5 });
+    expect(rollMerchantStock(roll(0.99, 0.66, 0.32))).toEqual({ barley_flatbread: 6 });
+  });
+
+  it("refuses whole rings and underbids, and accepts an elk hide", () => {
+    const state = customer();
+    const request = [{ itemId: "arrow", quantity: 10 }] as const;
+    expect(evaluateTrade(state, merchant, { offer: [{ itemId: "bronze_ring", quantity: 1 }], request }))
+      .toEqual({ ok: false, reason: "unwanted" });
+    expect(evaluateTrade(state, merchant, { offer: [{ itemId: "broken_bronze_ring_quarter", quantity: 1 }], request }, "proposal"))
+      .toEqual({ ok: false, reason: "too-small" });
+    state.player.inventory.backpack = "birch_bark_pack";
+    state.player.inventory.stacks.push({ itemId: "moose_hide", quantity: 1 });
+    const trade = evaluateTrade(state, merchant, { offer: [{ itemId: "moose_hide", quantity: 1 }], request });
+    if (!trade.ok) throw new Error(trade.reason);
+    expect(trade.overpay).toBe(false);
+    expect(itemCount(trade.state.player.inventory, "moose_hide")).toBe(0);
+    expect(merchant.stock(trade.state)).toMatchObject({ arrow: 5 });
+  });
+
+  it("only lets the player buy the pack once, keeping the exchange atomic and the stock through reloads", () => {
+    const state = customer();
+    const offer = [{ itemId: "broken_bronze_ring_quarter", quantity: 1 }, { itemId: "broken_bronze_ring_half", quantity: 1 }] as const;
+    const request = [{ itemId: "birch_bark_pack", quantity: 1 }, { itemId: "arrow", quantity: 5 }, { itemId: "barley_flatbread", quantity: 6 }] as const;
+    const trade = evaluateTrade(state, merchant, { offer, request });
+    if (!trade.ok) throw new Error(trade.reason);
+    expect(trade.overpay).toBe(false);
+    expect(trade.state.player.inventory.backpack).toBe("birch_bark_pack");
+    const loaded = parseCampaign(serializeCampaign(trade.state))!;
+    expect(createMerchantTrade(siteId).stock(loaded)).toEqual({ arrow: 10 });
+    const store = createCampaignStore(state, () => false);
+    expect(store.update(() => trade.state).ok).toBe(false);
+    expect(merchant.stock(store.get())).toEqual({ birch_bark_pack: 1, arrow: 15, barley_flatbread: 6 });
+
+    state.player.inventory.backpack = "birch_bark_pack";
+    expect(merchant.goods(state).map(({ itemId }) => itemId)).toEqual(["arrow", "barley_flatbread"]);
+    expect(evaluateTrade(state, merchant, { offer, request })).toEqual({ ok: false, reason: "pack-owned" });
   });
 });

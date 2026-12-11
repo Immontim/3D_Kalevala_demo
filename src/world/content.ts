@@ -4,6 +4,7 @@ import type { TextKey } from "../i18n";
 import { WORLD_MINUTES_PER_DAY } from "../map/uiState";
 import { marketTradeLineKeys, type MarketTradeSpeaker } from "../marketTradeLines";
 import { COUNTERS, FLAGS } from "./registry";
+import { MERCHANT_DIALOGUES } from "./merchantDialogue";
 import type { Condition, Dialogue, DialogueChoice, DialogueEntry, DialogueNode, Rule, WorldData } from "./types";
 
 const SAGE_PACK = "lakeside.sage-pack";
@@ -1199,5 +1200,6 @@ export const GAME_WORLD: WorldData = {
     SMITH_DIALOGUE, SMITHY_CHILD_DIALOGUE, SMITHY_CHILD_DOG_DIALOGUE, SMITHY_APPRENTICE_DIALOGUE,
     LOUHI_DIALOGUE, CUPSTONE_DIALOGUE, OFFERING_STONE_DIALOGUE, COLD_CAMPFIRE_DIALOGUE, SAGE_HOME_DIALOGUE, SAGE_LEADING_DIALOGUE, SAGE_STONES_DIALOGUE,
     ...MARKET_DIALOGUES,
+    ...MERCHANT_DIALOGUES,
   ],
 };

@@ -6,17 +6,21 @@ Säännöt: `AGENTS.md`, kohta "Handoff: kontekstiin mahtuva, ei hautausmaa".
 
 ## Nykytila
 
-Päivitetty: 2026-12-11 (Codex, kotikone; pohja `origin/main` `d32a1a2`).
+Päivitetty: 2026-12-11 (Codex, kotikone; pohja `origin/main` `b880d33`).
 
-- **Taistelukorjaus v09.10.01**, branch `codex/combat-attack-chains` (tarkista merge-tila). Koodi valmis.
-  Deployattu: ei. Käsin testattu: Nuotioaukion ensimmäinen aalto selaimessa J-näppäintä toistamalla.
-  Urho kaatui yhdellä sarjalla ja pelaajalle jäi 23/100 kestävyyttä. Hallittu selaintesti varmisti,
-  että kevyt osuma tekee suojan aikana vahingon ja nosto jatkuu, raskas keskeyttää ja kilvellinen
-  käyttää aiempaa horjahdussääntöä. Samalla varmistui hintasarja 6/8/10/10 ja nollaus onnistuneesta
-  torjunnasta, täydellisestä torjunnasta, kilvellä pysäytetystä nuolesta ja kahden pelisekunnin tauosta.
-  `bun run test --maxWorkers=4` (787), `bun run lint` ja `bun run build` läpi.
-  Laajempi pelitasapaino, etenkin ryhmätaistelu ja nälkäisen pelaajan kestävyys, odottaa omistajan testiä.
-- **Metsälinnut ja hirvet v09.10.00** mainissa. Koko jahtia ei pelattu käsin.
+- **Kulkukauppias v09.11.00**, branch `codex/travelling-merchant` (tarkista merge-tila). Koodi valmis.
+  Deployattu: ei. Käsin testattu: harjupolun puhe, maatilan viittaus, karttapaluu ja tyhjä varasto sekä
+  suopolun tervehdys, ohitus, englanninkielinen dialogi ja kelpaamattoman tavaran torjunta. @Browser 54–60 FPS
+  (1280 × 720, kotikone). `bun run test --maxWorkers=4` (803), `bun run lint` ja `bun run build` läpi.
+  Markkinavihjeen portti, lahjan kulutus, ostotinkimisetu, hyväksytty kauppa ja varaston pysyvyys testattu
+  automaattisesti. Hinnat ja kohtaamisten rytmi kaipaavat pidempää pelitestiä.
+- **Polun rauhallinen kohtaaminen** käyttää `ambush`-maastoa `merchant-...`-tunnisteella. Sama suojajakso
+  kuin väijytyksissä. Jousineidon haavoittumiseen lasketaan vain vihamieliset kohtaamiset.
+  `world/merchantDialogue.ts` ja `world/merchantAdvice.ts`: maatila suorasta karttaetäisyydestä, markkinavihje
+  ensimmäisen miehitetyn vihjeleirin voitosta. Lihalahja kerran matkan aikana, saman lihamäärän tapauksessa
+  yksi jänisliha. `merchantTrade.ts`: varasto käyntisiemenestä, viimeisen ostokäynnin jäännös tallennuksessa.
+  Savutesti: `?scene=ambush&return=map&site=merchant-42-e-esker`, `__game.merchant`. Mallit: `BLENDER_HANDOFF.md`.
+- **Metsälinnut ja hirvet.** Koko jahtia ei pelattu käsin.
   `birdModels.ts` lataa GLB:n apajoilla. Piirtokutsu per laji. Korpin latvapaikat vähintään 8 m:n puissa.
   Jos metsä-GLB:n rungot muuttuvat, tarkista `birds.ts`:n runkopisteet. Debug: `__world.birds.list`.
 - **Juonidialogit:** `world/effects.ts` ilmoittaa uudesta `knownSiteIds`-tunnisteesta 4,5 s. Sananvienti
@@ -32,14 +36,9 @@ Päivitetty: 2026-12-11 (Codex, kotikone; pohja `origin/main` `d32a1a2`).
   (`sagehome.bronzePieces`). Opetus ja taistelulaulu ajettu selaimessa.
   Tietäjän istuminen: `seatMotion.ts`, `folkSeat.ts`; eteneminen: `sageRite.ts`, `engine/sageLesson.ts`.
   Kartta: `placeSageHomeInstance` viimeisenä omasta virrastaan, myös vanhaan matkaan. Savutesti: `__world.sage.rite()`.
-- **Pensaat (v09.05)**: `undergrowth.ts` (`ZONES`), `populate`n lopussa, `solid: false`, pienissä kohtauksissa ≥ 0,9 m
-  kulkualueen ulkopuolella. Pensas ei vaikuta riistan näköön.
-- **Hiipiminen ja asevalinta v09.04.00** mainissa: keihästä hiipiessä ja koko jahtia ei ole pelattu käsin läpi.
 - **Ohjaus 3D:ssä:** `hero.ts` ja `weaponQuickDraw.ts` pitävät kädessä olevan aseen erillään kampanjasta.
   1–5 kytkevät aseen esiin/pois, X toimii kuten 5. Jousella voi ampua apajoilla ja taistelussa.
   Hiipiminen C (vaihdettava), nopeus 0,5×. `hunt/senses.ts`: ensihavainto 0,7×, lähireaktiot ja osumaääni säilyvät.
-- **Mainissa, odottavat omistajan pelitestiä:** porrastetut polkukohtaamiset (harju ja suo), vihjeleirien
-  poistuminen, urhon hakkuu ja rosoinen kartta.
 - **Vainolaisvihjeet (v09.01):** `map/storySites.ts`, `engine/raiderCamp.ts`, `content.ts`. `raider-first/second`
   käyttävät `clearing`-maastoa omalla kahden soturin Encounterilla; eivät laukaise kampanjavoittoa. `raiders.*`
   tallentaa antajan, arvan, tyhjän käynnin ja voiton. Kartan lataus (`removeFinishedRaiderCamps`) poistaa käydyn
@@ -78,8 +77,6 @@ Päivitetty: 2026-12-11 (Codex, kotikone; pohja `origin/main` `d32a1a2`).
   maaston 3D:hen saman `ambush`-kohtauksen sisällä. Vanha tunniste avaa metsäpolun. Debug `__map.ambushChance`,
   `__map.setAmbushChance(1)`. Saalis otetaan atomisesti `tryTakeSceneItem`illä.
 - **Uusi kohtaus tarvitsee `world.ts`:n kohtausketjuun oman haaran** (muuten pihan näkymätön aita tulee mukaan).
-- **Pohjan soturit (v08.07).** `FighterLook` (`fighter.ts`), kirves `combat.ts`; `ai.ts` arpoo aseen omista iskuista.
-  Debug `__game.addWarrior(look, x, z)`.
 - **Sepän paja (v08.06, `smithyLayout.ts`, `smithyLife.ts`, `world.ts`, `world/content.ts`).** Käynti arpoo
   työn tai kaupan kokoonpanon; assetit latautuvat vain pajassa. `smithy.spear` ja `.greaves` alkavat
   varkautena; kahdeksan `meat`-esinettä avaa yhden, toinen kauppa 30 pelipäivän päästä lähdöstä. Sällin
@@ -88,9 +85,6 @@ Päivitetty: 2026-12-11 (Codex, kotikone; pohja `origin/main` `d32a1a2`).
   `melee.setCreatureStrike`. `g.danger` kumoaa `heroAtPeace`n. Lukitus ei tunne sikaa.
 - **Pohjolan uni (`content.ts` `ASK_SONG`).** Noitakalun luovutus tietäjälle kuluttaa esineen ja kirjaa `sage.charmSeen`. Laulupyyntö →
   `sage.offeringAsked` + `revealSite cairn-b`; vasta sitten kaksi lihaa → `offering.made` → opetus.
-- **Pitkäkestoiset efektit (v08.01, `map/longEffects.ts`)**: kolme paikkaa, `addLongEffect`,
-  `transition.applyLongEffects`. **Kuppikivi** (`cupstoneDialogue`): `ukko_blessing` + `markMoon`.
-- **Mökki ja kalmistot ovat instansseja (v08.00, `map/sites.ts`)**, arvotaan rannoille (`placeShoreSites`).
 - **Piha (`content.ts`, `world.ts`, `yardLife.ts`).** Neito terveenä/parannettuna seisoo, haavoittuneena
   makaa vuoteella. `housewifeDialogue(npc)` (`emanta`, `emanta_b`): huhu, kuukausittainen
   apaja, tervehdykset `meetingRules`; ruoka `householdFood`/`theftRule` (`world/instances.ts`).
@@ -129,11 +123,7 @@ Päivitetty: 2026-12-11 (Codex, kotikone; pohja `origin/main` `d32a1a2`).
 - **Esinedomain ja pysyvyys.** `CampaignWorld.sceneItems`: otetut instanssit, `allowed|theft`-poikkeamat,
   varkaustietueet ja varaus pudotetuille esineille (UI:ta tai malleja ei vielä ole). `setSceneItemTakeMode`
   on kytketty tietäjän dialogiin. Uusi matka alkaa kolmella ohrarieskalla.
-- **Kalmisto `cairnfield`** (friendly; Esc-oikotie, aloitusvalikko, `?scene=cairnfield`; karttapaikat
-  instansseina, ks. v08.00). `world.ts`: `CAIRN`-lippu; `LAKE` = `LAKESIDE || CAIRN` (vesi, kaukoranta, rantakaista). Maasto on
-  kallionokka (`terrainHeight`, `shoreZ` z ≈ 21). Sijoittelu vakioina `world.ts`:n alussa (`CUPSTONE`,
-  `CAIRNS_AT`, `KARSIKKO`, `LOUHI_AT`, `DARK_SOIL`). Louhi `populateCairnLife`issa, ääni `Sfx.birds`.
-  Louhen kalmisto käyttää hybridi-Encounteria; toinen kalmisto pysyy rauhallisena.
+- **Kalmistot:** Louhen kalmisto käyttää hybridi-Encounteria, toinen pysyy rauhallisena.
 - **Rauhan kävely ja eleet** (`fighter.ts`, `interact.ts`, `engine/{hero,melee,animate}.ts`): rauhassa
   (`heroAtPeace`) iskunappi = `talk`, torjuntanappi = `use`; eleet ovat `gesturePose()`-avainkehyksiä ja
   vaikutus ratkeaa `gestureEffect`issä (`TALK_ZONE` 2,3 m / ±60°). Puhuteltava väki `world.ts`:n `solid()`ista.
@@ -153,8 +143,6 @@ Päivitetty: 2026-12-11 (Codex, kotikone; pohja `origin/main` `d32a1a2`).
 - **Sovellusrakenne ja kartta.** `map/generator.ts` ja `map/app.ts` tekevät siemenestä 30 × 30 -saarikartan
   (Canvas 2D). `?scene=<id>&return=map` lataa `scene3d.ts`:n. Generaattorin v2:n maastosäännöt ovat
   `VERSION.md`:ssä. `generateMap` välimuistittaa 16 siementä; testit käyttävät `generateMapUncached`.
-- **Passiiviset karttaerikoisuudet** (`map/features.ts`, `assets/map/map-features.png`): 10 %:ssa kartoista
-  enintään yksi viidestä lajista. Niillä ei ole törmäystä tai tapahtumaa; apajat väistävät ruutuja.
 - **Aika ja kylläisyys.** Ei karttavoimaa; piilotettu `worldMinutes` (murto-osat sallittu), kuunkierto 180 yksikköä
   ja 28 päivää. Kulku kohderuudun mukaan (niitty 1/6 päivää … kallio 1/2, silta 0,4); kylläisyys −3,6/päivä, ei tapa.
 - **Kampanjatallennus** (`campaign.ts`, `storage.ts`): avain on `campaign.v12`, ja vain uuden
@@ -165,9 +153,6 @@ Päivitetty: 2026-12-11 (Codex, kotikone; pohja `origin/main` `d32a1a2`).
 - **2D↔3D-sillat.** `transition.ts` vähentää nälkäisessä taistelussa HP- ja staminakattoa 20,
   nääntyneenä 40; vaikutus on idempotentti eikä koske ystävällisiä kohtauksia. Paluukuorma
   `laulun-miekka.scene-return.v1` kulutetaan kerran; `rewards` on vielä tyhjä varaus.
-- **3D-varustuksen kantotavat.** Rauhalliseen kohtaukseen tullaan ase poissa ja kilpi selässä.
-  Taistelukohtaus alkaa ase kädessä. Rauhatila ohjaa keskustelua, esineiden käyttöä ja kypärän näkyvyyttä.
-- **Kilpityöntö:** kiinteä 1 HP (`BASH.damage` on HP:ta, ei kerroin), myös Pohjan sotureilla.
 - **Taistelun kestävyys:** kevyt isku 6, raskas 12, torjunta 4 ja torjunta-asento 1,5/s. Palautuminen 1/s.
   Pelaajan lisähinta koskee myös ohilyöntejä, raskaita iskuja ja kilpityöntöjä. Tauko lasketaan viime iskun
   laukeamisesta. Jos kestävyys ei riitä lisähinnalliseen kevyeen iskuun, pelaaja lyö heikon iskun.
@@ -183,7 +168,6 @@ Päivitetty: 2026-12-11 (Codex, kotikone; pohja `origin/main` `d32a1a2`).
 - Generoidut kartat, matkavauhti ja kylläisyys 3,6 pistettä/päivä kaipaavat pidempää pelitestiä.
   Pihaniitty voi liittyä valmiiseen aukeaan. Kerää
   Esc-valikon arviot useista kartoista ennen sääntöjen kiristämistä.
-- Liikkuvien ja väliaikaisten kohtaamisten luokitus on valmis; instanssilista, liikeradat ja poistumistilat puuttuvat.
 - Jokigrafiikassa ei vielä haaroja, koskia, venettä eikä vesianimaatiota; generaattori tukee 1–2 siltaa.
 - Kävely (v08.14): kävelijät eivät väistä toisiaan reitinhaussa (odottavat 2 s ja kulkevat läpi) eivätkä
   kanoja tai koiraa; pelaajan seistessä tiellä kävelijä odottaa. Vasarapäivänä seppä ei
@@ -223,8 +207,6 @@ Päivitetty: 2026-12-11 (Codex, kotikone; pohja `origin/main` `d32a1a2`).
   piirretty vain maaston väriin. Aloitus on aina ensimmäisellä polunsuulla, ei sillä, jonka suunnasta
   kartalta tultiin. Metsästä tuleva vihollinen voi juuttua runkoon (12 s:n jälkeen hyppäys aukiolle).
   Viholliset eivät pakene polunsuista; sankarin pako ei muuta kampanjaa (aallot alkavat alusta).
-- Väijytys käynnistyy aloituspainikkeesta. Harju ja suo käyttävät samaa kuljettavan alueen rajaa ja polunsuita.
-  Monisoturiväijytyksen tasapaino ja uusi kohtaamisrytmi odottavat omistajan pelitestiä.
 - Metsästys: täydellä jännityksellä nuolen perä on vasemman korvan kohdalla; naissankarin kilpi peittää
   tähdätessä vasemman alakulman. Nuolet puissa yli 2,2 m:ssä menetetään, samoin maahan jääneet nuolet
   kohtauksesta poistuttaessa. Ruoanlaittoa ei ole. 3D-sivun uudelleenlataus toistaa apajan (nuolet eivät
@@ -239,7 +221,7 @@ Päivitetty: 2026-12-11 (Codex, kotikone; pohja `origin/main` `d32a1a2`).
 
 ## Seuraava tehtävä
 
-Omistajan taistelutesti. Vertaa kevyiden iskujen putkea ja torjuntaa vuorottelevaa rytmiä Nuotioaukiolla ja väijytyksessä.
+Omistajan pelitesti kulkukauppiaalle tavallisella karttamatkalla. Tarkista kohtaamisrytmi, ohitusetäisyys ja hinnat.
 
 ## Ei vielä aloiteta
 
@@ -249,8 +231,8 @@ Omistajan taistelutesti. Vertaa kevyiden iskujen putkea ja torjuntaa vuorottelev
 - Täysi karttaeditori ja sivujuonigeneraattori. Väijytyksen rantaversio vasta metsäpolun pelitestin jälkeen.
 - Pelaajan kirves.
 - 3D-palkintojen tai ruokien lisääminen paluukuormasta inventaarioon.
-- Yleinen quest-editori, laaja dialogipuu, ajastimet ja `unless`. Polun rauhanomainen kulkija sekä rannan
-  tietäjän ja jousineidon kävely vasta v08.14:n pelitestin jälkeen.
+- Yleinen quest-editori, laaja dialogipuu, ajastimet ja `unless`. Rannan tietäjän, jousineidon ja uusien
+  matkalaisten kävely vasta näiden rauhallisten kohtaamisten pelitestin jälkeen.
 - Sepän pajan uudet kauppatuotteet, koiran kävely tai uudet Blender-animaatiot ennen v08.06:n omistajatestiä.
 - Inventaarion pudotus-UI ja pudotettujen esineiden 3D-instanssit.
 - 3D-kohtausten mount/dispose ilman sivun uudelleenlatausta.

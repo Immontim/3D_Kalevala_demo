@@ -35,6 +35,8 @@ import { setExitMapDir } from "./engine/exit";
 import { initLoot, openAmbushLoot } from "./engine/loot";
 import { sellerStock } from "./marketTradeStock";
 import { configureRaiderCamp, raiderCamp, raiderCampPickables } from "./engine/raiderCamp";
+import { configureMerchant, merchantEncounter } from "./engine/merchant";
+import { createMerchantTrade } from "./merchantTrade";
 
 export function initScene3d(route: Extract<AppRoute, { mode: "scene" }>) {
   document.body.classList.add("mode-scene");
@@ -46,8 +48,10 @@ export function initScene3d(route: Extract<AppRoute, { mode: "scene" }>) {
     try { if (localStorage.getItem(CAMPAIGN_STORE) === null) saveCampaign(campaign); } catch { /* esikatselu toimii myös ilman tallennusta */ }
   }
   const satiety = campaignSatiety(campaign.player);
+  const kind = sceneKind(route.scene, route.site);
+  const merchant = route.scene === "ambush" && kind === "friendly";
   const mapTransition = route.returnToMap
-    ? createMapToSceneTransition(route.scene, sceneKind(route.scene), satiety)
+    ? createMapToSceneTransition(route.scene, kind, satiety)
     : null;
   configureMapToSceneTransition(mapTransition);
   const loadout = combatLoadout(campaign.player.equipment);
@@ -78,6 +82,7 @@ export function initScene3d(route: Extract<AppRoute, { mode: "scene" }>) {
     configureAmbush(route.site);
     setExitMapDir(ambushExitMapDir);
   }
+  if (merchant) configureMerchant(route.site);
   initView();
   initCampaignStore(campaign);
   if (route.scene === "market") {
@@ -100,6 +105,7 @@ export function initScene3d(route: Extract<AppRoute, { mode: "scene" }>) {
   setAmbushCorpseLootHandler(openAmbushLoot);
   setPickableSource(() => [...huntPickables(), ...ambushCorpsePickables(), ...raiderCampPickables()]);
   g.encounter = raiderCampState.active ? raiderCamp
+    : merchant ? merchantEncounter
     : ARENA === "ambush" ? ambush
     : !ARENA_PEACEFUL ? skirmish
     : ARENA === "lakeside" ? lakesideVisit
@@ -113,10 +119,10 @@ export function initScene3d(route: Extract<AppRoute, { mode: "scene" }>) {
                 : ARENA === "sagehome" ? sageHomeVisit : visit;
   initInput();
   initLoot();
-  initDialogue();
+  initDialogue(merchant ? createMerchantTrade(route.site) : null);
   initPauseMenu();
   initLoop();
-  initStartMenu({ returnToMap: route.returnToMap, scene: route.scene });
+  initStartMenu({ returnToMap: route.returnToMap, scene: route.scene, site: route.site });
   initDebug();
   initWorldConsole();
   worldRuntime().post({ type: "scene.entered", sceneId: ARENA });

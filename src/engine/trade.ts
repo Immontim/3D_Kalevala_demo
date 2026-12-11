@@ -3,6 +3,7 @@ import { ITEMS, type ItemId, type ItemStack } from "../map/campaign";
 import { evaluateTrade, offerableItems, tradeStep, type TradeFailure, type TradeOffer } from "../marketTrade";
 import { marketTradeLineKeys } from "../marketTradeLines";
 import { MAX_HAGGLE_REFUSALS, sellerBargaining, sellerStock, stockItems, type TradeSeller } from "../marketTradeStock";
+import type { MerchantTrade } from "../merchantTrade";
 import { campaignStore } from "./store";
 
 type Situation = Parameters<typeof marketTradeLineKeys>[1];
@@ -37,11 +38,12 @@ function selection(entries: ReadonlyMap<ItemId, number>): ItemStack[] {
   return Array.from(entries, ([itemId, quantity]) => ({ itemId, quantity })).filter(({ quantity }) => quantity > 0);
 }
 
-export function mountTrade(seller: TradeSeller, host: HTMLElement, back: () => void) {
+export function mountTrade(seller: TradeSeller | MerchantTrade, host: HTMLElement, back: () => void) {
   const offered = new Map<ItemId, number>();
   const requested = new Map<ItemId, number>();
   const store = campaignStore();
-  const speaker = seller === "forge" ? "smith" : seller;
+  const speaker = typeof seller !== "string" ? "traveller" : seller === "forge" ? "smith" : seller;
+  const haggling = typeof seller === "string" && seller !== "forge";
   let lastSituation: Situation | undefined;
   let lastLine: TextKey | undefined;
   const lines = new Map<Situation, TextKey>();
@@ -120,11 +122,11 @@ export function mountTrade(seller: TradeSeller, host: HTMLElement, back: () => v
     const state = store.get();
     const offer: TradeOffer = { offer: selection(offered), request: selection(requested) };
     const result = evaluateTrade(state, seller, offer);
-    const stock = sellerStock(state, seller);
-    const goods = stockItems(seller)
-      .map((itemId) => ({ itemId, quantity: stock[itemId] ?? 0 }))
-      .filter(({ quantity }) => quantity > 0);
-    const strict = seller !== "forge" && sellerBargaining(state, seller).refusals === MAX_HAGGLE_REFUSALS;
+    const stock = typeof seller === "string" ? sellerStock(state, seller) : null;
+    const goods = typeof seller === "string" ? stockItems(seller)
+      .map((itemId) => ({ itemId, quantity: stock?.[itemId] ?? 0 }))
+      .filter(({ quantity }) => quantity > 0) : seller.goods(state);
+    const strict = haggling && sellerBargaining(state, seller).refusals === MAX_HAGGLE_REFUSALS;
     const status = statusOverride ?? (result.ok
       ? (result.changeShortfall ? "noChange" : "ready")
       : result.reason === "banned" ? "banned"
@@ -163,7 +165,7 @@ export function mountTrade(seller: TradeSeller, host: HTMLElement, back: () => v
     const leave = button(t("trade.back"), back);
     const exchange = document.createElement("div");
     exchange.className = "trade-exchange";
-    if (seller !== "forge") {
+    if (haggling) {
       const propose = button(t("trade.propose"), (event) => {
         if (event.detail <= 1) submit("proposal");
       });

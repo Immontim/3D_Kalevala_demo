@@ -2,12 +2,14 @@
 // TypeScript varmistaa, että jokainen muu kieli sisältää täsmälleen samat avaimet.
 
 import { MARKET_TRADE_EN, MARKET_TRADE_FI } from "./marketTradeLines";
+import { MERCHANT_EN, MERCHANT_FI } from "./merchantText";
 
 export const LANGUAGE_STORE = "laulun-miekka.language.v1";
 export type Language = "fi" | "en";
 
 const FI = {
   ...MARKET_TRADE_FI,
+  ...MERCHANT_FI,
   "map.item.pohjaCharm": "Pohjan noitakalu",
   "dialogue.sage.giveCharm": "Anna noitakalu tietäjälle.",
   "dialogue.sage.giveCharm.2": "Tässä on vainolaisen noitakalu. Ota se.",
@@ -973,6 +975,7 @@ export type TextKey = keyof typeof FI;
 
 const EN = {
   ...MARKET_TRADE_EN,
+  ...MERCHANT_EN,
   "map.item.pohjaCharm": "Pohjola charm",
   "dialogue.sage.giveCharm": "Give the charm to the sage.",
   "dialogue.sage.giveCharm.2": "Here is the raider's charm. Take it.",

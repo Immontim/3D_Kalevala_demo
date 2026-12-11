@@ -6,8 +6,8 @@ Kanoninen Blender-mallien ja asset-putkien nykytila. Työtavat ovat `docs/BLENDE
 
 ## Nykytila
 
-Päivitetty: 2026-12-10 (Claude, kotikone; pohja main `b14102f`, branch `claude/traveller-folk`). Matkaväki valmis
-asseteina: **koodi ei vielä lataa sitä, ei käsin testattu pelissä**. Uudet hirvi- ja lintumallit mainissa.
+Päivitetty: 2026-12-11 (Codex, kotikone; pohja `origin/main` `b880d33`). Matkaväen assetit ovat mainissa.
+Kulkukauppiaan käyttöönotto ja pelitarkistus: `AGENT_HANDOFF.md`.
 
 - **Matkaväki** (`kulkukauppias.glb` 4,4 Mt, `matkamies.glb` 3,3 Mt, `matkanainen.glb` 4,0 Mt, `matkavaki.json`; `char_travel.py` +
   `travel_*.py`, taustalla `characters.blend`in kopiolla noin minuutti/hahmo; omat lähteet `assets-src/matkavaki_*.blend`, ei Gitissä).
@@ -15,14 +15,15 @@ asseteina: **koodi ei vielä lataa sitä, ei käsin testattu pelissä**. Uudet h
   irrotettavista osista (kantamus, pussit, puukko, lakki, kengät), tukka- ja partavaihtoehdoista ja värjättävistä
   `V_`-materiaaleista. Kävelyssä helma on kangassimulaatiosta, varusteet heiluvat omissa luissaan. Uusi hahmo = rivi
   `PEOPLE`-tauluun ja oma `build_<nimi>`; uusi asu = rivi `OUTFITS`iin (`travel_export.py`).
+  Kauppiaan olemassa olevan GLB:n solmut, kävely- ja seisontaleikkeet sekä vaatteiden muotoavainten
+  sidokset tarkistettu Three.js:ssä. Molemmilla sauvatyyleillä tervehtivä käsi nousi noin 1,48 m:iin.
 
 - **Tietäjän koti** (`assets/sagehome.glb`, 0,9 Mt; `sagehome.py`, taustalla alle minuutti; pelissä v09.06:sta): `koju`
   (3 700 kolmiota, seinät 2,5 × 2,3 m, harja 2,5 m, ovi −Y), `poyta_matala` (levy 0,62 m), `penkki_matala` (istuinpinta
   0,38 m, runolaulajan leikkeille) ja `karajakivi_a`–`c` (728, laki 0,42–0,48 m). Oma vaaleampi puu ja kaarna, koska
   talousesineiden `M_HH_Bark` mustuu metsän varjossa. Karttakuvake: `tools/sagehome-icon.py`.
-- **Pensaat** (`assets/bushes.glb`, 0,56 Mt; `bushes.py`, taustalla alle minuutti; pelissä v09.05:stä, sijoittelu
-  AGENT_HANDOFF). Lehtipensaat `pensas_a`/`_b` (900 / 610 kolmiota, 2,0 / 1,5 m) ja katajikot `kataja_a`/`_b`
-  (1 320 / 820, 2,35 / 1,45 m) sekä `_lod1` (24 kolmiota) kullekin. Peli tummentaa kaukoversion. Jyrkässä rinteessä pensaan alareunasta näkyy varsia alarinteen puolella.
+- **Pensaat** (`bushes.glb`, `bushes.py`): kaksi lehtipensasta ja kaksi katajaa, kullekin `_lod1`.
+  Jyrkässä rinteessä pensaan alareunasta näkyy varsia alarinteen puolella.
 
 - **Runolaulaja eli toinen tietäjä** (`assets/runolaulaja.glb`, 2,4 Mt; `char_runolaulaja.py` + `runo_kirjonta.py`, taustalla
   `characters.blend`in kopiolla alle minuutti; oma lähde `assets-src/runolaulaja.blend`, ei Gitissä). Pelissä v09.06:sta (`folkSeat.ts`).
@@ -183,7 +184,6 @@ asseteina: **koodi ei vielä lataa sitä, ei käsin testattu pelissä**. Uudet h
   Koiran 191 luuta on yhdelle koiralle hyväksyttävä, ei laumalle.
 - Villisian jalat ovat yhä hieman hoikat, kuolema on jäykkä käsin avaimitettu kaatuminen ja vatsan
   karvatupsut ovat lähellä sahalaitaisia. GLB on 0,5 Mt, koska jokainen luu on leivottu joka ruutuun.
-- Talousesineiden tulikivet ja tuhka ovat tasaisen harmaita ilman tekstuuria.
 - Miehen huotra on litteä laatikko ja seuraa vain lantiota, joten se menee
   kävellessä reiden ja helman läpi. Selässä kilven kädensija painuu hieman
   panssariin ja sankarin pitkät hiukset menevät kilven läpi. Kantohihna
@@ -209,9 +209,6 @@ asseteina: **koodi ei vielä lataa sitä, ei käsin testattu pelissä**. Uudet h
 Jäniksen jatko (talviturkki tekstuurinvaihtona, hiotut kuolema- ja kyyhötysasennot) vasta pelissä nähdyn
 palautteen jälkeen.
 
-Muut: miehen nuoliviini; kaukopuiden
-valaistu atlas, jos vaihtoraja näkyy; legacy-hahmojen poisto käsisavutestin jälkeen (noin 1,7 Mt kummassakin);
-sormet, koiran kävely, loukkaantuneen jousineidon asento ja sepän pihdit (vasen käsi).
 
 ## Ei vielä aloiteta
 

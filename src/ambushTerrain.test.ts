@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { ambushSiteId, ambushTerrainForSite, parseAmbushSite, rollAmbushTerrain } from "./ambushTerrain";
-import { parseAppRoute, sceneUrl } from "./app/route";
+import { ambushSiteId, ambushTerrainForSite, parseAmbushSite, rollAmbushTerrain, rollMerchantEncounter } from "./ambushTerrain";
+import { parseAppRoute, sceneKind, sceneUrl } from "./app/route";
 
 describe("väijytyksen maasto", () => {
   it.each(["forest", "deepForest", "meadow", "river"] as const)("arpoo harjun ja suon tasan karttamaastossa %s", (terrain) => {
@@ -34,5 +34,15 @@ describe("väijytyksen maasto", () => {
     expect(parseAmbushSite("ambush-4294967296-w-esker")).toBeNull();
     expect(parseAmbushSite("ambush-42-x-bog")).toBeNull();
     expect(parseAmbushSite("yard")).toBeNull();
+  });
+
+  it("arpoo 30 % kulkukauppiaita ja säilyttää rauhatilan reitissä", () => {
+    const site = ambushSiteId(42, "w", "esker", true);
+    expect(rollMerchantEncounter(0.2999)).toBe(true);
+    expect(rollMerchantEncounter(0.30)).toBe(false);
+    expect(parseAmbushSite(site)).toEqual({ seed: 42, travel: "w", terrain: "esker" });
+    expect(sceneKind("ambush", site)).toBe("friendly");
+    expect(sceneKind("ambush", ambushSiteId(42, "w", "esker"))).toBe("battle");
+    expect(sceneKind("ambush", "merchant-4294967296-w-esker")).toBe("battle");
   });
 });
