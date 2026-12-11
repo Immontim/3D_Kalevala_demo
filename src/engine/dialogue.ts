@@ -13,11 +13,13 @@ import { paused, toStartMenu } from "./loop";
 import { beginLesson } from "./sageLesson";
 import { SONGS, type SongId } from "../songLogic";
 import { g } from "./state";
-import { worldRuntime } from "./store";
+import { campaignStore, worldRuntime } from "./store";
 import { provokeLouhi } from "./louhi";
 import { mountTrade } from "./trade";
+import { MERCHANT_NPC_ID, pointMerchantToward } from "./merchant";
 import { world } from "./view";
 import type { TradeSeller } from "../marketTradeStock";
+import type { MerchantTrade } from "../merchantTrade";
 
 export let dialogueOpen = false;
 let active: ActiveDialogue | null = null;
@@ -25,7 +27,8 @@ let speaker = "";
 /** Näytettävä muunnelma nykyisestä solmusta (arvotaan solmuun tullessa, ei joka piirrolla). */
 let shownText: TextKey | null = null;
 let shownChoices: TextKey[] = [];
-let tradeSeller: TradeSeller | null = null;
+let tradeSeller: TradeSeller | MerchantTrade | null = null;
+let merchantTrade: MerchantTrade | null = null;
 let tradeEntry: string | null = null;
 let tradeOpen = false;
 const MARKET_SELLERS: Partial<Record<string, TradeSeller>> = {
@@ -33,6 +36,7 @@ const MARKET_SELLERS: Partial<Record<string, TradeSeller>> = {
   emanta_markkina: "housewife",
   nainen_arki: "maid",
 };
+const MERCHANT_TRADE_LINES = ["merchant.tradeOpen", "merchant.tradeOpen.2", "merchant.tradeOpen.3"] as const;
 /** Viimeksi näytetty muunnelma solmua kohti: sama repliikki ei toistu kahdesti peräkkäin. */
 const lastVariant = new Map<string, TextKey>();
 
@@ -57,6 +61,12 @@ function pickChoiceVariants(view: ActiveDialogue["view"]): TextKey[] {
   });
 }
 
+function showNode(next: ActiveDialogue) {
+  active = next;
+  shownText = pickVariant(next.view);
+  shownChoices = pickChoiceVariants(next.view);
+}
+
 function render() {
   if (!active) return;
   const { view } = active;
@@ -72,7 +82,9 @@ function render() {
     button.type = "button";
     const key = document.createElement("kbd");
     key.textContent = "1";
-    button.append(key, t("trade.open"));
+    const variantIndex = shownText === null ? 0 : view.variants.indexOf(shownText);
+    const label = tradeSeller === merchantTrade ? MERCHANT_TRADE_LINES[variantIndex] ?? MERCHANT_TRADE_LINES[0] : "trade.open";
+    button.append(key, t(label));
     button.addEventListener("click", openTrade);
     box.appendChild(button);
   }
@@ -97,6 +109,10 @@ function openTrade() {
   box.classList.add("trade-panel");
   mountTrade(tradeSeller, box, () => {
     tradeOpen = false;
+    if (merchantTrade && tradeSeller === merchantTrade && !merchantTrade.hasGoods(campaignStore().get())) {
+      const topics = worldRuntime().startDialogue(ARENA, MERCHANT_NPC_ID, "empty");
+      if (topics) showNode(topics);
+    }
     render();
   });
 }
@@ -124,13 +140,12 @@ export function talkTo(npcId: string, name: string, runtime: WorldRuntime = worl
     if (posted.saved) showWorldMessages(posted.result.messages);
     return false;
   }
-  active = start;
-  tradeSeller = ARENA === "market" ? MARKET_SELLERS[npcId] ?? null
+  const isMerchant = npcId === MERCHANT_NPC_ID && merchantTrade !== null;
+  tradeSeller = isMerchant ? merchantTrade : ARENA === "market" ? MARKET_SELLERS[npcId] ?? null
     : ARENA === "smithy" && npcId === "seppa" ? "forge" : null;
-  tradeEntry = start.view.nodeId;
+  tradeEntry = isMerchant ? "goods" : start.view.nodeId;
   tradeOpen = false;
-  shownText = pickVariant(start.view);
-  shownChoices = pickChoiceVariants(start.view);
+  showNode(start);
   speaker = name;
   dialogueOpen = true;
   clearInputs();
@@ -146,7 +161,12 @@ function choose(index: number) {
   if (!active) return;
   const choice = active.view.choices[index];
   if (!choice) return;
-  const outcome = worldRuntime().choose(active, choice.id);
+  const runtime = worldRuntime();
+  const entry = choice.id === "ask-goods" && active.view.npcId === MERCHANT_NPC_ID
+    && merchantTrade && !merchantTrade.hasGoods(campaignStore().get())
+    ? runtime.startDialogue(ARENA, MERCHANT_NPC_ID, "empty") ?? active
+    : active;
+  const outcome = runtime.choose(entry, choice.id);
   if (!outcome.saved) {
     showMsg(t(failureText(outcome.reason)), "", 1.6);
     return;
@@ -155,9 +175,7 @@ function choose(index: number) {
   const lesson = outcome.actions.find((a) => a.kind === "songLesson");
   const npcId = active.view.npcId;
   if (outcome.next) {
-    active = outcome.next;
-    shownText = pickVariant(active.view);
-    shownChoices = pickChoiceVariants(active.view);
+    showNode(outcome.next);
     render();
   } else closeDialogue();
   for (const action of outcome.actions) {
@@ -165,6 +183,7 @@ function choose(index: number) {
       if (action.encounterId === "louhi") provokeLouhi();
       else console.warn("Tuntematon kohtaaminen:", action.encounterId);
     } else if (action.kind === "npcState") world.setNpcState(action.npcId, action.state);
+    else if (action.kind === "merchantPoint") pointMerchantToward(action.dx, action.dz);
     else if (action.kind === "returnToMap") toStartMenu();
   }
   // Opetus alkaa vasta, kun dialogi on suljettu ja valinnan tila tallennettu.
@@ -189,7 +208,8 @@ export function closeDialogue(silent = false) {
 }
 
 /** Numeronäppäimet valitsevat vaihtoehdon. Esc käsitellään `input.ts`:ssä. */
-export function initDialogue() {
+export function initDialogue(merchant: MerchantTrade | null = null) {
+  merchantTrade = merchant;
   window.addEventListener("keydown", (e) => {
     if (!active || tradeOpen || e.repeat) return;
     const match = /^(?:Digit|Numpad)([1-9])$/.exec(e.code);

@@ -250,6 +250,56 @@ const LINES = {
       ["»Jos kaipaat matkaevästä, kysy emännältä. Hänen pöytänsä löytää tuoksusta.»", "“If you need provisions, ask the housewife. You will find her table by the smell.”"],
     ],
   },
+  traveller: {
+    greet: [
+      ["»Näytä vaskenpalasi tai hirvenvuota. Semmoisia kelpaa minun kantaa.»", "“Show me bronze pieces or an elk hide. Those I can carry.”"],
+      ["»Vaihdan vaskenpaloihin ja hirvenvuotaan. Mitä lienee matkassasi?»", "“I trade for bronze pieces and elk hides. What have you brought along?”"],
+      ["»Konttini kulkee pitkän tien. Vaskenpala sopii pussiin, vuodan saan rullalle.»", "“My pack has far to go. Bronze pieces fit in a pouch, and a hide rolls up.”"],
+      ["»Hirvenvuota tai palanen vaskea. Näillä me teemme kaupat.»", "“An elk hide or a piece of bronze. With those we can strike a bargain.”"],
+    ],
+    accepted: [
+      ["»Sovittu. Jatkukoon tiesi kevein mielin.»", "“Agreed. May you go on with a light heart.”"],
+      ["Kauppias nyökkää. »Kelpaa. Pane omasi talteen.»", "The merchant nods. “That will do. Stow what is yours.”"],
+      ["»Nyt ovat kaupat tehdyt. Hyvää taivalta sinulle.»", "“Our bargain is made. A good road to you.”"],
+      ["»Siinä saat omasi. Minä käärin omani matkaan.»", "“There is your share. I will wrap mine for the road.”"],
+    ],
+    tooSmall: [
+      ["»Lisää vähän vaskea, niin pääsemme samoihin.»", "“A little more bronze and we shall be even.”"],
+      ["»Pitkä taival on takana. Tuosta en vielä omiani anna.»", "“I have come a long way. I cannot part with my goods for that.”"],
+      ["»Vielä jää vajaaksi. Näytä, jos pussissasi on toinen pala.»", "“It falls a little short. See if you have another piece in your pouch.”"],
+      ["»Pyydä vähän vähemmän tai pane tarjoukseen lisää.»", "“Ask for a little less, or put more into the bargain.”"],
+    ],
+    unwanted: [
+      ["»Hankala on tuota kantaa. Vaskenpalat ja hirvenvuota minulle kelpaavat.»", "“That is awkward to carry. Bronze pieces and elk hides will do for me.”"],
+      ["»Pidä tuo itselläsi. Vaskenpalat kulkevat pussissa, hirvenvuota rullalla.»", "“Keep that for yourself. Bronze pieces fit in my pouch and an elk hide rolls up.”"],
+      ["»En kanna sitä taipaleen yli. Olisiko sinulla hirvenvuota tahi pala vaskea?»", "“I cannot carry that down the trail. Have you an elk hide or a piece of bronze?”"],
+      ["»Yhden ihmisen selkä ei kaikkea kanna. Otan vain vaskenpaloja tai hirvenvuotaa.»", "“One back cannot carry everything. I take only bronze pieces or elk hide.”"],
+    ],
+    soldOut: [
+      ["»Nyt se viimeinenkin meni. Tyhjää kumisee konttini.»", "“There went the last of it. My pack rings hollow.”"],
+      ["»Sentään keveni kantamus. Eipä ole tuota enempää antaa.»", "“My load is lighter, at least. I have no more of that.”"],
+      ["»Kaikki mitä matkassa oli, on siitä nyt mennyt.»", "“All I had of that on the road is gone now.”"],
+      ["Kauppias tunnustelee kantamustaan. »Eipä täältä tuota enää löydy.»", "The merchant feels his pack. “There is no more of that in here.”"],
+    ],
+    backpack: [
+      ["»Tähän punoin koivun tuohen. Kokeile, miten kevyt se on tyhjänä.»", "“I wove this from birch bark. Feel how light it is empty.”"],
+      ["»Pane eväät konttiin ja kontti selkään, niin saat kädet vapaiksi.»", "“Provisions in the pack, pack on your back. Then your hands are free.”"],
+      ["»Kestävä on tuohen punos. Tuo kantoi evääni tänne asti.»", "“The bark weave holds well. That one carried my provisions this far.”"],
+      ["»Tuohen laidat ovat lujat. Mikä sinne mahtuu, se kulkee mukanasi.»", "“The bark sides are stout. Whatever fits in there will go with you.”"],
+    ],
+    arrows: [
+      ["»Viisin kappalein sidoin nuoleni. Nippu mahtuu pieneenkin viineen.»", "“I bound my arrows five at a time. A bundle fits even a small quiver.”"],
+      ["»Nämä ovat kuivia ja suoria. Viisi kussakin nipussa.»", "“These are dry and straight. Five in each bundle.”"],
+      ["»Ehjät sulat, sileät varret. Ota nippu metsälle.»", "“Sound feathers, smooth shafts. Take a bundle for the hunt.”"],
+      ["»Jousi kaipaa nuolta. Näitä on viisi sidoksessa.»", "“A bow has need of arrows. These come five to a bundle.”"],
+    ],
+    flatbread: [
+      ["»Ohraa vain ja kuuma kivi. Niillä syntyi näitä rieskoja.»", "“Barley and a hot stone. That is how these flatbreads came to be.”"],
+      ["»Leipää on helppo kantaa. Ota rieskaa seuraavalle taipaleelle.»", "“Bread travels well. Take some flatbread for the next stretch.”"],
+      ["»Liinan alle panin ohrarieskat. Siinä ovat pysyneet ehjinä.»", "“I laid the barley cakes under a cloth. They have kept whole there.”"],
+      ["»Maistapa ohrarieskaa, kun seuraavan kerran istut kannolle.»", "“Try a barley cake the next time you sit down on a stump.”"],
+    ],
+  },
   apprentice: {
     greet: [
       ["Sälli nuuhkii ilmaa. »Emäntä toi rieskaa. Tiesin sen jo ennen kuin näin pöydän.»", "The apprentice sniffs the air. “The housewife brought flatbread. I knew it before I saw the table.”"],

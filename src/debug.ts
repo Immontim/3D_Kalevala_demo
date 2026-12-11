@@ -23,6 +23,7 @@ import { meterOff } from "./ui/pauseMenu";
 import { hunt, huntDebug } from "./engine/hunt";
 import { addBoar, boarDebug, bloodDrops, hurtBoarDebug } from "./engine/boars";
 import { ARENA, groundHeight } from "./world";
+import { merchantDebug } from "./engine/merchant";
 
 export function initDebug() {
   // Kehityskäyttöön ja savutesteihin: tila näkyy konsolista.
@@ -52,6 +53,7 @@ export function initDebug() {
     },
     /** Metsästys: jousi, viini, saalis, nuolet ja eläinten tilat. */
     get hunt() { return huntDebug(); },
+    get merchant() { return merchantDebug(); },
     /** Villisiat (tila, elämä, paikka, leike), verijäljen tippojen määrä ja sian lisäys savutestiin. */
     get boars() { return { boars: boarDebug(), blood: bloodDrops(), danger: g.danger }; },
     spawnBoar(x: number, z: number, yaw = 0) { return addBoar(x, z, yaw).id; },

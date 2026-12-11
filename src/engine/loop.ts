@@ -27,6 +27,7 @@ import { createEmptySceneReturn, saveSceneReturn } from "../map/transition";
 import { worldRuntime } from "./store";
 import { updateSceneItemFocus } from "./sceneItems";
 import { closeDialogue, dialogueOpen } from "./dialogue";
+import { updateMerchantDialogue } from "./merchant";
 import { closeLoot, lootOpen } from "./loot";
 import { updateExit } from "./exit";
 import { postLeftBehind } from "./leave";
@@ -125,8 +126,9 @@ export function simulate(realDt: number) {
   const advanceWorld = g.running && !paused && !choosing && !talking;
   if (paused || choosing || talking) dt = 0;
   if (g.running && !paused && choosing) updateChoice();
-  else if (g.running && talking) { /* hahmo seisoo ja kuuntelee: päivitetään vain visuaalit alla */ }
-  else if (advanceWorld) {
+  else if (g.running && talking) {
+    if (dialogueOpen) updateMerchantDialogue(realDt);
+  } else if (advanceWorld) {
     g.gameTime += dt;
     updateSong();
     updatePlayer(dt);

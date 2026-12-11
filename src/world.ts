@@ -51,7 +51,7 @@ import { t, type TextKey } from "./i18n";
 import { addTalkable, removeTalkable } from "./interact";
 import { pickSpot, planYardAnimals, type Circle, type Point, type Spot, type YardAnimals } from "./yardLife";
 import { birdLevelAtDistance } from "./ambience";
-import { parseAppRoute, SCENE_IDS, type SceneId } from "./app/route";
+import { parseAppRoute, SCENE_IDS, sceneKind, type SceneId } from "./app/route";
 import { Forest, ScatterField, placeForestWall, type ScatterItem, type TreeSpot } from "./forest";
 import { createBirds, type BirdsView } from "./engine/birds";
 import { loadBirdGeometries } from "./engine/birdModels";
@@ -223,7 +223,8 @@ export function removeNpcFromScene(npcId: string, collision: CollisionWorld): bo
 
 /** Rauhallinen paikka: kohtaus alkaa ilman vastustajia. Paikka voi silti muuttua vihamieliseksi,
  *  koska vastustajat tuo kohtaus (Encounter), ei paikka. */
-export const ARENA_PEACEFUL = ARENA === "yard" || ARENA === "lakeside" || ARENA === "lakeruin" || ARENA === "cairnfield" || ARENA === "smithy" || ARENA === "wilds" || ARENA === "esker" || ARENA === "market" || ARENA === "sagehome";
+const arenaRoute = parseAppRoute(location.href);
+export const ARENA_PEACEFUL = sceneKind(ARENA, arenaRoute.mode === "scene" ? arenaRoute.site : null) === "friendly";
 /** Pihan rakennukset, aita ja portti ovat yhteiset taistelupihalle ja rauhalliselle pihalle. */
 const HAS_YARD = ARENA === "homestead" || ARENA === "yard";
 /** Sepän aidattu pihapiiri: oma sommittelu, paja ja työväki. */
@@ -284,10 +285,9 @@ const AMBUSH_SCENERY = {
   },
 } satisfies Record<ReturnType<typeof ambushTerrainForSite>, AmbushScenery>;
 
-const AMBUSH_SCENE_SCENERY: AmbushScenery | null = AMBUSH ? (() => {
-  const route = parseAppRoute(location.href);
-  return AMBUSH_SCENERY[ambushTerrainForSite(route.mode === "scene" ? route.site : null)];
-})() : null;
+const AMBUSH_SCENE_SCENERY: AmbushScenery | null = AMBUSH
+  ? AMBUSH_SCENERY[ambushTerrainForSite(arenaRoute.mode === "scene" ? arenaRoute.site : null)]
+  : null;
 /** Onko piste väijytyksen aukion sisällä (pad laajentaa). */
 function insideAmbush(x: number, z: number, pad: number) {
   return ambushShape(x, z, pad) < 1;

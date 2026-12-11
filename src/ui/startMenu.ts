@@ -11,13 +11,15 @@ import { Language, getLanguage, setLanguage, t } from "../i18n";
 import { sceneKind, sceneUrl, type SceneId } from "../app/route";
 import { friendlySceneSubtitleKey } from "./startMenuText";
 
-export function initStartMenu(options: { returnToMap?: boolean; scene?: SceneId } = {}) {
+export function initStartMenu(options: { returnToMap?: boolean; scene?: SceneId; site?: string | null } = {}) {
   if (options.returnToMap) {
     document.body.classList.add("from-map");
-    const friendly = options.scene !== undefined && sceneKind(options.scene) === "friendly";
+    const friendly = options.scene !== undefined && sceneKind(options.scene, options.site) === "friendly";
+    const merchant = options.scene === "ambush" && friendly;
     const tag = document.querySelector<HTMLElement>("#start .tag");
     if (tag) {
-      tag.textContent = friendly && options.scene ? t(friendlySceneSubtitleKey(options.scene))
+      tag.textContent = merchant ? t("merchant.sceneSubtitle")
+        : friendly && options.scene ? t(friendlySceneSubtitleKey(options.scene))
         : options.scene ? t(`arena.${options.scene}.desc`) : t("start.subtitle");
       tag.removeAttribute("data-i18n");
     }
@@ -26,7 +28,7 @@ export function initStartMenu(options: { returnToMap?: boolean; scene?: SceneId 
     const enter = options.scene === "lakeside" || options.scene === "lakeruin" ? "map.enterLakeside"
       : options.scene === "cairnfield" ? "map.enterCairnfield" : options.scene === "wilds" ? "map.enterWilds"
       : options.scene === "esker" ? "map.enterEsker" : options.scene === "sagehome" ? "map.enterSagehome" : "map.enterYard";
-    startButton.textContent = friendly ? t(enter) : t("map.enterBattle");
+    startButton.textContent = merchant ? t("merchant.enter") : friendly ? t(enter) : t("map.enterBattle");
     startButton.removeAttribute("data-i18n");
     $("menuBtn").textContent = t("map.return");
     $("menuBtn").removeAttribute("data-i18n");

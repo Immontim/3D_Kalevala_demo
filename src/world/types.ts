@@ -3,6 +3,7 @@
 import type { TextKey } from "../i18n";
 import type { ItemId, ItemTag, TakeMode } from "../map/campaign";
 import type { LongEffectId } from "../map/longEffects";
+import type { MerchantDestination } from "./merchantAdvice";
 import type { CounterDef, FlagDef } from "./registry";
 
 // ---------- Ehdot ----------
@@ -41,6 +42,7 @@ export type Condition =
   /** Karttapaikka tai rooli (`@archerYard`) on pelaajan tiedossa. */
   | { kind: "siteKnown"; siteId: string }
   | { kind: "raiderTipAvailable"; npcId: "emanta" | "emanta_b" | "urho" }
+  | { kind: "merchantDirectionAvailable"; destination: MerchantDestination }
   /** Kartalla on metsästysapaja, jota pelaaja ei vielä tunne. */
   | { kind: "unknownHuntGround"; eskerChance?: number };
 
@@ -63,6 +65,8 @@ export type Effect =
   | { kind: "startSongLesson"; songId: string }
   /** Paljastaa kartalle paikan: lisää sen tunnetuksi ja paljastaa ruudun ympäristöineen. */
   | { kind: "revealSite"; siteId: string }
+  | { kind: "revealMerchantDirection"; destination: MerchantDestination }
+  | { kind: "takeMerchantMeat" }
   /** Pyytää 3D:tä poistamaan hahmon kohtauksesta heti (pysyvyys tulee lipusta, jonka sääntö asettaa). */
   | { kind: "removeNpc"; npcId: string }
   /** Pyytää 3D:tä vaihtamaan hahmon tilan heti (esim. jousineito "healed": nousee seisomaan). Pysyvyys tulee lipusta. */
@@ -94,6 +98,7 @@ export type OutAction =
   | { kind: "songLesson"; songId: string }
   | { kind: "removeNpc"; npcId: string }
   | { kind: "npcState"; npcId: string; state: string }
+  | { kind: "merchantPoint"; dx: number; dz: number }
   | { kind: "startEncounter"; encounterId: string }
   | { kind: "returnToMap" };
 

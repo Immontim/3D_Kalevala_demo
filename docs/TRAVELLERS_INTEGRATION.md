@@ -1,6 +1,6 @@
 # Matkaväki: assetit ja toteutusohje pelikoodille
 
-Claude, 2026-12-10 (pohja main b14102f). Muistio sille, joka ottaa hahmot peliin (Codex). **Peli ei vielä lataa näitä.**
+Claude, 2026-12-10 (pohja main b14102f). Matkaväen mallien toteutusohje. Pelin nykytila: `AGENT_HANDOFF.md`.
 Käyttötarkoitus: satunnaiset kohtaamiset poluilla, pihoilla, markkinoilla ja tietäjien luona. Mallien teko, mitat ja
 ajotapa ovat skriptin `assets-src/blender/char_travel.py` alkukommentissa.
 

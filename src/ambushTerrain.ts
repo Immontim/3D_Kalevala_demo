@@ -30,12 +30,20 @@ export function rollAmbushTerrain(terrain: TerrainId | undefined, roll: number):
   return DEFAULT_TERRAIN;
 }
 
-const PREFIX = "ambush-";
-const SITE_RE = /^ambush-(\d{1,10})-([nesw])(?:-([a-z][a-z0-9-]*))?$/;
+const SITE_RE = /^(?:ambush|merchant)-(\d{1,10})-([nesw])(?:-([a-z][a-z0-9-]*))?$/;
+const MERCHANT_CHANCE = 0.30;
 
-export function ambushSiteId(seed: number, travel: MapDir, terrain: AmbushTerrain = DEFAULT_TERRAIN): string {
-  const site = `${PREFIX}${seed >>> 0}-${travel}`;
+export function ambushSiteId(seed: number, travel: MapDir, terrain: AmbushTerrain = DEFAULT_TERRAIN, merchant = false): string {
+  const site = `${merchant ? "merchant" : "ambush"}-${seed >>> 0}-${travel}`;
   return terrain === DEFAULT_TERRAIN ? site : `${site}-${terrain}`;
+}
+
+export function rollMerchantEncounter(roll: number): boolean {
+  return roll < MERCHANT_CHANCE;
+}
+
+export function isMerchantSite(site: string | null | undefined): boolean {
+  return !!site?.startsWith("merchant-") && parseAmbushSite(site) !== null;
 }
 
 export function parseAmbushSite(site: string | null | undefined): { seed: number; travel: MapDir; terrain: AmbushTerrain } | null {

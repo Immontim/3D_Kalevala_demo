@@ -11,6 +11,7 @@ import { revealSiteOnMap } from "../map/reveal";
 import { OFFERING_CAIRN_ID } from "../map/sites";
 import { currentMoonMark, worldTimeCounterMark } from "./conditions";
 import { resolveInstanceId, resolveSiteId } from "./instances";
+import { merchantDestination, merchantGiftMeat } from "./merchantAdvice";
 import { totalDays } from "../map/uiState";
 import { withCounterAdded, withCounterSet, withFlag } from "./state";
 import type { Effect, OutAction, OutMessage, WorldData } from "./types";
@@ -82,6 +83,13 @@ export function applyEffects(state: CampaignState, effects: readonly Effect[], d
         current = { ...current, player: { ...current.player, inventory } };
         break;
       }
+      case "takeMerchantMeat": {
+        const meat = merchantGiftMeat(current);
+        const inventory = meat && tryRemoveItem(current.player.inventory, meat, 1);
+        if (!inventory) return fail(state, "missing-item", "pelaajalla ei ole jäniksen- eikä hirvenlihaa");
+        current = { ...current, player: { ...current.player, inventory } };
+        break;
+      }
       case "takeBronzeRing": {
         if (!data.counters[effect.counter]) return fail(state, "unknown-counter", `tuntematon laskuri ${effect.counter}`);
         const taken = tryTakeBronzeRing(current.player.inventory);
@@ -106,6 +114,14 @@ export function applyEffects(state: CampaignState, effects: readonly Effect[], d
         const siteId = resolveSiteId(current, effect.siteId);
         const revealed = siteId ? revealSiteOnMap(current, siteId) : null;
         if (!revealed) return fail(state, "unknown-site", `tuntematon karttapaikka ${effect.siteId}`);
+        current = revealed;
+        break;
+      }
+      case "revealMerchantDirection": {
+        const site = merchantDestination(current, effect.destination);
+        const revealed = site && revealSiteOnMap(current, site.id);
+        if (!revealed) return fail(state, "unknown-site", `kauppiaan neuvomaa paikkaa (${effect.destination}) ei löydy`);
+        actions.push({ kind: "merchantPoint", dx: site.x - current.world.x, dz: site.y - current.world.y });
         current = revealed;
         break;
       }

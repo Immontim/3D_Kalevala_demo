@@ -35,6 +35,9 @@ export function describeCondition(cond: Condition, data: WorldData): string {
     case "itemTaken": return `${itemLabel(cond.instanceId)} on otettu`;
     case "sameMoon": return `${data.counters[cond.counter]?.label ?? cond.counter} on tämä kuunkierto`;
     case "siteKnown": return `karttapaikka "${cond.siteId}" on pelaajan tiedossa`;
+    case "merchantDirectionAvailable": return cond.destination === "farm"
+      ? "kauppias tietää maatilan, eikä pelaaja tunne vielä kumpaakaan maatilaa"
+      : "kauppias tietää markkinapaikan";
     case "hasItem": return `pelaajalla on mukana vähintään ${cond.quantity} × ${cond.itemId}`;
     case "hasTagged": return `pelaajalla on mukana vähintään ${cond.quantity} × ${TAG_TEXT[cond.tag]} (mitä tahansa lajia)`;
     case "hasBronzeRing": return "pelaajalla on pronssia täyden rannerenkaan verran (ehyenä tai paloina)";
@@ -57,10 +60,14 @@ export function describeEffect(effect: Effect, data: WorldData, text: TextLookup
     case "giveItem": return `pelaaja saa: ${itemName(effect.itemId, text)} ×${effect.quantity}`;
     case "takeItem": return `pelaajalta otetaan: ${itemName(effect.itemId, text)} ×${effect.quantity}`;
     case "takeTagged": return `pelaajalta otetaan ${effect.quantity} × ${TAG_TEXT[effect.tag]} (mitä tahansa lajia)`;
+    case "takeMerchantMeat": return "kauppias saa yhden jäniksen- tai hirvenlihan sen mukaan, kumpaa pelaajalla on enemmän";
     case "takeBronzeRing": return "pelaajalta otetaan pronssia täyden rannerenkaan verran (pienimmät palat ensin)";
     case "setSceneItemTakeMode": return `${itemLabel(effect.instanceId)} muuttuu ${TAKE_MODE_TEXT[effect.takeMode]} otettavaksi`;
     case "message": return `näytetään viesti "${text(effect.text)}"${effect.sub ? ` / "${text(effect.sub)}"` : ""}`;
     case "revealSite": return `karttapaikka "${effect.siteId}" paljastuu kartalle`;
+    case "revealMerchantDirection": return effect.destination === "farm"
+      ? "lähin maatila paljastuu kartalle ja kauppias osoittaa sen suunnan"
+      : "markkinapaikka paljastuu kartalle ja kauppias osoittaa sen suunnan";
     case "recordVictory": return "kampanja merkitään voitetuksi ja loppuruudun tilastot (päivät, tutkittu kartta) kirjataan";
     case "setNpcState": return `hahmon "${effect.npcId}" tila vaihtuu: ${effect.state}`;
     case "removeNpc": return `hahmo "${effect.npcId}" poistuu kohtauksesta`;

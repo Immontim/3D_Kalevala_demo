@@ -29,6 +29,7 @@ export const FLAGS: Record<string, FlagDef> = {
   "raiders.secondGiven": { label: "toisen talon varma leirivihje on annettu" },
   "raiders.secondByUrho": { label: "toisen talon leirivihjeen antaa nuori urho" },
   "raiders.defeated": { label: "vihjeleirin molemmat Pohjan soturit on voitettu" },
+  "merchant.meatGift": { label: "pelaaja antoi kulkukauppiaalle lihaa, mikä parantaa ostotinkimisen onnistumismahdollisuutta viidellä prosenttiyksiköllä markkinoilla" },
   "sage.permission": { label: "tietäjä on antanut luvan ottaa tuohikontin" },
   "sage.robbed": { label: "tietäjä tietää, että tuohikontti vietiin luvatta" },
   "sage.forgiven": { label: "tietäjä on antanut varkauden anteeksi" },

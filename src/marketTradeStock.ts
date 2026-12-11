@@ -1,4 +1,5 @@
 import type { CampaignState, ItemId } from "./map/campaign";
+import { SITE_PATTERN } from "./app/route";
 import { rngStream } from "./map/placement";
 import { WORLD_MINUTES_PER_DAY } from "./map/uiState";
 
@@ -18,6 +19,8 @@ type PropsOfUnion<T> = T extends T ? keyof T : never;
 type TradeGood = PropsOfUnion<(typeof TRADE_GOODS)[TradeSeller]>;
 export type StockItem = TradeGood | ChangeItem;
 export type TradeStock = Partial<Record<StockItem, number>>;
+export const MERCHANT_GOODS = { birch_bark_pack: 1, arrow: 15, barley_flatbread: 6 } as const;
+export type MerchantGood = keyof typeof MERCHANT_GOODS;
 export const MAX_HAGGLE_REFUSALS = 2;
 export interface BargainingState {
   round: number;
@@ -25,7 +28,10 @@ export interface BargainingState {
   refusals: number;
   banned: boolean;
 }
-export type MarketStockSave = Partial<Record<TradeSeller, { cycle: number; items: TradeStock; bargaining?: BargainingState }>>;
+export type MarketStockSave = Partial<Record<TradeSeller, { cycle: number; items: TradeStock; bargaining?: BargainingState }>> & {
+  /** Yksi vaihtuva merkintä riittää käynnissä olevan polkukohtaamisen uudelleenlatauksille. */
+  traveller?: { siteId: string; items: TradeStock };
+};
 
 export function sellerBargaining(state: CampaignState, seller: TradeSeller): BargainingState {
   // Kojut pysyvät auki, mutta myyjä aloittaa uudet neuvottelut seuraavalla markkinakerralla.
@@ -94,6 +100,17 @@ export function parseMarketStock(value: unknown): MarketStockSave | undefined {
     }
     const bargaining = seller === "forge" ? undefined : parseBargaining(entry.bargaining);
     result[seller] = { cycle: entry.cycle, items, ...(bargaining && { bargaining }) };
+  }
+  const traveller = value.traveller;
+  if (isRecord(traveller) && typeof traveller.siteId === "string" && SITE_PATTERN.test(traveller.siteId)
+    && isRecord(traveller.items)) {
+    const items: TradeStock = {};
+    for (const [item, max] of Object.entries(MERCHANT_GOODS) as [MerchantGood, number][]) {
+      const quantity = traveller.items[item];
+      if (typeof quantity === "number" && Number.isSafeInteger(quantity) && quantity > 0 && quantity <= max
+        && (item !== "arrow" || quantity % 5 === 0)) items[item] = quantity;
+    }
+    result.traveller = { siteId: traveller.siteId, items };
   }
   return result;
 }

@@ -30,7 +30,7 @@ import {
   ambushChance,
   ambushMapStep,
 } from "../ambush";
-import { ambushSiteId, rollAmbushTerrain } from "../ambushTerrain";
+import { ambushSiteId, rollAmbushTerrain, rollMerchantEncounter } from "../ambushTerrain";
 import { endingSummary, isWon, shouldShowEnding } from "./ending";
 import { counterValue, withFlag } from "../world/state";
 import { recordAmbushEncounter } from "../world/progress";
@@ -307,13 +307,13 @@ function move(direction: MapDirection, returnStep = false) {
   persistAndRender();
   if (step.encounter) {
     const seed = Math.floor(Math.random() * 4294967296);
+    const merchant = rollMerchantEncounter(Math.random());
     const previous = campaign;
     campaign = { ...campaign, engine: step.engine };
-    // Lasketaan kohdatut väijytykset, myös pakenemiset ja tappiot. Tallennus ja epäonnistumisen
-    // palautus tapahtuvat yhdessä itse kohtaamisen avaamisen kanssa.
-    campaign = recordAmbushEncounter(campaign);
+    // Vain vihamieliset kohtaamiset vaikuttavat jousineidon juoneen.
+    if (!merchant) campaign = recordAmbushEncounter(campaign);
     const terrain = rollAmbushTerrain(mapCell(journeyMap, result.state.x, result.state.y)?.terrainId, Math.random());
-    if (!openScene("ambush", ambushSiteId(seed, MAP_TO_EXIT_DIR[direction], terrain))) {
+    if (!openScene("ambush", ambushSiteId(seed, MAP_TO_EXIT_DIR[direction], terrain, merchant))) {
       campaign = previous;
       renderMap();
     }

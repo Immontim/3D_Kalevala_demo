@@ -1,4 +1,5 @@
 /** Sovelluksen kevyet kartta- ja 3D-reitit. Tämä moduuli ei riipu 3D-moottorista. */
+import { isMerchantSite } from "../ambushTerrain";
 
 export const SCENE_IDS = ["clearing", "homestead", "yard", "smithy", "lakeside", "lakeruin", "cairnfield", "wilds", "esker", "ambush", "market", "sagehome"] as const;
 export type SceneId = (typeof SCENE_IDS)[number];
@@ -20,8 +21,8 @@ export const SCENE_KINDS: Record<SceneId, SceneKind> = {
   sagehome: "friendly",
 };
 
-export function sceneKind(scene: SceneId): SceneKind {
-  return SCENE_KINDS[scene];
+export function sceneKind(scene: SceneId, site?: string | null): SceneKind {
+  return scene === "ambush" && isMerchantSite(site) ? "friendly" : SCENE_KINDS[scene];
 }
 
 export type AppRoute =
