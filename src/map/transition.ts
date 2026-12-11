@@ -58,10 +58,17 @@ export function satietyPenalty(
   balance: Readonly<SceneTransitionBalance> = SCENE_TRANSITION_BALANCE,
 ): number {
   if (kind !== "battle") return 0;
-  const safeSatiety = Number.isFinite(satiety) ? Math.max(0, Math.min(100, satiety)) : 100;
-  if (safeSatiety <= balance.starvingAt) return Math.max(0, balance.starvingPenalty);
-  if (safeSatiety < balance.hungryBelow) return Math.max(0, balance.hungryPenalty);
+  const level = hungerLevel(satiety, balance);
+  if (level === "starving") return Math.max(0, balance.starvingPenalty);
+  if (level === "hungry") return Math.max(0, balance.hungryPenalty);
   return 0;
+}
+
+function hungerLevel(satiety: number, balance: Readonly<SceneTransitionBalance>) {
+  const safeSatiety = Number.isFinite(satiety) ? Math.max(0, Math.min(100, satiety)) : 100;
+  if (safeSatiety <= balance.starvingAt) return "starving";
+  if (safeSatiety < balance.hungryBelow) return "hungry";
+  return "fed";
 }
 
 export function createMapToSceneTransition(
@@ -143,6 +150,16 @@ interface TransitionActor {
 
 const HP_MOD = "map-transition:satiety-max-hp";
 const STAMINA_MOD = "map-transition:satiety-max-stamina";
+const CAMPAIGN_MOD_PREFIX = "campaign:";
+
+export function campaignStatModifiers(state: Pick<CampaignState, "player" | "world">): Modifier[] {
+  const level = hungerLevel(state.player.satiety, SCENE_TRANSITION_BALANCE);
+  const powerScale = { fed: 1, hungry: 0.8, starving: 0.6 }[level];
+  return [
+    { id: `${CAMPAIGN_MOD_PREFIX}satiety-power`, stat: "power", mul: powerScale },
+    ...longEffectModifiers(state),
+  ];
+}
 
 /**
  * Lisää siirtymän pysyvät taistelumodifierit sankariin. Samat tunnisteet korvataan, joten kutsu
@@ -174,13 +191,11 @@ export function applyMapToSceneTransition(
 }
 
 /**
- * Pitkäkestoisten efektien (esim. Ukon siunaus) muuntimet sankariin kampanjan tilasta. Korvaa aiemmat
- * efektimuuntimet, joten kutsu on idempotentti ja sopii sekä spawniin että kesken käynnin saatuun
- * siunaukseen. Summautuu nälän rangaistukseen, koska tunnisteet ovat eri.
+ * Päivittää voiman ja pitkäkestoiset efektit kampanjasta myös kesken käynnin.
  */
-export function applyLongEffects(actor: TransitionActor, state: Pick<CampaignState, "player" | "world">, now = 0): void {
-  actor.mods = actor.mods.filter((mod) => !mod.id.startsWith(LONG_EFFECT_MOD_PREFIX));
-  for (const mod of longEffectModifiers(state)) actor.mods = withModifier(actor.mods, mod);
+export function applyCampaignStatModifiers(actor: TransitionActor, state: Pick<CampaignState, "player" | "world">, now = 0): void {
+  actor.mods = actor.mods.filter((mod) => !mod.id.startsWith(CAMPAIGN_MOD_PREFIX) && !mod.id.startsWith(LONG_EFFECT_MOD_PREFIX));
+  actor.mods.push(...campaignStatModifiers(state));
   actor.stats = effectiveStats(actor.base, actor.mods, now);
   actor.hp = Math.min(actor.hp, actor.stats.maxHp);
   actor.stamina = Math.min(actor.stamina, actor.stats.maxStamina);

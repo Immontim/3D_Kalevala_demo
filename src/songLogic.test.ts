@@ -198,13 +198,13 @@ describe("suon vahinko", () => {
   const hits = (n: number) => SONG_VERSES.map((_, i) => i < n);
   it("vahinko tulee vain onnistuneeseen suohon, kun osumia on yli kaksi", () => {
     expect(SONG.bogDotMinHits).toBe(3);
-    expect(songOutcome(hits(8)).dotPerSec).toBe(10);
-    expect(songOutcome(hits(4)).dotPerSec).toBe(10);
+    expect(songOutcome(hits(8)).dotPerSec).toBe(5);
+    expect(songOutcome(hits(4)).dotPerSec).toBe(5);
     // Kolme osumaa ylittää vahingon rajan, mutta oletuksilla suo vaatii neljä.
     expect(songOutcome(hits(3)).dotPerSec).toBe(0);
     const old = SONG.minHits;
     SONG.minHits = 3;
-    expect(songOutcome(hits(3))).toMatchObject({ success: true, dotPerSec: 10 });
+    expect(songOutcome(hits(3))).toMatchObject({ success: true, dotPerSec: 5 });
     SONG.minHits = 1;
     expect(songOutcome(hits(2))).toMatchObject({ success: true, dotPerSec: 0 });
     SONG.minHits = old;

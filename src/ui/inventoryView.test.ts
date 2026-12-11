@@ -1,8 +1,36 @@
 import { describe, expect, it } from "vitest";
 import { createCampaign, tryAddItem, tryEquipItem } from "../map/campaign";
+import { applyCampaignStatModifiers } from "../map/transition";
+import { baseStats, type Modifier } from "../stats";
+import { makeAttack, strikeDamage, WEAPONS } from "../combat";
 import { discardCampaignInventoryStack, inventoryViewModel } from "./inventoryView";
 
 describe("inventoryViewModel", () => {
+  it("käyttää samaa nälästä riippuvaa voimaa ja aseen kerrointa kuin taistelu", () => {
+    const state = createCampaign();
+    const base = baseStats("hero");
+    const actor = { base, stats: base, mods: [] as Modifier[], hp: 100, stamina: 100 };
+    state.player.equipment.mainHand = "sky_iron_sword";
+    const attack = makeAttack(WEAPONS.sky_iron_sword, "slash", "light");
+    for (const [satiety, damage] of [[49, 20.8], [0, 15.6], [50, 26]]) {
+      state.player.satiety = satiety;
+      applyCampaignStatModifiers(actor, state);
+      expect(inventoryViewModel(state).baseDamage).toBeCloseTo(damage);
+      expect(strikeDamage(actor.stats.power, attack, "hit", "idle")).toBeCloseTo(damage);
+    }
+  });
+
+  it("näyttää rengaspaidan ja säärisuojien yhteisen prosenttisuojan", () => {
+    const state = createCampaign();
+    state.player.equipment.torso = "ring_mail";
+    state.player.equipment.legs = "iron_greaves";
+    expect(inventoryViewModel(state).damageReduction).toBeCloseTo(0.1925);
+    state.player.equipment.torso = null;
+    expect(inventoryViewModel(state).damageReduction).toBeCloseTo(0.05);
+    state.player.equipment.legs = null;
+    expect(inventoryViewModel(state).damageReduction).toBe(0);
+  });
+
   it("antaa seitsemän varustepaikkaa, reppupaikan ja kuusi peruspaikkaa ilman DOM-riippuvuutta", () => {
     const model = inventoryViewModel(createCampaign());
     expect(model.equipment.map((entry) => entry.slot)).toEqual([

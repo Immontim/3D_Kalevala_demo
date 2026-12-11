@@ -5,10 +5,11 @@ import { VERSION } from "./version";
 import { $ } from "./engine/dom";
 import { initView } from "./engine/view";
 import { initEffects } from "./engine/effects";
-import { PLAYER_LOOK, refreshLongEffects, spawnHero } from "./engine/hero";
+import { PLAYER_LOOK, refreshCampaignStats, spawnHero } from "./engine/hero";
 import { initInput } from "./engine/input";
 import { frame, initLoop } from "./engine/loop";
-import { initPauseMenu, loadSavedTuning } from "./ui/pauseMenu";
+import { initPauseMenu } from "./ui/pauseMenu";
+import { loadSavedTuning } from "./tuning";
 import { skirmish } from "./engine/skirmish";
 import { cairnfieldVisit, lakeruinVisit, lakesideVisit, marketVisit, smithyVisit, visit, wildsVisit, eskerVisit } from "./engine/encounter";
 import { sageHomeVisit } from "./engine/sageLesson";
@@ -99,8 +100,10 @@ export function initScene3d(route: Extract<AppRoute, { mode: "scene" }>) {
   configureSceneItems();
   initEffects();
   spawnHero();
-  // Kesken käynnin saatu siunaus (kuppikivi) tulee voimaan heti; muuntimen vaihto on idempotentti.
-  campaignStore().subscribe(() => refreshLongEffects());
+  campaignStore().subscribe((next, previous) => {
+    if (next.player.satiety !== previous.player.satiety || next.player.effects !== previous.player.effects
+      || next.world.worldMinutes !== previous.world.worldMinutes) refreshCampaignStats();
+  });
   initHunt();
   setAmbushCorpseLootHandler(openAmbushLoot);
   setPickableSource(() => [...huntPickables(), ...ambushCorpsePickables(), ...raiderCampPickables()]);

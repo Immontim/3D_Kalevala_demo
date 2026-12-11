@@ -1,4 +1,4 @@
-import { Bindings, DEFAULT_BINDINGS, SONG_SLOT_ACTIONS, actionFor, cloneBindings, mouseCode, parseBindings } from "../bindings";
+import { Bindings, DEFAULT_BINDINGS, INVENTORY_KEY, SONG_SLOT_ACTIONS, actionFor, cloneBindings, mouseCode, parseBindings } from "../bindings";
 import { STYLES, StrikeStyle } from "../combat";
 import { CONTROLS } from "../controls";
 import { setState } from "./actor";
@@ -14,6 +14,7 @@ import { DEG, aim, bindUi, g, inputs, keys } from "./state";
 import { canvas } from "./view";
 import { cancelDraw, playerAimingBow } from "./hunt";
 import { ARCHERY } from "../hunt/archery";
+import { showTab } from "../ui/pauseMenu";
 
 // ---------- Syöte ----------
 
@@ -105,8 +106,14 @@ export function initInput() {
       return;
     }
     if (lootOpen || dialogueOpen) return;
-    if (e.code === "KeyB") {
-      if (!paused) pause("inventory");
+    if (e.code === INVENTORY_KEY) {
+      if (freeCam.active || document.getElementById("inventoryConfirm")) return;
+      e.preventDefault();
+      if (!paused) {
+        pause("inventory");
+        if (paused && document.pointerLockElement === canvas) document.exitPointerLock();
+      } else if ($("pause").classList.contains("showing-inventory")) resume();
+      else showTab("inventory");
       return;
     }
     const weaponKey = /^Digit([1-5])$/.exec(e.code);

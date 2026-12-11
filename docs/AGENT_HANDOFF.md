@@ -6,14 +6,15 @@ Säännöt: `AGENTS.md`, kohta "Handoff: kontekstiin mahtuva, ei hautausmaa".
 
 ## Nykytila
 
-Päivitetty: 2026-12-11 (Codex, kotikone; pohja `origin/main` `a76a2eb`).
+Päivitetty: 2026-12-11 (Codex, kotikone; pohja `origin/main` `bdd4d28`).
 
-- **Jousiryhmän yhteistyö v09.11.01**, branch `codex/archer-squad` (tarkista merge-tila). Koodi valmis.
-  Deployattu: ei. Selaimessa askellettu omiin osuminen (80 → 57,05 HP rengaspaidalla), paikanhaku, vedon
-  peruminen ja lähitaistelijan lähtö kolmannen laukauksen jälkeen. Koko väijytystä ei pelattu käsin.
-  `bun install --frozen-lockfile`, `bun run test --maxWorkers=4` (806), `bun run lint` ja `bun run build` läpi.
-  Nuotioaukio @Browser 59 FPS (1280 × 720), 30 ruudun piirto 5,6 ms/ruutu. Peliläppäriä ei mitattu.
-  `archerSupport.ts`: 3 laukausta, enintään 10 s, purku lähitaistelijalle 5,2 m:stä. `enemyBow.ts` varaa
+- **Inventaarion taisteluluvut v09.12.00**, branch `codex/inventory-combat-stats` (tarkista merge-tila).
+  Koodi valmis. Deployattu: ei. @Browser (1280 × 720): kartan I, panssarin vaihto (15 % → 0 % → 15 %),
+  3D:n I ja O. Nuotioaukio 60 FPS. Konsolissa tunnettu vanhan v3-tallennuksen hylkäys.
+  `bun install --frozen-lockfile`, `bun run test --maxWorkers=4` (809), `bun run lint` ja `bun run build` läpi.
+  Nälkä ja suolaulun vahinko testattu automaattisesti. Taistelun tasapaino odottaa pelitestiä.
+- **Jousiryhmän yhteistyö.** `archerSupport.ts`: 3 laukausta, enintään 10 s, purku lähitaistelijalle
+  5,2 m:stä. `enemyBow.ts` varaa
   ampumalinjaan tilaa, etsii kuljettavan sivuaskeleen ja tarkistaa liittolaiset uudelleen ennen laukaisua.
   Lentävä nuoli voi osua liittolaiseen. Tiheiden väijytysmaastojen rytmi odottaa pelitestiä.
 - **Polun rauhallinen kohtaaminen** käyttää `ambush`-maastoa `merchant-...`-tunnisteella. Sama suojajakso
@@ -105,7 +106,9 @@ Päivitetty: 2026-12-11 (Codex, kotikone; pohja `origin/main` `a76a2eb`).
   paloaukea `burnMix`). ~4 900 puuta; kivet, kelot ja juurakot alle 60 m:n päähän, aluskasvillisuus
   `ScatterField`illa 34 m:n säteellä. Piirtokuorma alussa ~0,96 milj. kolmiota.
 - **Paperinukke ja inventaario.** Kuusi peruspaikkaa, reppu (0–12 lisäpaikkaa, `storageCapacity`), seitsemän
-  varustepaikkaa ja viisi asepikavalintaa; kartta ja 3D:n pause (`B`) käyttävät `ui/inventoryView.ts`:ää.
+  varustepaikkaa ja viisi asepikavalintaa; kartta ja 3D:n tauko (`I`) käyttävät `ui/inventoryView.ts`:ää.
+  Pohjavahinko on voima × varustetun lähitaisteluaseen kerroin. Suoja on jatkuva vähennys, kypärä ja
+  kilpitorjunta ratkeavat osumasta. `transition.ts`:n kampanjamuuntimet koskevat sekä lukua että 3D-voimaa.
   Vaihdot atomisia; `discardInventoryStack` poistaa klikatun pinon vahvistuksella.
 - **3D-varusteet ja suoja.** Modulaariset base/mail/greaves/shoes-solmut ja `sword_sky_iron`. Rengaspaita × 0,85,
   säärisuojat × 0,95; vain ylälyönti irrottaa kypärän (koko isku torjutaan). Arvot `combat.ts`:n `ARMOUR`issa.
@@ -137,19 +140,16 @@ Päivitetty: 2026-12-11 (Codex, kotikone; pohja `origin/main` `a76a2eb`).
   `lakeruin` on saman maaston tuhoutunut versio. Syvä vesi estää kulun. Tietäjän paikka arvotaan padalle,
   ovensuuhun tai laiturille ja koira yleensä hänen lähelleen (`__world.lake`). Repliikit eivät saa olettaa
   tulta. Mallit: `BLENDER_HANDOFF.md`.
-- **Savutesti:** 3D-kohtaus vaatii "Aloita" (`#startBtn`). Piilotetussa paneelissa käytä
-  `__game.renderBench(n)`-mittausta. Viten automaattilatauksen sotkiessa testin avaa puhdas dev-palvelin
-  tai koottu peli paikallisessa esikatselussa.
+- **Savutesti:** 3D alkaa painikkeesta `#startBtn`. Piilotetun paneelin mittaus `__game.renderBench(n)`.
+  Jos automaattilataus häiritsee, käytä puhdasta dev-palvelinta tai koottua peliä.
 - **Laulun tahmaus heikolla koneella:** shaderisiirto (v05.00.01) vahvistamatta; jos tahmaa, poista ensin
   säekaarten `verseGlow` (CSS `drop-shadow`). Opetuksen kaaripolku on tarkistettu vain koodina.
-- **Sovellusrakenne ja kartta.** `map/generator.ts` ja `map/app.ts` tekevät siemenestä 30 × 30 -saarikartan
-  (Canvas 2D). `?scene=<id>&return=map` lataa `scene3d.ts`:n. Generaattorin v2:n maastosäännöt ovat
-  `VERSION.md`:ssä. `generateMap` välimuistittaa 16 siementä; testit käyttävät `generateMapUncached`.
-- **Aika ja kylläisyys.** Ei karttavoimaa; piilotettu `worldMinutes` (murto-osat sallittu), kuunkierto 180 yksikköä
-  ja 28 päivää. Kulku kohderuudun mukaan (niitty 1/6 päivää … kallio 1/2, silta 0,4); kylläisyys −3,6/päivä, ei tapa.
-- **Kampanjatallennus** (`campaign.ts`, `storage.ts`): avain on `campaign.v12`, ja vain uuden
-  `kalevala-generated-30-v2`-kartan 30 × 30 -tallenne hyväksytään (v1-matkat hylätään v09.02:sta alkaen). Vanhat tallennukset eivät migroidu:
-  uusin raaka tallenne kopioidaan `campaign.rejected`-avaimeen ja peli pakottaa uuden matkan.
+- **Kartta:** `map/generator.ts` ja `map/app.ts` piirtävät 30 × 30 -saarikartan Canvas 2D:llä.
+  `?scene=<id>&return=map` lataa `scene3d.ts`:n. `generateMap` välimuistittaa 16 siementä.
+- **Aika ja kylläisyys.** Kulku kohderuudun mukaan (niitty 1/6 päivää, kallio 1/2, silta 0,4),
+  kylläisyys −3,6/päivä.
+- **Kampanjatallennus** (`campaign.ts`, `storage.ts`): `campaign.v12` hyväksyy vain
+  `kalevala-generated-30-v2`-kartan. Hylätty tallenne kopioidaan `campaign.rejected`-avaimeen.
 - **Matkan asetukset.** Esc-dialogissa ovat koko generoidun kartan esikatselu, siemenkohtainen pidä/hylkää-arvio
   ja arvioiden JSON-kopiointi (`map/review.ts`) sekä FI/GB-kieli, sukupuoli, uudelleenaloitus ja 3D-oikotiet.
 - **2D↔3D-sillat.** `transition.ts` vähentää nälkäisessä taistelussa HP- ja staminakattoa 20,
@@ -223,8 +223,8 @@ Päivitetty: 2026-12-11 (Codex, kotikone; pohja `origin/main` `a76a2eb`).
 
 ## Seuraava tehtävä
 
-Omistajan jousiryhmän pelitesti metsä-, suo- ja harjuväijytyksissä. Arvioi, ehtiikö jousimies avata
-tulen ja lähteekö lähiryhmä paineeseen ajoissa etenkin esteisessä maastossa.
+Omistajan pelitesti väijytyksessä nälkäisenä ja kylläisenä. Tarkista inventaarion luvut aseita vaihtaessa
+sekä nälän ja suolaulun vaikutus taistelun rytmiin.
 
 ## Ei vielä aloiteta
 
@@ -262,7 +262,8 @@ tulen ja lähteekö lähiryhmä paineeseen ajoissa etenkin esteisessä maastossa
 - Karttakalenterissa yksi kuunkierto on 180 tausta-aikayksikköä ja 28 päivää.
   Tausta-aikaa tai yksittäisen siirron kustannusta ei näytetä pelaajalle.
 - Nälkäisen taistelurangaistus muuttaa HP:n ja staminan kattoa, ei vain
-  hetkellistä nykyarvoa; ystävällisiä kohtauksia ei rangaista.
+  hetkellistä nykyarvoa; ystävällisissä kohtauksissa katot säilyvät. Lähitaisteluvoima pienenee
+  kaikissa kohtauksissa 20 % kylläisyydellä alle 50 ja 40 % kylläisyydellä 0.
 - Three.js ladataan vain 3D-kohtauksiin. Kartta–3D-siirtymä saa prototyypissä
   ladata sivun uudelleen, kunhan kampanjatila säilyy.
 - Ulkopuoliset assetit CC0 tai CC-BY (ei NC/ND/SA). CC-BY merkitään

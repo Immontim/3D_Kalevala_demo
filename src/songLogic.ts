@@ -39,7 +39,7 @@ export const SONG = {
   /** Suo vahingoittaa koko juuttumisen ajan, kun osumia on vähintään näin monta (3 = "yli kaksi"). */
   bogDotMinHits: 3,
   /** Suon vahinko sekunnissa (ohittaa haarniskan; voi kaataa). */
-  bogDotPerSec: 10,
+  bogDotPerSec: 5,
   /** Suon vahinko tulee tikkeinä näin usein (pelin sekunteja); mittari sykähtää joka tikillä. */
   bogDotInterval: 1,
   /** Parannuslaulu: elämää jokaisesta osumasta, heti osuman hetkellä. */

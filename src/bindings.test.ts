@@ -1,11 +1,12 @@
 import { describe, expect, it } from "vitest";
-import { DEFAULT_BINDINGS, actionFor, assign, clearSlot, codeLabel, mouseCode, parseBindings } from "./bindings";
+import { DEFAULT_BINDINGS, INVENTORY_KEY, actionFor, assign, clearSlot, codeLabel, mouseCode, parseBindings } from "./bindings";
 
 describe("näppäinsidonnat", () => {
   it("oletukset: hiiren vasen on sivallus ja oikea torjunta", () => {
     expect(actionFor(DEFAULT_BINDINGS, mouseCode(0))).toBe("slash");
     expect(actionFor(DEFAULT_BINDINGS, mouseCode(2))).toBe("block");
     expect(actionFor(DEFAULT_BINDINGS, "KeyF")).toBe("overhead");
+    expect(actionFor(DEFAULT_BINDINGS, "KeyO")).toBe("overhead");
     expect(actionFor(DEFAULT_BINDINGS, "KeyZ")).toBeNull();
     expect(actionFor(DEFAULT_BINDINGS, "")).toBeNull();
   });
@@ -26,20 +27,27 @@ describe("näppäinsidonnat", () => {
     expect(DEFAULT_BINDINGS.song).toEqual(["KeyQ", ""]);
   });
   it("varattuja näppäimiä ei voi sitoa", () => {
-    for (const c of ["KeyW", "Space", "Escape", "KeyR", "Digit5"]) expect(assign(DEFAULT_BINDINGS, "slash", 0, c)).toBe(DEFAULT_BINDINGS);
+    for (const c of ["KeyW", "Space", "Escape", "KeyR", INVENTORY_KEY, "Digit5"]) expect(assign(DEFAULT_BINDINGS, "slash", 0, c)).toBe(DEFAULT_BINDINGS);
   });
   it("paikan voi tyhjentää", () => {
     expect(clearSlot(DEFAULT_BINDINGS, "block", 1).block).toEqual(["Mouse2", ""]);
   });
   it("tallennettu asetus luetaan ja rikkinäinen korjataan", () => {
     const saved = JSON.parse(JSON.stringify(assign(DEFAULT_BINDINGS, "overhead", 0, "Mouse3")));
-    expect(parseBindings(saved).overhead).toEqual(["Mouse3", "KeyI"]);
+    expect(parseBindings(saved).overhead).toEqual(["Mouse3", "KeyO"]);
     expect(parseBindings(null)).toEqual(DEFAULT_BINDINGS);
     expect(parseBindings("roskaa")).toEqual(DEFAULT_BINDINGS);
     const broken = parseBindings({ slash: ["KeyW", 5], block: "x", thrust: ["KeyP", "KeyP"] });
     expect(broken.slash).toEqual(["", ""]);
     expect(broken.block).toEqual(DEFAULT_BINDINGS.block);
     expect(broken.thrust).toEqual(["KeyP", ""]);
+  });
+  it("siirtää vanhan ylälyönnin I:stä O:hon, jos O on vapaa", () => {
+    expect(parseBindings({ overhead: ["Mouse3", "KeyI"] }).overhead).toEqual(["Mouse3", "KeyO"]);
+    const assigned = parseBindings({ overhead: ["KeyF", "KeyI"], song: ["KeyO", ""] });
+    expect(assigned.overhead).toEqual(["KeyF", ""]);
+    expect(assigned.song).toEqual(["KeyO", ""]);
+    expect(actionFor(assigned, INVENTORY_KEY)).toBeNull();
   });
   it("osittain tallennettu asetus ei jätä samaa nappia kahdelle", () => {
     const b = parseBindings({ song: ["KeyJ", ""] });
