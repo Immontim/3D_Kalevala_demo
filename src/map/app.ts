@@ -36,6 +36,8 @@ import { counterValue, withFlag } from "../world/state";
 import { recordAmbushEncounter } from "../world/progress";
 import { mapCalendarTime, mapCellVisibility, satietyBand } from "./uiState";
 import { mountInventoryView, type InventoryView } from "../ui/inventoryView";
+import { INVENTORY_KEY } from "../bindings";
+import { loadSavedTuning } from "../tuning";
 import { drawBridge } from "./bridgeArt";
 import { mapReviewFor, recordMapReview, serializeMapReviews, type MapReviewVerdict } from "./review";
 
@@ -101,6 +103,10 @@ function buildUi(root: HTMLElement) {
   mapFrame.append(canvas);
 
   const paper = h("aside", "map-panel map-paper");
+  paper.id = "mapInventory";
+  paper.tabIndex = -1;
+  paper.setAttribute("aria-label", t("map.paperDoll"));
+  paper.setAttribute("aria-keyshortcuts", "I");
   const inventoryRoot = h("div");
   paper.append(inventoryRoot);
   layout.append(status, mapFrame, paper);
@@ -763,6 +769,7 @@ function renderMap() {
 }
 
 function onKeyDown(event: KeyboardEvent) {
+  if (event.defaultPrevented || document.getElementById("inventoryConfirm")) return;
   if (event.repeat) return;
   if (endingOpen) {
     // Loppuruudun aikana kartta ei liiku; Esc vastaa "Jatka vaellusta".
@@ -776,6 +783,13 @@ function onKeyDown(event: KeyboardEvent) {
   if (event.code === "Escape") { event.preventDefault(); toggleSettings(true); return; }
   if (event.target instanceof Element
     && event.target.closest("button, select, input, textarea, a, [contenteditable='true']")) return;
+  if (event.code === INVENTORY_KEY) {
+    event.preventDefault();
+    const inventory = document.getElementById("mapInventory");
+    inventory?.focus({ preventScroll: true });
+    inventory?.scrollIntoView({ block: "nearest" });
+    return;
+  }
   const weaponKey = /^Digit([1-5])$/.exec(event.code);
   if (weaponKey) {
     event.preventDefault();
@@ -803,6 +817,7 @@ function currentSiteMessage() {
 const EXIT_TO_MAP_DIR = { n: "up", e: "right", s: "down", w: "left" } as const satisfies Record<MapDir, MapDirection>;
 
 export function initMap() {
+  loadSavedTuning();
   document.body.classList.add("mode-map");
   document.body.classList.remove("mode-scene");
   const root = document.getElementById("mapRoot")!;

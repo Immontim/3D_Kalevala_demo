@@ -1,5 +1,5 @@
 // Säädettävät arvot: oletukset, muutokset niihin ja muutosten JSON-esitys.
-// Puhdasta logiikkaa, ei selain- eikä Three.js-riippuvuuksia.
+// Läsnä olevat selainasetukset ladataan erikseen kartan tai 3D-kohtauksen alussa.
 //
 // Kaikki pelin parametritaulukot on koottu juuriksi (ROOTS). Jokainen taulukon luku on
 // säädettävissä polulla, esim. "characters.hero.hp" tai "weapons.spear.reach". Taukoikkunan
@@ -13,6 +13,14 @@ import { ARROW_COMBAT } from "./projectileDamage";
 import { t } from "./i18n";
 
 type Tree = { [key: string]: Tree | number | unknown };
+
+export const TUNE_STORE = "laulun-miekka.tuning.v1";
+export function loadSavedTuning() {
+  try {
+    const saved = parseTuningText(localStorage.getItem(TUNE_STORE) ?? "");
+    if (!("error" in saved)) applyChanges(saved.values);
+  } catch { /* muisti ei käytössä: pelataan oletusarvoilla */ }
+}
 
 /** Säädettävien taulukoiden juuret. Avain on polun ensimmäinen osa. */
 export const ROOTS: Record<string, Tree> = {

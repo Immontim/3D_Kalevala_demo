@@ -35,7 +35,7 @@ export type Bindings = Record<Action, string[]>;
 
 export const DEFAULT_BINDINGS: Bindings = {
   slash: ["Mouse0", "KeyJ"],
-  overhead: ["KeyF", "KeyI"],
+  overhead: ["KeyF", "KeyO"],
   thrust: ["KeyE", "KeyL"],
   block: ["Mouse2", "KeyK"],
   dodge: ["ShiftLeft", "ShiftRight"],
@@ -51,7 +51,8 @@ export const DEFAULT_BINDINGS: Bindings = {
 };
 
 /** Näppäimet, joilla on kiinteä tehtävä. */
-export const RESERVED: readonly string[] = ["KeyW", "KeyA", "KeyS", "KeyD", "KeyB", "Space", "KeyR", "Escape",
+export const INVENTORY_KEY = "KeyI";
+export const RESERVED: readonly string[] = ["KeyW", "KeyA", "KeyS", "KeyD", INVENTORY_KEY, "Space", "KeyR", "Escape",
   "Digit1", "Digit2", "Digit3", "Digit4", "Digit5"];
 
 export function mouseCode(button: number): string {
@@ -106,6 +107,10 @@ export function parseBindings(data: unknown): Bindings {
     }
     out[id] = slots;
   }
+  // Edellisen version ylälyönti I saa uuden oletuksen, jos O:ta ei ole jo sidottu.
+  const overhead = (data as Record<string, unknown>).overhead;
+  const oldInventorySlot = Array.isArray(overhead) ? overhead.slice(0, SLOTS).indexOf(INVENTORY_KEY) : -1;
+  if (oldInventorySlot >= 0 && !seen.has("KeyO")) out.overhead[oldInventorySlot] = "KeyO";
   // Oletukset, jotka jäivät voimaan lukemattomille toiminnoille, eivät saa törmätä luettuihin.
   for (const { id } of ACTIONS) {
     const v = (data as Record<string, unknown>)[id];

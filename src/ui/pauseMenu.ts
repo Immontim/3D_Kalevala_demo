@@ -5,23 +5,13 @@ import { bindings, setBindings } from "../engine/input";
 import { t } from "../i18n";
 import { paused, restart, resume } from "../engine/loop";
 import { bindUi } from "../engine/state";
-import { DEFAULTS, FIELDS, applyChanges, changedValues, exportTuning, parseTuningText } from "../tuning";
+import { DEFAULTS, FIELDS, TUNE_STORE, applyChanges, changedValues, exportTuning, parseTuningText } from "../tuning";
 import { VERSION } from "../version";
 import { mountInventoryView, type InventoryView } from "./inventoryView";
 import { campaignStore } from "../engine/store";
 import { combatLoadout, isSkyIron } from "../map/campaign";
 import { PLAYER_LOOK, heroAtPeace, refreshHeroLook } from "../engine/hero";
 import { sceneLoadout } from "../world";
-
-// Säätövälilehdellä tehdyt muutokset ovat tallessa selaimen muistissa ja otetaan käyttöön
-// ennen kuin yhtään hahmoa luodaan.
-export const TUNE_STORE = "laulun-miekka.tuning.v1";
-export function loadSavedTuning() {
-  try {
-    const saved = parseTuningText(localStorage.getItem(TUNE_STORE) ?? "");
-    if (!("error" in saved)) applyChanges(saved.values);
-  } catch { /* muisti ei käytössä: pelataan oletusarvoilla */ }
-}
 
 // ---------- Asetusikkuna: näppäinten vaihto ----------
 

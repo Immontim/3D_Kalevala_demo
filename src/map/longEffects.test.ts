@@ -11,7 +11,7 @@ import {
   parseLongEffects,
   tryAddLongEffect,
 } from "./longEffects";
-import { applyLongEffects, applyMapToSceneTransition, createMapToSceneTransition } from "./transition";
+import { applyCampaignStatModifiers, applyMapToSceneTransition, createMapToSceneTransition } from "./transition";
 import { WORLD_MINUTES_PER_DAY } from "./uiState";
 import { effectiveStats, type Modifier } from "../stats";
 
@@ -49,12 +49,12 @@ describe("pitkäkestoiset efektit", () => {
     const base = { maxHp: 100, maxStamina: 100, staminaRegen: 1, power: 10, moveSpeed: 3, damageTaken: 1, turnSpeed: 360, reaction: 0.3 };
     const actor = { base, mods: [] as Modifier[], stats: effectiveStats(base, [], 0), hp: 100, stamina: 100 };
     applyMapToSceneTransition(actor, createMapToSceneTransition("clearing", "battle", 30));   // nälkä −20
-    applyLongEffects(actor, blessed);
+    applyCampaignStatModifiers(actor, blessed);
     expect(actor.stats.maxStamina).toBe(100 - 20 + UKKO_BLESSING_STAMINA);
     // Idempotentti: uusi kutsu ei pinoa, ja efektin loputtua muunnin poistuu.
-    applyLongEffects(actor, blessed);
+    applyCampaignStatModifiers(actor, blessed);
     expect(actor.stats.maxStamina).toBe(100);
-    applyLongEffects(actor, at(blessed, 99 * WORLD_MINUTES_PER_DAY));
+    applyCampaignStatModifiers(actor, at(blessed, 99 * WORLD_MINUTES_PER_DAY));
     expect(actor.stats.maxStamina).toBe(80);
     expect(actor.stamina).toBe(80);
   });

@@ -5,7 +5,10 @@ import bronzeLootAtlasUrl from "../../assets/map/bronze-loot-atlas.png?url";
 import weaponLootAtlasUrl from "../../assets/map/weapon-loot-atlas.png?url";
 import quickWeaponAtlasUrl from "../../assets/map/quick-weapon-atlas.png?url";
 import ukkoBlessingUrl from "../../assets/map/effect-ukko-blessing.png?url";
-import { t } from "../i18n";
+import { getLanguage, t, type TextKey } from "../i18n";
+import { damageAfterArmour, WEAPONS } from "../combat";
+import { baseStats, effectiveStats } from "../stats";
+import { campaignStatModifiers } from "../map/transition";
 import {
   BASE_INVENTORY_CAPACITY,
   ITEMS,
@@ -50,12 +53,16 @@ export interface InventoryViewModel {
   baseStacks: ReadonlyArray<{ itemId: ItemId; quantity: number } | null>;
   extraStacks: ReadonlyArray<{ itemId: ItemId; quantity: number } | null>;
   extraCapacity: number;
+  baseDamage: number;
+  damageReduction: number;
   /** Kolme pitkäkestoisen efektin paikkaa; tyhjä paikka on null. */
   effects: ReadonlyArray<{ id: LongEffectId; daysLeft: number } | null>;
 }
 
 export function inventoryViewModel(state: CampaignState): InventoryViewModel {
-  const inventory = state.player.inventory;
+  const { equipment, inventory } = state.player;
+  const stats = effectiveStats(baseStats("hero"), campaignStatModifiers(state), 0);
+  const weapon = equipment.mainHand ? WEAPONS[equipment.mainHand] : null;
   const extraCapacity = inventoryCapacity(inventory) - BASE_INVENTORY_CAPACITY;
   // V6-migraation ylivuoto näytetään häviöttömästi, vaikka aktiivista repputilaa ei olisi.
   const extraLength = Math.max(extraCapacity, inventory.stacks.length - BASE_INVENTORY_CAPACITY);
@@ -75,6 +82,8 @@ export function inventoryViewModel(state: CampaignState): InventoryViewModel {
     baseStacks: Array.from({ length: BASE_INVENTORY_CAPACITY }, (_, index) => stackAt(index)),
     extraStacks: Array.from({ length: extraLength }, (_, index) => stackAt(BASE_INVENTORY_CAPACITY + index)),
     extraCapacity,
+    baseDamage: stats.power * (weapon?.damage ?? 0),
+    damageReduction: 1 - damageAfterArmour(stats.damageTaken, equipment.torso === "ring_mail", equipment.legs === "iron_greaves"),
     effects: Array.from({ length: LONG_EFFECT_SLOTS }, (_, index) => {
       const effect = activeLongEffects(state)[index];
       return effect ? { id: effect.id, daysLeft: longEffectDaysLeft(effect, state.world.worldMinutes) } : null;
@@ -113,6 +122,20 @@ function itemIcon(itemId: ItemId | "bow" | "arrows") {
   const icon = element("span", `inventory-item-icon item-${itemId}`);
   icon.setAttribute("aria-hidden", "true");
   return icon;
+}
+
+function combatStat(icon: "sword" | "round_shield", value: string, label: TextKey) {
+  const row = element("div", "inventory-combat-stat");
+  const iconWrap = element("span", `inventory-stat-icon stat-${icon}`);
+  iconWrap.setAttribute("aria-hidden", "true");
+  iconWrap.append(itemIcon(icon));
+  const number = element("strong");
+  number.textContent = value;
+  row.setAttribute("role", "img");
+  row.setAttribute("aria-label", `${t(label)} ${value}`);
+  row.title = t(label);
+  row.append(iconWrap, number);
+  return row;
 }
 
 export function mountInventoryView(root: HTMLElement, options: InventoryViewOptions): InventoryView {
@@ -304,7 +327,15 @@ export function mountInventoryView(root: HTMLElement, options: InventoryViewOpti
       backpackSlot.append(backpackLabel, empty);
       backpackSlot.setAttribute("aria-label", t("map.emptyBackpackSlot"));
     }
-    hands.append(backpackSlot);
+    const format = { maximumFractionDigits: 2 };
+    const number = new Intl.NumberFormat(getLanguage(), format);
+    const percent = new Intl.NumberFormat(getLanguage(), { ...format, style: "percent" });
+    const combatStats = element("div", "inventory-combat-stats");
+    combatStats.append(
+      combatStat("sword", number.format(model.baseDamage), "inventory.baseDamage"),
+      combatStat("round_shield", percent.format(model.damageReduction), "inventory.damageReduction"),
+    );
+    hands.append(backpackSlot, combatStats);
     content.append(armour, portrait, hands);
 
     const itemsTitle = element("h3");
