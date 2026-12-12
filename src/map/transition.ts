@@ -1,6 +1,6 @@
 // Kartan ja 3D-kohtausten välinen tyypitetty silta. Moduuli ei riipu DOM:sta tai Three.js:stä,
 // joten siirtymän tasapaino ja rajatapaukset voidaan testata ilman 3D-maailman lataamista.
-import { SCENE_IDS, type SceneId, type SceneKind } from "../app/route";
+import { SCENE_IDS, SITE_PATTERN, type SceneId, type SceneKind } from "../app/route";
 import { MAP_DIRS, type MapDir } from "../sceneLayout";
 import { effectiveStats, withModifier, type Modifier, type Stats } from "../stats";
 import { LONG_EFFECT_MOD_PREFIX, longEffectModifiers } from "./longEffects";
@@ -44,6 +44,8 @@ export interface SceneToMapTransition {
   exitDir?: MapDir;
   /** Tällä 3D-käynnillä uutena tunnetuksi tulleet karttapaikat. */
   revealedSiteIds?: string[];
+  /** Tehtävälokissa valittu paikka. Kartta tarkistaa, että se on edelleen käytettävissä. */
+  focusSiteId?: string;
 }
 
 export const SCENE_RETURN_STORAGE_KEY = "laulun-miekka.scene-return.v1";
@@ -93,12 +95,13 @@ export function createMapToSceneTransition(
 
 export function createSceneReturn(
   scene: SceneId,
-  options: { exitDir?: MapDir | null; revealedSiteIds?: readonly string[] } = {},
+  options: { exitDir?: MapDir | null; revealedSiteIds?: readonly string[]; focusSiteId?: string } = {},
 ): SceneToMapTransition {
-  const { exitDir, revealedSiteIds } = options;
+  const { exitDir, revealedSiteIds, focusSiteId } = options;
   const result: SceneToMapTransition = { schemaVersion: 1, scene, rewards: [] };
   if (exitDir) result.exitDir = exitDir;
   if (revealedSiteIds?.length) result.revealedSiteIds = [...revealedSiteIds];
+  if (focusSiteId && SITE_PATTERN.test(focusSiteId)) result.focusSiteId = focusSiteId;
   return result;
 }
 
@@ -151,6 +154,9 @@ export function parseSceneReturn(value: unknown): SceneToMapTransition | null {
       (id): id is string => typeof id === "string" && id.length > 0 && id.length <= 80,
     );
     if (ids.length) result.revealedSiteIds = [...new Set(ids)];
+  }
+  if (typeof data.focusSiteId === "string" && SITE_PATTERN.test(data.focusSiteId)) {
+    result.focusSiteId = data.focusSiteId;
   }
   return result;
 }

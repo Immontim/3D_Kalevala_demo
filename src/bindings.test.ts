@@ -1,7 +1,13 @@
 import { describe, expect, it } from "vitest";
-import { DEFAULT_BINDINGS, INVENTORY_KEY, actionFor, assign, clearSlot, codeLabel, mouseCode, parseBindings } from "./bindings";
+import { DEFAULT_BINDINGS, INVENTORY_KEY, QUEST_JOURNAL_KEY, actionFor, assign, clearSlot, codeLabel, mouseCode, parseBindings } from "./bindings";
 
 describe("näppäinsidonnat", () => {
+  it("varaa L:n tehtävälokille ja siirtää entisen piston vapaalle P:lle", () => {
+    expect(actionFor(DEFAULT_BINDINGS, QUEST_JOURNAL_KEY)).toBeNull();
+    expect(assign(DEFAULT_BINDINGS, "thrust", 0, QUEST_JOURNAL_KEY)).toBe(DEFAULT_BINDINGS);
+    expect(parseBindings({ thrust: ["KeyE", "KeyL"] }).thrust).toEqual(["KeyE", "KeyP"]);
+    expect(parseBindings({ thrust: ["KeyE", "KeyL"], slash: ["Mouse0", "KeyP"] }).thrust).toEqual(["KeyE", ""]);
+  });
   it("oletukset: hiiren vasen on sivallus ja oikea torjunta", () => {
     expect(actionFor(DEFAULT_BINDINGS, mouseCode(0))).toBe("slash");
     expect(actionFor(DEFAULT_BINDINGS, mouseCode(2))).toBe("block");

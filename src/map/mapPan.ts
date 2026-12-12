@@ -86,17 +86,27 @@ export function bindMapPan(
   }
   window.addEventListener("blur", release);
 
+  function reset() {
+    releaseCapture();
+    returning = view = null;
+    if (frame !== null) cancelAnimationFrame(frame);
+    frame = null;
+  }
+
   return {
     origin() {
       const position = view ?? centered();
       return { x: Math.round(position.x), y: Math.round(position.y) };
     },
     release,
-    reset() {
-      releaseCapture();
-      returning = view = null;
-      if (frame !== null) cancelAnimationFrame(frame);
-      frame = null;
+    reset,
+    focus(origin: MapPosition) {
+      reset();
+      const focused = clampMapOrigin(origin, limit());
+      view = focused;
+      return () => {
+        if (view === focused && !drag && !returning) reset();
+      };
     },
   };
 }

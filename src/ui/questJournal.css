@@ -1,0 +1,141 @@
+.quest-journal {
+  --journal-ink: #2a2119;
+  --journal-accent: #8f2f18;
+  --journal-line: #b38a64;
+  --journal-button: #ecd8ac;
+  min-width: 0;
+  color: var(--journal-ink);
+}
+.quest-journal > header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+}
+.quest-journal > header > h2 {
+  margin: 0;
+  color: var(--journal-accent);
+  font-size: 23px;
+  font-weight: normal;
+  letter-spacing: 0.045em;
+}
+.quest-journal button.quest-journal-toggle {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  min-width: 50px;
+  min-height: 34px;
+  margin: 0;
+  padding: 3px 6px;
+  font: inherit;
+  color: var(--journal-accent);
+  background: var(--journal-button);
+  border: 1px solid var(--journal-line);
+  cursor: pointer;
+}
+.quest-journal-toggle kbd {
+  padding: 2px 4px;
+  font: 13px/1 ui-monospace, Consolas, monospace;
+  background: rgba(135, 85, 45, 0.1);
+  border: 1px solid var(--journal-line);
+}
+.quest-journal-toggle > span { font-size: 18px; line-height: 1; }
+.quest-journal-body {
+  min-height: 0;
+  overflow: auto;
+  overscroll-behavior: contain;
+  margin-top: 9px;
+  border-top: 1px solid var(--journal-line);
+}
+.quest-journal-body[hidden], .quest-journal [hidden] { display: none; }
+.quest-journal-empty {
+  margin: 12px 0 2px;
+  font-size: 15px;
+  font-style: italic;
+}
+.quest-journal .quest-journal-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.quest-journal-list > li {
+  padding: 10px 2px;
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+}
+.quest-journal-list > li:not(:last-child) { border-bottom: 1px solid var(--journal-line); }
+.quest-journal-list > li:last-child { padding-bottom: 2px; }
+.quest-journal-list p { margin: 0; }
+.quest-journal button.quest-journal-site {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  max-width: 100%;
+  margin: 6px 0 0;
+  padding: 3px 7px 3px 3px;
+  font: inherit;
+  font-size: 14px;
+  text-align: left;
+  color: var(--journal-accent);
+  background: var(--journal-button);
+  border: 1px solid var(--journal-line);
+  border-radius: 0;
+  cursor: pointer;
+}
+.quest-journal-icon {
+  flex: 0 0 34px;
+  width: 34px;
+  height: 34px;
+  background-size: 100% 100%;
+  background-repeat: no-repeat;
+  image-rendering: pixelated;
+}
+.quest-journal button:hover { filter: brightness(1.09); }
+.quest-journal button:focus-visible { outline: 2px solid var(--journal-accent); outline-offset: -2px; }
+
+.map-layout > .quest-journal {
+  display: flex;
+  flex-direction: column;
+  padding: 11px 12px;
+  background: #ecdfbf;
+  border: 4px double #9c351c;
+  box-shadow: inset 0 0 0 3px rgba(112, 71, 39, 0.16), 0 3px 9px rgba(46, 32, 20, 0.25);
+}
+@media (min-width: 1600px) {
+  #mapRoot .map-layout:has(> .quest-journal) {
+    width: min(100%, 1640px);
+    grid-template-columns: minmax(170px, 200px) minmax(0, 816px) minmax(280px, 340px) max-content;
+  }
+  #mapRoot .map-layout:has(> .quest-journal.is-expanded) {
+    width: min(100%, 1750px);
+    grid-template-columns: minmax(170px, 200px) minmax(0, 816px) minmax(280px, 340px) minmax(236px, 310px);
+  }
+  #mapRoot:has(.map-layout > .quest-journal) > :is(.map-header, .map-footer) { max-width: 1640px; }
+  #mapRoot:has(.map-layout > .quest-journal.is-expanded) > :is(.map-header, .map-footer) { max-width: 1750px; }
+  .map-layout > .quest-journal { max-height: max(110px, calc(100dvh - 94px)); }
+}
+@media (width < 1600px) {
+  .map-layout > .quest-journal {
+    --journal-top: 12px;
+    position: fixed;
+    z-index: 20;
+    top: var(--journal-top);
+    right: 16px;
+    max-width: calc(100vw - 32px);
+    max-height: calc(100dvh - var(--journal-top) - 16px);
+  }
+  .map-layout > .quest-journal.is-expanded {
+    --journal-top: clamp(42px, 11vh, 76px);
+    width: 310px;
+  }
+}
+
+.mode-scene .quest-journal {
+  --journal-ink: var(--ink);
+  --journal-accent: #f3ddb0;
+  --journal-line: #a47d50;
+  --journal-button: #513521;
+}
+.mode-scene .quest-journal-body { max-height: min(52vh, 440px); }
+.mode-scene #pause .tabs { flex-wrap: wrap; }

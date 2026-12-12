@@ -1,0 +1,135 @@
+import { describe, expect, it } from "vitest";
+import { parseCampaign, serializeCampaign, tryAddItem, type ItemId } from "../map/campaign";
+import { createCampaignStore } from "../map/campaignStore";
+import { HEALING_ESKER_ID, removeHuntGround } from "../map/huntGrounds";
+import { revealSiteOnMap } from "../map/reveal";
+import { newCampaign } from "../map/storage";
+import { markRaiderCampVisited, removeFinishedRaiderCamps } from "../map/storySites";
+import { GAME_WORLD } from "./content";
+import { resolveSiteId } from "./instances";
+import { recordAmbushEncounter } from "./progress";
+import { questJournalEntries } from "./questJournal";
+import { createWorldRuntime, type ActiveDialogue } from "./runtime";
+
+function journey(seed = 42) {
+  const store = createCampaignStore(newCampaign(seed), () => true);
+  const world = createWorldRuntime(store, GAME_WORLD);
+  const choose = (dialogue: ActiveDialogue | null, id: string) => {
+    if (!dialogue) throw new Error("Dialogi puuttuu");
+    const outcome = world.choose(dialogue, id);
+    if (!outcome.saved) throw new Error(`${id}: ${outcome.reason}`);
+    return outcome.next;
+  };
+  const talk = (scene: string, npc: string, place?: string) => {
+    world.post({ type: "npc.talked", sceneId: scene, npcId: npc });
+    return world.startDialogue(scene, npc, place);
+  };
+  const give = (itemId: ItemId, amount = 1) => store.update((state) => {
+    const inventory = tryAddItem(state.player.inventory, itemId, amount);
+    if (!inventory) throw new Error(`${itemId} ei mahdu`);
+    return { ...state, player: { ...state.player, inventory } };
+  });
+  const reveal = (id: string) => store.update((state) => {
+    const siteId = resolveSiteId(state, id);
+    return (siteId && revealSiteOnMap(state, siteId)) || state;
+  });
+  const entry = (id: string) => questJournalEntries(store.get(), "fi").find((quest) => quest.id === id);
+  const wound = () => { for (let i = 0; i < 3; i++) store.update(recordAmbushEncounter); };
+  return { store, world, talk, choose, give, reveal, entry, wound };
+}
+
+describe("tehtäväloki", () => {
+  it("päivittää uhripyynnön aidosta dialogista ja vanhasta tallenteesta ilman lokitietuetta", () => {
+    const { store, world, talk, choose, give, reveal, entry } = journey();
+    reveal("lakeside");
+    give("pohja_charm");
+    give("hare_meat", 2);
+    expect(questJournalEntries(store.get(), "fi")).toEqual([]);
+    choose(choose(talk("lakeside", "tietaja"), "give-charm"), "ask-song");
+    expect(entry("sleep-of-pohjola")).toMatchObject({ text: expect.stringContaining("Manalle menneille"), site: { id: "cairn-b" } });
+    const loaded = parseCampaign(serializeCampaign(store.get()))!;
+    expect(questJournalEntries(loaded, "en")).toEqual([expect.objectContaining({ text: expect.stringContaining("lakeside sage"), site: { ...entry("sleep-of-pohjola")!.site } })]);
+    choose(talk("cairnfield", "uhrikivi"), "offer");
+    expect(entry("sleep-of-pohjola")?.site?.id).toBe("lakeside");
+    world.post({ type: "song.performed", context: "lesson", success: true, hits: 8, sceneId: "lakeside", songId: "sleep" });
+    expect(entry("sleep-of-pohjola")?.site?.id).toBe("cairnfield");
+    world.post({ type: "song.performed", context: "cast", success: true, hits: 8, sceneId: "cairnfield", songId: "sleep", nearNpcId: "louhi" });
+    expect(entry("sleep-of-pohjola")?.site?.id).toBe("camp");
+    world.post({ type: "battle.won", sceneId: "clearing", wave: 5 });
+    expect(entry("sleep-of-pohjola")).toBeUndefined();
+  });
+
+  it("ei paljasta haavaa etukäteen eikä linkitä käytettyä urosapajaa", () => {
+    const { store, world, wound, talk, choose, give, reveal, entry } = journey();
+    wound();
+    expect(entry("archer-wound")).toBeUndefined();
+    reveal("@archerYard");
+    talk("yard", "jousineito");
+    expect(entry("archer-wound")?.site?.id).toBe(resolveSiteId(store.get(), "@archerYard"));
+    choose(talk("yard", "emanta"), "ask-healer");
+    expect(entry("archer-wound")?.site?.id).toBe("lakeside");
+    choose(talk("lakeside", "tietaja"), "ask-heal-find-bull");
+    expect(entry("archer-wound")?.site?.id).toBe(HEALING_ESKER_ID);
+    store.update((state) => removeHuntGround(state, HEALING_ESKER_ID));
+    expect(entry("archer-wound")?.site?.id).toBe("lakeside");
+    give("moose_antlers");
+    choose(choose(talk("lakeside", "tietaja"), "ask-heal-again"), "pay-antlers");
+    world.post({ type: "song.performed", context: "lesson", success: true, hits: 8, sceneId: "lakeside", songId: "heal" });
+    expect(entry("archer-wound")?.site?.id).toBe(resolveSiteId(store.get(), "@archerYard"));
+    world.post({ type: "npc.leftBehind", sceneId: "yard", npcId: "jousineito" });
+    expect(entry("archer-wound")).toBeUndefined();
+  });
+
+  it("vaihtaa poistetun tyhjän leirin kohteen ensin emäntään ja sitten naapuritaloon", () => {
+    const { store, talk, choose, reveal, entry } = journey(42);
+    reveal("@archerYard");
+    choose(choose(talk("yard", "emanta"), "ask-news"), "ask-first-camp");
+    expect(entry("raider-trail")?.site?.id).toBe("raider-first");
+    // Testaa tyhjän leirin haara riippumatta siemenen leiriarvasta.
+    store.update((state) => ({ ...state, engine: { ...state.engine, flags: { ...state.engine.flags, "raiders.firstOccupied": false } } }));
+    store.update((state) => removeFinishedRaiderCamps(markRaiderCampVisited(state, "raider-first")));
+    expect(entry("raider-trail")?.site?.id).toBe(resolveSiteId(store.get(), "@archerYard"));
+    choose(talk("yard", "emanta"), "ask-empty-camp");
+    expect(entry("raider-trail")?.site?.id).toBe(resolveSiteId(store.get(), "@otherYard"));
+  });
+
+  it("kirjaa jousineidon viestin vain pyynnöstä ja sulkee sen kisällille vietäessä", () => {
+    const { wound, talk, choose, entry } = journey();
+    choose(talk("smithy", "salli"), "ask-sweetheart");
+    expect(entry("visit-archer")?.site?.archer).toBe(true);
+    wound();
+    const archer = talk("yard", "jousineito");
+    expect(entry("visit-archer")).toBeUndefined();
+    expect(entry("archers-word")).toBeUndefined();
+    choose(archer, "send-word");
+    expect(entry("archers-word")?.site?.id).toBe("smithy");
+    choose(talk("smithy", "salli"), "deliver-word");
+    expect(entry("archers-word")).toBeUndefined();
+    expect(talk("smithy", "salli")?.view.choices.map((choice) => choice.id)).not.toContain("deliver-word");
+  });
+
+  it("lisää pronssipyynnön vasta keskustelussa ja piilottaa tuntemattoman kohdeikonin", () => {
+    const { talk, choose, reveal, world, entry } = journey();
+    expect(entry("strength-song")).toBeUndefined();
+    choose(talk("sagehome", "runolaulaja", "stones"), "ask-strength");
+    expect(entry("strength-song")).toMatchObject({ text: expect.stringContaining("pronssia") });
+    expect(entry("strength-song")).not.toHaveProperty("site");
+    reveal("sagehome");
+    expect(entry("strength-song")?.site?.id).toBe("sagehome");
+    world.post({ type: "song.performed", context: "lesson", success: true, hits: 8, sceneId: "sagehome", songId: "strength" });
+    expect(entry("strength-song")).toBeUndefined();
+  });
+
+  it("päivittää sepän pyynnön maksetuksi vaihdoksi ja sulkee sen, kun tavara otetaan", () => {
+    const { talk, choose, reveal, give, world, entry } = journey();
+    reveal("smithy");
+    expect(entry("smiths-exchange")).toBeUndefined();
+    expect(talk("smithy", "seppa")?.view.nodeId).toBe("greet");
+    expect(entry("smiths-exchange")).toMatchObject({ text: expect.stringContaining("kahdeksan lihaa"), site: { id: "smithy" } });
+    give("hare_meat", 8);
+    choose(talk("smithy", "seppa"), "trade-meat");
+    expect(entry("smiths-exchange")?.text).toContain("Valitse");
+    world.post({ type: "item.taken", sceneId: "smithy", siteId: "smithy", ownerId: "seppa", instanceId: "smithy.spear", itemId: "spear", takeMode: "allowed" });
+    expect(entry("smiths-exchange")).toBeUndefined();
+  });
+});

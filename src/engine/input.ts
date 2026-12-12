@@ -1,4 +1,4 @@
-import { Bindings, DEFAULT_BINDINGS, INVENTORY_KEY, SONG_SLOT_ACTIONS, actionFor, cloneBindings, mouseCode, parseBindings } from "../bindings";
+import { Bindings, DEFAULT_BINDINGS, INVENTORY_KEY, QUEST_JOURNAL_KEY, SONG_SLOT_ACTIONS, actionFor, cloneBindings, mouseCode, parseBindings } from "../bindings";
 import { STYLES, StrikeStyle } from "../combat";
 import { CONTROLS } from "../controls";
 import { setState } from "./actor";
@@ -106,14 +106,16 @@ export function initInput() {
       return;
     }
     if (lootOpen || dialogueOpen) return;
-    if (e.code === INVENTORY_KEY) {
+    const pauseTab = e.code === INVENTORY_KEY ? "inventory"
+      : e.code === QUEST_JOURNAL_KEY && !e.altKey && !e.ctrlKey && !e.metaKey ? "journal" : null;
+    if (pauseTab) {
       if (freeCam.active || document.getElementById("inventoryConfirm")) return;
       e.preventDefault();
       if (!paused) {
-        pause("inventory");
+        pause(pauseTab);
         if (paused && document.pointerLockElement === canvas) document.exitPointerLock();
-      } else if ($("pause").classList.contains("showing-inventory")) resume();
-      else showTab("inventory");
+      } else if ($("pause").classList.contains(`showing-${pauseTab}`)) resume();
+      else showTab(pauseTab);
       return;
     }
     const weaponKey = /^Digit([1-5])$/.exec(e.code);

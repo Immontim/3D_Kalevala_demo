@@ -166,6 +166,7 @@ function smithyProductTakenRule(instanceId: (typeof SMITHY_ITEMS)[number]): Rule
       { kind: "setSceneItemTakeMode", instanceId: SMITHY_SPEAR, takeMode: "theft" },
       { kind: "setSceneItemTakeMode", instanceId: SMITHY_GREAVES, takeMode: "theft" },
       { kind: "setFlag", flag: "smithy.exchangeOpen", value: false },
+      { kind: "setFlag", flag: "smithy.exchangeAsked", value: false },
       { kind: "setFlag", flag: "smithy.tradeThisVisit" },
     ],
   };
@@ -297,6 +298,19 @@ export const RULES: Rule[] = [
     intent: "Jokainen sankarin kaatuminen taistelussa lasketaan loppuruudun tilastoon (ei rankaise muuten).",
     on: { type: "player.died" },
     then: [{ kind: "addCounter", counter: "player.deaths", amount: 1 }],
+  },
+  {
+    id: "archer.met",
+    intent: "Kun pelaaja puhuu jousineidolle, loki muistaa tapaamisen ja haavoittuneena pyydetyn avun.",
+    on: { type: "npc.talked", npcId: "jousineito", sceneId: "yard" },
+    then: [{ kind: "setFlag", flag: "archer.met" }],
+  },
+  {
+    id: "archer.help-heard",
+    intent: "Haavan avunpyyntö näkyy lokissa siitä lähtien, kun haavoittunut jousineito on kohdattu.",
+    on: { type: "npc.talked", npcId: "jousineito", sceneId: "yard" },
+    when: ARCHER_WOUNDED,
+    then: [{ kind: "setFlag", flag: "archer.helpHeard" }],
   },
   {
     id: "archer.healed",
@@ -611,8 +625,11 @@ const ARCHER_ESKER: DialogueChoice = {
 };
 const ASK_SMITHY_WOUNDED: DialogueChoice = {
   id: "send-word", text: lines("dialogue.archer.sendWord"),
-  when: { kind: "flag", flag: "smithy.salliToldArcherYard" },
-  effects: [{ kind: "revealSite", siteId: SMITHY_SITE }],
+  when: { kind: "all", of: [
+    { kind: "flag", flag: "smithy.salliToldArcherYard" },
+    { kind: "flag", flag: "archer.wordSent", value: false },
+  ] },
+  effects: [{ kind: "revealSite", siteId: SMITHY_SITE }, { kind: "setFlag", flag: "archer.wordSent" }],
   next: "sendWord",
 };
 const ARCHER_WOUNDED_CHOICES = [ASK_SMITHY_WOUNDED, LEAVE];
@@ -761,13 +778,16 @@ function housewifeDialogue(npc: HousewifeId): Dialogue {
           { kind: "flag", flag: "raiders.firstFromArcher", value: archerHouse },
         ],
       },
-      effects: [{ kind: "revealSite", siteId: archerHouse ? "@otherYard" : "@archerYard" }],
+      effects: [
+        { kind: "revealSite", siteId: archerHouse ? "@otherYard" : "@archerYard" },
+        { kind: "setFlag", flag: "raiders.neighborSent" },
+      ],
       next: "emptyCamp",
     },
     {
       id: "show-charm", text: lines("dialogue.emanta.showCharm"),
       when: HAS_CHARM,
-      effects: [{ kind: "revealSite", siteId: "lakeside" }],
+      effects: [{ kind: "revealSite", siteId: "lakeside" }, { kind: "setFlag", flag: `${npc}.charmDirected` }],
       next: "charm",
     },
     {
@@ -786,7 +806,10 @@ function housewifeDialogue(npc: HousewifeId): Dialogue {
       {
         id: "ask-healer", text: lines("dialogue.emanta.askHealer"),
         when: { kind: "all", of: [ARCHER_WOUNDED, { kind: "not", of: HEAL_LEARNED }] } as Condition,
-        effects: [{ kind: "revealSite" as const, siteId: "lakeside" }],
+        effects: [
+          { kind: "revealSite" as const, siteId: "lakeside" },
+          { kind: "setFlag" as const, flag: "emanta.healerDirected" },
+        ],
         next: "healer",
       },
     ] : []),
@@ -852,6 +875,19 @@ const SMITHY_COOLDOWN_DONE: Condition = {
   kind: "elapsedWorldMinutes",
   counter: "smithy.lastTradeAt",
   minutes: SMITHY_TRADE_COOLDOWN,
+};
+
+const SMITHY_EXCHANGE_OFFERED: Rule = {
+  id: "smithy.exchange-offered",
+  intent: "Kun seppä tarjoaa lihavaihtoa, pelaaja voi palata myöhemmin lihan kanssa.",
+  on: { type: "npc.talked", npcId: "seppa", sceneId: "smithy" },
+  when: { kind: "all", of: [
+    { kind: "not", of: SMITHY_SOLD_OUT },
+    { kind: "flag", flag: "smithy.exchangeOpen", value: false },
+    { kind: "flag", flag: "smithy.tradeThisVisit", value: false },
+    { kind: "any", of: [{ kind: "flag", flag: "smithy.tradeMade", value: false }, SMITHY_COOLDOWN_DONE] },
+  ] },
+  then: [{ kind: "setFlag", flag: "smithy.exchangeAsked" }],
 };
 
 /** Seppä: kahdeksan mitä tahansa lihaa avaa yhden tuotteen, ja seuraava vaihto odottaa 30 pelipäivää. */
@@ -948,12 +984,22 @@ export const SMITHY_APPRENTICE_DIALOGUE: Dialogue = {
   id: "salli.smithy",
   sceneId: "smithy",
   npcId: "salli",
-  intent: "Sepän kisälliltä voi kysyä kerran jousineidosta myös silloin, kun tämän kotipaikka on jo tiedossa. Kisälli kertoo myös sepäntyön oppimisesta.",
+  intent: "Sepän kisälliltä voi kysyä kerran jousineidosta ja hänelle voi viedä tämän viestin. Kisälli kertoo myös sepäntyön oppimisesta.",
   entries: [{ node: "greet" }],
   nodes: {
     greet: {
       text: lines("dialogue.smithy.apprentice.greet"),
       choices: [
+        {
+          id: "deliver-word",
+          text: lines("dialogue.smithy.apprentice.deliverWord"),
+          when: { kind: "all", of: [
+            { kind: "flag", flag: "archer.wordSent" },
+            { kind: "flag", flag: "archer.wordDelivered", value: false },
+          ] },
+          effects: [{ kind: "setFlag", flag: "archer.wordDelivered" }],
+          next: "wordReceived",
+        },
         {
           id: "ask-sweetheart",
           text: "dialogue.smithy.apprentice.askSweetheart",
@@ -974,6 +1020,10 @@ export const SMITHY_APPRENTICE_DIALOGUE: Dialogue = {
         { id: "ask-another", text: "dialogue.smithy.askAnother", next: "greet" },
         { id: "leave", text: "dialogue.sage.leave" },
       ],
+    },
+    wordReceived: {
+      text: lines("dialogue.smithy.apprentice.wordReceived"),
+      choices: [{ id: "leave", text: "dialogue.sage.leave" }],
     },
     craft: {
       text: lines("dialogue.smithy.apprentice.craft"),
@@ -1112,7 +1162,10 @@ export const SAGE_HOME_DIALOGUE: Dialogue = {
   nodes: {
     greet: {
       text: lines("dialogue.sagehome.greet"),
-      choices: [{ id: "ask-strength", text: lines("dialogue.sagehome.ask"), next: "follow" }, LEAVE],
+      choices: [{
+        id: "ask-strength", text: lines("dialogue.sagehome.ask"),
+        effects: [{ kind: "setFlag", flag: "sagehome.stonesDirected" }], next: "follow",
+      }, LEAVE],
     },
     follow: { text: lines("dialogue.sagehome.follow"), choices: [FOLLOW, NOT_NOW] },
     bronzeWaiting: { text: lines("dialogue.sagehome.bronzeWaiting"), choices: [FOLLOW, NOT_NOW] },
@@ -1162,7 +1215,10 @@ export const SAGE_STONES_DIALOGUE: Dialogue = {
   nodes: {
     greet: {
       text: lines("dialogue.sagehome.greetStones"),
-      choices: [{ id: "ask-strength", text: lines("dialogue.sagehome.ask"), next: "demand" }, LEAVE],
+      choices: [{
+        id: "ask-strength", text: lines("dialogue.sagehome.ask"),
+        effects: [{ kind: "setFlag", flag: "sagehome.bronzeAsked" }], next: "demand",
+      }, LEAVE],
     },
     demand: { text: lines("dialogue.sagehome.demand"), choices: [GIVE_BRONZE, NO_BRONZE, WHY_BRONZE, NOT_NOW] },
     why: { text: lines("dialogue.sagehome.why"), choices: [GIVE_BRONZE, NO_BRONZE, NOT_NOW] },
@@ -1199,7 +1255,7 @@ export const MARKET_DIALOGUES: readonly Dialogue[] = [
 export const GAME_WORLD: WorldData = {
   flags: FLAGS,
   counters: COUNTERS,
-  rules: RULES,
+  rules: [...RULES, SMITHY_EXCHANGE_OFFERED],
   dialogues: [
     SAGE_DIALOGUE, ARCHER_DIALOGUE, HOUSEWIFE_DIALOGUE, HOUSEWIFE_B_DIALOGUE, YOUNG_WARRIOR_DIALOGUE,
     SMITH_DIALOGUE, SMITHY_CHILD_DIALOGUE, SMITHY_CHILD_DOG_DIALOGUE, SMITHY_CHILD_DOG_AWAY_DIALOGUE, SMITHY_APPRENTICE_DIALOGUE,

@@ -37,12 +37,14 @@ import { counterValue, withFlag } from "../world/state";
 import { recordAmbushEncounter } from "../world/progress";
 import { mapCalendarTime, mapCellVisibility, satietyBand } from "./uiState";
 import { mountInventoryView, type InventoryView } from "../ui/inventoryView";
-import { INVENTORY_KEY } from "../bindings";
+import { INVENTORY_KEY, QUEST_JOURNAL_KEY } from "../bindings";
 import { loadSavedTuning } from "../tuning";
 import { drawBridge } from "./bridgeArt";
 import { mapReviewFor, recordMapReview, serializeMapReviews, type MapReviewVerdict } from "./review";
 import { bindMapPan, clampMapOrigin } from "./mapPan";
-import { drawSiteHints } from "./siteHints";
+import { drawSiteHints, SITE_HINT_DURATION_MS, type SiteHintKind } from "./siteHints";
+import { mountQuestJournal } from "../ui/questJournalView";
+import { questJournalEntries } from "../world/questJournal";
 
 const TILE = 48;
 const VIEW_COLS = 17;
@@ -65,18 +67,26 @@ let settingsOpen = false;
 let settingsReturnFocus: HTMLElement | null = null;
 let message = "";
 let inventoryView: InventoryView | null = null;
+let questJournal: ReturnType<typeof mountQuestJournal> | null = null;
+let journalExpanded = false;
 let mapPan: ReturnType<typeof bindMapPan>;
-let siteHintIds: ReadonlySet<string> | null = null;
-let siteHintFade: Animation | null = null;
+const siteHints: Record<SiteHintKind, { layerId: string; ids: readonly string[]; fade?: Animation }> = {
+  discovery: { layerId: "mapSiteHints", ids: [] },
+  quest: { layerId: "mapQuestHint", ids: [] },
+};
 
 function mapViewLimit(): MapPosition {
   return { x: (journeyMap.width - VIEW_COLS) * TILE, y: (journeyMap.height - VIEW_ROWS) * TILE };
 }
 
 function centeredMapOrigin(): MapPosition {
+  return mapOriginAt(campaign.world);
+}
+
+function mapOriginAt(position: MapPosition): MapPosition {
   return clampMapOrigin({
-    x: (campaign.world.x - Math.floor(VIEW_COLS / 2)) * TILE,
-    y: (campaign.world.y - Math.floor(VIEW_ROWS / 2)) * TILE,
+    x: (position.x - Math.floor(VIEW_COLS / 2)) * TILE,
+    y: (position.y - Math.floor(VIEW_ROWS / 2)) * TILE,
   }, mapViewLimit());
 }
 
@@ -124,7 +134,9 @@ function buildUi(root: HTMLElement) {
   hints.height = canvas.height;
   hints.hidden = true;
   hints.setAttribute("aria-hidden", "true");
-  mapFrame.append(canvas, hints);
+  const questHint = hints.cloneNode() as HTMLCanvasElement;
+  questHint.id = siteHints.quest.layerId;
+  mapFrame.append(canvas, hints, questHint);
   mapPan = bindMapPan(canvas, centeredMapOrigin, mapViewLimit, renderMap);
 
   const paper = h("aside", "map-panel map-paper");
@@ -134,7 +146,9 @@ function buildUi(root: HTMLElement) {
   paper.setAttribute("aria-keyshortcuts", "I");
   const inventoryRoot = h("div");
   paper.append(inventoryRoot);
-  layout.append(status, mapFrame, paper);
+  const journalRoot = h("aside");
+  journalRoot.id = "mapQuestJournal";
+  layout.append(status, mapFrame, paper, journalRoot);
 
   const footer = h("footer", "map-footer");
   footer.innerHTML = `<span id="mapMessage"></span><span>${VERSION}</span>`;
@@ -158,6 +172,10 @@ function buildUi(root: HTMLElement) {
   ending.setAttribute("aria-labelledby", "endingTitle");
   ending.innerHTML = `<div class="map-modal-card ending-card"><div class="ending-band" aria-hidden="true"></div><div class="ending-ornament" aria-hidden="true">◆ ❖ ◆</div><h2 id="endingTitle">${t("ending.title")}</h2><p class="ending-subtitle">${t("ending.subtitle")}</p><div class="ending-ornament small" aria-hidden="true">❖</div><div class="ending-columns"><section><h3>${t("ending.statsTitle")}</h3><ul id="endingStats" class="ending-list"></ul></section><section><h3>${t("ending.sideTitle")}</h3><ul id="endingSide" class="ending-list"></ul></section></div><div class="ending-actions"><button id="endingContinue" type="button">${t("ending.continue")}</button><button id="endingNew" type="button">${t("ending.newJourney")}</button></div><div class="ending-ornament" aria-hidden="true">◆ ❖ ◆</div><div class="ending-band" aria-hidden="true"></div><p class="ending-version">${t("map.title")} · ${VERSION}</p></div>`;
   root.append(header, layout, footer, settings, ending);
+  questJournal = mountQuestJournal(journalRoot, {
+    onToggle: () => setJournalExpanded(!journalExpanded),
+    onSite: (site) => focusQuestSite(site.id),
+  });
   inventoryView = mountInventoryView(inventoryRoot, {
     getState: () => campaign,
     editable: true,
@@ -465,6 +483,7 @@ function restartJourney(confirmFirst = true) {
   if (confirmFirst && !confirm(t("map.newJourneyConfirm"))) return;
   mapPan.reset();
   showSiteHints([]);
+  showSiteHints([], "quest");
   clearCampaign();
   campaign = newCampaign();
   rebuildJourneyMap();
@@ -545,7 +564,19 @@ function renderUi() {
   drawMoon();
 
   inventoryView?.render();
+  renderQuestJournal();
   document.getElementById("mapMessage")!.textContent = message;
+}
+
+function renderQuestJournal() {
+  questJournal?.render(journalExpanded ? questJournalEntries(campaign, getLanguage()) : [], journalExpanded);
+}
+
+function setJournalExpanded(expanded: boolean) {
+  const hadFocus = document.activeElement?.closest("#mapQuestJournal");
+  journalExpanded = expanded;
+  renderQuestJournal();
+  if (!expanded && hadFocus) questJournal?.focus();
 }
 
 const atlas = new Image();
@@ -733,31 +764,50 @@ function drawAntlers(ctx: CanvasRenderingContext2D, x: number, y: number) {
   ctx.restore();
 }
 
-function showSiteHints(ids: readonly string[]) {
-  const layer = document.getElementById("mapSiteHints") as HTMLCanvasElement;
-  siteHintFade?.cancel();
-  siteHintIds = ids.length ? new Set(ids) : null;
-  layer.hidden = !siteHintIds;
-  if (!siteHintIds) { siteHintFade = null; return; }
-  renderSiteHints(mapPan.origin());
-  siteHintFade = layer.animate([
+function showSiteHints(ids: readonly string[], kind: SiteHintKind = "discovery", onFinish?: () => void) {
+  const hint = siteHints[kind];
+  const layer = document.getElementById(hint.layerId) as HTMLCanvasElement;
+  hint.fade?.cancel();
+  hint.fade = undefined;
+  hint.ids = ids;
+  layer.hidden = !ids.length;
+  if (!ids.length) return;
+  renderSiteHints(mapPan.origin(), kind);
+  hint.fade = layer.animate([
     { opacity: 1 }, { opacity: 1, offset: 0.7 }, { opacity: 0 },
-  ], { duration: 8000, fill: "forwards" });
-  siteHintFade.onfinish = () => showSiteHints([]);
+  ], { duration: SITE_HINT_DURATION_MS, fill: "forwards" });
+  hint.fade.onfinish = () => {
+    showSiteHints([], kind);
+    onFinish?.();
+  };
 }
 
-function renderSiteHints(origin: MapPosition) {
-  if (!siteHintIds) return;
-  const layer = document.getElementById("mapSiteHints") as HTMLCanvasElement;
+function renderSiteHints(origin: MapPosition, kind: SiteHintKind) {
+  const hint = siteHints[kind];
+  if (!hint.ids.length) return;
+  const layer = document.getElementById(hint.layerId) as HTMLCanvasElement;
   const ctx = layer.getContext("2d")!;
   const points = [];
-  for (const id of siteHintIds) {
+  for (const id of hint.ids) {
     const site = mapSiteDefinition(id, campaign.world.siteInstances);
     if (!site || !siteUnlocked(site, campaign.engine.flags) || !campaign.world.knownSiteIds.includes(id)) continue;
     points.push({ x: (site.position.x + 0.5) * TILE - origin.x, y: (site.position.y + 0.5) * TILE - origin.y });
   }
   ctx.clearRect(0, 0, layer.width, layer.height);
-  drawSiteHints(ctx, points, layer.width, layer.height, TILE, 1);
+  drawSiteHints(ctx, points, layer.width, layer.height, TILE, 1, kind);
+}
+
+function focusQuestSite(id: string) {
+  const site = mapSiteDefinition(id, campaign.world.siteInstances);
+  if (!site || !siteUnlocked(site, campaign.engine.flags) || !campaign.world.knownSiteIds.includes(id)) return;
+  // Kelluva loki voisi peittää juuri sen ruudun, jota pelaaja haluaa katsoa.
+  if (journalExpanded && matchMedia("(width < 1600px)").matches) setJournalExpanded(false);
+  const releaseFocus = mapPan.focus(mapOriginAt(site.position));
+  renderMap();
+  showSiteHints([id], "quest", () => { releaseFocus(); renderMap(); });
+  const canvas = document.getElementById("mapCanvas");
+  canvas?.focus({ preventScroll: true });
+  canvas?.scrollIntoView({ block: "nearest", inline: "nearest" });
 }
 
 function renderMap() {
@@ -826,7 +876,8 @@ function renderMap() {
     }
   }
   drawHero(ctx, campaign.world.x * TILE - origin.x, campaign.world.y * TILE - origin.y);
-  renderSiteHints(origin);
+  renderSiteHints(origin, "discovery");
+  renderSiteHints(origin, "quest");
 }
 
 function onKeyDown(event: KeyboardEvent) {
@@ -842,8 +893,15 @@ function onKeyDown(event: KeyboardEvent) {
     return;
   }
   if (event.code === "Escape") { event.preventDefault(); toggleSettings(true); return; }
-  if (event.target instanceof Element
-    && event.target.closest("button, select, input, textarea, a, [contenteditable='true']")) return;
+  if (event.code === QUEST_JOURNAL_KEY && !event.altKey && !event.ctrlKey && !event.metaKey
+    && !(event.target instanceof Element && event.target.closest("input, textarea, select, [contenteditable='true']"))) {
+    event.preventDefault();
+    setJournalExpanded(!journalExpanded);
+    return;
+  }
+  const control = event.target instanceof Element
+    ? event.target.closest("button, select, input, textarea, a, [contenteditable='true']") : null;
+  if (control && !control.closest("#mapQuestJournal")) return;
   if (event.code === INVENTORY_KEY) {
     event.preventDefault();
     const inventory = document.getElementById("mapInventory");
@@ -867,7 +925,7 @@ function onKeyDown(event: KeyboardEvent) {
   };
   const direction = directions[event.code];
   if (direction) { event.preventDefault(); move(direction); return; }
-  if (event.code === "Enter" || event.code === "Space") { event.preventDefault(); enterSite(); }
+  if (!control && (event.code === "Enter" || event.code === "Space")) { event.preventDefault(); enterSite(); }
 }
 
 function currentSiteMessage() {
@@ -907,7 +965,10 @@ export function initMap() {
     const dir = EXIT_TO_MAP_DIR[sceneReturn.exitDir];
     if (moveOnMap(journeyMap, currentMapState(), dir).moved) move(dir, true);
   }
-  if (!loaded.rejected) showSiteHints(sceneReturn?.revealedSiteIds ?? []);
+  if (!loaded.rejected) {
+    showSiteHints(sceneReturn?.revealedSiteIds ?? []);
+    if (sceneReturn?.focusSiteId) focusQuestSite(sceneReturn.focusSiteId);
+  }
   window.addEventListener("keydown", onKeyDown);
   if (shouldShowEnding(campaign)) openEnding();
   (window as unknown as { __map: unknown }).__map = {

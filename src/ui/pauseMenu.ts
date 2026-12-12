@@ -2,7 +2,7 @@
 import { ACTIONS, Bindings, DEFAULT_BINDINGS, RESERVED, SLOTS, assign, clearSlot, cloneBindings, codeLabel, mouseCode } from "../bindings";
 import { $ } from "../engine/dom";
 import { bindings, setBindings } from "../engine/input";
-import { t } from "../i18n";
+import { getLanguage, t } from "../i18n";
 import { paused, restart, resume } from "../engine/loop";
 import { bindUi } from "../engine/state";
 import { DEFAULTS, FIELDS, TUNE_STORE, applyChanges, changedValues, exportTuning, parseTuningText } from "../tuning";
@@ -12,6 +12,10 @@ import { campaignStore } from "../engine/store";
 import { combatLoadout, isSkyIron } from "../map/campaign";
 import { PLAYER_LOOK, heroAtPeace, refreshHeroLook } from "../engine/hero";
 import { sceneLoadout } from "../world";
+import { parseAppRoute } from "../app/route";
+import { postLeftBehind, returnToMap } from "../engine/leave";
+import { questJournalEntries } from "../world/questJournal";
+import { mountQuestJournal, type QuestJournalView } from "./questJournalView";
 
 // ---------- Asetusikkuna: näppäinten vaihto ----------
 
@@ -124,17 +128,20 @@ export function openTune() {
   refreshTune();
 }
 
-export type PauseTab = "binds" | "tune" | "inventory";
+export type PauseTab = "binds" | "tune" | "inventory" | "journal";
 let pauseInventoryView: InventoryView | null = null;
+let pauseJournalView: QuestJournalView | null = null;
 
 export function showTab(tab: PauseTab) {
   if (tab === "inventory") pauseInventoryView?.render();
-  for (const name of ["Binds", "Tune", "Inventory"] as const) {
+  if (tab === "journal") pauseJournalView?.render(questJournalEntries(campaignStore().get(), getLanguage()), true);
+  for (const name of ["Binds", "Tune", "Inventory", "Journal"] as const) {
     const active = name.toLowerCase() === tab;
     $(`pane${name}`).classList.toggle("hidden", !active);
     $(`tab${name}`).classList.toggle("on", active);
   }
   $("pause").classList.toggle("showing-inventory", tab === "inventory");
+  $("pause").classList.toggle("showing-journal", tab === "journal");
 }
 
 // Mittarit (oma, vastustajan ja jännitys) voi tauon aikana raahata haluamaansa kohtaan. Paikka on siirtymä
@@ -191,6 +198,15 @@ export function initPauseMenu() {
   $("tabBinds").addEventListener("click", () => showTab("binds"));
   $("tabTune").addEventListener("click", () => showTab("tune"));
   $("tabInventory").addEventListener("click", () => showTab("inventory"));
+  $("tabJournal").addEventListener("click", () => showTab("journal"));
+  pauseJournalView = mountQuestJournal($("questJournalPause"), {
+    onSite(site) {
+      const route = parseAppRoute(location.href);
+      if (route.mode !== "scene") return;
+      postLeftBehind();
+      returnToMap(route.scene, null, site.id);
+    },
+  });
 
   const inventoryView = mountInventoryView($("pauseInventory"), {
     getState: () => campaignStore().get(),

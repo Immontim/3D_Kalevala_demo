@@ -1,0 +1,256 @@
+import type { Language } from "../i18n";
+import { itemCount, type CampaignState, type SiteInstance } from "../map/campaign";
+import { HEALING_ESKER_ID } from "../map/huntGrounds";
+import { LOUHI_CAIRN_ID, OFFERING_CAIRN_ID, SAGE_SITE_ID, instanceSiteDefinition, siteUnlocked } from "../map/sites";
+import { FIRST_RAIDER_CAMP_ID, SECOND_RAIDER_CAMP_ID, raiderCharmTaken } from "../map/storySites";
+import { resolveSiteId } from "./instances";
+import { counterValue } from "./state";
+
+export interface QuestJournalEntry {
+  id: string;
+  text: string;
+  site?: SiteInstance;
+}
+
+interface QuestStep {
+  fi: string;
+  en: string;
+  siteId?: string;
+}
+
+interface QuestContext {
+  state: CampaignState;
+  has: (flag: string) => boolean;
+  knows: (siteId: string) => boolean;
+  taken: (instance: string) => boolean;
+}
+
+/** Ensimmäinen voimassa oleva vaihe per tehtävä. Tila kuuluu dialogeille ja säännöille. */
+const QUESTS: Readonly<Record<string, (context: QuestContext) => QuestStep | undefined>> = {
+  "raider-trail": ({ state, has, knows }) => {
+    if (!has("rumor.heard") || has("sage.charmSeen") || raiderCharmTaken(state)) return;
+    if (has("raiders.defeated")) return {
+      fi: "Vainolaiset kaatuivat. Etsi noitakalu heidän leiristään.",
+      en: "The raiders fell. Find the charm in their camp.",
+      siteId: has("raiders.secondGiven") ? SECOND_RAIDER_CAMP_ID : FIRST_RAIDER_CAMP_ID,
+    };
+    if (has("raiders.secondGiven")) return has("raiders.secondByUrho") ? {
+      fi: "Nuori urho neuvoi vainolaisten leirin. Käy tutkimassa se.",
+      en: "The young warrior pointed out the raiders’ camp. Go and investigate.",
+      siteId: SECOND_RAIDER_CAMP_ID,
+    } : {
+      fi: "Toisen talon emäntä neuvoi vainolaisten leirin. Käy tutkimassa se.",
+      en: "The housewife at the other farm pointed out the raiders’ camp. Go and investigate.",
+      siteId: SECOND_RAIDER_CAMP_ID,
+    };
+    const fromArcher = has("raiders.firstFromArcher");
+    const firstHouse = fromArcher ? "@archerYard" : "@otherYard";
+    if (has("raiders.emptyVisited")) {
+      if (!has("raiders.neighborSent")) return {
+        fi: "Emännän neuvoma leiri oli tyhjä. Kysy häneltä tuoreempaa vihjettä.",
+        en: "The camp the housewife pointed out was empty. Ask her for a fresher lead.",
+        siteId: firstHouse,
+      };
+      return fromArcher ? {
+        fi: "Jousineidon talon emäntä neuvoi kysymään vainolaisista naapuritalossa.",
+        en: "The housewife at the archer maiden’s farm suggested asking about the raiders at the neighbouring farm.",
+        siteId: "@otherYard",
+      } : {
+        fi: "Toisen talon emäntä neuvoi kysymään vainolaisista jousineidon talossa.",
+        en: "The housewife at the other farm suggested asking about the raiders at the archer maiden’s farm.",
+        siteId: "@archerYard",
+      };
+    }
+    if (has("raiders.firstGiven")) return {
+      fi: fromArcher ? "Jousineidon talon emäntä kertoi mahdollisesta vainolaisleiristä. Käy tutkimassa se."
+        : "Toisen talon emäntä kertoi mahdollisesta vainolaisleiristä. Käy tutkimassa se.",
+      en: fromArcher ? "The housewife at the archer maiden’s farm heard of a possible raider camp. Go and investigate."
+        : "The housewife at the other farm heard of a possible raider camp. Go and investigate.",
+      siteId: FIRST_RAIDER_CAMP_ID,
+    };
+    return {
+      fi: "Emäntä kertoi teillä liikkuvista vainolaisista. Kysy emänniltä, missä heidät nähtiin.",
+      en: "A housewife told me about raiders on the roads. Ask the housewives where they were seen.",
+      siteId: knows(firstHouse) ? firstHouse : "@archerYard",
+    };
+  },
+  "sleep-of-pohjola": ({ state, has, knows }) => {
+    if (has("campaign.won")) return;
+    if (has("louhi.banished")) return {
+      fi: "Louhi on karkotettu ja vainolaisten pääleiri paljastui. Käy leiriin ja voita sen soturit.",
+      en: "Louhi has been banished and the raiders’ main camp is revealed. Enter the camp and defeat its warriors.",
+      siteId: "camp",
+    };
+    if (has("song.sleep.learned")) return {
+      fi: "Rannan tietäjän opettama Pohjolan uni tehoaa Louheen. Laula kalmistolla hänen kuuluvillaan.",
+      en: "The Sleep of Pohjola, taught by the lakeside sage, works on Louhi. Sing within her hearing at the burial ground.",
+      siteId: LOUHI_CAIRN_ID,
+    };
+    if (has("offering.made")) return {
+      fi: "Uhri on annettu. Palaa rannan tietäjän luo opettelemaan Pohjolan uni.",
+      en: "The offering is made. Return to the lakeside sage to learn the Sleep of Pohjola.",
+      siteId: SAGE_SITE_ID,
+    };
+    if (has("sage.offeringAsked")) return {
+      fi: "Tietäjä rannalla haluaa, että uhraan kaksi lihaa kuppikivelle Ukolle, Tapiolle ja Manalle menneille.",
+      en: "The lakeside sage wants me to offer two pieces of meat at the cup-marked stone to Ukko, Tapio and the dead.",
+      siteId: OFFERING_CAIRN_ID,
+    };
+    if (has("sage.charmSeen")) return {
+      fi: "Rannan tietäjä tunnisti noitakalun ja kertoi Pohjolan unesta. Pyydä häntä opettamaan laulu.",
+      en: "The lakeside sage recognised the charm and told me about the Sleep of Pohjola. Ask them to teach the song.",
+      siteId: SAGE_SITE_ID,
+    };
+    if (!itemCount(state.player.inventory, "pohja_charm")) return;
+    if (has("emanta.charmDirected") || has("emanta_b.charmDirected")) return {
+      fi: has("emanta.charmDirected") ? "Jousineidon talon emäntä neuvoi näyttämään noitakalun rannan tietäjälle."
+        : "Toisen talon emäntä neuvoi näyttämään noitakalun rannan tietäjälle.",
+      en: has("emanta.charmDirected") ? "The housewife at the archer maiden’s farm told me to show the charm to the lakeside sage."
+        : "The housewife at the other farm told me to show the charm to the lakeside sage.",
+      siteId: SAGE_SITE_ID,
+    };
+    if (raiderCharmTaken(state) && knows(SAGE_SITE_ID)) return {
+      fi: "Löysin noitakalun. Näytä se rannan tietäjälle.",
+      en: "I found a charm. Show it to the lakeside sage.",
+      siteId: SAGE_SITE_ID,
+    };
+    if (raiderCharmTaken(state)) return {
+      fi: "Löysin vainolaisleiristä noitakalun. Kysy emännältä, kuka tuntee sen merkit.",
+      en: "I found a charm in the raiders’ camp. Ask a housewife who might recognise its marks.",
+      siteId: has("raiders.firstFromArcher") ? "@archerYard" : "@otherYard",
+    };
+  },
+  "archer-wound": ({ state, has, knows }) => {
+    if (has("archer.dead") || has("archer.gaveSword")) return;
+    if (has("archer.healed")) return {
+      fi: "Jousineito on parantunut ja haluaa kiittää. Puhu hänelle kotipihassa.",
+      en: "The archer maiden has recovered and wants to thank me. Speak to her at her farm.",
+      siteId: "@archerYard",
+    };
+    if (!has("archer.wounded")) return;
+    if (has("song.heal.learned")) return {
+      fi: "Laula verenseisautuslaulu jousineidon vuoteen lähellä. Hän kuolee, jos lähdet pihasta parantamatta häntä.",
+      en: "Sing the blood-staunching song near the archer maiden’s bed. She will die if you leave the farm without healing her.",
+      siteId: "@archerYard",
+    };
+    if (has("sage.healPaid")) return {
+      fi: "Rannan tietäjä sai hirvensarvet. Opettele häneltä verenseisautuslaulu.",
+      en: "The lakeside sage has the antlers. Learn the blood-staunching song from them.",
+      siteId: SAGE_SITE_ID,
+    };
+    if (has("sage.healAsked")) {
+      if (itemCount(state.player.inventory, "moose_antlers")) return {
+        fi: "Rannan tietäjä pyysi hirvensarvet verenseisautuslaulusta. Vie sarvet hänelle.",
+        en: "The lakeside sage asked for moose antlers in exchange for the blood-staunching song. Bring them the antlers.",
+        siteId: SAGE_SITE_ID,
+      };
+      if (knows(HEALING_ESKER_ID)) return {
+        fi: "Rannan tietäjä pyysi hirvensarvet ja neuvoi urosapajalle harjulle. Hanki sarvet sieltä.",
+        en: "The lakeside sage asked for moose antlers and pointed out a bull’s hunting ground on the esker. Get the antlers there.",
+        siteId: HEALING_ESKER_ID,
+      };
+      return {
+        fi: "Rannan tietäjä pyysi hirvensarvet. Kysy häneltä, mistä löydät uuden urosapajan.",
+        en: "The lakeside sage asked for moose antlers. Ask them where to find another bull.",
+        siteId: SAGE_SITE_ID,
+      };
+    }
+    if (has("emanta.healerDirected")) return {
+      fi: "Jousineidon talon emäntä neuvoi kysymään rannan tietäjältä verenseisautuslaulua.",
+      en: "The housewife at the archer maiden’s farm told me to ask the lakeside sage for a blood-staunching song.",
+      siteId: SAGE_SITE_ID,
+    };
+    if (has("archer.helpHeard")) return {
+      fi: "Haavoittunut jousineito pyysi verenseisautuslaulua. Kysy emännältä, kuka voisi opettaa sen.",
+      en: "The wounded archer maiden asked for a blood-staunching song. Ask the housewife who can teach it.",
+      siteId: "@archerYard",
+    };
+  },
+  "archers-word": ({ has }) => {
+    if (has("archer.wordSent") && !has("archer.wordDelivered")) return {
+      fi: "Jousineito pyysi kertomaan pajalla kisällille, että hän on kotona haavoittuneena.",
+      en: "The archer maiden asked me to tell the apprentice at the smithy that she is home wounded.",
+      siteId: "smithy",
+    };
+  },
+  "visit-archer": ({ has }) => {
+    if (has("smithy.salliToldArcherYard") && !has("archer.met") && !has("archer.arrowsGiven")
+      && !has("archer.toldSmithy") && !has("archer.toldEsker") && !has("archer.healed") && !has("archer.dead")) return {
+      fi: "Sepän kisälli kertoi jousineidosta ja neuvoi käymään hänen kotitalossaan.",
+      en: "The smith’s apprentice told me about the archer maiden and suggested visiting her farm.",
+      siteId: "@archerYard",
+    };
+  },
+  "strength-song": ({ state, has }) => {
+    if (has("song.strength.learned")) return;
+    if (counterValue(state.engine, "sagehome.bronzePieces") > 0) return {
+      fi: "Metsän tietäjä odottaa käräjäkivillä. Pronssi on kivellä, joten voit aloittaa voimistavan laulun harjoituksen.",
+      en: "The forest sage is waiting at the gathering stones. The bronze is on the stone and the strength song lesson can begin.",
+      siteId: "sagehome",
+    };
+    if (has("sagehome.bronzeAsked") || has("sagehome.lessonFailed")) return {
+      fi: "Metsän tietäjä tarvitsee käräjäkiville pronssia täyden rannerenkaan verran voimistavaa laulua varten.",
+      en: "The forest sage needs a bracelet’s worth of bronze at the gathering stones for the strength song.",
+      siteId: "sagehome",
+    };
+    if (has("sagehome.stonesDirected")) return {
+      fi: "Metsän tietäjä neuvoi seuraamaan häntä käräjäkiville kysymään voimistavaa laulua.",
+      en: "The forest sage told me to follow them to the gathering stones to ask about the strength song.",
+      siteId: "sagehome",
+    };
+  },
+  "smiths-exchange": ({ has, taken }) => {
+    if (taken("smithy.spear") && taken("smithy.greaves")) return;
+    if (has("smithy.exchangeOpen")) return {
+      fi: "Seppä sai lihat. Valitse pajalta yksi jäljellä oleva vaihtotavara.",
+      en: "The smith has the meat. Choose one of the remaining goods at the smithy.",
+      siteId: "smithy",
+    };
+    if (has("smithy.exchangeAsked")) return {
+      fi: "Seppä pyysi vaihtotavarasta kahdeksan lihaa. Vie lihat pajalle.",
+      en: "The smith asked for eight pieces of meat in barter. Bring the meat to the smithy.",
+      siteId: "smithy",
+    };
+  },
+  "sage-pack": ({ has, taken }) => {
+    if (has("sage.permission") && !taken("lakeside.sage-pack")) return {
+      fi: "Rannan tietäjä antoi luvan ottaa tuohikontin mökistä.",
+      en: "The lakeside sage gave me permission to take the birch-bark pack from the cottage.",
+      siteId: SAGE_SITE_ID,
+    };
+  },
+  "archer-house-amends": ({ has }) => {
+    if (has("emanta.robbed")) return {
+      fi: "Jousineidon talon emäntä haluaa kaksi jänislihaa hyvitykseksi pöydältä viedystä ruoasta.",
+      en: "The housewife at the archer maiden’s farm wants two portions of hare meat to make amends for the stolen food.",
+      siteId: "@archerYard",
+    };
+  },
+  "other-house-amends": ({ has }) => {
+    if (has("emanta_b.robbed")) return {
+      fi: "Toisen talon emäntä haluaa kaksi jänislihaa hyvitykseksi pöydältä viedystä ruoasta.",
+      en: "The housewife at the other farm wants two portions of hare meat to make amends for the stolen food.",
+      siteId: "@otherYard",
+    };
+  },
+};
+
+/** Tunnistetun paikan täytyy olla tunnettu, olemassa ja avattu juuri tässä tallennuksessa. */
+export function questJournalEntries(state: CampaignState, language: Language): QuestJournalEntry[] {
+  const known = new Set(state.world.knownSiteIds);
+  const sites = new Map(state.world.siteInstances.filter((site) => known.has(site.id)
+    && siteUnlocked(instanceSiteDefinition(site), state.engine.flags)).map((site) => [site.id, site]));
+  const knownSite = (siteId: string) => sites.get(resolveSiteId(state, siteId) ?? "");
+  const context: QuestContext = {
+    state,
+    has: (flag) => state.engine.flags[flag] === true,
+    knows: (siteId) => knownSite(siteId) !== undefined,
+    taken: (instance) => state.world.sceneItems.takenInstanceIds.includes(instance),
+  };
+  return Object.entries(QUESTS).flatMap(([id, step]) => {
+    const current = step(context);
+    if (!current) return [];
+    const site = current.siteId ? knownSite(current.siteId) : undefined;
+    return [{ id, text: current[language], ...(site ? { site } : {}) }];
+  });
+}
