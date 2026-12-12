@@ -71,7 +71,9 @@ export function resolveActorArrow(shooter: Actor, impact: ActorArrowHit, draw: n
   }
 
   const damage = damageAfterArmour(arrowDamage(playerTarget, draw) * defender.stats.damageTaken, defender.armour.ringMail, defender.armour.greaves);
+  const hpBefore = defender.hp;
   defender.hp = Math.max(0, defender.hp - damage);
+  if (defender.hp < hpBefore) sfx.pain();
   sfx.hit();
   emitBlood(at, 11, 1.6);
   if (fromPlayer) g.songPower = Math.min(COMBAT.songMax, g.songPower + COMBAT.songGainHit);
