@@ -94,19 +94,24 @@ const BROKEN_WEAPON: Record<AmbushWeaponKind, SalvageItemId> = {
 };
 /** Osuus nostetuista aseista, jotka ovat rikki. */
 export const AMBUSH_BROKEN_WEAPON_CHANCE = 1 / 3;
+/** Kaatuneen kilpi on aina selvästi käytetty (omistaja 2026-12-12). */
+export const LOOTED_SHIELD_CONDITION = 0.75;
 
 export interface AmbushLoot {
-  itemId: TreasureItemId | SalvageItemId | "dried_fish" | "sword" | "spear";
+  itemId: TreasureItemId | SalvageItemId | "dried_fish" | "sword" | "spear" | "round_shield";
   quantity: 1 | 2;
+  /** Kuluvan esineen kunto 0–1 (kilpi). */
+  condition?: number;
 }
 
 /**
  * Väijytyksen yhden ruumiin saalis kahdesta yksikkövälille 0..1 kuuluvasta arvosta.
  * Ensimmäinen arvo valitsee täsmälleen 10/10/10/20/10/40-prosenttisen pääluokan (kokonainen pronssiesine,
  * puolikas, neljännes, kala, soturin oma ase, tyhjä). Toinen jakaa kokonaisen pronssiesineen rengas/solki-
- * ja kalan 1/2-kappaleen vaihtoehdot tasan, ja aseesta kolmannes on rikki.
+ * ja kalan 1/2-kappaleen vaihtoehdot tasan, ja aseesta kolmannes on rikki. Kilpimiehen tyhjästä osuudesta
+ * 10 % (sama kuin aseella) on hänen kilpensä 75 %:n kunnossa; muiden saaliiden osuudet eivät muutu.
  */
-export function ambushLootFromRolls(primaryRoll: number, detailRoll: number, weapon: AmbushWeaponKind): AmbushLoot | null {
+export function ambushLootFromRolls(primaryRoll: number, detailRoll: number, weapon: AmbushWeaponKind, shield = false): AmbushLoot | null {
   if (primaryRoll < 0.1) {
     return {
       itemId: detailRoll < 0.5 ? "bronze_ring" : "bronze_spiral_clasp",
@@ -120,6 +125,7 @@ export function ambushLootFromRolls(primaryRoll: number, detailRoll: number, wea
     const broken = detailRoll < AMBUSH_BROKEN_WEAPON_CHANCE;
     return { itemId: (broken ? BROKEN_WEAPON : INTACT_WEAPON)[weapon], quantity: 1 };
   }
+  if (shield && primaryRoll < 0.7) return { itemId: "round_shield", quantity: 1, condition: LOOTED_SHIELD_CONDITION };
   return null;
 }
 
@@ -135,10 +141,15 @@ function ambushLootSeed(seed: number, spawnIndex: number): number {
  * Deterministinen saalis syntyjärjestyksen indeksille. Sama väijytyssiemen ja indeksi antavat aina
  * saman tuloksen riippumatta kaatojärjestyksestä tai rosteriarvonnan kuluttamien lukujen määrästä.
  */
-export function ambushLoot(seed: number, spawnIndex: number, weapon: AmbushWeaponKind): AmbushLoot | null {
+export function ambushLoot(seed: number, spawnIndex: number, weapon: AmbushWeaponKind, shield = false): AmbushLoot | null {
   if (!Number.isSafeInteger(spawnIndex) || spawnIndex < 0) throw new RangeError("spawnIndex must be a non-negative integer");
   const random = seededRandom(ambushLootSeed(seed >>> 0, spawnIndex));
-  return ambushLootFromRolls(random(), random(), weapon);
+  return ambushLootFromRolls(random(), random(), weapon, shield);
+}
+
+/** Taistelussa hajonnutta kilpeä ei voi ryöstää: saaliiksi arvottu kilpi muuttuu tyhjäksi. */
+export function lootAfterFall(loot: AmbushLoot | null, shieldIntact: boolean): AmbushLoot | null {
+  return loot?.itemId === "round_shield" && !shieldIntact ? null : loot;
 }
 
 export function ambushSize(roll: number): number {

@@ -220,6 +220,8 @@ export interface SceneItemDefinition {
   quantity: number;
   takeMode: TakeMode;
   ownerId?: string;
+  /** Kuluvan esineen kunto 0–1 (esim. kaatuneen kilpi). Puuttuva = ehjä. */
+  condition?: number;
 }
 
 export interface SceneItemTakeModeOverride {
@@ -582,7 +584,7 @@ export function tryTakeSceneItem(state: CampaignState, item: SceneItemDefinition
   if (state.world.sceneItems.takenInstanceIds.includes(item.instanceId)) {
     return { state, status: "already-taken" };
   }
-  const inventory = tryAddItem(state.player.inventory, item.itemId, item.quantity);
+  const inventory = tryAddItem(state.player.inventory, item.itemId, item.quantity, item.condition);
   if (!inventory) return { state, status: "inventory-full" };
   const takeMode = sceneItemTakeMode(state, item);
   const theft: TheftRecord | null = takeMode === "theft" ? {

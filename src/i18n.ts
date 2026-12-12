@@ -836,6 +836,8 @@ const FI = {
   "death.keyboard": "R: uusi yritys · Enter: alkuvalikko",
 
   "combat.yourShieldBroke": "Kilpesi hajosi!",
+  "combat.yourHelmetBroke": "Kypäräsi hajosi!",
+  "combat.helmetGone": "Sitä ei saa enää takaisin",
   "combat.blockWithSword": "Torju nyt miekalla oikeaan suuntaan",
   "combat.shieldBroke": "Kilpi hajosi!",
   "combat.wrongBlock": "Väärä torjunta",
@@ -1809,6 +1811,8 @@ const EN = {
   "death.keyboard": "R: try again · Enter: main menu",
 
   "combat.yourShieldBroke": "Your shield broke!",
+  "combat.yourHelmetBroke": "Your helmet broke!",
+  "combat.helmetGone": "It is lost for good",
   "combat.blockWithSword": "Now match the strike direction with your sword guard",
   "combat.shieldBroke": "Shield broken!",
   "combat.wrongBlock": "Wrong guard",

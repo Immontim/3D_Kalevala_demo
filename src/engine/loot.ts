@@ -23,7 +23,7 @@ export interface CorpseLootInteraction {
   corpseKey: string;
   corpseName: string;
   persistent?: boolean;
-  loot: { itemId: ItemId; quantity: number } | null;
+  loot: { itemId: ItemId; quantity: number; condition?: number } | null;
   resolve(): void;
 }
 let active: CorpseLootInteraction | null = null;
@@ -36,6 +36,7 @@ function itemDefinition(interaction: CorpseLootInteraction): SceneItemDefinition
     siteId: interaction.corpseKey,
     itemId: interaction.loot.itemId,
     quantity: interaction.loot.quantity,
+    ...(interaction.loot.condition !== undefined && { condition: interaction.loot.condition }),
     takeMode: "allowed",
   };
 }
@@ -87,7 +88,8 @@ function renderLoot() {
   const name = document.createElement("span");
   name.textContent = t(definition.nameKey);
   const count = document.createElement("b");
-  count.textContent = `×${loot.quantity}`;
+  // Kuluvasta esineestä (kaatuneen kilpi) näytetään kunto määrän sijaan.
+  count.textContent = loot.condition !== undefined ? `${Math.round(loot.condition * 100)} %` : `×${loot.quantity}`;
   card.append(itemIcon(loot.itemId), name, count);
   itemRoot.append(card);
 

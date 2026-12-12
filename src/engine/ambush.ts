@@ -5,6 +5,7 @@ import * as THREE from "three";
 import {
   ambushExitDir,
   ambushLoot,
+  lootAfterFall,
   ambushRoster,
   ambushSpawns,
   ambushWeaponKind,
@@ -121,7 +122,7 @@ function spawnRoster() {
     // Perusarvot kuten leirin ensimmäisessä aallossa: taso 0, tekoälyn taito 0.
     const actor = addEnemy({ name: t(warriorNameKey(member)), look, level: 0, aiLevel: 0, bowArrows }, new THREE.Vector3(x, groundHeight(x, z), z));
     // Jousimiehen oma saalisase on varamiekka.
-    const loot = ambushLoot(ambushState.seed, i, ambushWeaponKind(look));
+    const loot = ambushLoot(ambushState.seed, i, ambushWeaponKind(look), look.loadout === "sword_shield");
     corpses.set(actor, { actor, spawnIndex: i, loot, fallen: false, resolved: false });
   });
   return roster.length;
@@ -148,7 +149,10 @@ export const ambush: Encounter = {
   },
   onEnemyDown(enemy) {
     const corpse = corpses.get(enemy);
-    if (corpse) corpse.fallen = true;
+    if (corpse) {
+      corpse.fallen = true;
+      corpse.loot = lootAfterFall(corpse.loot, !!enemy.shield);
+    }
     if (g.enemies.length > 0) {
       showMsg(t("wave.enemyDown"), t("wave.remaining", { count: g.enemies.length }), 1.4);
       return;

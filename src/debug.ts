@@ -7,7 +7,8 @@ import { peace } from "./engine/encounter";
 import { addEnemy, focusEnemy, lockTarget, startEncounter } from "./engine/enemies";
 import { bindings, strikeHeld } from "./engine/input";
 import { killActor, wearShield } from "./engine/melee";
-import { setPlayerShieldCondition } from "./engine/hero";
+import { breakPlayerHelmet, refreshHeroLook, setPlayerShieldCondition } from "./engine/hero";
+import { campaignStore } from "./engine/store";
 import { exitState } from "./engine/exit";
 import { pause, paused, resume, simulate } from "./engine/loop";
 import { setShowcase, showcase } from "./engine/showcase";
@@ -101,6 +102,8 @@ export function initDebug() {
     killEnemies() { for (const e of [...g.enemies]) { e.hp = 0; killActor(e, false); } return g.enemies.length; },
     /** Kampanjan kilven kunto 0–1; palauttaa kulumisvaiheen 0–4 (null = ei kampanjan kilpeä). */
     shieldCondition(c: number) { return setPlayerShieldCondition(c); },
+    /** Rikkoo sankarin kypärän kuten 25 %:n osuma; palauttaa kampanjan päähineen. */
+    breakHelmet() { breakPlayerHelmet(); refreshHeroLook(); return campaignStore().get().player.equipment.head; },
     /** Kuluttaa sankarin kilpeä kuin torjuttu isku; palauttaa jäljellä olevat kestopisteet. */
     wearShield(n = 1) { wearShield(g.player, n); return g.player.shieldHp; },
     setHp(p: number) { g.player.hp = Math.min(g.player.stats.maxHp, p); },
