@@ -16,6 +16,20 @@ Päivitetty: 2026-12-12 (Codex, kotikone; pohja `origin/main` `3e1e231`).
   Avoin: äänenvoimakkuutta suhteessa muihin tehosteisiin ei arvioitu kuuntelemalla tavallisessa taistelussa.
 - **Kartan raahaus ja paluuvihjeet** ovat mainissa. Vihje kestää 8 s. 3D-sivun uudelleenlataus aloittaa
   uuden vertailun mutta säilyttää tunnetut paikat.
+Päivitetty: 2026-12-12 (Claude, kotikone; pohja `origin/main` `3e1e231`).
+
+- **Kilven pysyvä kuluminen v09.15.00**, branch `claude/shield-wear` (tarkista merge-tila). Koodi valmis.
+  Deployattu: ei. Savutestattu selainpaneelissa (`bun run preview`): vaiheet kädessä ja selässä, kunto säilyy
+  kohtauksesta toiseen, kilven vaihto inventaariossa, osumat → taistelu ohi → 80 % takaisin, hajonnut kilpi ei
+  palaa. Ei konsolivirheitä; FPS 28–30 ehjällä ja romukilvellä (paneeli hidas, shaderilla ei mitattavaa hintaa).
+  Testit (839), lint ja build läpi. Kauppaa ei klikattu UI:ssa.
+  Kampanja: `ItemStack.condition`, `CampaignPlayer.offHandCondition` (0–1, puuttuva = ehjä, salliva luku, ei
+  skeemanostoa), `ITEMS.*.wears`, `tryEquipItem(…, stackIndex)`. 3D: `hero.ts` `savePlayerShield` joka osumasta,
+  `recoverPlayerShield` kun `g.enemies` tyhjä eikä `g.danger` sekä `returnToMap`issa. Harjoituskilpi (kampanjassa
+  ei kilpeä) uusiutuu yhä aalloittain. Ulkoasu: `SHIELD_HOLES` (`projectileTargets.ts`, myös nuolten osumatesti),
+  `SHIELD_GOUGES` (`fighter.ts`), `uWear` 0–4. Kauppa: `sellWorn` myy kuluneimman kauppakelpoisen ensin,
+  hinta × kunto; kilpi ei nettoudu pyynnön kanssa (osamaksu). Debug `__game.shieldCondition(c)`, `wearShield(n)`.
+- **Kartan raahaus ja paluuvihjeet v09.14.00** mainissa (#170). Omistajan pelitesti puuttuu (ks. seuraava tehtävä).
 - **Koira ja possu.** `dogLife.ts`: piha `companion`, paja `runner`, ranta ja markkinat `loafer`.
   `pigLife.ts`, `animalMove.ts`. Koiran este ja puhuteltava liikkuvat (`walkerPresence`, `animal: true`).
   Pikkusällin silityspaikka seuraa koiraa (`Station.live`, `petStation`). Debug: `__world.animals()`, `__world.dogGreet()`.
@@ -23,21 +37,16 @@ Päivitetty: 2026-12-12 (Codex, kotikone; pohja `origin/main` `3e1e231`).
   5,2 m:stä. `enemyBow.ts` varaa
   ampumalinjaan tilaa, etsii kuljettavan sivuaskeleen ja tarkistaa liittolaiset uudelleen ennen laukaisua.
   Lentävä nuoli voi osua liittolaiseen. Tiheiden väijytysmaastojen rytmi odottaa pelitestiä.
-- **Polun rauhallinen kohtaaminen** käyttää `ambush`-maastoa `merchant-...`-tunnisteella. Sama suojajakso
-  kuin väijytyksissä. Jousineidon haavoittumiseen lasketaan vain vihamieliset kohtaamiset.
-  `world/merchantDialogue.ts` ja `world/merchantAdvice.ts`: maatila suorasta karttaetäisyydestä, markkinavihje
-  ensimmäisen miehitetyn vihjeleirin voitosta. Lihalahja kerran matkan aikana, saman lihamäärän tapauksessa
-  yksi jänisliha. `merchantTrade.ts`: varasto käyntisiemenestä, viimeisen ostokäynnin jäännös tallennuksessa.
-  Savutesti: `?scene=ambush&return=map&site=merchant-42-e-esker`, `__game.merchant`. Mallit: `BLENDER_HANDOFF.md`.
+- **Polun kauppias:** `ambush`-maasto `merchant-...`-tunnisteella, väijytysten suojajakso; neidon haavaan lasketaan
+  vain vihamieliset. `world/merchantDialogue.ts`, `merchantAdvice.ts`, `merchantTrade.ts` (varasto käyntisiemenestä).
+  Savutesti: `?scene=ambush&return=map&site=merchant-42-e-esker`, `__game.merchant`.
 - **Metsälinnut ja hirvet.** Koko jahtia ei pelattu käsin.
   `birdModels.ts` lataa GLB:n apajoilla. Piirtokutsu per laji. Korpin latvapaikat vähintään 8 m:n puissa.
   Jos metsä-GLB:n rungot muuttuvat, tarkista `birds.ts`:n runkopisteet. Debug: `__world.birds.list`.
 - **Juonidialogit:** `world/effects.ts` ilmoittaa uudesta `knownSiteIds`-tunnisteesta 4,5 s. Sananvienti
   vaatii `smithy.salliToldArcherYard`-lipun (syntyy kysymyksestä, vaikkei kotitaloa tunneta).
 - **Polut:** `sceneTrails.ts` antaa keskiviivat kasvustolle ja 256 × 256 m:n `trailMask.ts`:lle.
-- **Jousiviholliset (v09.09.00)** mainissa. `enemyRoster.ts`: panssaripaidaton jousimies, neljä nuolta ja varamiekka.
-  `ambushRoster`: 25 % kahden tai kolmen ryhmissä (viimeinen paikka); noitakaluleirillä oma kokoonpano;
-  `waves.ts`: varma jousimies vain viimeisessä aallossa.
+- **Jousiviholliset:** `enemyRoster.ts` (jousimies, 4 nuolta, varamiekka), `ambushRoster` 25 %, `waves.ts` viimeinen aalto.
 - **Jousitaistelu:** `projectileTrace.ts` (ensimmäinen este-, maa-, riista- tai hahmo-osuma), `arrowCombat.ts`
   (luukohtaiset osuma-alueet, kilven pinta, kiinnitys; pohja heittokeihäälle; vahinko sankariin 18, vihollisiin 27
   ennen panssaria), `arrowDefense.ts` (kilpitorjunta, suojareitit). `__game.hunt` näyttää lennon.
@@ -57,11 +66,8 @@ Päivitetty: 2026-12-12 (Codex, kotikone; pohja `origin/main` `3e1e231`).
   Neito: `archer.wounded` kolmannesta polkuväijytyksestä (`world/progress.ts`, `map/app.ts`),
   `song.heal.learned` vasta sarvimaksun ja onnistuneen oppitunnin jälkeen.
   Tasapainoa ja koko matkan rytmiä ei ole pelattu käsin läpi.
-- **Hirven käytös (v08.22, `hunt/moose.ts`, luvut `MOOSE`issa).** Hirvenaisti `env.depth`/`edgeSteer` kääntää
-  sisämaahan; `pickFleeTarget` arvioi 24 suuntaa. Haavoittunut: `runOut` → `alone` (oma koti ja vahti, ei palaa
-  laumaan) → `rest`; lauma väistää yksinäisiä (`awayFromLoners`). Yksilöt (v08.22.01): viiveet, askellaji,
-  vaihe ja kääntökerroin; kaula painuu (`droopNeck`).
-- **Harju ja hirvet.** `esker.ts` (maasto, polut, `terrainLineOfSight`), `hunt/moose.ts` (lauma).
+- **Harju ja hirvet.** `esker.ts` (maasto, polut, `terrainLineOfSight`), `hunt/moose.ts` (lauma, luvut
+  `MOOSE`; haavoittunut `runOut` → `alone` → `rest`, `pickFleeTarget` 24 suuntaa).
   `engine/moose.ts`: luukohtaiset osumapallot, `takeMooseCarcass`, verijälki `hunt/blood.ts` + `dropTrail`.
   `world.ts`: `HUNT_LAND = WILDS || ESKER`, `placeEsker`, `eskerCover`. Kamerapuomi 0,45 m maan yllä.
 - **Rantamarkkinat `market`** (friendly) ovat pysyvä karttainstanssi suuren, kartan reunaan liittyvän meren
@@ -168,6 +174,9 @@ Päivitetty: 2026-12-12 (Codex, kotikone; pohja `origin/main` `3e1e231`).
 
 ## Tunnetut rajoitteet ja riskit
 
+- Kilven kuluminen muuttaa tasapainoa: aallot eivät enää anna uutta kilpeä, ja kilpiä saa vain sepältä.
+  Kulumisvaiheet 1–2 (naarmut) ovat kaukaa hienovaraisia; lovet (3–4) erottuvat selvästi.
+
 - Sepän työliikkeet ovat koodilla tehtyjä asentoja. Työpäivänä koira on sisällä (repliikki).
   Uuden kauppatuotteen lisääminen vaatii toistaiseksi myös sepän kahden takeMode-efektilistan laajentamisen.
 - Generoidut kartat, matkavauhti ja kylläisyys 3,6 pistettä/päivä kaipaavat pidempää pelitestiä.
@@ -227,8 +236,8 @@ Päivitetty: 2026-12-12 (Codex, kotikone; pohja `origin/main` `3e1e231`).
 
 ## Seuraava tehtävä
 
-Omistajan pelitesti karttamatkalla, kun jousineito tai kauppias neuvoo ruudun ulkopuolisen kohteen.
-Arvioi utuvihjeen kesto ja kartan paluunopeus.
+Omistajan pelitesti: kilven kuluminen aaltotaistelussa ja Louhen kohtaamisessa (riittääkö yksi kilpi, tarvitaanko
+varakilpi, erottuvatko vaiheet 1–2 pelietäisyydeltä) sekä karttamatkan utuvihjeen kesto ja paluunopeus.
 
 ## Ei vielä aloiteta
 
@@ -251,6 +260,10 @@ Arvioi utuvihjeen kesto ja kartan paluunopeus.
 - Aseiden laatuerot ja vahingon hajonta.
 
 ## Pysyvät päätökset
+
+- Kilpi kuluu pysyvästi (omistaja 2026-12-12): taistelun ja aallon jälkeen palautuu 80 % sen aikana kärsitystä
+  vahingosta. Alle 50 %:n kilpeä ei oteta vaihtokaupassa, ja samasta rajasta kilpeen tulee iso lovi.
+  Hajonnut kilpi menetetään. Kilpiä voi kantaa useita, eivätkä ne pinoudu.
 
 - Uusi matka generoi siemenestä 30 × 30 -saarikartan; aloitus on etelässä, markkinat suuren meren rannalla,
   ja sijoittelu sekä validaattori varaavat tilaa myös tuleville 3D-paikoille. Vanhoja tallennuksia ei migroida.

@@ -81,8 +81,26 @@ describe("taistelunuolten osuma-alueet", () => {
     ).invert();
     expect(segmentEllipsoid(new Vector3(3, 0, 1), new Vector3(3, 0, -1), worldToUnit)).toBeCloseTo(0.45);
     expect(segmentEllipsoid(new Vector3(3.21, 0, 1), new Vector3(3.21, 0, -1), worldToUnit)).toBeNull();
-    expect(shieldNotchAt(Math.cos(2.2) * 0.9, Math.sin(2.2) * 0.9)).toBe(true);
-    expect(shieldNotchAt(0, 0)).toBe(false);
+    expect(shieldNotchAt(Math.cos(2.2) * 0.9, Math.sin(2.2) * 0.9, 3)).toBe(true);
+    expect(shieldNotchAt(Math.cos(2.2) * 0.9, Math.sin(2.2) * 0.9, 2)).toBe(false);
+    expect(shieldNotchAt(0, 0, 4)).toBe(false);
+  });
+
+  it("kilven kulumisvaiheiden reiät vain kasvavat vaiheesta toiseen", () => {
+    let holes = 0;
+    for (let i = 0; i < 4000; i++) {
+      const r = Math.sqrt((i % 97) / 97), a = (i / 4000) * Math.PI * 2;
+      const u = r * Math.cos(a), v = r * Math.sin(a);
+      expect(shieldNotchAt(u, v, 0)).toBe(false);
+      expect(shieldNotchAt(u, v, 1)).toBe(false);
+      for (let stage = 2; stage <= 4; stage++) {
+        if (shieldNotchAt(u, v, stage - 1)) expect(shieldNotchAt(u, v, stage)).toBe(true);
+      }
+      if (shieldNotchAt(u, v, 4)) holes++;
+    }
+    // Romukin kilpi on vielä enimmäkseen kilpi.
+    expect(holes / 4000).toBeGreaterThan(0.03);
+    expect(holes / 4000).toBeLessThan(0.2);
   });
 
   it("pysähtyy nostetun kilven malliin ja seuraa sirpaletta, jos kilpi hajoaa", async () => {

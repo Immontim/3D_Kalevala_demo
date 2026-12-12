@@ -15,7 +15,10 @@ import {
   assignWeaponQuickSlot,
   consumeFood,
   discardInventoryStack,
+  TRADE_MIN_CONDITION,
   inventoryCapacity,
+  itemCondition,
+  offHandCondition,
   tryEquipItem,
   tryUnequipItem,
   type CampaignState,
@@ -47,11 +50,12 @@ const SLOT_LABELS: Record<EquipmentSlot, Parameters<typeof t>[0]> = {
 
 export interface InventoryViewModel {
   gender: CampaignState["player"]["gender"];
-  equipment: ReadonlyArray<{ slot: EquipmentSlot; itemId: EquipmentItemId | null }>;
+  /** `condition` on kuluvan varusteen (kilven) kunto 0–1. */
+  equipment: ReadonlyArray<{ slot: EquipmentSlot; itemId: EquipmentItemId | null; condition?: number }>;
   backpack: StorageItemId | null;
   quickSlots: ReadonlyArray<{ itemId: QuickWeaponId | null; owned: boolean }>;
-  baseStacks: ReadonlyArray<{ itemId: ItemId; quantity: number } | null>;
-  extraStacks: ReadonlyArray<{ itemId: ItemId; quantity: number } | null>;
+  baseStacks: ReadonlyArray<{ itemId: ItemId; quantity: number; condition?: number } | null>;
+  extraStacks: ReadonlyArray<{ itemId: ItemId; quantity: number; condition?: number } | null>;
   extraCapacity: number;
   baseDamage: number;
   damageReduction: number;
@@ -72,7 +76,10 @@ export function inventoryViewModel(state: CampaignState): InventoryViewModel {
   };
   return {
     gender: state.player.gender,
-    equipment: EQUIPMENT_SLOTS.map((slot) => ({ slot, itemId: state.player.equipment[slot] })),
+    equipment: EQUIPMENT_SLOTS.map((slot) => {
+      const itemId = state.player.equipment[slot];
+      return itemId && ITEMS[itemId].wears ? { slot, itemId, condition: offHandCondition(state) } : { slot, itemId };
+    }),
     backpack: inventory.backpack,
     quickSlots: state.player.weaponQuickSlots.map((itemId) => ({
       itemId,
@@ -124,6 +131,21 @@ function itemIcon(itemId: ItemId | "bow" | "arrows") {
   return icon;
 }
 
+/** Kuluvan esineen kuntopalkki; punainen, kun esine on liian kulunut vaihtokauppaan. */
+function conditionBar(condition: number) {
+  const bar = element("i", "inventory-condition");
+  bar.setAttribute("aria-hidden", "true");
+  bar.style.setProperty("--condition", `${Math.round(condition * 100)}%`);
+  if (condition < TRADE_MIN_CONDITION) bar.classList.add("worthless");
+  return bar;
+}
+
+function conditionName(itemName: string, condition: number | undefined) {
+  if (condition === undefined) return itemName;
+  const percent = new Intl.NumberFormat(getLanguage(), { style: "percent", maximumFractionDigits: 0 }).format(Math.floor(condition * 100) / 100);
+  return t(condition < TRADE_MIN_CONDITION ? "inventory.conditionWorthless" : "inventory.condition", { item: itemName, percent });
+}
+
 function combatStat(icon: "sword" | "round_shield", value: string, label: TextKey) {
   const row = element("div", "inventory-combat-stat");
   const iconWrap = element("span", `inventory-stat-icon stat-${icon}`);
@@ -159,9 +181,9 @@ export function mountInventoryView(root: HTMLElement, options: InventoryViewOpti
     render();
   };
 
-  const equip = (itemId: EquipmentItemId) => {
+  const equip = (itemId: EquipmentItemId, stackIndex: number) => {
     if (!editable()) return;
-    const result = tryEquipItem(options.getState(), itemId);
+    const result = tryEquipItem(options.getState(), itemId, stackIndex);
     if (result.status === "inventory-full") { setNote("inventory.full"); return; }
     if (result.status === "incompatible") { setNote("map.shieldNeedsSword"); return; }
     if (result.status !== "equipped") return;
@@ -294,8 +316,9 @@ export function mountInventoryView(root: HTMLElement, options: InventoryViewOpti
       const label = element("span", "inventory-slot-label");
       label.textContent = t(SLOT_LABELS[entry.slot]);
       if (entry.itemId) {
-        const itemName = t(ITEMS[entry.itemId].nameKey);
+        const itemName = conditionName(t(ITEMS[entry.itemId].nameKey), entry.condition);
         slot.append(label, itemIcon(entry.itemId));
+        if (entry.condition !== undefined) slot.append(conditionBar(entry.condition));
         if (entry.slot === "mainHand") makeWeaponDraggable(slot, entry.itemId);
         slot.title = itemName;
         slot.setAttribute("aria-label", `${t(SLOT_LABELS[entry.slot])}: ${itemName}`);
@@ -349,18 +372,26 @@ export function mountInventoryView(root: HTMLElement, options: InventoryViewOpti
         slot.setAttribute("aria-label", t("map.emptyItemSlot"));
       } else {
         const definition = ITEMS[stack.itemId];
-        const itemName = t(definition.nameKey);
         slot.append(itemIcon(stack.itemId));
         makeWeaponDraggable(slot, stack.itemId);
-        const count = element("b");
-        count.textContent = String(stack.quantity);
-        slot.append(count);
-        slot.title = itemName;
-        slot.setAttribute("aria-label", t("map.itemQuantity", { item: itemName, quantity: stack.quantity }));
+        if (definition.wears) {
+          // Kuluva esine ei pinoudu: määrän sijaan sen oma kunto.
+          const condition = itemCondition(stack);
+          slot.append(conditionBar(condition));
+          slot.title = conditionName(t(definition.nameKey), condition);
+          slot.setAttribute("aria-label", slot.title);
+        } else {
+          const itemName = t(definition.nameKey);
+          const count = element("b");
+          count.textContent = String(stack.quantity);
+          slot.append(count);
+          slot.title = itemName;
+          slot.setAttribute("aria-label", t("map.itemQuantity", { item: itemName, quantity: stack.quantity }));
+        }
         if (editable() && definition.satietyGain !== undefined) {
           slot.addEventListener("click", () => eat(stack.itemId as FoodId));
         } else if (editable() && definition.equipmentSlot) {
-          slot.addEventListener("click", () => equip(stack.itemId as EquipmentItemId));
+          slot.addEventListener("click", () => equip(stack.itemId as EquipmentItemId, stackIndex));
         } else slot.disabled = true;
       }
       if (!editable()) slot.disabled = true;

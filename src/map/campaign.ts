@@ -64,6 +64,8 @@ export interface ItemDefinition {
   tags?: readonly ItemTag[];
   /** Korvaamaton esine: sitä ei voi tuhota inventaariosta (jousta ei saa muualta). */
   essential?: boolean;
+  /** Kuluva esine: jokaisella kappaleella on oma kuntonsa (`ItemStack.condition`), eikä se pinoudu. */
+  wears?: boolean;
 }
 
 export const ITEMS: Record<ItemId, ItemDefinition> = {
@@ -149,12 +151,32 @@ export const ITEMS: Record<ItemId, ItemDefinition> = {
   sword: { id: "sword", nameKey: "map.item.sword", stackMax: 1, equipmentSlot: "mainHand" },
   sky_iron_sword: { id: "sky_iron_sword", nameKey: "map.item.skyIronSword", stackMax: 1, equipmentSlot: "mainHand" },
   spear: { id: "spear", nameKey: "map.item.spear", stackMax: 1, equipmentSlot: "mainHand" },
-  round_shield: { id: "round_shield", nameKey: "map.item.roundShield", stackMax: 1, equipmentSlot: "offHand" },
+  round_shield: { id: "round_shield", nameKey: "map.item.roundShield", stackMax: 1, equipmentSlot: "offHand", wears: true },
 };
 
 export interface ItemStack {
   itemId: ItemId;
   quantity: number;
+  /** Kuluvan esineen kunto: kestosta jäljellä oleva osuus 0–1. Puuttuva kenttä = ehjä. */
+  condition?: number;
+}
+
+/**
+ * Kuluvaa esinettä ei oteta vaihtokaupassa, kun sen kunto on tämän alle. Kilpeen tulee samasta
+ * rajasta iso lovi (`SHIELD_WEAR_STAGES`).
+ */
+export const TRADE_MIN_CONDITION = 0.5;
+
+/** Kuluvan esineen kunto 0–1; ehjä tai kulumaton esine on 1. */
+export function itemCondition(stack: Pick<ItemStack, "condition">): number {
+  return stack.condition ?? 1;
+}
+
+/** Tallennettava kuntokenttä: ehjälle ei kirjoiteta mitään, jotta vanhat ja uudet tallennukset ovat samaa muotoa. */
+function conditionField(condition: number | undefined): { condition?: number } {
+  if (condition === undefined || !Number.isFinite(condition)) return {};
+  const rounded = Math.max(condition > 0 ? 0.0001 : 0, Math.round(condition * 10_000) / 10_000);
+  return rounded >= 1 ? {} : { condition: rounded };
 }
 
 export interface Inventory {
@@ -310,6 +332,8 @@ export interface CampaignPlayer {
   weaponQuickSlots: WeaponQuickSlots;
   /** Pitkäkestoiset efektit (siunaukset, kiroukset), `longEffects.ts`. Luetaan sallivasti; puuttuva = tyhjä. */
   effects: ActiveLongEffect[];
+  /** Käytössä olevan kilven kunto 0–1 (`equipment.offHand`). Puuttuva = ehjä. Luetaan sallivasti. */
+  offHandCondition?: number;
 }
 
 export interface CampaignState {
@@ -395,7 +419,7 @@ export function createCampaign(start: CampaignStart = {}): CampaignState {
  * Lisää määrän inventaarioon atomisesti. Vajaat pinot täytetään ensin ja tarvittaessa
  * luodaan useita saman esinelajin pinoja. null tarkoittaa, ettei koko määrä mahdu.
  */
-export function tryAddItem(inventory: Inventory, itemId: ItemId, quantity: number): Inventory | null {
+export function tryAddItem(inventory: Inventory, itemId: ItemId, quantity: number, condition?: number): Inventory | null {
   const def = ITEMS[itemId];
   if (!def || !Number.isInteger(quantity) || quantity < 1) return null;
   if (def.storageCapacity !== undefined) {
@@ -413,7 +437,7 @@ export function tryAddItem(inventory: Inventory, itemId: ItemId, quantity: numbe
   }
   while (remaining > 0 && stacks.length < inventoryCapacity(inventory)) {
     const add = Math.min(remaining, def.stackMax);
-    stacks.push({ itemId, quantity: add });
+    stacks.push({ itemId, quantity: add, ...(def.wears ? conditionField(condition) : {}) });
     remaining -= add;
   }
   return remaining === 0 ? { backpack: inventory.backpack, stacks } : null;
@@ -514,6 +538,22 @@ export function discardInventoryStack(inventory: Inventory, stackIndex: number):
   };
 }
 
+/** Ottaa yhden kuluvan esineen tietystä paikasta (tai parhaassa kunnossa olevan) ja palauttaa sen kunnon. */
+function takeWornItem(inventory: Inventory, itemId: ItemId, stackIndex?: number): { inventory: Inventory; condition: number } | null {
+  let index = stackIndex ?? -1;
+  if (stackIndex === undefined) {
+    inventory.stacks.forEach((stack, i) => {
+      if (stack.itemId === itemId && (index === -1 || itemCondition(stack) > itemCondition(inventory.stacks[index]))) index = i;
+    });
+  }
+  const stack = inventory.stacks[index];
+  if (!stack || stack.itemId !== itemId) return null;
+  return {
+    condition: itemCondition(stack),
+    inventory: { backpack: inventory.backpack, stacks: inventory.stacks.filter((_, i) => i !== index).map((s) => ({ ...s })) },
+  };
+}
+
 export function sceneItemTakeMode(state: CampaignState, item: Pick<SceneItemDefinition, "instanceId" | "takeMode">): TakeMode {
   return state.world.sceneItems.takeModeOverrides.find((entry) => entry.instanceId === item.instanceId)?.takeMode
     ?? item.takeMode;
@@ -609,13 +649,32 @@ export function consumeFood(state: CampaignState, itemId: FoodId): { state: Camp
 /** Vaihtaa paperinuken kädessä olevan esineen. Varusteiden omistajuus ratkaistaan UI:ssa. */
 export function setEquipped(state: CampaignState, slot: keyof Equipment, itemId: EquipmentItemId | null): CampaignState {
   if (itemId !== null && ITEMS[itemId].equipmentSlot !== slot) return state;
-  return {
-    ...state,
-    player: {
-      ...state.player,
-      equipment: { ...state.player.equipment, [slot]: itemId },
-    },
-  } as CampaignState;
+  const player = { ...state.player, equipment: { ...state.player.equipment, [slot]: itemId } };
+  if (slot === "offHand") delete player.offHandCondition;
+  return { ...state, player } as CampaignState;
+}
+
+/** Käytössä olevan kilven kunto 0–1. */
+export function offHandCondition(state: CampaignState): number {
+  return state.player.equipment.offHand ? state.player.offHandCondition ?? 1 : 0;
+}
+
+/**
+ * Kirjaa käytössä olevan kilven kunnon. Nolla tarkoittaa hajonnutta kilpeä: se poistuu kädestä
+ * eikä palaa tavaroihin.
+ */
+export function withOffHandCondition(state: CampaignState, condition: number): CampaignState {
+  if (!state.player.equipment.offHand) return state;
+  const player = { ...state.player };
+  if (condition <= 0) {
+    player.equipment = { ...player.equipment, offHand: null };
+    delete player.offHandCondition;
+    return { ...state, player };
+  }
+  const field = conditionField(condition);
+  if (field.condition === state.player.offHandCondition) return state;
+  delete player.offHandCondition;
+  return { ...state, player: { ...player, ...(field.condition !== undefined && { offHandCondition: field.condition }) } };
 }
 
 export type EquipmentChangeStatus = "equipped" | "unequipped" | "missing-item" | "inventory-full" | "incompatible";
@@ -629,26 +688,29 @@ export interface EquipmentChangeResult {
  * palautuu tavaroihin; keihäs siirtää samalla kilven pois kädestä. Epäonnistuminen ei
  * muuta kampanjaa osittain.
  */
-export function tryEquipItem(state: CampaignState, itemId: EquipmentItemId): EquipmentChangeResult {
+export function tryEquipItem(state: CampaignState, itemId: EquipmentItemId, stackIndex?: number): EquipmentChangeResult {
   const slot = ITEMS[itemId].equipmentSlot;
   if (!slot) return { state, status: "incompatible" };
-  let inventory = tryRemoveItem(state.player.inventory, itemId, 1);
+  // Kuluvista esineistä otetaan juuri valittu kappale, muuten se, joka on parhaassa kunnossa.
+  const worn = ITEMS[itemId].wears ? takeWornItem(state.player.inventory, itemId, stackIndex) : null;
+  let inventory = ITEMS[itemId].wears ? worn?.inventory ?? null : tryRemoveItem(state.player.inventory, itemId, 1);
   if (!inventory) return { state, status: "missing-item" };
   const equipment = { ...state.player.equipment };
-  const displaced: EquipmentItemId[] = [];
   const previous = equipment[slot];
-  if (previous) displaced.push(previous);
   equipment[slot] = itemId as never;
   if (!combatLoadout(equipment)) return { state, status: "incompatible" };
-  for (const replaced of displaced) {
-    const next = tryAddItem(inventory, replaced, 1);
+  if (previous) {
+    const next = tryAddItem(inventory, previous, 1, slot === "offHand" ? state.player.offHandCondition : undefined);
     if (!next) return { state, status: "inventory-full" };
     inventory = next;
   }
-  return {
-    status: "equipped",
-    state: { ...state, player: { ...state.player, inventory, equipment } },
-  };
+  const player = { ...state.player, inventory, equipment };
+  if (slot === "offHand") {
+    delete player.offHandCondition;
+    const field = conditionField(worn?.condition);
+    if (field.condition !== undefined) player.offHandCondition = field.condition;
+  }
+  return { status: "equipped", state: { ...state, player } };
 }
 
 /** Siirtää varusteen tavaroihin. Pääasetta ei voi vielä riisua, koska 3D tarvitsee tuetun aseen. */
@@ -656,19 +718,11 @@ export function tryUnequipItem(state: CampaignState, slot: EquipmentSlot): Equip
   const itemId = state.player.equipment[slot];
   if (!itemId) return { state, status: "unequipped" };
   if (slot === "mainHand") return { state, status: "incompatible" };
-  const inventory = tryAddItem(state.player.inventory, itemId, 1);
+  const inventory = tryAddItem(state.player.inventory, itemId, 1, slot === "offHand" ? state.player.offHandCondition : undefined);
   if (!inventory) return { state, status: "inventory-full" };
-  return {
-    status: "unequipped",
-    state: {
-      ...state,
-      player: {
-        ...state.player,
-        inventory,
-        equipment: { ...state.player.equipment, [slot]: null },
-      },
-    },
-  };
+  const player = { ...state.player, inventory, equipment: { ...state.player.equipment, [slot]: null } };
+  if (slot === "offHand") delete player.offHandCondition;
+  return { status: "unequipped", state: { ...state, player } };
 }
 
 function isSwordMain(item: Equipment["mainHand"]): boolean {
@@ -1253,14 +1307,32 @@ function cloneCampaign(state: ParsedCampaign): CampaignState {
     player: {
       gender: state.player.gender,
       satiety: state.player.satiety,
-      inventory: { backpack: state.player.inventory.backpack, stacks: state.player.inventory.stacks.map((stack) => ({ ...stack })) },
+      inventory: { backpack: state.player.inventory.backpack, stacks: state.player.inventory.stacks.map(parseStackCondition) },
       equipment: { ...state.player.equipment },
       weaponQuickSlots: parseWeaponQuickSlots(state.player.weaponQuickSlots, state.player.equipment.mainHand),
       effects: parseLongEffects((state.player as { effects?: unknown }).effects),
+      ...parseOffHandCondition(state.player),
     },
     // Moottoriosio luetaan aina sallivasti: tuntematon lippu pudotetaan, tallennus säilyy.
     engine: parseEngineState(state.engine),
   };
+}
+
+/** Kunto luetaan sallivasti: kelvoton arvo tai kulumaton esine = ehjä (kenttä pudotetaan). */
+function parseStackCondition(stack: ItemStack): ItemStack {
+  const { condition, ...rest } = stack as ItemStack & { condition?: unknown };
+  return ITEMS[rest.itemId].wears ? { ...rest, ...validConditionField(condition) } : rest;
+}
+
+function parseOffHandCondition(player: { equipment: Equipment; offHandCondition?: unknown }): { offHandCondition?: number } {
+  if (!player.equipment.offHand) return {};
+  const field = validConditionField(player.offHandCondition);
+  return field.condition === undefined ? {} : { offHandCondition: field.condition };
+}
+
+/** Käytössä oleva tai tallennettu kilpi on aina ehjempi kuin nolla: hajonnut kilpi poistuu heti. */
+function validConditionField(value: unknown): { condition?: number } {
+  return typeof value === "number" && Number.isFinite(value) && value > 0 ? conditionField(value) : {};
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {

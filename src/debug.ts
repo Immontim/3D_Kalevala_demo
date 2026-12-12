@@ -6,7 +6,8 @@ import { tmpB } from "./engine/animate";
 import { peace } from "./engine/encounter";
 import { addEnemy, focusEnemy, lockTarget, startEncounter } from "./engine/enemies";
 import { bindings, strikeHeld } from "./engine/input";
-import { killActor } from "./engine/melee";
+import { killActor, wearShield } from "./engine/melee";
+import { setPlayerShieldCondition } from "./engine/hero";
 import { exitState } from "./engine/exit";
 import { pause, paused, resume, simulate } from "./engine/loop";
 import { setShowcase, showcase } from "./engine/showcase";
@@ -98,6 +99,10 @@ export function initDebug() {
     /** Asettaa kestävyydet (savutestit); null jättää ennalleen. */
     /** Savutesti: kaataa kaikki elävät vastustajat kuin kuolettavalla iskulla (aalto etenee, viimeinen aalto voittaa). */
     killEnemies() { for (const e of [...g.enemies]) { e.hp = 0; killActor(e, false); } return g.enemies.length; },
+    /** Kampanjan kilven kunto 0–1; palauttaa kulumisvaiheen 0–4 (null = ei kampanjan kilpeä). */
+    shieldCondition(c: number) { return setPlayerShieldCondition(c); },
+    /** Kuluttaa sankarin kilpeä kuin torjuttu isku; palauttaa jäljellä olevat kestopisteet. */
+    wearShield(n = 1) { wearShield(g.player, n); return g.player.shieldHp; },
     setHp(p: number) { g.player.hp = Math.min(g.player.stats.maxHp, p); },
     setStamina(p: number | null, e: number | null = null) { if (p !== null) g.player.stamina = p; if (e !== null && d.enemy) d.enemy.stamina = e; },
     /** Laulaa vastustajan suoraan suohon t sekunniksi (savutestit). */

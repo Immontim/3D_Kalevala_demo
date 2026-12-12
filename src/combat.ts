@@ -361,14 +361,33 @@ export interface ShieldDef {
   durability: number;
   /** Puolikulma, jonka sisältä tuleva isku osuu kilpeen (radiaaneina; PI / 3 = ±60° edestä). */
   blockArc: number;
-  /** Tämän osuuden alapuolella kilvessä näkyy lovi. */
-  notchAt: number;
 }
 
 /** Kilpi kestää 10 kevyttä tai 5 raskasta iskua. */
 export const SHIELDS: Record<"round", ShieldDef> = {
-  round: { durability: 10, blockArc: Math.PI / 3, notchAt: 0.5 },
+  round: { durability: 10, blockArc: Math.PI / 3 },
 };
+
+/**
+ * Kilven näkyvät kulumisvaiheet: kunnon (kestosta jäljellä oleva osuus) raja, jonka alapuolella
+ * vaihe alkaa. 0 = ehjä, 1 = naarmuja, 2 = reunalohkeama, 3 = iso lovi, 4 = halkeillut romu.
+ * Iso lovi alkaa samasta rajasta, jonka alle kilpeä ei enää oteta vaihtokaupassa.
+ */
+export const SHIELD_WEAR_STAGES = [0.85, 0.7, 0.5, 0.25] as const;
+export const SHIELD_WEAR_MAX_STAGE = SHIELD_WEAR_STAGES.length;
+
+/** Kulumisvaihe kunnosta 0–1. */
+export function shieldWearStage(condition: number): number {
+  return SHIELD_WEAR_STAGES.reduce((stage, limit) => stage + (condition < limit ? 1 : 0), 0);
+}
+
+/** Taistelun tai aallon jälkeen kilpeen palautuu tämä osuus sen aikana kärsitystä vahingosta. */
+export const SHIELD_RECOVERY = 0.8;
+
+/** Kestopisteet hengähdyksen jälkeen. `baseline` on kesto edellisen palautuksen jälkeen. */
+export function recoveredShieldHp(hp: number, baseline: number): number {
+  return hp >= baseline ? hp : hp + SHIELD_RECOVERY * (baseline - hp);
+}
 
 /**
  * Aseen määrittely varustuksesta. `skyIron` vaihtaa miekan taivaanrautamiekaksi ja `axe` kirveeksi.
