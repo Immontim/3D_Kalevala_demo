@@ -1,6 +1,7 @@
 // Pääsilmukka, uusi peli ja tauko.
 import { SONG } from "../songLogic";
 import { stepFreeCam } from "../freecam";
+import { rootingPigDistance } from "../folk";
 import { t } from "../i18n";
 import { parseAppRoute } from "../app/route";
 import { openTune, renderBinds, setMetersUnlocked, showTab, type PauseTab } from "../ui/pauseMenu";
@@ -178,6 +179,7 @@ export function simulate(realDt: number) {
   if (g.running && !paused) {
     sfx.birds(realDt, birdSongLevel(g.player.pos.x, g.player.pos.z));
     sfx.updateAmbientEvents(realDt, g.player.pos, world.songbirdDistance, shoreSoundDistance);
+    sfx.updateFarmPig(realDt, g.player.pos, rootingPigDistance);
   }
   updateSparks(dt);
   fx.shake = Math.max(0, fx.shake - realDt * 1.2);

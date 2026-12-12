@@ -1495,6 +1495,17 @@ interface Brain { readonly m: { x: number; z: number; yaw: number }; clip: strin
 
 const animals = new Map<string, Animal>();
 
+/** Etäisyys lähimpään paikallaan tonkivaan pihasikaan. */
+export function rootingPigDistance(point: { x: number; z: number }): number {
+  let nearest = Infinity;
+  for (const animal of animals.values()) {
+    const pig = animal.pig;
+    if (pig?.state !== "root" || pig.clip !== "tonkii") continue;
+    nearest = Math.min(nearest, Math.hypot(pig.m.x - point.x, pig.m.z - point.z));
+  }
+  return nearest;
+}
+
 class Animal implements Living {
   readonly root = new THREE.Group();
   private mixer: THREE.AnimationMixer | null = null;

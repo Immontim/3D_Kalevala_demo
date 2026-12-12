@@ -54,6 +54,7 @@ interface BoarView {
   /** Kertaleike (attack, hit) kesken: sekunteja jäljellä. */
   oneShot: number;
   yawVis: number;
+  oinkTimer: number;
 }
 
 const views: BoarView[] = [];
@@ -98,7 +99,7 @@ export function addBoar(x: number, z: number, yaw = 0): Boar {
   // Kallistus (rotation.x) sian omassa kehyksessä: ensin suunta, sitten nyökkäys.
   root.rotation.order = "YXZ";
   scene.add(root);
-  const view: BoarView = { boar, root, model: null, mixer: null, actions: new Map(), clip: "", oneShot: 0, yawVis: yaw };
+  const view: BoarView = { boar, root, model: null, mixer: null, actions: new Map(), clip: "", oneShot: 0, yawVis: yaw, oinkTimer: 2 + Math.random() * 4 };
   views.push(view);
   loadGltf(boarUrl).then((gltf) => {
     const model = SkeletonUtils.clone(gltf.scene);
@@ -238,7 +239,7 @@ function heroStrikesBoar(att: Actor): boolean {
   fx.shake = Math.max(fx.shake, heavy ? 0.2 : 0.14);
   g.events.push(`pelaaja:${att.attack.kind}/${att.attack.weight}:villisika:${result}`);
   if (g.events.length > 30) g.events.shift();
-  afterHurt(best.v, result);
+  afterHurt(best.v, result, att.weapon.id === "spear" && att.attack.kind !== "bash");
   return true;
 }
 
@@ -268,13 +269,14 @@ export function boarArrowHit(bodyId: string, draw: number, at: Vec3, from: { x: 
   const result = damageBoar(v.boar, arrowDamage(draw), from);
   emitBlood(new THREE.Vector3(at.x, at.y, at.z), 14, 2);
   dropBlood(v.boar.x, v.boar.z, 1);
-  afterHurt(v, result);
+  afterHurt(v, result, true);
   return result;
 }
 
-function afterHurt(v: BoarView, result: "dead" | "hurt" | "none") {
+function afterHurt(v: BoarView, result: "dead" | "hurt" | "none", pierced = false) {
   if (result === "none") return;
-  sfx.boarSqueal();
+  const { x, z } = v.boar;
+  sfx.boarSqueal(pierced ? Math.hypot(x - g.player.pos.x, z - g.player.pos.z) : undefined);
   if (result === "dead") {
     play(v, "death", 0.15, false);
     showMsg(t("hunt.killed", { animal: t(BOAR.nameKey) }), t("hunt.killedSub"), 2.6);
@@ -300,6 +302,10 @@ export function updateBoars(dt: number, sounds: readonly BoarSound[]) {
     const b = v.boar;
     const events = updateBoar(b, dt, hero, sounds, env);
     for (const e of events) handleEvent(v, e);
+    if (alive && (b.state === "root" || b.state === "walk") && (v.oinkTimer -= dt) <= 0) {
+      const distance = Math.hypot(b.x - p.pos.x, b.z - p.pos.z);
+      v.oinkTimer = sfx.pigOink(distance, "wild") ? 8 + Math.random() * 10 : 1;
+    }
     if (boarDangerous(b)) danger = true;
     // Haavoittunut sika lähellä: sankari pysyy taisteluvalmiina, jotta sen voi lopettaa aseella.
     else if (boarWounded(b) && Math.hypot(b.x - p.pos.x, b.z - p.pos.z) < WOUNDED_ENGAGE_RANGE) danger = true;
@@ -312,9 +318,9 @@ function handleEvent(v: BoarView, e: BoarEvent) {
   const b = v.boar, p = g.player;
   const near = Math.hypot(b.x - p.pos.x, b.z - p.pos.z);
   switch (e.kind) {
-    case "noticed": if (near < 35) sfx.boarGrunt(0.3); break;
     case "threat": {
-      sfx.boarGrunt(1);
+      if (!sfx.pigOink(near, "warning")) sfx.boarGrunt(1);
+      v.oinkTimer = 8 + Math.random() * 10;
       if (!threatHintShown) {
         threatHintShown = true;
         // Jousi esillä: X vaihtaa aseeseen. Ilman jousta ase on jo kädessä: neuvotaan väistämään ja iskemään.
