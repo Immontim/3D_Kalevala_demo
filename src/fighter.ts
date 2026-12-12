@@ -10,7 +10,7 @@ import { FINGER_OPEN, loadGltf } from "./folk";
 import type { Loadout } from "./combat";
 import { SIDESTEP, sidestepPose } from "./sidestep";
 import { ARCHERY } from "./hunt/archery";
-import { segmentEllipsoid, shieldNotchAt } from "./projectileTargets";
+import { SHIELD_HOLES, segmentEllipsoid, shieldNotchAt } from "./projectileTargets";
 
 // Blenderissä mallinnettu luurankohahmo, jota ohjataan koodilla: asennot (Pose) ovat
 // nivelkulmia, joita kohti hahmo pehmeästi liukuu. Valmiita animaatioleikkeitä ei ole.
@@ -468,7 +468,8 @@ export class Fighter {
   private shieldUniforms: ShieldUniforms[] = [];
   private shieldMats: THREE.MeshStandardMaterial[] = [];
   private shieldBasis = { center: new THREE.Vector3(), u: new THREE.Vector3(1, 0, 0), v: new THREE.Vector3(0, 1, 0), radius: 0.4 };
-  private shieldNotched = false;
+  /** Kilven kulumisvaihe 0–4 (`shieldWearStage`): naarmut, lohkeamat ja lovet. */
+  private shieldWear = 0;
   private shieldMeshes: THREE.Mesh[] = [];
   private projectileMounts = new Map<ProjectileMount, THREE.Group>();
   private projectileVolumes: ProjectileVolume[] = [];
@@ -729,7 +730,7 @@ export class Fighter {
         this.shieldHolder = holder;
         this.shieldModel = shield;
         this.prepareShield(shield);
-        this.setShieldNotch(this.shieldNotched);
+        this.setShieldWear(this.shieldWear);
       }
     }
     // Kypärä on oma kappaleensa: se kiinnitetään pääluuhun lepoasennossa, jolloin se istuu
@@ -961,9 +962,9 @@ export class Fighter {
     shieldRay.intersectObjects(this.shieldMeshes, false, shieldRayHits);
     const basis = this.shieldBasis;
     for (const hit of shieldRayHits) {
-      if (this.shieldNotched) {
+      if (this.shieldWear >= 2) {
         const q = hit.object.worldToLocal(shieldLocal.copy(hit.point)).sub(basis.center);
-        if (shieldNotchAt(q.dot(basis.u) / basis.radius, q.dot(basis.v) / basis.radius)) continue;
+        if (shieldNotchAt(q.dot(basis.u) / basis.radius, q.dot(basis.v) / basis.radius, this.shieldWear)) continue;
       }
       return { t: hit.distance / length, kind: "shield", host };
     }
@@ -1028,11 +1029,13 @@ export class Fighter {
     });
   }
 
-  /** Lovi näkyviin, kun kilven kestosta on jäljellä enää puolet. */
-  setShieldNotch(on: boolean) {
-    this.shieldNotched = on;
-    for (const u of this.shieldUniforms) u.uNotch.value = on ? 1 : 0;
+  /** Kilven kulumisvaihe näkyviin (0 = ehjä … 4 = romu). Sama kilpi näkyy kädessä ja selässä. */
+  setShieldWear(stage: number) {
+    this.shieldWear = stage;
+    for (const u of this.shieldUniforms) u.uWear.value = stage;
   }
+
+  get shieldWearStage() { return this.shieldWear; }
 
   /** Kilpi hajoaa: se poistuu kädestä ja palaset lentävät maahan. Palauttaa sirpaleet päivitettäviksi. */
   breakShield(): ShieldDebris | null {
@@ -1043,7 +1046,7 @@ export class Fighter {
     // Irrota nuolten ryhmä kloonauksen ajaksi: sama nuoli ei monistu kuuteen sirpaleeseen.
     shield.updateWorldMatrix(true, true);
     host?.removeFromParent();
-    const debris = new ShieldDebris(shield, this.shieldBasis);
+    const debris = new ShieldDebris(shield, this.shieldBasis, this.shieldWear);
     if (host) {
       shield.add(host);
       for (const arrow of [...host.children]) debris.attachProjectile(arrow, shield, this.shieldBasis);
@@ -1058,11 +1061,11 @@ export class Fighter {
     this.applyEquipmentCarry();
   }
 
-  /** Uusi ehjä kilpi käteen. */
-  restoreShield() {
+  /** Kilpi takaisin käteen annetussa kulumisvaiheessa. */
+  restoreShield(wear = 0) {
     if (this.look.loadout !== "sword_shield") return;
     this.hasShield = true;
-    this.setShieldNotch(false);
+    this.setShieldWear(wear);
     this.applyEquipmentCarry();
   }
 
@@ -1812,13 +1815,52 @@ const BOW_DRAW_LEN = 0.68;
 const BOW_BRACE = 0.1;
 
 interface ShieldUniforms {
-  uNotch: { value: number };
+  uWear: { value: number };
   uSector: { value: THREE.Vector2 };
 }
+
+/**
+ * Kulumisen naarmut ja halkeamat kilven yksikkökoordinaateissa: suora viiva suuntaan `dir`,
+ * etäisyydellä `offset` keskustasta, keskikohta `mid` viivan suunnassa, puolipituus `half`.
+ * Vaihe 4:n pitkä halkeama jatkaa ison loven linjaa kilven poikki.
+ */
+const SHIELD_GOUGES: readonly { stage: number; dir: number; offset: number; mid: number; half: number; width: number; dark: number }[] = [
+  { stage: 1, dir: 0.4, offset: 0.35, mid: 0.1, half: 0.26, width: 0.035, dark: 0.6 },
+  { stage: 1, dir: 2.0, offset: -0.42, mid: -0.15, half: 0.22, width: 0.03, dark: 0.6 },
+  { stage: 1, dir: -0.9, offset: 0.12, mid: 0.45, half: 0.2, width: 0.03, dark: 0.55 },
+  { stage: 1, dir: 1.5, offset: -0.2, mid: -0.55, half: 0.16, width: 0.03, dark: 0.55 },
+  { stage: 2, dir: 1.2, offset: 0.55, mid: 0.0, half: 0.24, width: 0.035, dark: 0.65 },
+  { stage: 2, dir: 2.7, offset: 0.2, mid: -0.5, half: 0.18, width: 0.032, dark: 0.65 },
+  { stage: 2, dir: -2.0, offset: -0.05, mid: 0.3, half: 0.16, width: 0.03, dark: 0.6 },
+  { stage: 2, dir: 0.0, offset: 0.7, mid: 0.2, half: 0.15, width: 0.03, dark: 0.6 },
+  { stage: 3, dir: -0.3, offset: -0.6, mid: 0.2, half: 0.24, width: 0.038, dark: 0.7 },
+  { stage: 3, dir: 0.9, offset: -0.25, mid: -0.35, half: 0.28, width: 0.035, dark: 0.7 },
+  { stage: 4, dir: 2.2, offset: 0.0, mid: -0.3, half: 0.62, width: 0.03, dark: 0.85 },
+  { stage: 4, dir: 0.1, offset: 0.62, mid: -0.1, half: 0.24, width: 0.038, dark: 0.7 },
+  { stage: 4, dir: -1.3, offset: 0.45, mid: 0.15, half: 0.26, width: 0.035, dark: 0.7 },
+];
+
+const glslNumber = (n: number) => n.toFixed(4);
+
+/** Kulumisvaiheiden lohkeamat (sama taulukko kuin nuolten osumatestissä) ja naarmut GLSL:ksi. */
+const SHIELD_WEAR_GLSL = [
+  ...SHIELD_HOLES.map((h) => `if (uWear > ${glslNumber(h.stage - 0.5)}) {
+              float d = shAngDiff(ang, ${glslNumber(h.angle)}), w = ${glslNumber(h.width)} * smoothstep(${glslNumber(h.rMin)}, 1.0, r);
+              if (r > ${glslNumber(h.rMin)} && d < w) discard;
+              crack = min(crack, smoothstep(0.0, 0.03, d - w));
+            }`),
+  ...SHIELD_GOUGES.map((s) => `if (uWear > ${glslNumber(s.stage - 0.5)}) {
+              vec2 gt = vec2(${glslNumber(Math.cos(s.dir))}, ${glslNumber(Math.sin(s.dir))});
+              float along = abs(dot(uv, gt) - ${glslNumber(s.mid)});
+              float across = abs(dot(uv, vec2(-gt.y, gt.x)) - ${glslNumber(s.offset)});
+              float g = (1.0 - smoothstep(0.0, ${glslNumber(s.width)}, across)) * (1.0 - smoothstep(${glslNumber(s.half * 0.6)}, ${glslNumber(s.half)}, along));
+              gouge = max(gouge, g * ${glslNumber(s.dark)});
+            }`),
+].join("\n            ");
 interface ShieldBasis { center: THREE.Vector3; u: THREE.Vector3; v: THREE.Vector3; radius: number }
 
 /**
- * Antaa kilven materiaaleille omat kopiot, joiden shader osaa leikata pois loven (uNotch)
+ * Antaa kilven materiaaleille omat kopiot, joiden shader piirtää kulumisvaiheen (uWear)
  * ja rajata näkyviin yhden sektorin (uSector, sirpaleita varten).
  */
 function patchShield(shield: THREE.Object3D, basis: ShieldBasis): ShieldUniforms[] {
@@ -1828,7 +1870,7 @@ function patchShield(shield: THREE.Object3D, basis: ShieldBasis): ShieldUniforms
     if (!m.isMesh) return;
     const mat = (m.material as THREE.MeshStandardMaterial).clone();
     const uniforms = {
-      uNotch: { value: 0 },
+      uWear: { value: 0 },
       uSector: { value: new THREE.Vector2(0, 0) },
       uShC: { value: basis.center },
       uShU: { value: basis.u },
@@ -1845,7 +1887,7 @@ function patchShield(shield: THREE.Object3D, basis: ShieldBasis): ShieldUniforms
       sh.fragmentShader = sh.fragmentShader
         .replace("#include <common>", `#include <common>
           varying vec3 vShP;
-          uniform float uNotch; uniform vec2 uSector; uniform vec3 uShC; uniform vec3 uShU; uniform vec3 uShV; uniform float uShR;
+          uniform float uWear; uniform vec2 uSector; uniform vec3 uShC; uniform vec3 uShU; uniform vec3 uShV; uniform float uShR;
           float shAngDiff(float a, float b){ float d = a - b; return abs(atan(sin(d), cos(d))); }`)
         .replace("#include <color_fragment>", `#include <color_fragment>
           {
@@ -1855,15 +1897,12 @@ function patchShield(shield: THREE.Object3D, basis: ShieldBasis): ShieldUniforms
             float ang = atan(uv.y, uv.x) + 0.07 * sin(r * 21.0);
             ang = atan(sin(ang), cos(ang)); // takaisin välille -PI..PI, ettei sauman kohdalle jää rakoa
             if (uSector.y > uSector.x && (ang < uSector.x || ang > uSector.y)) discard;
-            if (uNotch > 0.5) {
-              // Iso lovi reunasta kohti keskustaa ja pienempi lohkeama toisella laidalla.
-              float d1 = shAngDiff(ang, 2.2), w1 = 0.34 * smoothstep(0.25, 1.0, r);
-              float d2 = shAngDiff(ang, -0.6), w2 = 0.2 * smoothstep(0.55, 1.0, r);
-              if ((r > 0.25 && d1 < w1) || (r > 0.55 && d2 < w2)) discard;
-              // Tummat halkeamat loven reunoilla ja sen jatkeena.
-              float crack = min(smoothstep(0.0, 0.035, d1 - w1), smoothstep(0.0, 0.03, d2 - w2));
-              crack = min(crack, mix(1.0, smoothstep(0.0, 0.02, d1), step(0.08, r) * step(r, 0.27)));
-              diffuseColor.rgb *= mix(0.25, 1.0, crack);
+            if (uWear > 0.5) {
+              // Lohkeamat reunasta kohti keskustaa, tummat halkeamat niiden reunoilla ja jatkeena,
+              // naarmut ja kulumisen tummentama pinta.
+              float crack = 1.0, gouge = 0.0;
+            ${SHIELD_WEAR_GLSL}
+              diffuseColor.rgb *= mix(0.25, 1.0, crack) * (1.0 - gouge) * (1.0 - 0.07 * uWear);
             }
           }`);
     };
@@ -2007,14 +2046,14 @@ export class ShieldDebris implements Debris {
   private age = 0;
   private projectiles: THREE.Object3D[] = [];
 
-  constructor(shield: THREE.Object3D, basis: ShieldBasis) {
+  constructor(shield: THREE.Object3D, basis: ShieldBasis, wear = 0) {
     const pos = new THREE.Vector3(), quat = new THREE.Quaternion(), scl = new THREE.Vector3();
     shield.matrixWorld.decompose(pos, quat, scl);
     const normal = new THREE.Vector3().crossVectors(basis.u, basis.v);
     for (let i = 0; i < PIECES; i++) {
       const a0 = -Math.PI + (i / PIECES) * Math.PI * 2, a1 = a0 + (Math.PI * 2) / PIECES;
       const obj = shield.clone(true);
-      for (const u of patchShield(obj, basis)) u.uSector.value.set(a0, a1);
+      for (const u of patchShield(obj, basis)) { u.uSector.value.set(a0, a1); u.uWear.value = wear; }
       obj.position.copy(pos);
       obj.quaternion.copy(quat);
       obj.scale.copy(scl);

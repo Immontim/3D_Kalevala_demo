@@ -1,4 +1,4 @@
-import { AttackDef, COMBAT, StrikeStyle, angleBetween, canStrikeHeavy, chargeLevel, exhausted, makeAttack, strikeSurcharge } from "../combat";
+import { AttackDef, COMBAT, StrikeStyle, angleBetween, canStrikeHeavy, chargeLevel, exhausted, makeAttack, shieldWearStage, strikeSurcharge } from "../combat";
 import { t } from "../i18n";
 import type { OutMessage } from "../world/types";
 import { Actor } from "./actor";
@@ -152,7 +152,8 @@ export function updateHud() {
     const wrap = $(id).parentElement!;
     wrap.style.visibility = a && a.fighter.look.loadout === "sword_shield" ? "visible" : "hidden";
     $(id).style.width = a && a.shield ? `${(a.shieldHp / a.shield.durability) * 100}%` : "0%";
-    $(id).classList.toggle("worn", !!a && !!a.shield && a.shieldHp <= a.shield.durability * a.shield.notchAt);
+    // Iso lovi näkyy samasta rajasta, jonka alle kilpeä ei enää oteta vaihtokaupassa.
+    $(id).classList.toggle("worn", !!a && !!a.shield && shieldWearStage(a.shieldHp / a.shield.durability) >= 3);
   };
   shieldBar("pshield", g.player);
   shieldBar("eshield", foe);

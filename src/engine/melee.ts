@@ -20,6 +20,7 @@ import { interruptSong, songState } from "./song";
 import { fx, g, sfx } from "./state";
 import { scene, world } from "./view";
 import { takeLockedSceneItem } from "./sceneItems";
+import { savePlayerShield, showShieldWear } from "./hero";
 import { talkTo } from "./dialogue";
 
 export function startAttack(a: Actor, kind: StrikeStyle | "bash", weight: StrikeWeight = "light", charging = false) {
@@ -74,7 +75,8 @@ export function wearShield(a: Actor, wear: number) {
   if (wear <= 0 || !a.shield) return;
   a.shieldHp -= wear;
   if (a.shieldHp <= 0) breakShield(a);
-  else if (a.shieldHp <= a.shield.durability * a.shield.notchAt) a.fighter.setShieldNotch(true);
+  else showShieldWear(a);
+  if (a === g.player) savePlayerShield();
 }
 
 export function spendOnBlock(a: Actor) {

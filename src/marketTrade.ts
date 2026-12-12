@@ -1,4 +1,7 @@
-import { itemHasTag, tryAddItem, tryRemoveItem, type CampaignState, type ItemId, type ItemStack } from "./map/campaign";
+import {
+  ITEMS, TRADE_MIN_CONDITION, itemCondition, itemCount, itemHasTag, tryAddItem, tryRemoveItem,
+  type CampaignState, type Inventory, type ItemId, type ItemStack,
+} from "./map/campaign";
 import { rngStream } from "./map/placement";
 import type { MerchantTrade } from "./merchantTrade";
 import { withFlag } from "./world/state";
@@ -49,10 +52,16 @@ export function tradeStep(item: ItemId): number {
   return item === "arrow" ? 5 : 1;
 }
 
+/** Kuluvaa esinettä (kilpeä) ei oteta vaihtokaupassa, jos se on liian kulunut. */
+function tradeable(stack: ItemStack): boolean {
+  return !ITEMS[stack.itemId].wears || itemCondition(stack) >= TRADE_MIN_CONDITION;
+}
+
 export function offerableItems(state: CampaignState): ItemStack[] {
   const quantities = new Map<ItemId, number>();
-  for (const { itemId, quantity } of state.player.inventory.stacks) {
-    if (Object.hasOwn(SMITH_VALUES, itemId)) quantities.set(itemId, (quantities.get(itemId) ?? 0) + quantity);
+  for (const stack of state.player.inventory.stacks) {
+    const { itemId, quantity } = stack;
+    if (Object.hasOwn(SMITH_VALUES, itemId) && tradeable(stack)) quantities.set(itemId, (quantities.get(itemId) ?? 0) + quantity);
   }
   return Array.from(quantities, ([itemId, quantity]) => ({ itemId, quantity }));
 }
@@ -68,7 +77,8 @@ function bronzeValue(items: readonly ItemStack[]): number {
 
 function netSelection(items: readonly ItemStack[], opposite: readonly ItemStack[]): ItemStack[] {
   return items.flatMap(({ itemId, quantity }) => {
-    const net = quantity - (opposite.find((item) => item.itemId === itemId)?.quantity ?? 0);
+    // Kulunut kilpi ei ole sama tavara kuin uusi: vanhan voi antaa osamaksuksi uudesta.
+    const net = quantity - (ITEMS[itemId].wears ? 0 : opposite.find((item) => item.itemId === itemId)?.quantity ?? 0);
     return net > 0 ? [{ itemId, quantity: net }] : [];
   });
 }
@@ -79,6 +89,23 @@ function saveBargain(state: CampaignState, seller: TradeSeller, bargaining: Barg
     marketStock: { ...state.marketStock, [seller]: {
       cycle: stockCycle(state, seller), items: sellerStock(state, seller), bargaining,
     } },
+  };
+}
+
+/**
+ * Myy kuluvista esineistä ensin kuluneimmat kauppakelpoiset, joten paremmat jäävät pelaajalle.
+ * Hinta on täysi hinta kerrottuna kunnolla.
+ */
+function sellWorn(inventory: Inventory, itemId: ItemId, quantity: number, price: number): { inventory: Inventory; value: number } | null {
+  const picks = inventory.stacks.map((stack, index) => ({ stack, index }))
+    .filter(({ stack }) => stack.itemId === itemId && tradeable(stack))
+    .sort((a, b) => itemCondition(a.stack) - itemCondition(b.stack))
+    .slice(0, quantity);
+  if (picks.length < quantity) return null;
+  const sold = new Set(picks.map(({ index }) => index));
+  return {
+    inventory: { backpack: inventory.backpack, stacks: inventory.stacks.filter((_, i) => !sold.has(i)).map((stack) => ({ ...stack })) },
+    value: picks.reduce((total, { stack }) => total + Math.round(price * itemCondition(stack)), 0),
   };
 }
 
@@ -125,6 +152,13 @@ export function evaluateTrade(state: CampaignState, seller: TradeSeller | Mercha
   for (const { itemId, quantity } of offered) {
     const price = prices[itemId];
     if (!Object.hasOwn(prices, itemId) || !price) return { ok: false, reason: "unwanted" };
+    if (ITEMS[itemId].wears) {
+      const sold = sellWorn(inventory, itemId, quantity, price);
+      if (!sold) return { ok: false, reason: itemCount(inventory, itemId) >= quantity ? "unwanted" : "missing" };
+      inventory = sold.inventory;
+      value += sold.value;
+      continue;
+    }
     const next = tryRemoveItem(inventory, itemId, quantity);
     if (!next) return { ok: false, reason: "missing" };
     inventory = next;

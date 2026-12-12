@@ -7,12 +7,15 @@ import { createSceneReturn, saveSceneReturn } from "../map/transition";
 import type { MapDir } from "../sceneLayout";
 import { ARENA } from "../world";
 import { newlyKnownSceneSiteIds, worldRuntime } from "./store";
+import { recoverPlayerShield } from "./hero";
 
 export function postLeftBehind() {
   for (const npc of [...TALKABLES]) worldRuntime().post({ type: "npc.leftBehind", npcId: npc.id, sceneId: ARENA });
 }
 
 export function returnToMap(scene: SceneId, exitDir?: MapDir | null) {
+  // Kesken jäänyt taistelu: kilpi palautuu kartalle lähtiessä samoin kuin taistelun jälkeen.
+  recoverPlayerShield();
   saveSceneReturn(createSceneReturn(scene, { exitDir, revealedSiteIds: newlyKnownSceneSiteIds() }));
   location.href = mapUrl(location.href).href;
 }
