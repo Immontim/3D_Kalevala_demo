@@ -6,15 +6,16 @@ Säännöt: `AGENTS.md`, kohta "Handoff: kontekstiin mahtuva, ei hautausmaa".
 
 ## Nykytila
 
-Päivitetty: 2026-12-12 (Codex, kotikone; pohja `origin/main` `1e60b0e`).
+Päivitetty: 2026-12-12 (Codex, kotikone; pohja `origin/main` `e78a8f2`).
 
-- **Jousiäänet v09.17.01**, branch `codex/archery-audio` (tarkista merge-tila).
-  Koodi valmis. Deployattu: ei. @Browserissa kahdeksan ohjattua tilannetta läpi: veto ja peruminen,
-  kolme laukaisunäytettä sekä osumat maahan, puuhun, kiveen, kilpeen, elävään ja kaatuneeseen hahmoon.
-  Ei konsolivirheitä. `bun install --frozen-lockfile`, `bun run test --maxWorkers=4` (845),
-  `bun run lint` ja `bun run build` läpi.
-  Nuolen osumapinta tulee törmäyskohteesta, ja parahdus soi vain HP:n laskiessa.
-  Avoin: äänten tasapaino tavallisessa taistelussa ja vihollisjousimiehen veto pelitestissä.
+- **Eläinten äänet v09.18.00**, branch `codex/animal-audio` (tarkista merge-tila).
+  Koodi valmis. Deployattu: ei. @Browserissa 11 ohjattua tapausta läpi pihalla, erämaassa ja harjulla.
+  Villisika kuului ajoittain 40 m:stä, vaimeni 54 m:ssä, vaikeni 72 m:ssä ja varoitti voimakkaammin ennen rynnäkköä.
+  Nuoli ja keihäs käyttivät eri vingahduksia peräkkäin. Pihasika kuului tonkiessa ja vaikeni kävellessä.
+  Hirvi äännähti nuoliosumasta, ja kuolleet eläimet olivat hiljaa. Ei konsolivirheitä.
+  `bun install --frozen-lockfile`, `bun run test --maxWorkers=4` (845), `bun run lint` ja `bun run build` läpi.
+  Avoin: eläinäänten voimakkuus suhteessa tavallisen pelin muuhun ääneen.
+- **Jousiäänet mainissa.** Nuolen osumapinta tulee törmäyskohteesta, ja parahdus soi vain HP:n laskiessa.
 - **Ympäristöäänet mainissa.** Lintukutsu soi lähimmän peipon tai rastaan etäisyyden mukaan erämaassa
   ja harjulla. Kalmiston kuppikiven ympäristön hiljaisuus säilyy, ja rantaloiskeet soivat vedenrajan lähellä.
 - **Taisteluäänet mainissa.** Viuhahdus osuu miekan aktiiviseen iskuvaiheeseen. Kivunäännähdys kuuluu,
@@ -234,7 +235,7 @@ Päivitetty: 2026-12-12 (Codex, kotikone; pohja `origin/main` `1e60b0e`).
 
 ## Seuraava tehtävä
 
-Kuuntelutesti jousella taistelussa. Arvioi vedon, laukauksen ja osumien erottuvuus muun pelin äänten seassa.
+Kuuntelutesti eläinten lähellä, erityisesti villisian kuuluminen noin 40 metristä ja varoituksen voimakkuus rynnäkön alussa.
 
 ## Ei vielä aloiteta
 

@@ -11,6 +11,10 @@ import bowRelease2Url from "../assets/audio/bow-release-2.mp3?url";
 import bowRelease3Url from "../assets/audio/bow-release-3.mp3?url";
 import arrowImpact1Url from "../assets/audio/arrow-impact-1.mp3?url";
 import arrowImpact2Url from "../assets/audio/arrow-impact-2.mp3?url";
+import mooseHitUrl from "../assets/audio/moose-hit.mp3?url";
+import boarHit1Url from "../assets/audio/boar-hit-1.mp3?url";
+import boarHit2Url from "../assets/audio/boar-hit-2.mp3?url";
+import pigOinkUrl from "../assets/audio/pig-oink.mp3?url";
 import { ambientSoundLevel } from "./ambience";
 import type { ProjectileSurface } from "./collision";
 
@@ -31,6 +35,8 @@ type AudioClip = {
 const BIRD_CALLS = [{ offset: 1.28, duration: 2.25 }, { offset: 8.67, duration: 2.3 }];
 const SHORE_SPLASHES = [{ offset: 1.0, duration: 2.7 }, { offset: 7.3, duration: 2.45 }, { offset: 14.2, duration: 2.8 }];
 const WIND_CROSSFADE = 0.9;
+const PIG_OINKS = [{ offset: 0.59, duration: 0.23 }, { offset: 0.97, duration: 0.23 }, { offset: 1.34, duration: 0.24 }];
+const BOAR_HITS = [{ sample: "boarHit1", volume: 0.65 }, { sample: "boarHit2", volume: 1.15 }] as const;
 
 type ArrowSurface = ProjectileSurface | "ground" | "shield" | "body";
 const BOW_RELEASES = [
@@ -57,6 +63,9 @@ const COMBAT_SAMPLES = {
   bowRelease3: { url: bowRelease3Url, offset: 0.055, duration: 0.15 },
   arrowImpact1: { url: arrowImpact1Url, offset: 0 },
   arrowImpact2: { url: arrowImpact2Url, offset: 0 },
+  mooseHit: { url: mooseHitUrl, offset: 0, duration: 0.84 },
+  boarHit1: { url: boarHit1Url, offset: 0, duration: 0.92 },
+  boarHit2: { url: boarHit2Url, offset: 0.035, duration: 0.42 },
 } satisfies Record<string, CombatSample>;
 
 export class Sfx {
@@ -70,6 +79,9 @@ export class Sfx {
   private nextSplash = 0;
   private nextPain: "pain1" | "pain2" = "pain1";
   private nextBowRelease = 0;
+  private nextBoarHit = 0;
+  private nextPigOink = 0;
+  private farmPigTimer = 3;
   private readonly bowDraws = new WeakMap<object, () => void>();
   private drone: { gain: GainNode; oscs: OscillatorNode[] } | null = null;
 
@@ -80,6 +92,7 @@ export class Sfx {
     this.master.gain.value = 0.5;
     this.master.connect(this.ctx.destination);
     void this.loadSample(this.ctx, "wind", spruceWindUrl);
+    void this.loadSample(this.ctx, "pigOink", pigOinkUrl);
     if (ambience.shore) void this.loadSample(this.ctx, "shore", shoreSplashesUrl);
     if (ambience.songbirds) void this.loadSample(this.ctx, "bird", distantBirdsUrl);
     for (const [name, sample] of Object.entries(COMBAT_SAMPLES)) {
@@ -434,6 +447,30 @@ export class Sfx {
     n.start();
   }
 
+  mooseHit(distance: number) {
+    const volume = 0.35 * ambientSoundLevel(distance, 85);
+    if (volume > 0) this.playCombatSample("mooseHit", volume, 0.95 + Math.random() * 0.1, 0.05);
+  }
+
+  pigOink(distance: number, kind: "farm" | "wild" | "warning"): boolean {
+    const buffer = this.buffers.get("pigOink");
+    if (!this.ctx || !buffer) return false;
+    const farm = kind === "farm";
+    const warning = kind === "warning";
+    const volume = warning ? 0.9 : (farm ? 0.23 : 0.70) * ambientSoundLevel(distance, farm ? 19 : 65);
+    if (volume <= 0) return false;
+    const rate = (farm ? 0.97 : 0.88) + Math.random() * 0.1;
+    this.playClip(buffer, { ...PIG_OINKS[this.nextPigOink], volume, rate, fadeIn: 0.015, fadeOut: 0.035 });
+    this.nextPigOink = (this.nextPigOink + 1) % PIG_OINKS.length;
+    return true;
+  }
+
+  updateFarmPig(dt: number, listener: SoundPoint, rootingDistance: (point: SoundPoint) => number) {
+    this.farmPigTimer -= dt;
+    if (this.farmPigTimer > 0) return;
+    this.farmPigTimer = this.pigOink(rootingDistance(listener), "farm") ? 5 + Math.random() * 7 : 1;
+  }
+
   /** Villisian röhkäisy: matala, karhea murahdus. strength 0..1 (varoitus on voimakkain). */
   boarGrunt(strength: number) {
     if (!this.ctx) return;
@@ -461,9 +498,16 @@ export class Sfx {
     n.start();
   }
 
-  /** Haavoittuneen villisian kiljahdus. */
-  boarSqueal() {
+  /** Nuoli ja keihäs käyttävät eri tilanteissa vuorottelevia vingahduksia. */
+  boarSqueal(distance?: number) {
     if (!this.ctx) return;
+    const level = distance === undefined ? 1 : ambientSoundLevel(distance, 75);
+    if (level <= 0) return;
+    if (distance !== undefined) {
+      const { sample, volume } = BOAR_HITS[this.nextBoarHit];
+      this.nextBoarHit = (this.nextBoarHit + 1) % BOAR_HITS.length;
+      if (this.playCombatSample(sample, volume * level, 0.95 + Math.random() * 0.1, 0.05)) return;
+    }
     const ctx = this.ctx, now = ctx.currentTime;
     const o = ctx.createOscillator();
     o.type = "square";
@@ -475,7 +519,7 @@ export class Sfx {
     f.frequency.value = 900;
     f.Q.value = 1.2;
     const g = ctx.createGain();
-    this.env(g, 0.2, 0.01, 0.4);
+    this.env(g, 0.2 * level, 0.01, 0.4);
     o.connect(f).connect(g).connect(this.master);
     o.start();
     o.stop(now + 0.48);

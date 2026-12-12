@@ -20,7 +20,7 @@ import { dropTrail, ensureBlood } from "./boars";
 import { emitBlood } from "./effects";
 import { showMsg } from "./hud";
 import type { Pickable } from "./sceneItems";
-import { g } from "./state";
+import { g, sfx } from "./state";
 import { isPlayerSneaking } from "./playerSneak";
 import { campaignStore } from "./store";
 import { scene, world } from "./view";
@@ -202,6 +202,7 @@ export function mooseArrowHit(bodyId: string, at: Vec3, from: { x: number; z: nu
   if (!v || !herd) return "none";
   const { result, events } = hitMoose(herd, v.moose, from);
   if (result === "none") return result;
+  sfx.mooseHit(Math.hypot(at.x - g.player.pos.x, at.z - g.player.pos.z));
   emitBlood(new THREE.Vector3(at.x, at.y, at.z), 16, 2.2);
   for (const e of events) handleEvent(e);
   if (result === "dead") {
