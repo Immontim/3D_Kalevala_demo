@@ -19,7 +19,7 @@ import { bowActive, hunt, playerAimingBow, rebindHeroBow, setBowOut } from "./hu
 import { ARCHERY } from "../hunt/archery";
 import { dodgeDirection } from "../sidestep";
 import { SNEAK_MOVE_SCALE } from "./playerSneak";
-import { activateWeaponQuickSlot, combatLoadout, isSkyIron, offHandCondition, withOffHandCondition } from "../map/campaign";
+import { activateWeaponQuickSlot, combatLoadout, isSkyIron, offHandCondition, setEquipped, withOffHandCondition } from "../map/campaign";
 import { BOW_SLOT, weaponQuickDraw } from "../weaponQuickDraw";
 
 // Sankarin varusteet valitaan aloitusikkunassa, ja valinta tallentuu selaimeen.
@@ -97,6 +97,14 @@ export function recoverPlayerShield() {
   p.shieldHp = shieldBaseline = recoveredShieldHp(p.shieldHp, shieldBaseline);
   showShieldWear(p);
   savePlayerShield();
+}
+
+/** Sankarin kypärä hajosi irrotessaan: se poistuu kampanjan varusteista pysyvästi. */
+export function breakPlayerHelmet(): boolean {
+  if (campaignStore().get().player.equipment.head !== "iron_helmet") return false;
+  if (!campaignStore().update((state) => setEquipped(state, "head", null)).ok) return false;
+  PLAYER_LOOK.helmet = false;
+  return true;
 }
 
 /** Savutestit: asettaa kampanjan kilven kunnon (0–1) ja palauttaa näkyvän kulumisvaiheen. */

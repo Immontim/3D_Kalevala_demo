@@ -1,6 +1,6 @@
 // Lähitaistelu: iskun kulku, osuman seuraukset ja törmäykset.
 import * as THREE from "three";
-import { ActionState, BASH, COMBAT, StrikeStyle, StrikeWeight, angleBetween, bashPushStep, damageAfterArmour, graceAfter, graceCovers, helmetAbsorbsOverhead, hitStaggers, inStrikeZone, attackPhase, enemyAttackTiming, extendStrikeChain, lungeProgress, makeAttack, resolveHit, shieldWear, staminaAfterBlock, staminaTick, strikeCost, strikeDamage, strikeLands, strikeSurcharge, strikeTier, styleFor, weakened } from "../combat";
+import { ActionState, BASH, COMBAT, StrikeStyle, StrikeWeight, angleBetween, bashPushStep, damageAfterArmour, graceAfter, graceCovers, helmetAbsorbsOverhead, helmetBreaks, hitStaggers, inStrikeZone, attackPhase, enemyAttackTiming, extendStrikeChain, lungeProgress, makeAttack, resolveHit, shieldWear, staminaAfterBlock, staminaTick, strikeCost, strikeDamage, strikeLands, strikeSurcharge, strikeTier, styleFor, weakened } from "../combat";
 import { FALLEN, GESTURE_TIME, Gesture } from "../fighter";
 import { t } from "../i18n";
 import { effectiveStats } from "../stats";
@@ -20,7 +20,7 @@ import { interruptSong, songState } from "./song";
 import { fx, g, sfx } from "./state";
 import { scene, world } from "./view";
 import { takeLockedSceneItem } from "./sceneItems";
-import { savePlayerShield, showShieldWear } from "./hero";
+import { breakPlayerHelmet, savePlayerShield, showShieldWear } from "./hero";
 import { talkTo } from "./dialogue";
 
 export function startAttack(a: Actor, kind: StrikeStyle | "bash", weight: StrikeWeight = "light", charging = false) {
@@ -172,6 +172,10 @@ export function resolveStrike(att: Actor, def: Actor) {
     const side = new THREE.Vector3(away.z, 0, -away.x);
     const prop = def.fighter.knockHelmet(away.addScaledVector(side, Math.random() - 0.5));
     if (prop) { scene.add(prop.group); g.debris.push(prop); }
+    if (def === g.player && helmetBreaks(Math.random()) && breakPlayerHelmet()) {
+      emitSparks(contact, 60, 6);
+      showMsg(t("combat.yourHelmetBroke"), t("combat.helmetGone"), 1.8);
+    }
   } else def.hp -= damage;
   g.events.push(`${isPlayer ? "pelaaja" : "vihollinen"}:${atk.kind}/${atk.weight}:${res}${graced ? "+suoja" : ""}${helmetSaved ? "+kypärä" : ""}`);
   if (g.events.length > 30) g.events.shift();

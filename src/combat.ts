@@ -102,7 +102,14 @@ export const ARMOUR = {
   helmetLightKnock: 0.25,
   helmetHeavyKnock: 0.6,
   helmetFatalKnock: 1,
+  /** Sankarin päästä irtoava kypärä hajoaa tällä todennäköisyydellä ja menetetään (omistaja 2026-12-12). */
+  helmetBreak: 0.25,
 };
+
+/** Hajosiko sankarin irronnut kypärä? */
+export function helmetBreaks(roll: number): boolean {
+  return roll < ARMOUR.helmetBreak;
+}
 
 export function damageAfterArmour(damage: number, ringMail: boolean, greaves: boolean): number {
   return damage * (ringMail ? ARMOUR.ringMailDamage : 1) * (greaves ? ARMOUR.greavesDamage : 1);

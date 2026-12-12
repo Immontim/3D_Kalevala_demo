@@ -4,7 +4,7 @@
 // poistaa kartta (`removeFinishedRaiderCamps`). Tyhjässä leirissä sammuneen nuotion voi tutkia.
 import * as THREE from "three";
 import type { CampaignState } from "../map/campaign";
-import { ambushLoot, ambushWeaponKind } from "../ambush";
+import { ambushLoot, ambushWeaponKind, lootAfterFall } from "../ambush";
 import type { FighterLook } from "../fighter";
 import { addTalkable, removeTalkable } from "../interact";
 import {
@@ -115,7 +115,8 @@ function sideCorpsePickables(): Pickable[] {
     room: () => true,
     fullText: "",
     take() {
-      const loot = ambushLoot(seed, 0, ambushWeaponKind(WARRIOR_LOOKS[0]));
+      const look = WARRIOR_LOOKS[0];
+      const loot = lootAfterFall(ambushLoot(seed, 0, ambushWeaponKind(look), look.loadout === "sword_shield"), !!actor.shield);
       openAmbushLoot({ corpseKey: key, corpseName: actor.name, loot, resolve });
       // Tyhjä ruumis on tutkittu yhdellä käyttökerralla, kuten väijytyksessä.
       if (!loot) resolve();

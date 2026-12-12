@@ -6,30 +6,25 @@ Säännöt: `AGENTS.md`, kohta "Handoff: kontekstiin mahtuva, ei hautausmaa".
 
 ## Nykytila
 
-Päivitetty: 2026-12-12 (Codex, kotikone; pohja `origin/main` `3e1e231`).
+Päivitetty: 2026-12-12 (Claude, kotikone; pohja `origin/main` `1861049`).
 
-- **Miekan torjuntaääni v09.14.01**, branch `codex/weapon-block-sound` (tarkista merge-tila).
-  Koodi valmis. Deployattu: ei. @Browserissa testattu 3D-käynnistys ja seitsemän ohjattua isku- ja
-  torjuntatilannetta, myös hajoava kilpi. MP3 purkautui ja soi oikeissa tilanteissa, ei konsolivirheitä.
-  `bun install --frozen-lockfile`, `bun run test --maxWorkers=4` (829), `bun run lint` ja `bun run build` läpi.
-  Ääni ladataan kerran 3D:n alussa. Synteettinen kolahdus toimii myös ennen MP3:n latautumista.
-  Avoin: äänenvoimakkuutta suhteessa muihin tehosteisiin ei arvioitu kuuntelemalla tavallisessa taistelussa.
-- **Kartan raahaus ja paluuvihjeet** ovat mainissa. Vihje kestää 8 s. 3D-sivun uudelleenlataus aloittaa
-  uuden vertailun mutta säilyttää tunnetut paikat.
-Päivitetty: 2026-12-12 (Claude, kotikone; pohja `origin/main` `3e1e231`).
-
-- **Kilven pysyvä kuluminen v09.15.00**, branch `claude/shield-wear` (tarkista merge-tila). Koodi valmis.
-  Deployattu: ei. Savutestattu selainpaneelissa (`bun run preview`): vaiheet kädessä ja selässä, kunto säilyy
-  kohtauksesta toiseen, kilven vaihto inventaariossa, osumat → taistelu ohi → 80 % takaisin, hajonnut kilpi ei
-  palaa. Ei konsolivirheitä; FPS 28–30 ehjällä ja romukilvellä (paneeli hidas, shaderilla ei mitattavaa hintaa).
-  Testit (839), lint ja build läpi. Kauppaa ei klikattu UI:ssa.
-  Kampanja: `ItemStack.condition`, `CampaignPlayer.offHandCondition` (0–1, puuttuva = ehjä, salliva luku, ei
-  skeemanostoa), `ITEMS.*.wears`, `tryEquipItem(…, stackIndex)`. 3D: `hero.ts` `savePlayerShield` joka osumasta,
-  `recoverPlayerShield` kun `g.enemies` tyhjä eikä `g.danger` sekä `returnToMap`issa. Harjoituskilpi (kampanjassa
-  ei kilpeä) uusiutuu yhä aalloittain. Ulkoasu: `SHIELD_HOLES` (`projectileTargets.ts`, myös nuolten osumatesti),
-  `SHIELD_GOUGES` (`fighter.ts`), `uWear` 0–4. Kauppa: `sellWorn` myy kuluneimman kauppakelpoisen ensin,
-  hinta × kunto; kilpi ei nettoudu pyynnön kanssa (osamaksu). Debug `__game.shieldCondition(c)`, `wearShield(n)`.
-- **Kartan raahaus ja paluuvihjeet v09.14.00** mainissa (#170). Omistajan pelitesti puuttuu (ks. seuraava tehtävä).
+- **Kypärän hajoaminen ja kaatuneen kilpi saaliina v09.16.00**, branch `claude/helmet-break-shield-loot`
+  (tarkista merge-tila). Koodi valmis. Deployattu: ei. Savutestattu selainpaneelissa (`bun run preview`):
+  väijytys `?scene=ambush&site=ambush-79-n` (yksi kilpimies, saaliina kilpi) → saalisikkuna "Pyöreä kilpi 75 %"
+  → tavaroihin 75 %:n kunnossa; `__game.breakHelmet()` → päähine tyhjä, sankari paljain päin, pysyy
+  uudelleenlatauksen yli. Ei konsolivirheitä. Testit (844), lint ja build läpi. Oikeaa ylälyöntiä, joka
+  hajottaa kypärän, ei pelattu (arpa); polku on sama kuin irtoamisessa.
+  Kypärä: `ARMOUR.helmetBreak` 0,25, `helmetBreaks`, `hero.ts` `breakPlayerHelmet` (vain sankari, kampanjan
+  `head` = null). Saalis: `ambushLootFromRolls(…, shield)` antaa kilpimiehelle 0,6–0,7 → kilpi
+  (`LOOTED_SHIELD_CONDITION` 0,75; muut osuudet ennallaan), `lootAfterFall` tyhjentää, jos kilpi hajosi
+  taistelussa. Sama väijytyksissä ja vihjeleirin kilpimiehellä. `SceneItemDefinition.condition` kulkee ottoon.
+- **Kilven pysyvä kuluminen (v09.15.00)** mainissa. Kampanja: `ItemStack.condition`, `CampaignPlayer.offHandCondition`
+  (0–1, puuttuva = ehjä, salliva luku), `ITEMS.*.wears`, `tryEquipItem(…, stackIndex)`. 3D: `hero.ts`
+  `savePlayerShield` joka osumasta, `recoverPlayerShield` kun `g.enemies` tyhjä eikä `g.danger` sekä
+  `returnToMap`issa; harjoituskilpi uusiutuu aalloittain. Ulkoasu `SHIELD_HOLES` (myös nuolten osumatesti),
+  `SHIELD_GOUGES`, `uWear` 0–4. Kauppa `sellWorn`. Debug `__game.shieldCondition(c)`, `wearShield(n)`.
+- **Miekan torjuntaääni (v09.14.01)** mainissa. Avoin: äänenvoimakkuutta ei arvioitu kuuntelemalla taistelussa.
+- **Kartan raahaus ja paluuvihjeet** mainissa. Vihje kestää 8 s.
 - **Koira ja possu.** `dogLife.ts`: piha `companion`, paja `runner`, ranta ja markkinat `loafer`.
   `pigLife.ts`, `animalMove.ts`. Koiran este ja puhuteltava liikkuvat (`walkerPresence`, `animal: true`).
   Pikkusällin silityspaikka seuraa koiraa (`Station.live`, `petStation`). Debug: `__world.animals()`, `__world.dogGreet()`.
@@ -43,17 +38,14 @@ Päivitetty: 2026-12-12 (Claude, kotikone; pohja `origin/main` `3e1e231`).
 - **Metsälinnut ja hirvet.** Koko jahtia ei pelattu käsin.
   `birdModels.ts` lataa GLB:n apajoilla. Piirtokutsu per laji. Korpin latvapaikat vähintään 8 m:n puissa.
   Jos metsä-GLB:n rungot muuttuvat, tarkista `birds.ts`:n runkopisteet. Debug: `__world.birds.list`.
-- **Juonidialogit:** `world/effects.ts` ilmoittaa uudesta `knownSiteIds`-tunnisteesta 4,5 s. Sananvienti
-  vaatii `smithy.salliToldArcherYard`-lipun (syntyy kysymyksestä, vaikkei kotitaloa tunneta).
+- **Juonidialogit:** `world/effects.ts` (uusi `knownSiteIds` 4,5 s); sananvienti vaatii `smithy.salliToldArcherYard`.
 - **Polut:** `sceneTrails.ts` antaa keskiviivat kasvustolle ja 256 × 256 m:n `trailMask.ts`:lle.
 - **Jousiviholliset:** `enemyRoster.ts` (jousimies, 4 nuolta, varamiekka), `ambushRoster` 25 %, `waves.ts` viimeinen aalto.
 - **Jousitaistelu:** `projectileTrace.ts` (ensimmäinen este-, maa-, riista- tai hahmo-osuma), `arrowCombat.ts`
   (luukohtaiset osuma-alueet, kilven pinta, kiinnitys; pohja heittokeihäälle; vahinko sankariin 18, vihollisiin 27
   ennen panssaria), `arrowDefense.ts` (kilpitorjunta, suojareitit). `__game.hunt` näyttää lennon.
-- **Tietäjän koti `sagehome` ja voimistava laulu** mainissa. `song.lessonStarted` kuluttaa pronssin
-  (`sagehome.bronzePieces`). Opetus ja taistelulaulu ajettu selaimessa.
-  Tietäjän istuminen: `seatMotion.ts`, `folkSeat.ts`; eteneminen: `sageRite.ts`, `engine/sageLesson.ts`.
-  Kartta: `placeSageHomeInstance` viimeisenä omasta virrastaan, myös vanhaan matkaan. Savutesti: `__world.sage.rite()`.
+- **Tietäjän koti `sagehome`:** `sageRite.ts`, `engine/sageLesson.ts`, `seatMotion.ts`, `folkSeat.ts`;
+  `placeSageHomeInstance` viimeisenä omasta virrastaan. Savutesti: `__world.sage.rite()`.
 - **Ohjaus 3D:ssä:** `hero.ts` ja `weaponQuickDraw.ts` pitävät kädessä olevan aseen erillään kampanjasta.
   1–5 kytkevät aseen esiin/pois, X toimii kuten 5. Jousella voi ampua apajoilla ja taistelussa.
   Hiipiminen C (vaihdettava), nopeus 0,5×. `hunt/senses.ts`: ensihavainto 0,7×, lähireaktiot ja osumaääni säilyvät.
@@ -81,8 +73,7 @@ Päivitetty: 2026-12-12 (Claude, kotikone; pohja `origin/main` `3e1e231`).
   3D: `arrowsLeft()` lukee inventaariota, `spendArrow()` tallentaa laukauksen heti.
   Poiminta (maasta ja ruhosta) arpoo `ARROW_BREAK_CHANCE` 0,25 (`hunt/archery.ts`); ruhon ehjät lisätään
   `addUpTo`illa niin monta kuin mahtuu. Pikavalinta 5 ja X vaativat `hasBow`in.
-- **Jousineidon arkipuhe (`content.ts`).** Terveenä paja ja harju avautuvat nuolilahjasta riippumatta;
-  nuolia saa kerran viisi, kun omia on ≤ 5. Haavoittuneena vain haava ja viesti kisällille/pajan paikka.
+- **Jousineidon arkipuhe (`content.ts`):** nuolia kerran viisi, kun omia ≤ 5; haavoittuneena vain haava ja viesti.
 - **Väijytykset:** `ambushMapStep` tallentaa `ambush.chanceSteps`- ja `ambush.cooldown`-laskurit.
   `ambushTerrain.ts` sisältää maastojen painot ja reittitunnisteen. `world.ts`:n `AMBUSH_SCENERY` liittää
   maaston 3D:hen saman `ambush`-kohtauksen sisällä. Vanha tunniste avaa metsäpolun. Debug `__map.ambushChance`,
@@ -236,8 +227,8 @@ Päivitetty: 2026-12-12 (Claude, kotikone; pohja `origin/main` `3e1e231`).
 
 ## Seuraava tehtävä
 
-Omistajan pelitesti: kilven kuluminen aaltotaistelussa ja Louhen kohtaamisessa (riittääkö yksi kilpi, tarvitaanko
-varakilpi, erottuvatko vaiheet 1–2 pelietäisyydeltä) sekä karttamatkan utuvihjeen kesto ja paluunopeus.
+Omistajan pelitesti: kilven ja kypärän menetys aaltotaistelussa, väijytyksissä ja Louhella (riittääkö kilpisaalis,
+erottuvatko kulumisvaiheet 1–2 pelietäisyydeltä) sekä karttamatkan utuvihjeen kesto.
 
 ## Ei vielä aloiteta
 
@@ -263,7 +254,8 @@ varakilpi, erottuvatko vaiheet 1–2 pelietäisyydeltä) sekä karttamatkan utuv
 
 - Kilpi kuluu pysyvästi (omistaja 2026-12-12): taistelun ja aallon jälkeen palautuu 80 % sen aikana kärsitystä
   vahingosta. Alle 50 %:n kilpeä ei oteta vaihtokaupassa, ja samasta rajasta kilpeen tulee iso lovi.
-  Hajonnut kilpi menetetään. Kilpiä voi kantaa useita, eivätkä ne pinoudu.
+  Hajonnut kilpi menetetään. Kilpiä voi kantaa useita, eivätkä ne pinoudu. Sankarin irronnut kypärä hajoaa
+  25 %:n todennäköisyydellä ja menetetään. Kaatuneen kilpi on saaliina yhtä usein kuin ase, aina 75 %:n kunnossa.
 
 - Uusi matka generoi siemenestä 30 × 30 -saarikartan; aloitus on etelässä, markkinat suuren meren rannalla,
   ja sijoittelu sekä validaattori varaavat tilaa myös tuleville 3D-paikoille. Vanhoja tallennuksia ei migroida.
