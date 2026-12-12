@@ -2,6 +2,7 @@
 
 | Versio | Päivä | Muutos |
 | --- | --- | --- |
+| v09.18.02 | 2026-12-12 | **Kaadettu hirvi ei enää leiju.** Kuolinasennossa ruhoa kannatteli roikkuva pää, ja runko jäi noin 35 cm ilmaan. Nyt runko lepää maassa ja painuu hieman turpeeseen, ja pää tai uroksen alempi sarvi on maata vasten. Rinteessä ruho kallistuu sen maaston mukaan, jonka päälle se kaatui, eikä jää alarinteen yllä ilmaan. Ruhon alle jäävät nuolet katkeavat ja lasketaan hajonneiksi, kun ruho otetaan ("2 nuolta hajosi!"); sama koskee villisikaa. |
 | v09.18.01 | 2026-12-12 | **Kilpitorjunta kolahtaa puuta vasten.** Lähitaistelun kilpiosumissa vuorottelee kolme sointia. Kirves iskee syvemmältä ja kilven hajoamisesta kuuluu pidempi räsähdys. |
 | v09.18.00 | 2026-12-12 | **Hirvi ja siat saivat uudet äänet.** Hirvi äännähtää nuoliosumasta ja villisika vingahtaa nuolesta tai keihäästä. Pihasika röhkii välillä tonkiessaan. Villisika voi kuulua metsässä jo kauempaa ja varoittaa voimakkaasti ennen rynnäkköä. |
 | v09.17.01 | 2026-12-12 | **Jousi ja nuolen osumat kuuluvat selvemmin.** Jänteen veto narisee, laukauksissa vuorottelee kolme ääntä ja osuma soi eri tavoin kilvessä, puussa, maassa, kivessä ja hahmossa. |
