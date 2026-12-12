@@ -8,11 +8,14 @@ Säännöt: `AGENTS.md`, kohta "Handoff: kontekstiin mahtuva, ei hautausmaa".
 
 Päivitetty: 2026-12-12 (Codex, kotikone; pohja `origin/main` `bf95635`).
 
-- **Inventaario ja saalis v09.19.00**, branch `codex/inventory-loot-stacks` (tarkista merge-tila).
-  Koodi valmis. Deployattu: ei. @Browser 1280 × 720: otettu kirves poistui vasemmalta ja tallentui oikealle,
-  hirvenlihaa kului vain klikatusta pinosta, 2/10 ja 8/10 yhdistyivät ja laulut näkyivät kartalla ja saalisruudussa.
-  Pihakohtaus noin 60 FPS. Ei konsolivirheitä. `bun install --frozen-lockfile`, `bun run test --maxWorkers=4`
-  (850), `bun run lint` ja `bun run build` läpi.
+- **Inventaario ja saalis v09.19.00** mainissa. Pinot yhdistyvät ja kuluvat klikatusta pinosta; omistajan
+  pelitesti puuttuu (seuraava tehtävä).
+- **Naissankarin selkäviini odottaa koodia (Codex).** `villagers_f.glb` (PR #183): selkäviini on poistettu
+  `char_jousineito_base`sta omaksi solmukseen `char_jousineito_viini`. Lisää se `Fighter.build`in `keep`-joukkoon
+  naissankarille ja näytä `applyEquipmentCarry`ssä, kun kilpi **ei** ole selässä (käänteinen hihnan ehdolle:
+  omistaja valitsi piilon kilven alle). Siihen asti viini ei näy sankarilla. Kilven uusi paikka tulee
+  `mount_kilpi_selka_f`stä ilman koodia (katsottu pihalla levossa ja juostessa, ei läpimenoa).
+  Avoin päätös: jousi piirtyy selässä kilven päälle (omistajan kuvassa).
 - **Kaadettu hirvi.** `engine/moose.ts` `settleCarcass` sovittaa ruhon maahan ja `hunt.ts`
   `breakBuriedArrows` katkaisee hautautuneet nuolet. Koko jahtia ei ole pelattu käsin.
 - **Äänet:** Puukilven osumaäänten tasapaino muun taistelun seassa odottaa kuuntelutestiä.
@@ -26,7 +29,6 @@ Päivitetty: 2026-12-12 (Codex, kotikone; pohja `origin/main` `bf95635`).
   `SHIELD_GOUGES`, `uWear` 0–4. Kauppa `sellWorn`. Debug `__game.shieldCondition(c)`, `wearShield(n)`.
 - **Miekan torjuntaääni (v09.14.01)** mainissa. `audio.ts` lataa MP3:n kerran 3D:n alussa; synteettinen kolahdus
   soi ennen latautumista. Avoin: äänenvoimakkuutta ei arvioitu kuuntelemalla taistelussa.
-- **Kartan raahaus ja paluuvihjeet** mainissa. Vihje kestää 8 s.
 - **Koira ja possu.** `dogLife.ts`: piha `companion`, paja `runner`, ranta ja markkinat `loafer`.
   `pigLife.ts`, `animalMove.ts`. Koiran este ja puhuteltava liikkuvat (`walkerPresence`, `animal: true`).
   Pikkusällin silityspaikka seuraa koiraa (`Station.live`, `petStation`). Debug: `__world.animals()`, `__world.dogGreet()`.
@@ -179,7 +181,6 @@ Päivitetty: 2026-12-12 (Codex, kotikone; pohja `origin/main` `bf95635`).
 - Emäntien pöytäruoka ei uusiudu (`takenInstanceIds` pysyvä), joten ruokaa saa kerran taloa kohden.
   Kalaonni on siemenestä ja kuunkierrosta, ei käyntikohtainen. Väen paikat on valittu käsin ja
   tarkistettu törmäysmaailmasta; pihan rakennusten siirto vaatii niiden tarkistuksen (`__world.yard.spots`).
-  Naissankarin kilpi on selässä jousineidon viinen päällä.
 - Paluusillan kuljetus toimii, mutta 3D ei vielä myönnä palkintoja eikä kartta
   lisää `rewards`-kentän esineitä inventaarioon.
 - Varkaudelle reagoi vain tietäjä rannalla (viesti, lippu, dialogi); muut

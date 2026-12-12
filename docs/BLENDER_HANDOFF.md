@@ -6,7 +6,7 @@ Kanoninen Blender-mallien ja asset-putkien nykytila. Työtavat ovat `docs/BLENDE
 
 ## Nykytila
 
-Päivitetty: 2026-12-12 (Claude, kotikone; pohja `origin/main` `afd0e8b`; `claude/folk-clips` on mainissa).
+Päivitetty: 2026-12-12 (Claude, kotikone; pohja `origin/main` `293decd`). Naissankarin selkäkilpi ja -viini korjattu.
 Kyläläisten yhteiset leikkeet ovat valmiina, **peli ei vielä käytä niitä**.
 
 - **Kyläläisten yhteiset leikkeet** (`folk_clips_m.glb` 0,36 Mt, `folk_clips_f.glb` 0,37 Mt; `folk_clips.py`, taustalla
@@ -80,10 +80,14 @@ Kyläläisten yhteiset leikkeet ovat valmiina, **peli ei vielä käytä niitä**
   (`RIG`, `RIG_F`), vanhempana `hand_*`. Lepoasento on edelleen nyrkki (verkko ei muuttunut); luun paikallinen Z on
   koukistusakseli ja sormet aukeavat kiertämällä luita +1,25/+1,5/+0,9 rad. Sormiverteksit jaetaan `hand_*`n painosta
   koukistuksen nivelkohdilla (`finger_ks`), peukalo jää `hand_*`lle. Neljä sormea liikkuu yhtenä levynä.
-- **Naissankarin varusteet** (`char_folk.py`: `build_hero_f_gear`): `char_jousineito_huotra` (416 kolmiota, painotettu
-  lantioon, `SHEATH_TOP_F` (0,19; −0,03; 1,03), sama suunta ja pituus kuin miehellä), `char_jousineito_hihna` (72,
-  `strap_parts(off=0,07)`) ja tyhjät `mount_huotra_f` (lantioluu) ja `mount_kilpi_selka_f` (rintaluu) `villagers_f.glb`:ssä;
-  NPC-koodi poistaa ne. Huotra menee kävellessä reiden läpi kuten miehen; kilpi selässä menee viinen päälle.
+- **Naissankarin varusteet** (`char_folk.py`: `build_hero_f_gear`, vakiot `HERO_F_*`; 12-12): `char_jousineito_huotra`
+  (lantioon, `SHEATH_TOP_F`), `_hihna` (`strap_parts(off=0,07)`), `_viini` (selkäviini omana solmunaan, 202 kolmiota;
+  peli piilottaa sen kilven ollessa selässä, koodi AGENT_HANDOFF) sekä tyhjät `mount_huotra_f` (lantioluu) ja
+  `mount_kilpi_selka_f` (rintaluu; (0; 0,205; 1,17), alareuna 0,16 rad taaksepäin). `char_jousineito_base`ssa ei ole
+  viiniä ja olkaviitta on selässä enintään 4 cm vartalosta (`mantle_parts(back_clear)`); NPC-jousineito ennallaan.
+  Kilven väli vartaloon, rengaspaitaan ja hihnaan ≥ 1,3 cm levossa ja kävelyn/juoksun ääriasennoissa (taustamittaus
+  `characters.blend`in kopiolla; vain `build_hero_f_gear` + `build_jousineito_modular` + `export_folk`, muu GLB pysyi
+  bitilleen samana). Kilpi on 7–11 cm irti vyötäröstä. Huotra menee kävellessä reiden läpi kuten miehen.
 - **Hävitetty ranta** (`assets/lakeruin.glb`, 1,9 Mt; `lakeruin.py`, taustalla, lukee ensin `lakeside.py`:n):
   `mokki_palanut` (5 500 kolmiota; sama pohja kuin `mokki`, hiiltyneet seinät eri korkeuksille, sortuneet parrut),
   `keittopaikka_sammunut` (3 100; sortunut kolmijalka, kaatunut pata suu +X), `haasia_kaatunut` (900),
@@ -106,8 +110,6 @@ Kyläläisten yhteiset leikkeet ovat valmiina, **peli ei vielä käytä niitä**
   säteellä ≥ 1,2 cm tunikan helman ulkopuolella. Tarkistus `char_modular_check.py` (`check_set("hero"|"fem")`, viisi
   asentoa). Ääriasennossa (jalka eteen yli 0,35 rad) tunika pistää rengashelman läpi kuten legacyssa; naisen
   säärisuojat jäävät housujen alle polvessa.
-- **Taivaanrautamiekka** (`sword_sky_iron`, `characters.glb`, 600 kolmiota): sama origo, suunta, terä 0,74 m ja kahva
-  kuin `sword`illa; pelissä `look.skyIron`. Ei hohtoa.
 - **Pihapiiri** (`homestead.py` → `build_homestead()`): `talo`, `kuoppatalo`, `aitta`, `katos`, `aita`, `portinpieli`,
   `pino`, `polkky`, `haasia`, `ruukku`. Kuoppatalon kulkukuilun mitat samat skriptissä ja `src/world.ts`:ssä. Ei
   hirsisalvosta eikä savupiippua (myöhempiä). **Rauhallisen pihan** `yard.glb` (`yard.py`, lukee `homestead.py`:n):
@@ -115,9 +117,8 @@ Kyläläisten yhteiset leikkeet ovat valmiina, **peli ei vielä käytä niitä**
 - **Talousesineet** (`assets/household.glb`, 1,42 Mt / 20 100 kolmiota; `assets-src/blender/household.py`):
   `pukkipoyta`, `penkki`, `vuode`, `tuohikontti`, `pata`, `rieska`, `nauriit`, `kuivakalat`, `lyhde`
   (myös emännän käteen), `kulho`, `kuppi`, `kauha`, `lautanen`, `kori` ja `poyta_kattaus` (sama origo kuin
-  pöydällä; levyn pinta 0,76 m). `HH` muuntaa sRGB-värit lineaarisiksi. **`vuode`** (2026-11-22, 974 kolmiota,
-  2,12 × 0,94 m): kuorelliset sivuhirret haarajaloilla, halkolaudat, olkipatja, tumma talja (olkitekstuuri
-  sävytettynä karvaksi) ja olkipielus päädyssä +X; makaavan hahmon pinta `BED_TOP` 0,50 m.
+  pöydällä; levyn pinta 0,76 m). `HH` muuntaa sRGB-värit lineaarisiksi. `vuode` 2,12 × 0,94 m,
+  pielus +X, makaavan hahmon pinta `BED_TOP` 0,50 m.
 - **Tietäjä** (`villagers.glb`, `char_folk.py` → `run_folk()`): `char_tietaja` (29 700 kolmiota, sama `RIG`) ja `sauva`
   (ote origossa, linnunpää -Y, nokka +Z). Viitta ja kotelo painotettu vartaloon; vasen käsi viitan alla.
 - **Louhi** (`assets/louhi.glb`, 1,7 Mt; `char_louhi.py` → `run_louhi()`, lukee ensin `char_folk.py`:n; ajetaan
