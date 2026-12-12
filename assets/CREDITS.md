@@ -19,6 +19,8 @@ skripteillä `tools/fetch-*.ps1`.
 
 - `audio/moose-hit.mp3` — 3D Kalevalaa varten generoitu ja Timon hyväksymä hirven osumaääni ElevenLabs Sound Effectsillä. `audio/boar-hit-1.mp3`, `audio/boar-hit-2.mp3` ja `audio/pig-oink.mp3` ovat Timon toimittamia ElevenLabs-kirjaston ääniä. Käyttö [ElevenLabsin EU-ehtojen](https://elevenlabs.io/terms-of-use-eu) mukaisesti.
 
+- `audio/shield-hit.mp3`, `audio/shield-crack-1.mp3` ja `audio/shield-crack-2.mp3` — Timon peliä varten toimittamat ElevenLabs Sound Effects -äänet. Käyttö [ElevenLabsin EU-ehtojen](https://elevenlabs.io/terms-of-use-eu) mukaisesti.
+
 ## `forest.glb`
 
 | Pelin malli | Lähde (Poly Haven -tunniste) | Käyttö |

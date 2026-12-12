@@ -59,10 +59,9 @@ export function resolveActorArrow(shooter: Actor, impact: ActorArrowHit, draw: n
 
   if (impact.kind === "shield") {
     spendOnBlock(defender);
-    sfx.arrowImpact("shield");
     emitSparks(at, 12, 2.5);
     showMsg(t(playerTarget ? "combat.guardHeld" : "combat.blocked"), "", 0.6);
-    wearShield(defender, ARROW_COMBAT.shieldWear);
+    if (!wearShield(defender, ARROW_COMBAT.shieldWear)) sfx.arrowImpact("shield");
     return;
   }
   sfx.arrowImpact("body");
