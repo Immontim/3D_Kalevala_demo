@@ -1,0 +1,120 @@
+# Tehtäväloki ja nykyiset juonipolut
+
+## Juonikaavio
+
+Kaavio paljastaa juonen käänteet. Pelissä loki näyttää tehtävän sen mukaan, mitä pelaajalla on tiedossa ja mitä hän voi tehdä seuraavaksi.
+
+```mermaid
+flowchart TD
+  subgraph Main["Vainolaiset ja Pohjolan uni"]
+    rumor["Emäntä kertoo vainolaishuhun"] --> tip1["Jompikumpi emäntä neuvoo ensimmäisen leirin"]
+    tip1 --> check{"Onko leiri miehitetty?"}
+    check -->|On| fight["Voita kaksi Pohjan soturia ja poimi noitakalu"]
+    check -->|Tyhjä| neighbor["Tuore vihje toisesta talosta"]
+    neighbor --> tip2["Toinen emäntä tai nuori urho neuvoo varman leirin"]
+    tip2 --> fight
+    fight --> show["Emäntä voi neuvoa rannalle noitakalun nähtyään"]
+    fight --> charm["Anna noitakalu tietäjälle rannalla"]
+    show --> charm
+    charm --> request["Pyydä Pohjolan unta. Tietäjä neuvoo uhrikalmistolle."]
+    request --> offer["Uhraa kaksi lihaa kuppikivelle"]
+    offer --> sleep["Palaa tietäjän luo ja opi Pohjolan uni"]
+    sleep --> louhi["Laula Louhen kalmistolla hänen kuuluvillaan"]
+    louhi --> camp["Louhi väistyy ja vainolaisten pääleiri paljastuu"]
+    camp --> won["Viimeisen aallon voitto päättää kampanjan"]
+  end
+
+  subgraph Heal["Jousineidon haava"]
+    wounded["Kolmas polkuväijytys haavoittaa jousineitoa"] --> healer["Kotitalon emäntä voi neuvoa rannalle"]
+    wounded --> antlers["Kysy tietäjältä verenseisautuslaulua"]
+    healer --> antlers
+    antlers -->|Sarvet puuttuvat| hunt["Tietäjä neuvoo hirvisonniapajan harjulla"]
+    antlers -->|Sarvet mukana| pay["Anna hirvensarvet tietäjälle ja opi laulu"]
+    hunt -->|Sarvet saatu| pay
+    hunt -->|Apaja kului ilman sarvia| antlers
+    pay --> learned["Verenseisautuslaulu opittu"]
+    learned --> cast["Laula neidon lähellä, vähintään 6/8 osumaa"]
+    cast -->|Onnistui| sword["Neito paranee. Puhu hänelle saadaksesi taivaanrautamiekan."]
+    cast -->|Kolmas vajaa yritys| died["Neito kuolee"]
+    learned -->|Lähtö neidon pihasta parantamatta| died
+    wounded --> word["Jos kisälli on kertonut neidon kotipaikan, neito voi pyytää viemään sanan pajalle"]
+    word --> deliver["Kerro haavasta kisällille pajalla"]
+  end
+
+  subgraph Strength["Voimistava laulu"]
+    forest["Metsän tietäjä ohjaa käräjäkiville"] --> bronze["Täyden rannerenkaan verran pronssia kivelle"]
+    bronze --> lesson["Harjoitus kuluttaa pronssin"]
+    lesson -->|Vähintään 4/8 osumaa| strength["Voimistava laulu opittu"]
+    lesson -->|Alle 4/8| bronze
+  end
+```
+
+Terve jousineito voi neuvoa pajan ja hirviapajan. Kisälli voi neuvoa jousineidon kotitalon. Seppä vaihtaa kahdeksan lihaa keihääseen tai säärisuojiin yksi esine kerrallaan. Vaihtojen välisen 30 pelipäivän odotus alkaa vaihdon jälkeisestä lähdöstä pajalta. Kumman tahansa kalmiston kuppikivellä voi muistaa Ukkoa kerran kuussa yhteensä. Nämä reitit ovat vapaaehtoisia.
+
+Dialogit ja laulusäännöt ovat tiedostossa [world/content.ts](../src/world/content.ts). Vihjeleirien arvonta ja poistuminen löytyvät tiedostosta [map/storySites.ts](../src/map/storySites.ts). Haavoittumisen laskee [world/progress.ts](../src/world/progress.ts).
+
+## Uuden tehtävän lisääminen
+
+1. Lisää pysyvä tehtävätunniste ja vaiheet [tehtävärekisteriin](../src/world/questJournal.ts). Kirjoita joka vaiheelle selväkielinen FI/EN-teksti, jossa näkyvät pyytäjä ja seuraava teko. Vaihe voi palauttaa myös nykyisen kohteen tunnisteen, esimerkiksi `cairn-b` tai `@archerYard`.
+2. Kytke vaiheen ehdot dialogin efektissä tai maailmasäännössä muuttuvaan kampanjatilaan. Käytä jo tallentuvia lippuja, esineitä ja laskureita, kun ne kuvaavat tapahtumaa. Lisää puuttuvalle tapahtumalle lippu [maailman rekisteriin](../src/world/registry.ts) ja aseta se samassa tallennuksessa kuin tehtävän käynnistävä tai päättävä tapahtuma. Paljasta pelaajalle neuvottu paikka samalla dialogiefektillä, jos viesti todella kertoo sijainnin.
+3. Palauta tehtävälle sen nykyinen vaihe. Kun tehtävä on valmis tai epäonnistunut, palauta `undefined`. Käytetylle apajalle tai poistuneelle leirille kannattaa tehdä oma seuraava askel. Loki tarkistaa kohdeikonin näkyvyyden tallennuksen tunnetuista, olemassa olevista ja avatuista paikoista.
+4. Tarkista [tehtävälokin testien](../src/world/questJournal.test.ts) tapaan alkutila, eteneminen oikean dialogin tai tapahtuman kautta ja paluu tallennuksesta. Käytä vanhoille tallennuksille sellaisia tilamerkkejä, joiden perusteella vaiheen voi päätellä.
+
+Kartta ja 3D lukevat saman rekisterin. Pelkkä reittineuvo, kaupan valikoima tai toistuva siunaus toimii sellaisenaan pelin dialogissa. Esimerkiksi varsinainen sarvipyyntö kirjautuu, kun tietäjä pyytää sarvia verenseisautuslaulua varten.
+
+## Savutestin lähtötilanne
+
+Voit pelata tehtävän normaalisti kaavion mukaan tai aloittaa testin rannalta. Aja `bun run dev --host 127.0.0.1 --port 4187` ja avaa kartta samassa osoitteessa. Käytä testiin omaa paikallista porttia, jotta voit vaihtaa tallennuksen rauhassa.
+
+Kokeile ensin lokia uudella matkalla. Suorita sitten alla oleva koodi kartan selainkonsolissa. Lähtötilanteessa testihahmo seisoo tietäjän rannalla, mukana noitakalu ja kaksi lihaa. Tietäjä antaa tehtävän oikeassa dialogissa.
+
+```js
+{
+  const { CAMPAIGN_STORE, newCampaign, saveCampaign } = await import('/src/map/storage.ts');
+  const { tryAddItem } = await import('/src/map/campaign.ts');
+  const { revealSiteOnMap } = await import('/src/map/reveal.ts');
+  const backupKey = 'quest-journal-test.previous-campaign';
+  if (sessionStorage.getItem(backupKey) === null) {
+    sessionStorage.setItem(backupKey, JSON.stringify(localStorage.getItem(CAMPAIGN_STORE)));
+  }
+  const state = revealSiteOnMap(newCampaign(42), 'lakeside');
+  const lake = state?.world.siteInstances.find((site) => site.id === 'lakeside');
+  if (!state || !lake) throw new Error('Tietäjän rantaa ei löytynyt.');
+  Object.assign(state.world, { x: lake.x, y: lake.y });
+  for (const [item, quantity] of [['pohja_charm', 1], ['hare_meat', 2]]) {
+    const inventory = tryAddItem(state.player.inventory, item, quantity);
+    if (!inventory) throw new Error(`Testiesine ei mahtunut: ${item}`);
+    state.player.inventory = inventory;
+  }
+  if (!saveCampaign(state)) throw new Error('Testimatkan tallennus epäonnistui.');
+  location.reload();
+}
+```
+
+| Tarkistus | Odotettu tulos |
+| --- | --- |
+| Paina uuden matkan kartalla `L` ennen yllä olevan lähtötilanteen lataamista. Kutista napista ja avaa uudestaan `L`:llä. | Loki näyttää tyhjän tilan. Kartta pysyy näkyvissä ja lokin voi avata uudelleen hiirellä tai näppäimistöllä. |
+| Avaa ranta `Enter`:llä ja aloita 3D-kohtaus. Puhu tietäjälle, anna noitakalu ja pyydä Pohjolan unta. Kuittaa vastaus ja avaa loki `L`:llä. | Tietäjän uhripyyntö ilmestyy heti, teksti kertoo kahdesta lihasta ja ikonissa on kohdekalmisto. |
+| Valitse ikoni 3D-lokista. Avaa tai palaa kartan lokiin ja valitse sama ikoni myös kartalla. | Molemmat näyttävät oikean kalmiston oranssilla noin 8 sekuntia. Kartan kamera käy kohteen luona, mutta sankari, kalenteri ja kylläisyys pysyvät samoina. Tarkista tarvittaessa `__map.state.world.x`, `.y`, `.worldMinutes` ja `__map.state.player.satiety`. |
+| Lataa karttasivu uudestaan ja avaa loki. Vaihda asetuksista englanniksi. | Sama uhripyyntö näkyy tallennuksesta ja kääntyy englanniksi. |
+| Kokeile leveää näkymää sekä 1280 × 720- ja 1024 × 600 -näkymiä. | Leveällä ruudulla lokilla on oma sarake oikealla. Kapeammalla se kelluu oikeassa reunassa ja kutistuu kohdekuvaketta painettaessa. Teksti, ikoni ja kutistusnappi mahtuvat ilman vaakavieritystä. Kartalla voi liikkua lokin ollessa auki. |
+| Käy uhrikalmistolla, anna kuppikivelle kaksi lihaa ja avaa loki. Palaa tietäjälle ja opettele laulu. | Uhrin jälkeen seuraava askel on paluu rannalle. Onnistuneen harjoituksen jälkeen kohde vaihtuu Louhen kalmistoon. |
+| Tutki tyhjä vihjeleiri tai kuluta sarviretkeltä varattu apaja saamatta sarvia. | Poistuneen paikan ikoni katoaa. Uusi leiri tai korvaava harju näkyy vasta uuden vihjeen saatua. |
+
+Rannan tietäjän paikan näkee tarvittaessa 3D-konsolista komennolla `__world.lake.people`. Kartalla oranssi kestää yhtä kauan kuin paluussa näkyvä uusi paikkavihje. Mittaa aika kuvasta ikonipainalluksesta siihen, kun hehku katoaa.
+
+Palauta testisivun aikaisempi tallennus lopuksi samassa välilehdessä. Avaa ensin kartta, jotta nykyinen URL ei lataa testikohtausta uudelleen.
+
+```js
+{
+  const { CAMPAIGN_STORE } = await import('/src/map/storage.ts');
+  const backupKey = 'quest-journal-test.previous-campaign';
+  const backup = sessionStorage.getItem(backupKey);
+  if (backup === null) throw new Error('Tämän välilehden varmuuskopiota ei löytynyt.');
+  const previous = JSON.parse(backup);
+  if (previous === null) localStorage.removeItem(CAMPAIGN_STORE);
+  else localStorage.setItem(CAMPAIGN_STORE, previous);
+  sessionStorage.removeItem(backupKey);
+  location.reload();
+}
+```

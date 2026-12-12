@@ -6,7 +6,18 @@ Säännöt: `AGENTS.md`, kohta "Handoff: kontekstiin mahtuva, ei hautausmaa".
 
 ## Nykytila
 
-Päivitetty: 2026-12-12 (Codex, kotikone; pohja `origin/main` `bf95635`).
+Päivitetty: 2026-12-12 (Codex, kotikone; pohja `origin/main` `eb96a25`).
+
+- **Tehtäväloki v09.20.00**, branch `codex/quest-journal` (tarkista merge-tila). Koodi valmis. Deployattu: ei.
+  @Browserissa testattu lokin avaus, kutistus, FI/EN ja uhrikalmiston kohdistus kartalta ja 3D-rannalta.
+  Näkymät 1920 × 900, 1280 × 720 ja 1024 × 600. Hehku noin 8 s, ranta noin 60 FPS, ei konsolivirheitä.
+  `bun install --frozen-lockfile`, `bun run test --maxWorkers=4` (858), `bun run lint` ja `bun run build` läpi.
+  Pidemmät juoniketjut on tarkistettu automaattisesti ja odottavat kokonaista pelitestiä.
+- **Tehtävien liittäminen:** `world/questJournal.ts` lukee kampanjan lippuja, esineitä ja paikkoja.
+  Uudelle tehtävälle lisätään pysyvä tunniste, FI/EN-vaiheet ja tarvittaessa tunnetun paikan tunniste.
+  Dialogi tai maailmasääntö tallentaa liipaisimen normaaliin kampanjatilaan. Kartta ja 3D käyttävät samaa rekisteriä.
+  Laajennusohje, juonikaavio ja savutestin lähtötila ovat `docs/QUEST_JOURNAL.md`:ssä.
+  3D:n kohdepainike käyttää tavallista lähtösääntöä. Se voi tappaa parantamatta jätetyn jousineidon.
 
 - **Inventaario ja saalis v09.19.00** mainissa. Pinot yhdistyvät ja kuluvat klikatusta pinosta; omistajan
   pelitesti puuttuu (seuraava tehtävä).
@@ -42,8 +53,6 @@ Päivitetty: 2026-12-12 (Codex, kotikone; pohja `origin/main` `bf95635`).
 - **Metsälinnut ja hirvet.** Koko jahtia ei pelattu käsin.
   `birdModels.ts` lataa GLB:n apajoilla. Piirtokutsu per laji. Korpin latvapaikat vähintään 8 m:n puissa.
   Jos metsä-GLB:n rungot muuttuvat, tarkista `birds.ts`:n runkopisteet. Debug: `__world.birds.list`.
-- **Juonidialogit:** `world/effects.ts` (uusi `knownSiteIds` 4,5 s); sananvienti vaatii `smithy.salliToldArcherYard`.
-- **Polut:** `sceneTrails.ts` antaa keskiviivat kasvustolle ja 256 × 256 m:n `trailMask.ts`:lle.
 - **Jousiviholliset:** `enemyRoster.ts` (jousimies, 4 nuolta, varamiekka), `ambushRoster` 25 %, `waves.ts` viimeinen aalto.
 - **Jousitaistelu:** `projectileTrace.ts` (ensimmäinen este-, maa-, riista- tai hahmo-osuma), `arrowCombat.ts`
   (luukohtaiset osuma-alueet, kilven pinta, kiinnitys; pohja heittokeihäälle; vahinko sankariin 18, vihollisiin 27
@@ -67,11 +76,6 @@ Päivitetty: 2026-12-12 (Codex, kotikone; pohja `origin/main` `bf95635`).
 - **Vaihtokauppa.** `marketTrade.ts` (arvio ja vaihto `CampaignStore`n kautta), `marketTradeStock.ts` (siemenestä,
   pysyvä varasto; pajan nuolet 30 päivän jaksoissa), tinkimissieto 2 hylkäystä ja porttikielto nollautuvat 45 päivän
   jaksossa. Repliikit `marketTradeLines.ts`.
-- **Nuolet kuluvana resurssina (v08.12).** `bow` (essential: ei tuhottavissa) ja `arrow` (pino 15) ovat
-  inventaarioesineitä. Skeema 10: `withArcheryKit` antaa v1–v9-matkalle jousen ja 15 nuolta.
-  3D: `arrowsLeft()` lukee inventaariota, `spendArrow()` tallentaa laukauksen heti.
-  Poiminta (maasta ja ruhosta) arpoo `ARROW_BREAK_CHANCE` 0,25 (`hunt/archery.ts`); ruhon ehjät lisätään
-  `addUpTo`illa niin monta kuin mahtuu. Pikavalinta 5 ja X vaativat `hasBow`in.
 - **Jousineidon arkipuhe (`content.ts`):** nuolia kerran viisi, kun omia ≤ 5; haavoittuneena vain haava ja viesti.
 - **Väijytykset:** `ambushMapStep` tallentaa `ambush.chanceSteps`- ja `ambush.cooldown`-laskurit.
   `ambushTerrain.ts` sisältää maastojen painot ja reittitunnisteen. `world.ts`:n `AMBUSH_SCENERY` liittää
@@ -84,8 +88,6 @@ Päivitetty: 2026-12-12 (Codex, kotikone; pohja `origin/main` `bf95635`).
   kertadialogi paljastaa neidon maatilan. Paljemorphit ja kisällin IK lukevat samaa `actionTime`-kelloa.
 - **Villisika (v08.04, `hunt/boar.ts` + `engine/boars.ts`).** 0–2 sikaa, luvut `BOAR`-vakiossa; lyönnit
   `melee.setCreatureStrike`. `g.danger` kumoaa `heroAtPeace`n. Lukitus ei tunne sikaa.
-- **Pohjolan uni (`content.ts` `ASK_SONG`).** Noitakalun luovutus tietäjälle kuluttaa esineen ja kirjaa `sage.charmSeen`. Laulupyyntö →
-  `sage.offeringAsked` + `revealSite cairn-b`; vasta sitten kaksi lihaa → `offering.made` → opetus.
 - **Piha (`content.ts`, `world.ts`, `yardLife.ts`).** Neito terveenä/parannettuna seisoo, haavoittuneena
   makaa vuoteella. `housewifeDialogue(npc)` (`emanta`, `emanta_b`): huhu, kuukausittainen
   apaja, tervehdykset `meetingRules`; ruoka `householdFood`/`theftRule` (`world/instances.ts`).
@@ -146,8 +148,6 @@ Päivitetty: 2026-12-12 (Codex, kotikone; pohja `origin/main` `bf95635`).
   kylläisyys −3,6/päivä.
 - **Kampanjatallennus** (`campaign.ts`, `storage.ts`): `campaign.v12` hyväksyy vain
   `kalevala-generated-30-v2`-kartan. Hylätty tallenne kopioidaan `campaign.rejected`-avaimeen.
-- **Matkan asetukset.** Esc-dialogissa ovat koko generoidun kartan esikatselu, siemenkohtainen pidä/hylkää-arvio
-  ja arvioiden JSON-kopiointi (`map/review.ts`) sekä FI/GB-kieli, sukupuoli, uudelleenaloitus ja 3D-oikotiet.
 - **2D↔3D-sillat.** `transition.ts` vähentää nälkäisessä taistelussa HP- ja staminakattoa 20,
   nääntyneenä 40; vaikutus on idempotentti eikä koske ystävällisiä kohtauksia. Paluukuorma
   `laulun-miekka.scene-return.v1` kulutetaan kerran. Valikko, polunsuu ja voitto välittävät
@@ -222,7 +222,7 @@ Päivitetty: 2026-12-12 (Codex, kotikone; pohja `origin/main` `bf95635`).
 
 ## Seuraava tehtävä
 
-Omistajan pelitesti tavallisella hirviretkellä: yhdistä vajaat pinot ja ota sen vapauttamaan paikkaan saalista.
+Omistajan pelitesti: pyydä rannan tietäjältä Pohjolan unta, löydä uhrikalmisto tehtävälokilla ja tarkista uhrin jälkeen, että loki ohjaa takaisin tietäjälle.
 
 ## Ei vielä aloiteta
 

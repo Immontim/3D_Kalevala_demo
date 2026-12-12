@@ -2,6 +2,7 @@
 
 | Versio | Päivä | Muutos |
 | --- | --- | --- |
+| v09.20.00 | 2026-12-12 | **L avaa tehtävälokin.** Kartalla lokin voi kutistaa oikeasta reunasta. 3D:ssä se aukeaa taukovalikkoon. Loki kertoo pyytäjän ja seuraavan askeleen. Paikkakuvake näyttää tunnetun kohteen kartalla oranssilla kahdeksan sekunnin ajan. Jousineidon terveiset voi viedä pajalle. Pisto toimii oletuksena E:llä ja P:llä. |
 | v09.19.00 | 2026-12-12 | **Inventaario näyttää opitut laulut ja tavarapinojen tilan.** Pinoutuvat tavarat näyttävät määrän ja enimmäiskoon, esimerkiksi 2/10. Ruoka kuluu klikatusta pinosta. Vedä pino toisen saman tavaran pinon päälle yhdistääksesi ne. Jos kaikki eivät mahdu kohdepinoon, loput jäävät lähtöpinoon. Otetun saaliin kortti poistuu saalisruudulta heti. |
 | v09.18.02 | 2026-12-12 | **Kaadettu hirvi ei enää leiju.** Kuolinasennossa ruhoa kannatteli roikkuva pää, ja runko jäi noin 35 cm ilmaan. Nyt runko lepää maassa ja painuu hieman turpeeseen, ja pää tai uroksen alempi sarvi on maata vasten. Rinteessä ruho kallistuu sen maaston mukaan, jonka päälle se kaatui, eikä jää alarinteen yllä ilmaan. Ruhon alle jäävät nuolet katkeavat ja lasketaan hajonneiksi, kun ruho otetaan ("2 nuolta hajosi!"); sama koskee villisikaa. |
 | v09.18.01 | 2026-12-12 | **Kilpitorjunta kolahtaa puuta vasten.** Lähitaistelun kilpiosumissa vuorottelee kolme sointia. Kirves iskee syvemmältä ja kilven hajoamisesta kuuluu pidempi räsähdys. |

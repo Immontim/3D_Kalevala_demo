@@ -36,7 +36,7 @@ export type Bindings = Record<Action, string[]>;
 export const DEFAULT_BINDINGS: Bindings = {
   slash: ["Mouse0", "KeyJ"],
   overhead: ["KeyF", "KeyO"],
-  thrust: ["KeyE", "KeyL"],
+  thrust: ["KeyE", "KeyP"],
   block: ["Mouse2", "KeyK"],
   dodge: ["ShiftLeft", "ShiftRight"],
   sneak: ["KeyC", ""],
@@ -52,7 +52,8 @@ export const DEFAULT_BINDINGS: Bindings = {
 
 /** Näppäimet, joilla on kiinteä tehtävä. */
 export const INVENTORY_KEY = "KeyI";
-export const RESERVED: readonly string[] = ["KeyW", "KeyA", "KeyS", "KeyD", INVENTORY_KEY, "Space", "KeyR", "Escape",
+export const QUEST_JOURNAL_KEY = "KeyL";
+export const RESERVED: readonly string[] = ["KeyW", "KeyA", "KeyS", "KeyD", INVENTORY_KEY, QUEST_JOURNAL_KEY, "Space", "KeyR", "Escape",
   "Digit1", "Digit2", "Digit3", "Digit4", "Digit5"];
 
 export function mouseCode(button: number): string {
@@ -111,6 +112,9 @@ export function parseBindings(data: unknown): Bindings {
   const overhead = (data as Record<string, unknown>).overhead;
   const oldInventorySlot = Array.isArray(overhead) ? overhead.slice(0, SLOTS).indexOf(INVENTORY_KEY) : -1;
   if (oldInventorySlot >= 0 && !seen.has("KeyO")) out.overhead[oldInventorySlot] = "KeyO";
+  const thrust = (data as Record<string, unknown>).thrust;
+  const oldJournalSlot = Array.isArray(thrust) ? thrust.slice(0, SLOTS).indexOf(QUEST_JOURNAL_KEY) : -1;
+  if (oldJournalSlot >= 0 && !seen.has("KeyP")) out.thrust[oldJournalSlot] = "KeyP";
   // Oletukset, jotka jäivät voimaan lukemattomille toiminnoille, eivät saa törmätä luettuihin.
   for (const { id } of ACTIONS) {
     const v = (data as Record<string, unknown>)[id];
