@@ -86,19 +86,19 @@ describe("nuolen osumat", () => {
 
   it("osuu puunrunkoon (rajaton korkeus) mutta lentää matalan kiven yli", () => {
     const c = new CollisionWorld();
-    c.add({ id: "tree", kind: "circle", x: 0, z: 6, radius: 0.3, blocksMovement: true, blocksMelee: true, blocksCamera: true });
-    c.add({ id: "rock", kind: "circle", x: 0, z: 3, radius: 0.7, blocksMovement: true, blocksMelee: true, top: 0.9 });
+    c.add({ id: "tree", kind: "circle", x: 0, z: 6, radius: 0.3, blocksMovement: true, blocksMelee: true, blocksCamera: true, projectileSurface: "wood" });
+    c.add({ id: "rock", kind: "circle", x: 0, z: 3, radius: 0.7, blocksMovement: true, blocksMelee: true, top: 0.9, projectileSurface: "stone" });
     const world: ArrowTraceWorld = {
       groundAt: flat(0),
-      staticHit: (a, b) => { const h = c.firstProjectileHit(a.x, a.y, a.z, b.x, b.y, b.z); return h && { t: h.t, id: h.collider.id }; },
+      staticHit: (a, b) => { const h = c.firstProjectileHit(a.x, a.y, a.z, b.x, b.y, b.z); return h && { t: h.t, id: h.collider.id, surface: h.collider.projectileSurface }; },
       bodies: [],
     };
     const high = traceSegment({ x: 0, y: 1.4, z: 0 }, { x: 0, y: 1.4, z: 10 }, world);
     expect(high?.kind).toBe("static");
-    expect(high?.id).toBe("tree");
+    expect(high).toMatchObject({ id: "tree", surface: "wood" });
     expect(high!.z).toBeCloseTo(5.7, 2);
     const low = traceSegment({ x: 0, y: 0.5, z: 0 }, { x: 0, y: 0.5, z: 10 }, world);
-    expect(low?.id).toBe("rock");
+    expect(low).toMatchObject({ id: "rock", surface: "stone" });
     expect(low!.z).toBeCloseTo(2.3, 2);
   });
 

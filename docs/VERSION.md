@@ -2,6 +2,7 @@
 
 | Versio | Päivä | Muutos |
 | --- | --- | --- |
+| v09.17.01 | 2026-12-12 | **Jousi ja nuolen osumat kuuluvat selvemmin.** Jänteen veto narisee, laukauksissa vuorottelee kolme ääntä ja osuma soi eri tavoin kilvessä, puussa, maassa, kivessä ja hahmossa. |
 | v09.17.00 | 2026-12-12 | **Kuusikon tuuli, rantaloiskeet ja lintujen kutsut.** 3D-kohtauksissa kuuluu pehmeä tuuli. Veden äärellä kuuluu satunnaisia loiskeita. Erämaassa ja harjulla lintukutsut hiljenevät sen mukaan, kuinka kaukana lähin laululintu on. Äänten sävelkorkeus vaihtelee hieman. |
 | v09.16.01 | 2026-12-12 | **Miekka viuhuu ja osumat kuuluvat.** Miekka viuhuu lyönnin lähtiessä. Vahinkoa tekevä osuma voi kuulua kahtena vuorottelevana kivunäännähdyksenä, ja tehosteiden sävelkorkeus ja voimakkuus vaihtelevat hieman toistojen välillä. |
 | v09.16.00 | 2026-12-12 | **Kypärä voi hajota, ja kaatuneelta voi saada kilven.** Kun sankarin kypärä irtoaa vihollisen lyönnistä, se hajoaa neljäsosalla kerroista ja on menetetty pysyvästi. Siitä kertoo viesti "Kypäräsi hajosi!". Kaatuneen kilpisoturin ruumiilta löytyy hänen kilpensä yhtä usein kuin oma ase (10 %), aina selvästi käytettynä 75 %:n kunnossa. Taistelussa hajonnutta kilpeä ei voi ryöstää. Saalisikkuna näyttää kilven kunnon. |

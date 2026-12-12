@@ -14,6 +14,7 @@ export const COLLISION = {
 };
 
 export type CollisionResponse = "slide" | "stop";
+export type ProjectileSurface = "wood" | "stone";
 
 interface ColliderBase {
   id: string;
@@ -26,6 +27,7 @@ interface ColliderBase {
   /** Esteen yläpinnan korkeus maailmassa (m). Puuttuva = ulottuu ylös asti (puut, rakennukset).
    *  Vain lentävät kappaleet (nuolet) katsovat korkeutta; liike ja lyönnit ovat tasossa. */
   top?: number;
+  projectileSurface?: ProjectileSurface;
 }
 
 export interface CircleCollider extends ColliderBase {

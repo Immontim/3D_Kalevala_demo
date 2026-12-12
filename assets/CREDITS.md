@@ -15,6 +15,8 @@ skripteillä `tools/fetch-*.ps1`.
 
 - `audio/spruce-wind.mp3`, `audio/shore-splashes.mp3` ja `audio/distant-birds.mp3` — 3D Kalevalaa varten generoidut ympäristöäänet ElevenLabs Sound Effectsillä. Käyttö [ElevenLabsin EU-ehtojen](https://elevenlabs.io/terms-of-use-eu) mukaisesti.
 
+- `audio/bow-draw.mp3`, `audio/bow-release-1.mp3`–`bow-release-3.mp3` ja `audio/arrow-impact-1.mp3`–`arrow-impact-2.mp3` — Timon peliä varten toimittamat ElevenLabs Sound Effects -äänet. Käyttö [ElevenLabsin EU-ehtojen](https://elevenlabs.io/terms-of-use-eu) mukaisesti.
+
 ## `forest.glb`
 
 | Pelin malli | Lähde (Poly Haven -tunniste) | Käyttö |

@@ -329,7 +329,7 @@ function handleEvent(v: BoarView, e: BoarEvent) {
       chargeHitsHero(e.dirX, e.dirZ);
       break;
     case "rammed":
-      sfx.arrowImpact(true);
+      sfx.impactThud(true);
       if (near < 20) fx.shake = Math.max(fx.shake, 0.08);
       g.events.push(`villisika:törmäsi:${b.id}`);
       break;

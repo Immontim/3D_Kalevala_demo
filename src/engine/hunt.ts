@@ -303,6 +303,7 @@ export function setBowOut(on: boolean, announce: boolean) {
 }
 
 export function cancelDraw() {
+  sfx.stopBowDraw(g.player);
   bowTension.end();
   hunt.drawing = false;
   hunt.draw = 0;
@@ -434,6 +435,7 @@ function updateInput(dt: number) {
   if (active && drawHeld && !hunt.drawing && !hunt.spent && hunt.reload <= 0 && arrowsLeft() > 0) {
     hunt.drawing = true;
     bowTension.begin(p);
+    sfx.bowDraw(p);
   }
   prevDrawHeld = drawHeld;
   if (hunt.drawing) {
@@ -442,6 +444,7 @@ function updateInput(dt: number) {
       // Jännitys kuluttaa kestävyyttä (12 täyteen, 1/s täytenä). Voimien loppuessa jänne lepää ja nuoli jää
       // jänteelle; asento laskee pehmeästi viimeisestä jännityksestä.
       if (bowTension.hold(dt)) {
+        sfx.stopBowDraw(p);
         hunt.drawing = false;
         hunt.spent = true;
         showMsg(t("hunt.drawSpent"), t("hunt.drawSpentSub"), 1.8);
@@ -450,6 +453,7 @@ function updateInput(dt: number) {
       } else hunt.draw = bowTension.level;
     } else {
       bowTension.end();
+      sfx.stopBowDraw(p);
       hunt.drawing = false;
       if (hunt.draw >= ARCHERY.minDraw) shoot();
       hunt.draw = 0;
@@ -525,7 +529,7 @@ function settleArrow(f: FlyingArrow, hit: ProjectileContact) {
   const moose = hit.kind === "body" && isMooseBody(hit.id) ? mooseArrowHost(hit.id!, hit) : null;
   const e = hit.kind === "body" && !boar && !moose ? game.find((x) => x.prey.id === hit.id) ?? null : null;
   stickArrow(f, hit, e, boar ?? (moose ? { id: moose.id, root: moose.host } : null));
-  sfx.arrowImpact(hit.kind === "static");
+  sfx.arrowImpact(hit.kind === "static" ? hit.surface ?? "wood" : hit.kind);
   if (moose) {
     // Hirvi kaatuu arvotulla 3–5 osumalla ruhoon tai päähän (moose.ts); jalat eivät ole osuma-aluetta.
     const result = mooseArrowHit(hit.id!, hit, f.from);

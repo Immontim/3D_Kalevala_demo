@@ -59,22 +59,19 @@ export function resolveActorArrow(shooter: Actor, impact: ActorArrowHit, draw: n
 
   if (impact.kind === "shield") {
     spendOnBlock(defender);
-    sfx.clang(false);
+    sfx.arrowImpact("shield");
     emitSparks(at, 12, 2.5);
     showMsg(t(playerTarget ? "combat.guardHeld" : "combat.blocked"), "", 0.6);
     wearShield(defender, ARROW_COMBAT.shieldWear);
     return;
   }
-  if (defender.state === "dead") {
-    sfx.arrowImpact(false);
-    return;
-  }
+  sfx.arrowImpact("body");
+  if (defender.state === "dead") return;
 
   const damage = damageAfterArmour(arrowDamage(playerTarget, draw) * defender.stats.damageTaken, defender.armour.ringMail, defender.armour.greaves);
   const hpBefore = defender.hp;
   defender.hp = Math.max(0, defender.hp - damage);
-  if (defender.hp < hpBefore) sfx.pain();
-  sfx.hit();
+  if (defender.hp < hpBefore) sfx.pain(0.055);
   emitBlood(at, 11, 1.6);
   if (fromPlayer) g.songPower = Math.min(COMBAT.songMax, g.songPower + COMBAT.songGainHit);
   if (playerTarget) {

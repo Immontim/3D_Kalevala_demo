@@ -5,7 +5,14 @@ import weaponBlockUrl from "../assets/audio/weapon-block.mp3?url";
 import spruceWindUrl from "../assets/audio/spruce-wind.mp3?url";
 import shoreSplashesUrl from "../assets/audio/shore-splashes.mp3?url";
 import distantBirdsUrl from "../assets/audio/distant-birds.mp3?url";
+import bowDrawUrl from "../assets/audio/bow-draw.mp3?url";
+import bowRelease1Url from "../assets/audio/bow-release-1.mp3?url";
+import bowRelease2Url from "../assets/audio/bow-release-2.mp3?url";
+import bowRelease3Url from "../assets/audio/bow-release-3.mp3?url";
+import arrowImpact1Url from "../assets/audio/arrow-impact-1.mp3?url";
+import arrowImpact2Url from "../assets/audio/arrow-impact-2.mp3?url";
 import { ambientSoundLevel } from "./ambience";
+import type { ProjectileSurface } from "./collision";
 
 type CombatSample = { url: string; offset: number; duration?: number };
 type SoundPoint = { x: number; y: number; z: number };
@@ -17,6 +24,7 @@ type AudioClip = {
   start?: number;
   fadeIn?: number;
   fadeOut?: number;
+  lowpass?: number;
 };
 
 // Mitatut kutsut ja lyhyet rantaloiskeet omista äänitiedostoistaan.
@@ -24,11 +32,31 @@ const BIRD_CALLS = [{ offset: 1.28, duration: 2.25 }, { offset: 8.67, duration: 
 const SHORE_SPLASHES = [{ offset: 1.0, duration: 2.7 }, { offset: 7.3, duration: 2.45 }, { offset: 14.2, duration: 2.8 }];
 const WIND_CROSSFADE = 0.9;
 
+type ArrowSurface = ProjectileSurface | "ground" | "shield" | "body";
+const BOW_RELEASES = [
+  { sample: "bowRelease1", volume: 0.8 },
+  { sample: "bowRelease2", volume: 0.58 },
+  { sample: "bowRelease3", volume: 0.86 },
+] as const;
+const ARROW_IMPACTS = {
+  wood: { sample: "arrowImpact1", offset: 0.078, duration: 0.19, volume: 0.66, rate: 0.94 },
+  ground: { sample: "arrowImpact1", offset: 0.092, duration: 0.125, volume: 0.4, rate: 0.88, lowpass: 950 },
+  body: { sample: "arrowImpact1", offset: 0.09, duration: 0.076, volume: 0.32, rate: 1, lowpass: 1850 },
+  shield: { sample: "arrowImpact2", offset: 0.065, duration: 0.32, volume: 0.78, rate: 1.18 },
+  stone: { sample: "arrowImpact2", offset: 0.087, duration: 0.14, volume: 0.65, rate: 1.08 },
+} satisfies Record<ArrowSurface, { sample: "arrowImpact1" | "arrowImpact2" } & AudioClip>;
+
 const COMBAT_SAMPLES = {
   weaponBlock: { url: weaponBlockUrl, offset: 0.08 },
   swordSwing: { url: swordSwingUrl, offset: 0.3, duration: 0.27 },
   pain1: { url: pain1Url, offset: 0, duration: 0.43 },
   pain2: { url: pain2Url, offset: 0.09, duration: 0.38 },
+  bowDraw: { url: bowDrawUrl, offset: 0.4, duration: 0.85 },
+  bowRelease1: { url: bowRelease1Url, offset: 0.039, duration: 0.14 },
+  bowRelease2: { url: bowRelease2Url, offset: 0.074, duration: 0.21 },
+  bowRelease3: { url: bowRelease3Url, offset: 0.055, duration: 0.15 },
+  arrowImpact1: { url: arrowImpact1Url, offset: 0 },
+  arrowImpact2: { url: arrowImpact2Url, offset: 0 },
 } satisfies Record<string, CombatSample>;
 
 export class Sfx {
@@ -41,6 +69,8 @@ export class Sfx {
   private nextBirdCall = 0;
   private nextSplash = 0;
   private nextPain: "pain1" | "pain2" = "pain1";
+  private nextBowRelease = 0;
+  private readonly bowDraws = new WeakMap<object, () => void>();
   private drone: { gain: GainNode; oscs: OscillatorNode[] } | null = null;
 
   start(ambience: { shore: boolean; songbirds: boolean }) {
@@ -68,16 +98,16 @@ export class Sfx {
     }
   }
 
-  private playCombatSample(name: keyof typeof COMBAT_SAMPLES, volume: number, rate = 1): boolean {
+  private playCombatSample(name: keyof typeof COMBAT_SAMPLES, volume: number, rate = 1, delay = 0): boolean {
     const buffer = this.buffers.get(name);
     if (!this.ctx || !buffer) return false;
     const { offset, duration }: CombatSample = COMBAT_SAMPLES[name];
-    this.playClip(buffer, { volume, rate, offset, duration });
+    this.playClip(buffer, { volume, rate, offset, duration, start: this.ctx.currentTime + delay });
     return true;
   }
 
   private playClip(buffer: AudioBuffer, {
-    volume, rate, offset, duration, start, fadeIn = 0.005, fadeOut = 0.035,
+    volume, rate, offset, duration, start, fadeIn = 0.005, fadeOut = 0.035, lowpass,
   }: AudioClip) {
     const ctx = this.ctx!;
     const now = start ?? ctx.currentTime;
@@ -85,7 +115,14 @@ export class Sfx {
     source.buffer = buffer;
     source.playbackRate.value = rate;
     const gain = ctx.createGain();
-    source.connect(gain).connect(this.master);
+    if (lowpass === undefined) source.connect(gain);
+    else {
+      const filter = ctx.createBiquadFilter();
+      filter.type = "lowpass";
+      filter.frequency.value = lowpass;
+      source.connect(filter).connect(gain);
+    }
+    gain.connect(this.master);
 
     if (duration !== undefined) {
       const end = now + duration / rate;
@@ -98,6 +135,7 @@ export class Sfx {
       gain.gain.value = volume;
       source.start(now, offset);
     }
+    return { source, gain };
   }
 
   private noise(dur: number) {
@@ -241,13 +279,13 @@ export class Sfx {
     n.start();
   }
 
-  pain() {
+  pain(delay = 0) {
     const selected = this.nextPain;
     const alternate = selected === "pain1" ? "pain2" : "pain1";
     const rate = 0.95 + Math.random() * 0.1;
     const volume = 0.65 + Math.random() * 0.1;
-    if (this.playCombatSample(selected, volume, rate)) this.nextPain = alternate;
-    else this.playCombatSample(alternate, volume, rate);
+    if (this.playCombatSample(selected, volume, rate, delay)) this.nextPain = alternate;
+    else this.playCombatSample(alternate, volume, rate, delay);
   }
 
   hit() {
@@ -320,9 +358,39 @@ export class Sfx {
     o.stop(ctx.currentTime + 1);
   }
 
-  /** Jänteen napsahdus laukaisussa: matala värähtely ja lyhyt suhahdus. strength 0..1 = jännitys. */
+  /** Vedon ääni voi hiipua ennen klipin loppua, jos veto päättyy kesken. */
+  bowDraw(shooter: object, volume = 1) {
+    const ctx = this.ctx;
+    const buffer = this.buffers.get("bowDraw");
+    if (!ctx || !buffer) return;
+    this.stopBowDraw(shooter);
+    const { source, gain } = this.playClip(buffer, {
+      ...COMBAT_SAMPLES.bowDraw, volume, rate: 0.99 + Math.random() * 0.12, fadeIn: 0.035, fadeOut: 0.075,
+    });
+    const stop = () => {
+      const now = ctx.currentTime;
+      gain.gain.cancelScheduledValues(now);
+      gain.gain.setTargetAtTime(0, now, 0.008);
+      source.stop(now + 0.035);
+    };
+    this.bowDraws.set(shooter, stop);
+    source.onended = () => {
+      // Aiemman äänen häivytys voi valmistua uuden vedon jo alettua.
+      if (this.bowDraws.get(shooter) === stop) this.bowDraws.delete(shooter);
+    };
+  }
+
+  stopBowDraw(shooter: object) {
+    this.bowDraws.get(shooter)?.();
+    this.bowDraws.delete(shooter);
+  }
+
   bowRelease(strength: number) {
     if (!this.ctx) return;
+    const release = BOW_RELEASES[this.nextBowRelease];
+    this.nextBowRelease = (this.nextBowRelease + 1) % BOW_RELEASES.length;
+    const rate = 0.92 + strength * 0.09 + Math.random() * 0.08;
+    if (this.playCombatSample(release.sample, release.volume * (0.65 + 0.35 * strength), rate)) return;
     const ctx = this.ctx, now = ctx.currentTime;
     const o = ctx.createOscillator();
     o.type = "triangle";
@@ -345,8 +413,15 @@ export class Sfx {
     n.start();
   }
 
-  /** Nuoli iskeytyy: puuhun kova tömähdys, maahan ja eläimeen pehmeämpi. */
-  arrowImpact(hard: boolean) {
+  arrowImpact(surface: ArrowSurface) {
+    const { sample, rate, ...clip }: AudioClip & { sample: string } = ARROW_IMPACTS[surface];
+    const buffer = this.buffers.get(sample);
+    if (this.ctx && buffer) {
+      this.playClip(buffer, { ...clip, rate: rate * (0.96 + Math.random() * 0.08), fadeOut: 0.022 });
+    } else this.impactThud(surface !== "ground" && surface !== "body");
+  }
+
+  impactThud(hard: boolean) {
     if (!this.ctx) return;
     const ctx = this.ctx;
     const n = this.noise(0.08);

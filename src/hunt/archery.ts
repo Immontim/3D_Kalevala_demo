@@ -2,6 +2,7 @@
 // painovoimassa, osumat maahan, esteisiin ja eläimiin sekä nuoliviini. Testattavissa suoraan.
 
 import type { TensionSpec } from "../tension";
+import type { ProjectileSurface } from "../collision";
 
 export interface Vec3 { x: number; y: number; z: number }
 
@@ -98,12 +99,12 @@ export interface ArrowBody { id: string; x: number; y: number; z: number; radius
 export interface ArrowTraceWorld {
   groundAt(x: number, z: number): number;
   /** Kiinteä este (puu, kivi, rakennus) janalla: CollisionWorld.firstProjectileHit. */
-  staticHit(p0: Vec3, p1: Vec3): { t: number; id: string } | null;
+  staticHit(p0: Vec3, p1: Vec3): { t: number; id: string; surface?: ProjectileSurface } | null;
   bodies: readonly ArrowBody[];
 }
 
 export type ArrowHitKind = "ground" | "static" | "body";
-export interface ArrowHit extends Vec3 { kind: ArrowHitKind; t: number; id?: string }
+export interface ArrowHit extends Vec3 { kind: ArrowHitKind; t: number; id?: string; surface?: ProjectileSurface }
 
 const lerp3 = (a: Vec3, b: Vec3, t: number): Vec3 => ({ x: a.x + (b.x - a.x) * t, y: a.y + (b.y - a.y) * t, z: a.z + (b.z - a.z) * t });
 
@@ -129,13 +130,13 @@ export function groundCrossing(p0: Vec3, p1: Vec3, groundAt: (x: number, z: numb
 /** Janan ensimmäinen osuma: maa, kiinteä este tai eläin. Sama laskenta tähtäyssäteelle ja nuolelle. */
 export function traceSegment(p0: Vec3, p1: Vec3, world: ArrowTraceWorld): ArrowHit | null {
   let best: ArrowHit | null = null;
-  const consider = (kind: ArrowHitKind, t: number | null, id?: string) => {
+  const consider = (kind: ArrowHitKind, t: number | null, id?: string, surface?: ProjectileSurface) => {
     if (t === null || (best && t >= best.t)) return;
-    best = { kind, t, ...lerp3(p0, p1, t), ...(id === undefined ? {} : { id }) };
+    best = { kind, t, ...lerp3(p0, p1, t), ...(id === undefined ? {} : { id }), ...(surface === undefined ? {} : { surface }) };
   };
   consider("ground", groundCrossing(p0, p1, world.groundAt));
   const s = world.staticHit(p0, p1);
-  if (s) consider("static", s.t, s.id);
+  if (s) consider("static", s.t, s.id, s.surface);
   for (const b of world.bodies) consider("body", segmentSphere(p0, p1, b, b.radius), b.id);
   return best;
 }
