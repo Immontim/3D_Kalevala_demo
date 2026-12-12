@@ -6,24 +6,20 @@ Säännöt: `AGENTS.md`, kohta "Handoff: kontekstiin mahtuva, ei hautausmaa".
 
 ## Nykytila
 
-Päivitetty: 2026-12-12 (Claude, kotikone; pohja `origin/main` `1861049`).
+Päivitetty: 2026-12-12 (Claude, kotikone; pohja `origin/main` `49010fb`; dokumenttisiivous).
 
-- **Kypärän hajoaminen ja kaatuneen kilpi saaliina v09.16.00**, branch `claude/helmet-break-shield-loot`
-  (tarkista merge-tila). Koodi valmis. Deployattu: ei. Savutestattu selainpaneelissa (`bun run preview`):
-  väijytys `?scene=ambush&site=ambush-79-n` (yksi kilpimies, saaliina kilpi) → saalisikkuna "Pyöreä kilpi 75 %"
-  → tavaroihin 75 %:n kunnossa; `__game.breakHelmet()` → päähine tyhjä, sankari paljain päin, pysyy
-  uudelleenlatauksen yli. Ei konsolivirheitä. Testit (844), lint ja build läpi. Oikeaa ylälyöntiä, joka
-  hajottaa kypärän, ei pelattu (arpa); polku on sama kuin irtoamisessa.
-  Kypärä: `ARMOUR.helmetBreak` 0,25, `helmetBreaks`, `hero.ts` `breakPlayerHelmet` (vain sankari, kampanjan
-  `head` = null). Saalis: `ambushLootFromRolls(…, shield)` antaa kilpimiehelle 0,6–0,7 → kilpi
-  (`LOOTED_SHIELD_CONDITION` 0,75; muut osuudet ennallaan), `lootAfterFall` tyhjentää, jos kilpi hajosi
-  taistelussa. Sama väijytyksissä ja vihjeleirin kilpimiehellä. `SceneItemDefinition.condition` kulkee ottoon.
+- **Kypärän hajoaminen ja kaatuneen kilpi saaliina (v09.16.00)** mainissa (#173). Deployattu: ei. Savutestattu
+  selainpaneelissa: `?scene=ambush&site=ambush-79-n` antaa kilpimiehen, jonka saalis on kilpi 75 %;
+  `__game.breakHelmet()` tyhjentää päähineen pysyvästi. Kypärän hajottavaa oikeaa ylälyöntiä ei pelattu (arpa).
+  Koodi: `ARMOUR.helmetBreak`, `helmetBreaks`, `hero.ts` `breakPlayerHelmet`; `ambushLootFromRolls(…, shield)`
+  (0,6–0,7 → kilpi, `LOOTED_SHIELD_CONDITION`), `lootAfterFall`; `SceneItemDefinition.condition` kulkee ottoon.
 - **Kilven pysyvä kuluminen (v09.15.00)** mainissa. Kampanja: `ItemStack.condition`, `CampaignPlayer.offHandCondition`
   (0–1, puuttuva = ehjä, salliva luku), `ITEMS.*.wears`, `tryEquipItem(…, stackIndex)`. 3D: `hero.ts`
   `savePlayerShield` joka osumasta, `recoverPlayerShield` kun `g.enemies` tyhjä eikä `g.danger` sekä
   `returnToMap`issa; harjoituskilpi uusiutuu aalloittain. Ulkoasu `SHIELD_HOLES` (myös nuolten osumatesti),
   `SHIELD_GOUGES`, `uWear` 0–4. Kauppa `sellWorn`. Debug `__game.shieldCondition(c)`, `wearShield(n)`.
-- **Miekan torjuntaääni (v09.14.01)** mainissa. Avoin: äänenvoimakkuutta ei arvioitu kuuntelemalla taistelussa.
+- **Miekan torjuntaääni (v09.14.01)** mainissa. `audio.ts` lataa MP3:n kerran 3D:n alussa; synteettinen kolahdus
+  soi ennen latautumista. Avoin: äänenvoimakkuutta ei arvioitu kuuntelemalla taistelussa.
 - **Kartan raahaus ja paluuvihjeet** mainissa. Vihje kestää 8 s.
 - **Koira ja possu.** `dogLife.ts`: piha `companion`, paja `runner`, ranta ja markkinat `loafer`.
   `pigLife.ts`, `animalMove.ts`. Koiran este ja puhuteltava liikkuvat (`walkerPresence`, `animal: true`).
@@ -166,8 +162,8 @@ Päivitetty: 2026-12-12 (Claude, kotikone; pohja `origin/main` `1861049`).
 ## Tunnetut rajoitteet ja riskit
 
 - Kilven kuluminen muuttaa tasapainoa: aallot eivät enää anna uutta kilpeä, ja kilpiä saa vain sepältä.
-  Kulumisvaiheet 1–2 (naarmut) ovat kaukaa hienovaraisia; lovet (3–4) erottuvat selvästi.
-
+  Kulumisvaiheet 1–2 (naarmut) ovat kaukaa hienovaraisia; lovet (3–4) erottuvat selvästi. Hajoava kypärä
+  lentää päästä kuten ehjäkin; hajoamisen kertovat vain viesti ja kipinät.
 - Sepän työliikkeet ovat koodilla tehtyjä asentoja. Työpäivänä koira on sisällä (repliikki).
   Uuden kauppatuotteen lisääminen vaatii toistaiseksi myös sepän kahden takeMode-efektilistan laajentamisen.
 - Generoidut kartat, matkavauhti ja kylläisyys 3,6 pistettä/päivä kaipaavat pidempää pelitestiä.
@@ -233,7 +229,6 @@ erottuvatko kulumisvaiheet 1–2 pelietäisyydeltä) sekä karttamatkan utuvihje
 ## Ei vielä aloiteta
 
 - Vihollisleireihin hiipiminen ennen metsästyksen säätöä ja erillistä vartijoiden havaintosuunnitelmaa.
-
 - Louhen lumihiutalekarkotus, liikkuminen tai uudet kyvyt ennen v08.05:n omistajatestiä.
 - Täysi karttaeditori ja sivujuonigeneraattori. Väijytyksen rantaversio vasta metsäpolun pelitestin jälkeen.
 - Pelaajan kirves.
@@ -254,9 +249,9 @@ erottuvatko kulumisvaiheet 1–2 pelietäisyydeltä) sekä karttamatkan utuvihje
 
 - Kilpi kuluu pysyvästi (omistaja 2026-12-12): taistelun ja aallon jälkeen palautuu 80 % sen aikana kärsitystä
   vahingosta. Alle 50 %:n kilpeä ei oteta vaihtokaupassa, ja samasta rajasta kilpeen tulee iso lovi.
-  Hajonnut kilpi menetetään. Kilpiä voi kantaa useita, eivätkä ne pinoudu. Sankarin irronnut kypärä hajoaa
-  25 %:n todennäköisyydellä ja menetetään. Kaatuneen kilpi on saaliina yhtä usein kuin ase, aina 75 %:n kunnossa.
-
+  Hajonnut kilpi menetetään. Kilpiä voi kantaa useita, eivätkä ne pinoudu.
+- Kypärä (omistaja 2026-12-12): sankarin päästä irronnut kypärä hajoaa 25 %:n todennäköisyydellä ja menetetään
+  pysyvästi. Vihollisten kypärät eivät hajoa.
 - Uusi matka generoi siemenestä 30 × 30 -saarikartan; aloitus on etelässä, markkinat suuren meren rannalla,
   ja sijoittelu sekä validaattori varaavat tilaa myös tuleville 3D-paikoille. Vanhoja tallennuksia ei migroida.
 - 2D-kartta käyttää Canvas 2D:tä ja 48 × 48 px:n tiiliä. Terrain on
@@ -329,6 +324,7 @@ erottuvatko kulumisvaiheet 1–2 pelietäisyydeltä) sekä karttamatkan utuvihje
   uutta arvontaa); väijytykseen ei voi palata. Kuolema palauttaa kartalle ja vie kaikki ruoat (lihat, kalat,
   rieskat). Kaatuneet pysyvät vain kohtauksen ajan; poistuessa nostamaton saalis katoaa. Ruumiskohtainen
   saalis on vakaa siemenestä ja spawn-indeksistä (10 % kokonainen pronssiesine, 10 % puoli, 10 % neljännes,
-  20 % 1–2 kalaa, 10 % soturin ase, josta 1/3 rikki, 40 % tyhjä); jo otettu instanssi ei monistu reloadilla.
+  20 % 1–2 kalaa, 10 % soturin ase, josta 1/3 rikki, 40 % tyhjä; kilpimiehellä tyhjästä 10 % on hänen kilpensä
+  75 %:n kunnossa, ellei se hajonnut taistelussa, 2026-12-12); jo otettu instanssi ei monistu reloadilla.
   Ehjä kirves on esine, jota ei voi ottaa käteen, kunnes pelaajan kirves tehdään.
 - Kirves (2026-11-26): miekkaa lyhyempi, hitaampi ja raskaampi, ei pistoa, kuluttaa kilpeä enemmän.
