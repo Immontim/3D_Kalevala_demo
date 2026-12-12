@@ -6,15 +6,18 @@ Kanoninen Blender-mallien ja asset-putkien nykytila. Työtavat ovat `docs/BLENDE
 
 ## Nykytila
 
-Päivitetty: 2026-12-11 (Claude, kotikone; pohja `origin/main` `4c390ab`). Matkaväen assetit ovat mainissa, kulkukauppiaan
-käyttöönotto `AGENT_HANDOFF.md`:ssä. Koiran ja possun leikkeet ovat pelissä v09.13:sta (`dogLife.ts`, `pigLife.ts`).
+Päivitetty: 2026-12-12 (Claude, kotikone; pohja `origin/main` `d05a4e9`, branch `claude/folk-clips`, tarkista merge-tila).
+Kyläläisten yhteiset leikkeet ovat valmiina, **peli ei vielä käytä niitä**.
 
-- **Koiran ja possun uudet leikkeet** (`animal_clips.py`, ajetaan `animals.py`:n osana; vanha verkko ja vanhat leikkeet bitilleen
-  ennallaan). Koira: `kavely` (0,583 s, **0,72 m/s**) ja `ravi` eli pihajuoksu (0,417 s, **1,78 m/s**). Possu: `seisoo` ja `tonkii`
-  (4 s, sorkat paikallaan, kärsä maassa). Kaikki ovat paikallaan tehtyjä silmukoita; peli siirtää eläintä leikkeen nopeudella
-  (muu vauhti = `timeScale`), häivytys 0,25–0,5 s. Possun vanha `kavely` vastaa vain noin 0,2 m/s, joten nykyinen 0,3 m/s liukuu.
-  Tukitassun liuku 0,4–0,5 mm/ruutu (mediaani). `istuu` on staattinen istuma-asento ja `tassu` (6,5 s) nostaa tassun istuen.
-  Puutteet: ei laukkaa, kääntymistä eikä haistelua; possu ei mene makuulle.
+- **Kyläläisten yhteiset leikkeet** (`folk_clips_m.glb` 0,36 Mt, `folk_clips_f.glb` 0,37 Mt; `folk_clips.py`, taustalla
+  `characters.blend`in kopiolla noin 3 min mittauksineen, `-- mf nocheck` alle minuutin). Vain luuranko ja 10 leikettä
+  sukupuolta kohti: `seisoo`, `puhe_a`, `puhe_b`, `puuskassa`, `kumarrus`, `nauru`, `istuutuu`, `istuu_poyta`, `syo`,
+  `nousee`. Lepoasento on bitilleen sama kuin villagers-, smithfolk- ja marketfolk-tiedostoissa. Kädet ratkaistaan IK:lla
+  kohteistaan joka avainruudussa; istuinkorkeus sovitetaan mittaamalla pakarat penkkiin (0,44 m). Toteutusohje, pöydän ja
+  penkin mitat ja rajoitukset: `docs/FOLK_CLIPS_INTEGRATION.md`. Katsottu three.js:ssä kuudella miehellä ja neljällä naisella.
+- **Koiran ja possun leikkeet** (`animal_clips.py`, osa `animals.py`:tä; pelissä v09.13:sta): koira `kavely` 0,72 m/s, `ravi`
+  1,78 m/s, `istuu` staattinen, `tassu` 6,5 s istuen; possu `kavely` noin 0,2 m/s, `seisoo`, `tonkii`. Ei laukkaa, kääntymistä
+  eikä haistelua; possu ei mene makuulle.
 
 - **Matkaväki** (`kulkukauppias.glb` 4,4 Mt, `matkamies.glb` 3,3 Mt, `matkanainen.glb` 4,0 Mt, `matkavaki.json`; `char_travel.py` +
   `travel_*.py`, taustalla `characters.blend`in kopiolla noin minuutti/hahmo; omat lähteet `assets-src/matkavaki_*.blend`, ei Gitissä).
@@ -47,14 +50,8 @@ käyttöönotto `AGENT_HANDOFF.md`:ssä. Koiran ja possun leikkeet ovat pelissä
   Yhden hahmon voi vaihtaa taustalla `characters.blend`in kopiossa: `CM` olemassa olevista materiaaleista, `build_urho(Ctx())`,
   `export_characters(out)`; muut GLB:n osat pysyivät täsmälleen samoina. Syvässä pistossa reisi näkyy vielä osittain.
 
-- **Markkinapaikka** (pelissä v08.16:sta, kohtaus `market`; integraatio AGENT_HANDOFF; toteutusohje, solmut, kiinnityspisteet, törmäykset ja hahmojen tiedot:
-  `docs/MARKET_INTEGRATION.md`). Viisi uutta skriptiä, kaikki taustalla; rakennelmat tyhjässä tiedostossa, hahmot
-  characters.blendin kopiolla. `KALEVALA_TEXDIR` ohjaa välitekstuurit omaan kansioon, jolloin ajot voi tehdä
-  rinnakkain (ilman muuttujaa `assets-src/textures`).
-  - Tiedostot: `market_boat.glb` (laiva, masto pysty/laskettu, lasti, telat, airo), `market.glb` (katokset, pöytä,
-    turkisteline, aseteline tyhjin `mount_*`-pistein), `market_goods.glb` (kimpiastiat, korit, maavaate, kuivakalat),
-    `marketfolk.glb` ja `marketfolk_f.glb` (kauppias, sepän väen ja emännän markkina-asut, arkinen nainen).
-  - Toinen viltti on koodilla (maavaatteen villakangas); tyhjä `viltti`-malli olisi hyödyllinen.
+- **Markkinapaikka** (pelissä v08.16:sta): `market_boat.glb`, `market.glb`, `market_goods.glb`, `marketfolk.glb` ja
+  `marketfolk_f.glb`; skriptit, solmut ja mitat `docs/MARKET_INTEGRATION.md`. Toinen viltti on koodilla (tyhjä `viltti`-malli puuttuu).
 - **Pohjan soturit ja kirveet** (`pohja_tanakka.glb`, `pohja_hoikka.glb`, `kirveet.glb`; `char_pohja.py`):
   toteutusohje ja mittaukset `docs/POHJA_WARRIORS.md`. Pelissä v08.07:stä (taistelijoina; integraatio
   AGENT_HANDOFF). Osat, kypärät ja keihään otekanavat toimivat sellaisinaan; kirves kierretään pelissä
@@ -218,4 +215,4 @@ palautteen jälkeen.
 
 - Isännän malli.
 - Kuvakortti-impostorit (useita kulmia) tai uudet LOD-tasot ennen kuin omistaja on mitannut FPS:n peliläppärillä.
-- Dialogianimaatiot ennen omistajan palautetta rauhallisesta pihasta.
+- Uudet kyläläisleikkeet ennen kuin ensimmäiset on kokeiltu pelissä (markkinat ja puhuteltu kyläläinen).
