@@ -1,5 +1,14 @@
 import { describe, expect, it } from "vitest";
-import { BIRDS_FULL_BEYOND, BIRDS_SILENT_WITHIN, birdLevelAtDistance } from "./ambience";
+import { BIRDS_FULL_BEYOND, BIRDS_SILENT_WITHIN, ambientSoundLevel, birdLevelAtDistance } from "./ambience";
+
+describe("ympäristöäänen etäisyys", () => {
+  it("vaimentaa lähteen ja mykistää sen kantaman ulkopuolella", () => {
+    expect(ambientSoundLevel(0, 32)).toBe(1);
+    expect(ambientSoundLevel(16, 32)).toBe(0.25);
+    expect(ambientSoundLevel(32, 32)).toBe(0);
+    expect(ambientSoundLevel(Infinity, 32)).toBe(0);
+  });
+});
 
 describe("lintujen laulu kuppikiven lähellä", () => {
   it("on täysin hiljaa kiven vieressä", () => {

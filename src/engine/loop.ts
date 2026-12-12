@@ -4,7 +4,7 @@ import { stepFreeCam } from "../freecam";
 import { t } from "../i18n";
 import { parseAppRoute } from "../app/route";
 import { openTune, renderBinds, setMetersUnlocked, showTab, type PauseTab } from "../ui/pauseMenu";
-import { ARENA, birdSongLevel, groundHeight } from "../world";
+import { ARENA, birdSongLevel, groundHeight, shoreSoundDistance } from "../world";
 import { removeActor } from "./actor";
 import { updateAi } from "./ai";
 import { syncVisual } from "./animate";
@@ -174,7 +174,11 @@ export function simulate(realDt: number) {
 
 
   world.update(g.realTime, talking ? realDt : dt, camera, g.player.pos);
-  if (g.running && !paused) sfx.birds(realDt, birdSongLevel(g.player.pos.x, g.player.pos.z));
+  sfx.updateWind();
+  if (g.running && !paused) {
+    sfx.birds(realDt, birdSongLevel(g.player.pos.x, g.player.pos.z));
+    sfx.updateAmbientEvents(realDt, g.player.pos, world.songbirdDistance, shoreSoundDistance);
+  }
   updateSparks(dt);
   fx.shake = Math.max(0, fx.shake - realDt * 1.2);
   if (freeCam.active) stepFreeCam(freeCam.cam, (code) => keys.has(code), realDt);
