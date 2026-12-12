@@ -239,7 +239,7 @@ const CAIRN = ARENA === "cairnfield";
 /** Rantamarkkinat: kauppalaiva rantaan vedettynä, kojut rantaniityllä (marketLayout.ts). */
 const MARKET = ARENA === "market";
 /** Järvi ja kaukoranta: sama vesi ja maastonmuoto rantakohtauksilla, kalmistolla ja markkinoilla. */
-const LAKE = LAKESIDE || CAIRN || MARKET;
+export const LAKE = LAKESIDE || CAIRN || MARKET;
 /** Sama ranta tuhon jälkeen (lakeruin.glb): mökki poltettu, tietäjä kuollut, vene ja koira poissa, tulet sammuneet. */
 const RUIN = ARENA === "lakeruin";
 /** Erämaa: laaja (200 x 200 m) metsä, jonka keskellä suoniitty ja reunalla paloaukea; ei rakennuksia eikä tulta. */
@@ -247,7 +247,7 @@ const WILDS = ARENA === "wilds";
 /** Harju (hirviapaja, esker.ts): soraharju, itäpuolella koivikko ja vesakkoa, lännessä kuusikko. */
 const ESKER = ARENA === "esker";
 /** Laaja 200 × 200 m:n metsästysmaa (erämaa tai harju): yhteinen koko, metsä, sumu ja linnut, ei nuotiota. */
-const HUNT_LAND = WILDS || ESKER;
+export const HUNT_LAND = WILDS || ESKER;
 /** Väijytys: metsäpolku polun suuntaisella soikealla aukiolla (AMBUSH_RX × AMBUSH_RZ); ei rakennuksia eikä tulta. */
 const AMBUSH = ARENA === "ambush";
 /** Tietäjän kotipaikka metsässä: koju, penkit ja käräjäkivimäki (sageHomeLayout.ts); ei tulta. */
@@ -407,6 +407,16 @@ const lakeBed = (d: number) => -0.5 - 1.7 * THREE.MathUtils.smoothstep(d, 2, 10)
 function waterlineZ(x: number) {
   for (let z = shoreZ(x) - 1; z < shoreZ(x) + 70; z += 0.1) if (terrainHeight(x, z) < WATER_LEVEL) return z;
   return shoreZ(x) + 2.5;
+}
+
+/** Etäisyys veden reunaan. Viereiset pisteet huomioivat myös vinon rantaviivan. */
+export function shoreSoundDistance({ x, z }: { x: number; z: number }): number {
+  if (!LAKE) return Infinity;
+  return Math.min(
+    Math.abs(z - waterlineZ(x)),
+    Math.hypot(6, z - waterlineZ(x - 6)),
+    Math.hypot(6, z - waterlineZ(x + 6)),
+  );
 }
 
 const CABIN: Footprint = { x: -1.6, z: -2.2, yaw: 0.1, hx: 2.5, front: 1.95, back: 1.95 };
@@ -926,6 +936,7 @@ export interface World {
   setNpcState(npcId: string, state: string): boolean;
   /** Siirtää kameran paikan pois rakennusten sisältä (pihapiirissä kehän sisäpuolelle). */
   clearCamera(pos: THREE.Vector3): void;
+  songbirdDistance(point: { x: number; y: number; z: number }): number;
   /** focus = kulkija (sankari), jota pihan väki katsoo. */
   update(t: number, dt: number, camera: THREE.Camera, focus?: THREE.Vector3): void;
 }
@@ -3435,6 +3446,7 @@ export function buildWorld(scene: THREE.Scene, renderer: THREE.WebGLRenderer): W
     removeSceneItem,
     removeNpc: (npcId) => removeNpcFromScene(npcId, collision),
     setNpcState: (npcId, state) => setNpcStateInScene(scene, collision, npcId, state),
+    songbirdDistance: (point) => birds?.songbirdDistance(point) ?? Infinity,
     clearCamera(pos) {
       const r = Math.hypot(pos.x, pos.z);
       if (r > SITE.camMaxR) { pos.x *= SITE.camMaxR / r; pos.z *= SITE.camMaxR / r; }

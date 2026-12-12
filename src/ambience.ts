@@ -2,6 +2,12 @@
 
 /** Etäisyys (m), jota lähempänä kuppikiveä linnut ovat täysin hiljaa. */
 export const BIRDS_SILENT_WITHIN = 4;
+
+/** Äänilähde hiipuu etäisyyden kasvaessa ja vaikenee kantaman rajalla. */
+export function ambientSoundLevel(distance: number, range: number): number {
+  const remaining = Math.max(0, 1 - distance / range);
+  return remaining * remaining;
+}
 /** Etäisyys (m), jonka päässä lintujen laulu on taas täydellä voimalla. */
 export const BIRDS_FULL_BEYOND = 11;
 

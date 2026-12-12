@@ -6,7 +6,7 @@ import { LOADOUTS, LOADOUT_STORE, PLAYER_LOOK, spawnHero } from "../engine/hero"
 import { lockPointer } from "../engine/input";
 
 import { g, sfx } from "../engine/state";
-import { ARENA, ARENAS, ArenaId, saveArena } from "../world";
+import { ARENA, ARENAS, ArenaId, HUNT_LAND, LAKE, saveArena } from "../world";
 import { Language, getLanguage, setLanguage, t } from "../i18n";
 import { sceneKind, sceneUrl, type SceneId } from "../app/route";
 import { friendlySceneSubtitleKey } from "./startMenuText";
@@ -85,7 +85,7 @@ export function initStartMenu(options: { returnToMap?: boolean; scene?: SceneId;
 
   $("startBtn").addEventListener("click", () => {
     $("start").classList.add("hidden");
-    sfx.start();
+    sfx.start({ shore: LAKE, songbirds: HUNT_LAND });
     g.running = true;
     g.encounter.start();
     lockPointer();

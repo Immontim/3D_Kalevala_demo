@@ -112,6 +112,7 @@ const UNIT_LEN = 1.04;
 export interface BirdsView {
   update(dt: number, camera: THREE.Camera, focus: THREE.Vector3): void;
   stats(): object;
+  songbirdDistance(point: { x: number; y: number; z: number }): number;
   /** Savutestiin: linnut näkyviin tai piiloon (piirtoajan vertailu). */
   show(on: boolean): void;
 }
@@ -170,6 +171,14 @@ export function createBirds(
         k.mesh.instanceMatrix.needsUpdate = true;
         k.anim.needsUpdate = true;
       }
+    },
+    songbirdDistance(point) {
+      let nearest = Infinity;
+      for (const b of flock.birds) {
+        if (b.species === "korppi") continue;
+        nearest = Math.min(nearest, Math.hypot(b.x - point.x, b.y - point.y - 1.6, b.z - point.z));
+      }
+      return nearest;
     },
     show(on) { for (const k of kinds) k.mesh.visible = on; },
     stats: () => ({

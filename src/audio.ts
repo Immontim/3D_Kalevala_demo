@@ -2,8 +2,27 @@ import pain1Url from "../assets/audio/pain-1.mp3?url";
 import pain2Url from "../assets/audio/pain-2.mp3?url";
 import swordSwingUrl from "../assets/audio/sword-swing.mp3?url";
 import weaponBlockUrl from "../assets/audio/weapon-block.mp3?url";
+import spruceWindUrl from "../assets/audio/spruce-wind.mp3?url";
+import shoreSplashesUrl from "../assets/audio/shore-splashes.mp3?url";
+import distantBirdsUrl from "../assets/audio/distant-birds.mp3?url";
+import { ambientSoundLevel } from "./ambience";
 
 type CombatSample = { url: string; offset: number; duration?: number };
+type SoundPoint = { x: number; y: number; z: number };
+type AudioClip = {
+  volume: number;
+  rate: number;
+  offset: number;
+  duration?: number;
+  start?: number;
+  fadeIn?: number;
+  fadeOut?: number;
+};
+
+// Mitatut kutsut ja lyhyet rantaloiskeet omista äänitiedostoistaan.
+const BIRD_CALLS = [{ offset: 1.28, duration: 2.25 }, { offset: 8.67, duration: 2.3 }];
+const SHORE_SPLASHES = [{ offset: 1.0, duration: 2.7 }, { offset: 7.3, duration: 2.45 }, { offset: 14.2, duration: 2.8 }];
+const WIND_CROSSFADE = 0.9;
 
 const COMBAT_SAMPLES = {
   weaponBlock: { url: weaponBlockUrl, offset: 0.08 },
@@ -15,38 +34,53 @@ const COMBAT_SAMPLES = {
 export class Sfx {
   private ctx: AudioContext | null = null;
   private master!: GainNode;
-  private readonly combatBuffers = new Map<string, AudioBuffer>();
+  private readonly buffers = new Map<string, AudioBuffer>();
+  private windEnd = 0;
+  private shoreTimer = 1.5;
+  private songbirdTimer = 2;
+  private nextBirdCall = 0;
+  private nextSplash = 0;
   private nextPain: "pain1" | "pain2" = "pain1";
   private drone: { gain: GainNode; oscs: OscillatorNode[] } | null = null;
 
-  start() {
+  start(ambience: { shore: boolean; songbirds: boolean }) {
     if (this.ctx) return;
     this.ctx = new AudioContext();
     this.master = this.ctx.createGain();
     this.master.gain.value = 0.5;
     this.master.connect(this.ctx.destination);
-    this.ambience();
+    void this.loadSample(this.ctx, "wind", spruceWindUrl);
+    if (ambience.shore) void this.loadSample(this.ctx, "shore", shoreSplashesUrl);
+    if (ambience.songbirds) void this.loadSample(this.ctx, "bird", distantBirdsUrl);
     for (const [name, sample] of Object.entries(COMBAT_SAMPLES)) {
-      void this.loadCombatSample(this.ctx, name, sample.url);
+      void this.loadSample(this.ctx, name, sample.url);
     }
   }
 
-  private async loadCombatSample(ctx: AudioContext, name: string, url: string) {
+  private async loadSample(ctx: AudioContext, name: string, url: string) {
     try {
       const response = await fetch(url);
       if (!response.ok) throw new Error(`HTTP ${response.status}`);
-      this.combatBuffers.set(name, await ctx.decodeAudioData(await response.arrayBuffer()));
+      this.buffers.set(name, await ctx.decodeAudioData(await response.arrayBuffer()));
     } catch (error) {
-      console.warn(`Taisteluääntä ${name} ei voitu ladata`, error);
+      console.warn(`Ääntä ${name} ei voitu ladata`, error);
+      if (name === "wind") this.fallbackWind();
     }
   }
 
   private playCombatSample(name: keyof typeof COMBAT_SAMPLES, volume: number, rate = 1): boolean {
-    const ctx = this.ctx;
-    const buffer = this.combatBuffers.get(name);
-    if (!ctx || !buffer) return false;
-
+    const buffer = this.buffers.get(name);
+    if (!this.ctx || !buffer) return false;
     const { offset, duration }: CombatSample = COMBAT_SAMPLES[name];
+    this.playClip(buffer, { volume, rate, offset, duration });
+    return true;
+  }
+
+  private playClip(buffer: AudioBuffer, {
+    volume, rate, offset, duration, start, fadeIn = 0.005, fadeOut = 0.035,
+  }: AudioClip) {
+    const ctx = this.ctx!;
+    const now = start ?? ctx.currentTime;
     const source = ctx.createBufferSource();
     source.buffer = buffer;
     source.playbackRate.value = rate;
@@ -54,19 +88,16 @@ export class Sfx {
     source.connect(gain).connect(this.master);
 
     if (duration !== undefined) {
-      const now = ctx.currentTime;
       const end = now + duration / rate;
-      // Lyhyet häivytykset poistavat leikkauskohdan napsahdukset.
       gain.gain.setValueAtTime(0, now);
-      gain.gain.linearRampToValueAtTime(volume, now + 0.005);
-      gain.gain.setValueAtTime(volume, end - 0.035);
+      gain.gain.linearRampToValueAtTime(volume, now + fadeIn);
+      gain.gain.setValueAtTime(volume, end - fadeOut);
       gain.gain.linearRampToValueAtTime(0, end);
       source.start(now, offset, duration);
     } else {
       gain.gain.value = volume;
-      source.start(0, offset);
+      source.start(now, offset);
     }
-    return true;
   }
 
   private noise(dur: number) {
@@ -86,8 +117,20 @@ export class Sfx {
     g.gain.exponentialRampToValueAtTime(0.0001, t + attack + decay);
   }
 
-  /** Tuulen humina taustalla. */
-  private ambience() {
+  /** Tuulen uudet kierrokset limittyvät, jotta sävelkorkeuden vaihtuminen ei katkaise taustaa. */
+  updateWind() {
+    const ctx = this.ctx;
+    const wind = this.buffers.get("wind");
+    if (!ctx || !wind || ctx.currentTime + 0.15 < this.windEnd - WIND_CROSSFADE) return;
+    const start = Math.max(ctx.currentTime, this.windEnd - WIND_CROSSFADE);
+    const rate = 0.97 + Math.random() * 0.06;
+    this.windEnd = start + wind.duration / rate;
+    this.playClip(wind, {
+      volume: 1.7, rate, offset: 0, duration: wind.duration, start, fadeIn: WIND_CROSSFADE, fadeOut: WIND_CROSSFADE,
+    });
+  }
+
+  private fallbackWind() {
     const ctx = this.ctx!;
     const src = this.noise(4);
     src.loop = true;
@@ -98,6 +141,38 @@ export class Sfx {
     g.gain.value = 0.05;
     src.connect(f).connect(g).connect(this.master);
     src.start();
+  }
+
+  /** Etäisyyksiä tarvitaan vain silloin, kun uusi kutsu tai loiske voi alkaa. */
+  updateAmbientEvents(
+    dt: number, listener: SoundPoint,
+    songbirdDistance: (point: SoundPoint) => number, shoreDistance: (point: SoundPoint) => number,
+  ) {
+    const bird = this.buffers.get("bird");
+    if (bird && (this.songbirdTimer -= dt) <= 0) {
+      const level = ambientSoundLevel(songbirdDistance(listener), 32);
+      this.songbirdTimer = level > 0 ? 4 + Math.random() * 5 : 1;
+      if (level > 0) {
+        this.playClip(bird, {
+          ...BIRD_CALLS[this.nextBirdCall], volume: 0.22 * level, rate: 0.95 + Math.random() * 0.1,
+          fadeIn: 0.05, fadeOut: 0.12,
+        });
+        this.nextBirdCall = (this.nextBirdCall + 1) % BIRD_CALLS.length;
+      }
+    }
+
+    const shore = this.buffers.get("shore");
+    if (shore && (this.shoreTimer -= dt) <= 0) {
+      const level = ambientSoundLevel(shoreDistance(listener), 19);
+      this.shoreTimer = level > 0 ? 5 + Math.random() * 8 : 1;
+      if (level > 0) {
+        this.playClip(shore, {
+          ...SHORE_SPLASHES[this.nextSplash], volume: 0.55 * level, rate: 0.95 + Math.random() * 0.1,
+          fadeIn: 0.25, fadeOut: 0.35,
+        });
+        this.nextSplash = (this.nextSplash + 1) % SHORE_SPLASHES.length;
+      }
+    }
   }
 
   private birdTimer = 2;
