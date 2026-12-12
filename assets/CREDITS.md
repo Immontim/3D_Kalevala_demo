@@ -7,6 +7,10 @@ vaativat tekijän nimeämisen myös pelissä. Lähdetiedostot ovat kansiossa
 `assets-src/_downloads/` (ei Gitissä); Poly Havenin tiedostot haetaan
 skripteillä `tools/fetch-*.ps1`.
 
+## Pelin omat äänet
+
+- `audio/weapon-block.mp3` — Timo (Immontim), generoitu peliä varten maksullisella [ElevenLabs Sound Effects](https://elevenlabs.io/sound-effects) -tilauksella. Käyttö [ElevenLabsin EU-ehtojen](https://elevenlabs.io/terms-of-use-eu) mukaisesti.
+
 ## `forest.glb`
 
 | Pelin malli | Lähde (Poly Haven -tunniste) | Käyttö |

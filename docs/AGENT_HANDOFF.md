@@ -6,6 +6,16 @@ Säännöt: `AGENTS.md`, kohta "Handoff: kontekstiin mahtuva, ei hautausmaa".
 
 ## Nykytila
 
+Päivitetty: 2026-12-12 (Codex, kotikone; pohja `origin/main` `3e1e231`).
+
+- **Miekan torjuntaääni v09.14.01**, branch `codex/weapon-block-sound` (tarkista merge-tila).
+  Koodi valmis. Deployattu: ei. @Browserissa testattu 3D-käynnistys ja seitsemän ohjattua isku- ja
+  torjuntatilannetta, myös hajoava kilpi. MP3 purkautui ja soi oikeissa tilanteissa, ei konsolivirheitä.
+  `bun install --frozen-lockfile`, `bun run test --maxWorkers=4` (829), `bun run lint` ja `bun run build` läpi.
+  Ääni ladataan kerran 3D:n alussa. Synteettinen kolahdus toimii myös ennen MP3:n latautumista.
+  Avoin: äänenvoimakkuutta suhteessa muihin tehosteisiin ei arvioitu kuuntelemalla tavallisessa taistelussa.
+- **Kartan raahaus ja paluuvihjeet** ovat mainissa. Vihje kestää 8 s. 3D-sivun uudelleenlataus aloittaa
+  uuden vertailun mutta säilyttää tunnetut paikat.
 Päivitetty: 2026-12-12 (Claude, kotikone; pohja `origin/main` `3e1e231`).
 
 - **Kilven pysyvä kuluminen v09.15.00**, branch `claude/shield-wear` (tarkista merge-tila). Koodi valmis.

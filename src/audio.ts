@@ -1,8 +1,9 @@
-// Proseduraaliset äänet Web Audiolla: ei äänitiedostoja.
+import weaponBlockUrl from "../assets/audio/weapon-block.mp3?url";
 
 export class Sfx {
   private ctx: AudioContext | null = null;
   private master!: GainNode;
+  private weaponBlockBuffer: AudioBuffer | null = null;
   private drone: { gain: GainNode; oscs: OscillatorNode[] } | null = null;
 
   start() {
@@ -12,6 +13,17 @@ export class Sfx {
     this.master.gain.value = 0.5;
     this.master.connect(this.ctx.destination);
     this.ambience();
+    void this.loadWeaponBlock(this.ctx);
+  }
+
+  private async loadWeaponBlock(ctx: AudioContext) {
+    try {
+      const response = await fetch(weaponBlockUrl);
+      if (!response.ok) throw new Error(`HTTP ${response.status}`);
+      this.weaponBlockBuffer = await ctx.decodeAudioData(await response.arrayBuffer());
+    } catch (error) {
+      console.warn("Asetorjunnan äänitiedostoa ei voitu ladata", error);
+    }
   }
 
   private noise(dur: number) {
@@ -87,10 +99,20 @@ export class Sfx {
     src.start();
   }
 
-  /** Pronssi pronssia vasten. parry = kirkkaampi ja pidempi. */
-  clang(parry: boolean) {
+  /** Täydellinen torjunta erottuu tavallisesta torjunnasta myös äänellä. */
+  clang(parry: boolean, weaponBlock = false) {
     if (!this.ctx) return;
     const ctx = this.ctx;
+    if (weaponBlock && this.weaponBlockBuffer) {
+      const source = ctx.createBufferSource();
+      source.buffer = this.weaponBlockBuffer;
+      const gain = ctx.createGain();
+      gain.gain.value = parry ? 0.8 : 0.55;
+      source.connect(gain).connect(this.master);
+      // Ohita tiedoston hiljainen alku, jotta kolahdus osuu torjuntahetkeen.
+      source.start(0, 0.08);
+      return;
+    }
     const base = parry ? 1320 : 880;
     for (const mult of [1, 2.76, 5.4]) {
       const o = ctx.createOscillator();
