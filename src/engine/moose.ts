@@ -35,6 +35,10 @@ const MOOSE_EYE = 2.0, HERO_EYE = 1.6;
 const CLIP_SPEED = { walk: { cow: 1.33, bull: 1.45 }, trot: { cow: 5.06, bull: 5.5 } } as const;
 /** Kallistus rinteessä: maaston korkeus näin kaukaa edestä ja takaa (m). */
 const PITCH_REACH = 1.1;
+/** Kuollut ruho: maaston kaltevuus mitataan ruhon keskeltä (kaatuu kyljelleen sivuun juuresta) tällä säteellä (m). */
+const CARCASS_REACH = 0.9;
+/** Kuollut ruho painuu turpeeseen (m; kuolinleike painaa jo 2 cm tasamaalla). */
+const CARCASS_SINK = 0.04;
 /**
  * Pään painuminen (rad) lepäävällä haavoittuneella: kaula ja pää taivutetaan leikkeen päälle hirven
  * sivuakselin ympäri. Kävelevällä haavoittuneella osa tästä. Etumerkki tarkistettu selaimessa: pää alas.
@@ -251,7 +255,8 @@ export function updateMoose(dt: number, sounds: readonly MooseSound[]) {
 function animate(v: MooseView, dt: number) {
   const m = v.moose, hero = g.player.pos;
   v.root.visible = Math.hypot(m.x - hero.x, m.z - hero.z) < MOOSE_DRAW_RANGE;
-  v.root.position.set(m.x, groundHeight(m.x, m.z), m.z);
+  if (m.state === "dead") settleCarcass(v, dt);
+  else v.root.position.set(m.x, groundHeight(m.x, m.z), m.z);
   if (m.state !== "dead") {
     const dy = Math.atan2(Math.sin(m.yaw - v.yawVis), Math.cos(m.yaw - v.yawVis));
     v.yawVis += dy * (1 - Math.exp(-(m.state === "flee" ? 5 : 3) * dt));
@@ -272,6 +277,31 @@ function animate(v: MooseView, dt: number) {
     droopNeck(v);
   }
   computeSpheres(v);
+}
+
+/**
+ * Kuollut hirvi kaatuu kyljelleen noin 0,8 m juuren sivuun. Rinteessä ruho kallistetaan sen maaston mukaan, jonka
+ * päälle se kaatui, ja juuri asetetaan saman tason korkeudelle: ruho lepää rinteessä eikä leiju alarinteen yllä.
+ */
+const carcassC = new THREE.Vector3(), carcassH = new THREE.Vector3();
+function settleCarcass(v: MooseView, dt: number) {
+  const m = v.moose, b = v.bones;
+  // Ruhon keskikohta: lantion ja rinnan välissä (leikkeen asento edelliseltä ruudulta riittää).
+  if (b.hips && b.chest) carcassC.copy(b.hips.getWorldPosition(carcassH)).add(b.chest.getWorldPosition(carcassH)).multiplyScalar(0.5);
+  else carcassC.set(m.x, 0, m.z);
+  const cx = carcassC.x, cz = carcassC.z, r = CARCASS_REACH;
+  const hc = groundHeight(cx, cz);
+  const gx = (groundHeight(cx + r, cz) - groundHeight(cx - r, cz)) / (2 * r);
+  const gz = (groundHeight(cx, cz + r) - groundHeight(cx, cz - r)) / (2 * r);
+  const yaw = v.root.rotation.y, sx = Math.sin(yaw), sz = Math.cos(yaw);
+  const pitch = -Math.atan(gx * sx + gz * sz);           // nokka ylös ylämäessä (kuten elävällä)
+  const roll = Math.atan(gx * sz - gz * sx);              // mallin +x (vasen kylki) ylös, kun maa nousee sinne
+  const k = 1 - Math.exp(-6 * dt);
+  v.root.rotation.x += (pitch - v.root.rotation.x) * k;
+  v.root.rotation.z += (roll - v.root.rotation.z) * k;
+  // Juuri samalle tasolle kuin maa ruhon alla: taso kulkee keskikohdan maanpinnan kautta.
+  const want = hc + gx * (m.x - cx) + gz * (m.z - cz) - CARCASS_SINK;
+  v.root.position.set(m.x, v.root.position.y + (want - v.root.position.y) * k, m.z);
 }
 
 /** Painaa kaulaa ja päätä alas leikkeen päälle (mixer kirjoittaa luut joka ruudulla uudelleen). */
@@ -356,6 +386,15 @@ export function moosePickables(
     });
   }
   return out;
+}
+
+/** Savutestit: siirtää hirven (esim. kaadetun ruhon rinteeseen). */
+export function debugPlaceMoose(id: string, x: number, z: number): boolean {
+  const v = views.find((w) => w.moose.id === id);
+  if (!v) return false;
+  v.moose.x = x;
+  v.moose.z = z;
+  return true;
 }
 
 /** Savutestit: lauman tila, hirvien tilat ja leikkeet (`__game.moose`). */

@@ -191,6 +191,8 @@ function spendArrow(): boolean {
  * Palauttaa talteen saadut ja hajonneet.
  */
 function salvagePreyArrows(preyId: string): { kept: number; broken: number } {
+  const buried = buriedBroken.get(preyId) ?? 0;
+  buriedBroken.delete(preyId);
   let count = 0;
   for (let i = stuck.length - 1; i >= 0; i--) {
     if (stuck[i].preyId !== preyId) continue;
@@ -198,8 +200,9 @@ function salvagePreyArrows(preyId: string): { kept: number; broken: number } {
     stuck[i].mesh.removeFromParent();
     stuck.splice(i, 1);
   }
-  if (count === 0) return { kept: 0, broken: 0 };
-  const { intact, broken } = recoverArrows(count, Math.random);
+  if (count === 0) return { kept: 0, broken: buried };
+  const recovered = recoverArrows(count, Math.random);
+  const intact = recovered.intact, broken = recovered.broken + buried;
   let kept = 0;
   if (intact > 0) {
     const update = campaignStore().update((state) => {
@@ -210,6 +213,28 @@ function salvagePreyArrows(preyId: string): { kept: number; broken: number } {
     if (!update.ok) kept = 0;
   }
   return { kept, broken };
+}
+
+/** Kaatuvan ruhon alle jääneet nuolet katkeavat: saaliin tunnus → katkenneiden määrä (lasketaan ruhon otossa). */
+const buriedBroken = new Map<string, number>();
+/** Nuolen varresta tarkistetaan perä ja kohta tämän matkan päässä kärjen suuntaan (m). */
+const BURY_PROBE = 0.25;
+
+/**
+ * Saaliiseen jäänyt nuoli katkeaa, kun sen näkyvä varsi painuu maan alle (eläin kaatuu kyljelleen nuolen päälle).
+ * Nuoli poistetaan heti ja lasketaan hajonneeksi, kun ruho otetaan.
+ */
+function breakBuriedArrows() {
+  for (let i = stuck.length - 1; i >= 0; i--) {
+    const s = stuck[i];
+    if (!s.preyId) continue;
+    const nock = s.mesh.getWorldPosition(v1);
+    const mid = v2.set(0, 0, BURY_PROBE).applyMatrix4(s.mesh.matrixWorld);
+    if (nock.y > groundHeight(nock.x, nock.z) && mid.y > groundHeight(mid.x, mid.z)) continue;
+    s.mesh.removeFromParent();
+    stuck.splice(i, 1);
+    buriedBroken.set(s.preyId, (buriedBroken.get(s.preyId) ?? 0) + 1);
+  }
 }
 
 /** Ruhon oton viesti: saalis ja talteen saadut nuolet, alarivillä hajonneet. */
@@ -680,6 +705,7 @@ export function resetArrows() {
   for (const { mesh } of [...flying, ...stuck]) mesh.removeFromParent();
   flying.length = 0;
   stuck.length = 0;
+  buriedBroken.clear();
 }
 
 /** Ohjaus ja asento päivittyvät ennen hahmojen animointia. */
@@ -704,7 +730,10 @@ export function updateHunt(dt: number) {
     }
   }
   updateArrows(dt);
-  if (HUNTING) updateGame(dt);
+  if (HUNTING) {
+    updateGame(dt);
+    breakBuriedArrows();
+  }
 }
 
 /** Piirtoa edeltävä päivitys (myös tauolla): jänne, jänteen nuoli ja HUD. */

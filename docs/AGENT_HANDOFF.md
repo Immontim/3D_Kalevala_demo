@@ -6,27 +6,21 @@ Säännöt: `AGENTS.md`, kohta "Handoff: kontekstiin mahtuva, ei hautausmaa".
 
 ## Nykytila
 
-Päivitetty: 2026-12-12 (Codex, kotikone; pohja `origin/main` `4b9df3f`).
+Päivitetty: 2026-12-12 (Claude, kotikone; pohja `origin/main` `afd0e8b`, deployattu v09.18.01). Työ `claude/moose-carcass-ground`
+nostaa version v09.18.02:een (tarkista merge-tila).
 
-- **Puukilven osumaäänet v09.18.01**, branch `codex/shield-impact-audio` (tarkista merge-tila).
-  Koodi valmis. Deployattu: ei. @Browserissa kahdeksan tapausta läpi: kolme vaihtelevaa torjuntaääntä,
-  matalampi kirves, täydellinen torjunta, kilpityöntö, miekkatorjunta sekä kilven hajoaminen kirveen
-  iskusta ja nuolesta. Ehjässä kilvessä nuoli käyttää nuoliosumaa; hajoamisessa soi yksi pidempi räsähdys.
-  Ei konsolivirheitä. `bun install --frozen-lockfile`, `bun run test --maxWorkers=4` (845),
-  `bun run lint` ja `bun run build` läpi. Avoin: tasapaino muun taistelun seassa kuunneltaessa.
-- **Eläinten äänet mainissa.** Pihasika röhkii satunnaisesti tonkiessaan. Villisika voi kuulua noin 40 m:stä
-  ja varoittaa voimakkaammin ennen rynnäkköä. Nuoli ja keihäs käyttävät vuorottelevia vingahduksia.
-  Hirvi äännähtää nuoliosumassa.
-- **Jousiäänet mainissa.** Nuolen osumapinta tulee törmäyskohteesta, ja parahdus soi vain HP:n laskiessa.
-- **Ympäristöäänet mainissa.** Lintukutsu soi lähimmän peipon tai rastaan etäisyyden mukaan erämaassa
-  ja harjulla. Kalmiston kuppikiven ympäristön hiljaisuus säilyy, ja rantaloiskeet soivat vedenrajan lähellä.
-- **Taisteluäänet mainissa.** Viuhahdus osuu miekan aktiiviseen iskuvaiheeseen. Kivunäännähdys kuuluu,
-  kun suora lähitaistelu- tai nuoliosuma tai sian rynnäkkö vähentää ihmisen HP:tä.
-- **Kypärän hajoaminen ja kaatuneen kilpi saaliina (v09.16.00)** mainissa (#173). Deployattu: ei. Savutestattu
-  selainpaneelissa: `?scene=ambush&site=ambush-79-n` antaa kilpimiehen, jonka saalis on kilpi 75 %;
-  `__game.breakHelmet()` tyhjentää päähineen pysyvästi. Kypärän hajottavaa oikeaa ylälyöntiä ei pelattu (arpa).
-  Koodi: `ARMOUR.helmetBreak`, `helmetBreaks`, `hero.ts` `breakPlayerHelmet`; `ambushLootFromRolls(…, shield)`
-  (0,6–0,7 → kilpi, `LOOTED_SHIELD_CONDITION`), `lootAfterFall`; `SceneItemDefinition.condition` kulkee ottoon.
+- **Puukilven osumaäänet (v09.18.01)** mainissa ja deployattu: kolme vaihtelevaa torjuntaääntä, matalampi kirves,
+  hajoamisessa yksi pidempi räsähdys. Avoin: tasapaino muun taistelun seassa kuunneltaessa.
+- **Kaadettu hirvi (v09.18.02, branch yllä).** Kuolinasento lepää maassa (BLENDER_HANDOFF); `engine/moose.ts`
+  `settleCarcass` kallistaa ruhon sen alla olevan maaston tasoon, `hunt.ts` `breakBuriedArrows` katkaisee maahan
+  painuvat saaliin nuolet. Savutestattu tasamaalla ja 27° rinteessä (`debugPlaceMoose`); ei pelattu käsin.
+- **Äänet mainissa.** Pihasika röhkii tonkiessaan; villisika kuuluu noin 40 m:stä ja varoittaa ennen rynnäkköä;
+  hirvi äännähtää nuoliosumassa. Nuolen osumapinta tulee törmäyskohteesta, parahdus vain HP:n laskiessa. Lintukutsu
+  lähimmän peipon tai rastaan mukaan (erämaa, harju), rantaloiskeet vedenrajalla, kuppikiven ympärillä hiljaista.
+  Viuhahdus osuu miekan iskuvaiheeseen; kivunäännähdys, kun suora osuma tai sian rynnäkkö vähentää ihmisen HP:tä.
+- **Kypärän hajoaminen ja kaatuneen kilpi saaliina (v09.16.00)** mainissa. Kypärän hajottavaa ylälyöntiä ei pelattu.
+  Koodi: `ARMOUR.helmetBreak`, `hero.ts` `breakPlayerHelmet`; `ambushLootFromRolls(…, shield)`, `lootAfterFall`;
+  `SceneItemDefinition.condition` kulkee ottoon. Debug `__game.breakHelmet()`.
 - **Kilven pysyvä kuluminen (v09.15.00)** mainissa. Kampanja: `ItemStack.condition`, `CampaignPlayer.offHandCondition`
   (0–1, puuttuva = ehjä, salliva luku), `ITEMS.*.wears`, `tryEquipItem(…, stackIndex)`. 3D: `hero.ts`
   `savePlayerShield` joka osumasta, `recoverPlayerShield` kun `g.enemies` tyhjä eikä `g.danger` sekä

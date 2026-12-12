@@ -1495,6 +1495,43 @@ def pose_hit(t):
 DEATH_N = 54
 DEATH_FA, DEATH_FB = 16 / 54, 36 / 54
 DEATH_PIVOT_D = Vector((0.20, 0.0, 0.85))
+DEATH_SINK = 0.02      # m: makaava runko painuu turpeeseen
+DEATH_HEAD_SINK = 0.03  # m: pää tai alempi sarvi painuu turpeeseen rungon alimman kohdan alle
+DEATH_LIFT = [0.0]     # kaulan nosto (rad), haetaan sukupuolelle fit_death_head-funktiolla
+
+
+def fit_death_head(arm, ob):
+    """Hakee kaulan noston, jolla makaavan hirven pää (urokselta alempi sarvi) on DEATH_HEAD_SINK rungon alla."""
+    support = ZONE_IDX["body_nohead"]
+    sset = set(support)
+    head = [i for i in range(len(ob.data.vertices)) if i not in sset]
+
+    def gap(L):
+        DEATH_LIFT[0] = L
+        basis, _, _ = solve_pose(arm, pose_death(1.0))
+        for pb in arm.pose.bones:
+            loc, q, _ = basis[pb.name].decompose()
+            pb.rotation_mode = "QUATERNION"
+            pb.location = loc
+            pb.rotation_quaternion = q
+        bpy.context.view_layer.update()
+        co = eval_coords(ob)
+        return float(co[head, 2].min() - co[support, 2].min())
+    target = -DEATH_HEAD_SINK * SC
+    lo, hi = -0.4, 1.2
+    glo, ghi = gap(lo), gap(hi)
+    if (glo - target) * (ghi - target) > 0:
+        DEATH_LIFT[0] = lo if abs(glo - target) < abs(ghi - target) else hi
+        return DEATH_LIFT[0]
+    for _ in range(16):
+        mid = (lo + hi) / 2
+        gm = gap(mid)
+        if (gm - target) * (glo - target) > 0:
+            lo, glo = mid, gm
+        else:
+            hi = mid
+    DEATH_LIFT[0] = (lo + hi) / 2
+    return DEATH_LIFT[0]
 LYING = {"front": [-0.10, -0.25, 0.35, 0.70, 0.60], "hind": [0.30, -0.12, 0.65, 0.50]}
 _DEATH_IK = {}
 
@@ -1517,9 +1554,11 @@ def death_body_lying():
     p.r("hips", rx=0.0)
     p.r("spine", rx=-0.04)
     p.r("chest", rx=-0.04)
-    p.r("neck1", rx=-0.05, ry=0.40, rz=-0.20)
-    p.r("neck2", rx=0.05, ry=0.45, rz=-0.20)
-    p.r("head", rx=0.15, ry=0.50, rz=-0.10)
+    # Kaulan kierto (ry) laski pään maahan ja jätti rungon ilmaan; pieni kierto pitää pään rungon tasolla.
+    L = DEATH_LIFT[0]                         # fit_death_head: pää tai sarvi lepää maassa rungon tasolla
+    p.r("neck1", rx=-0.05, ry=0.10, rz=-0.20 + L)
+    p.r("neck2", rx=0.05, ry=0.11, rz=-0.20 + L)
+    p.r("head", rx=0.15, ry=0.13, rz=-0.10 + 0.5 * L)
     p.r("jaw", rx=0.08)
     ears(p, (-0.60, 0.0, -0.30), (-0.50, 0.0, -0.25))
     p.r("tail", rx=-0.05)
@@ -1624,7 +1663,7 @@ def bake_all(arm, ob):
     death_legs_a(p, 1.0)
     solve_pose(arm, p)
     _DEATH_IK.update(p.deltas)
-    report = {}
+    report = {"death_neck_lift": round(fit_death_head(arm, ob), 4)}
     actions = []
     for name, n, loop, fn, gfix in CLIPS:
         act = bpy.data.actions.new(name)
@@ -1650,11 +1689,13 @@ def bake_all(arm, ob):
             write_keys(arm, basis, f, prevq)
         if name == "death":
             Mr = arm.data.bones["root"].matrix_local
+            support = ZONE_IDX["body_nohead"]      # runko, jalat ja häntä; pää ja sarvet saavat painua maahan
             for f in range(1, n + 1):
                 t = f / n
                 sc.frame_set(f)
-                mz = float(eval_coords(ob)[:, 2].min())
-                corr = -mz if t > DEATH_FA else max(0.0, -mz)
+                mz = float(eval_coords(ob)[support, 2].min())
+                s = min(1.0, max(0.0, (t - DEATH_FA) / (DEATH_FB - DEATH_FA)))
+                corr = -mz - DEATH_SINK * SC * s if t > DEATH_FA else max(0.0, -mz)
                 b = stored[f]
                 b["root"] = Mr.inverted() @ Matrix.Translation((0, 0, corr)) @ Mr @ b["root"]
                 pb = arm.pose.bones["root"]

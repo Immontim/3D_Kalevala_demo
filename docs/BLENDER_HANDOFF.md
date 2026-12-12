@@ -6,7 +6,7 @@ Kanoninen Blender-mallien ja asset-putkien nykytila. Työtavat ovat `docs/BLENDE
 
 ## Nykytila
 
-Päivitetty: 2026-12-12 (Claude, kotikone; pohja `origin/main` `d05a4e9`, branch `claude/folk-clips`, tarkista merge-tila).
+Päivitetty: 2026-12-12 (Claude, kotikone; pohja `origin/main` `afd0e8b`; `claude/folk-clips` on mainissa).
 Kyläläisten yhteiset leikkeet ovat valmiina, **peli ei vielä käytä niitä**.
 
 - **Kyläläisten yhteiset leikkeet** (`folk_clips_m.glb` 0,36 Mt, `folk_clips_f.glb` 0,37 Mt; `folk_clips.py`, taustalla
@@ -150,7 +150,8 @@ Kyläläisten yhteiset leikkeet ovat valmiina, **peli ei vielä käytä niitä**
 - **Hirvet** (`assets/animals/hirvi_uros.glb` 0,99 Mt / 6 080 kolmiota, `hirvi_naaras.glb` 0,89 Mt / 4 950; `moose.py`,
   taustalla 1–3 min, `KALEVALA_SEX=uros|naaras`). 29 luuta, säkä 1,85 / 1,69 m, kuono–peppu 2,64 / 2,43 m, origo maassa,
   kuono −Y. Leikkeet 30 fps: `idle`, `graze`, `alert` → `alert_loop`, `walk`, `trot`, `hit`, `death`. Reisilihakset ovat
-  rungon lohkoja (`HAM_D`), painotus reiteen ja osin sääreen. Pelivalossa uroksen kylki noin 66/255 auringossa, 28 varjossa.
+  rungon lohkoja (`HAM_D`), painotus reiteen ja osin sääreen. Kuolinasento (12-12): runko lepää maassa
+  (`DEATH_SINK`), kaulan nosto haetaan `fit_death_head`illa (pää tai alempi sarvi 3 cm turpeessa). Pelivalossa uroksen kylki noin 66/255 auringossa, 28 varjossa.
   Riskit: peppu ulkonee 0,08 × säkä kintereen taakse, pakaran ja säären välissä 2–3 cm:n reunus, turkin raidat
   säteilevät hännästä (ympärysmitan mukainen UV hylättiin), säkäkyttyrä puuttuu, pää putkimainen, kuollut ruho jäykkä.
 - **Taustalinnut** (`assets/animals/linnut.glb`, 0,2 Mt; `birds.py`, taustalla alle minuutti; itse mallinnettu, värit
