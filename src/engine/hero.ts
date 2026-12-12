@@ -1,9 +1,9 @@
 // Sankari: varusteet, luonti ja ohjaus.
 import * as THREE from "three";
-import { COMBAT, Loadout, SHIELDS, STYLES, canStrikeHeavy, exhausted, makeAttack, strikeSurcharge, styleFor, turnToward } from "../combat";
+import { COMBAT, Loadout, SHIELDS, STYLES, canStrikeHeavy, exhausted, makeAttack, recoveredShieldHp, shieldWearStage, strikeSurcharge, styleFor, turnToward } from "../combat";
 import { CONTROLS } from "../controls";
 import { FighterLook } from "../fighter";
-import { makeActor, removeActor, setState } from "./actor";
+import { Actor, makeActor, removeActor, setState } from "./actor";
 import { bearing } from "./camera";
 import { lockTarget } from "./enemies";
 import { strikeHeld } from "./input";
@@ -19,7 +19,7 @@ import { bowActive, hunt, playerAimingBow, rebindHeroBow, setBowOut } from "./hu
 import { ARCHERY } from "../hunt/archery";
 import { dodgeDirection } from "../sidestep";
 import { SNEAK_MOVE_SCALE } from "./playerSneak";
-import { activateWeaponQuickSlot, combatLoadout, isSkyIron } from "../map/campaign";
+import { activateWeaponQuickSlot, combatLoadout, isSkyIron, offHandCondition, withOffHandCondition } from "../map/campaign";
 import { BOW_SLOT, weaponQuickDraw } from "../weaponQuickDraw";
 
 // Sankarin varusteet valitaan aloitusikkunassa, ja valinta tallentuu selaimeen.
@@ -41,7 +41,10 @@ export const PLAYER_LOOK: FighterLook = { character: "hero", loadout: savedLoado
 let meleeReady = false;
 let activeMeleeSlot: number | null = null;
 let pendingWeaponSlot: number | null = null;
+/** Kampanjan kilpi on käytössä: sen kunto tulee tallennuksesta ja kulumat tallentuvat sinne. */
 let campaignShieldEquipped = false;
+/** Kilven kesto edellisen hengähdyksen jälkeen: tästä kärsitystä vahingosta 80 % palautuu. */
+let shieldBaseline = 0;
 
 function readyWeaponSlot() {
   return hunt.bowOut ? BOW_SLOT : activeMeleeSlot;
@@ -61,9 +64,56 @@ function syncEquipmentCarry(calm: boolean) {
   g.player.fighter.setEquipmentCarry(meleeReady, meleeReady && !calm, !calm);
 }
 
-/** Uusi ehjä kilpi pelaajalle jokaiseen aaltoon. */
+function campaignShieldHp() {
+  return offHandCondition(campaignStore().get()) * SHIELDS.round.durability;
+}
+
+/** Kilven kulumisvaihe näkyviin kestopisteistä (myös vastustajille). */
+export function showShieldWear(a: Actor) {
+  if (a.shield) a.fighter.setShieldWear(shieldWearStage(a.shieldHp / a.shield.durability));
+}
+
+/**
+ * Kirjaa sankarin kilven kunnon kampanjaan heti osuman jälkeen, joten se säilyy myös keskeytetyssä
+ * kohtauksessa. Hajonnut kilpi poistuu kädestä eikä palaa.
+ */
+export function savePlayerShield() {
+  if (!campaignShieldEquipped) return;
+  const condition = Math.max(0, g.player.shieldHp / SHIELDS.round.durability);
+  campaignStore().update((state) => withOffHandCondition(state, condition));
+  if (condition > 0) return;
+  campaignShieldEquipped = false;
+  shieldBaseline = 0;
+  if (PLAYER_LOOK.loadout === "sword_shield") PLAYER_LOOK.loadout = "sword";
+}
+
+/**
+ * Hengähdys taistelun tai aallon jälkeen: kilpeen palautuu 80 % edellisen hengähdyksen jälkeen
+ * kärsitystä vahingosta. Loput jää pysyväksi kulumaksi.
+ */
+export function recoverPlayerShield() {
+  const p = g.player;
+  if (!campaignShieldEquipped || p.shieldHp <= 0 || p.shieldHp >= shieldBaseline) return;
+  p.shieldHp = shieldBaseline = recoveredShieldHp(p.shieldHp, shieldBaseline);
+  showShieldWear(p);
+  savePlayerShield();
+}
+
+/** Savutestit: asettaa kampanjan kilven kunnon (0–1) ja palauttaa näkyvän kulumisvaiheen. */
+export function setPlayerShieldCondition(condition: number) {
+  if (!campaignShieldEquipped) return null;
+  g.player.shieldHp = shieldBaseline = Math.max(0.001, Math.min(1, condition)) * SHIELDS.round.durability;
+  showShieldWear(g.player);
+  savePlayerShield();
+  return g.player.fighter.shieldWearStage;
+}
+
+/**
+ * Aaltojen välissä. Kampanjan kilpi palautuu osittain (`recoverPlayerShield`). Aloitusvalikon
+ * harjoitusvalinnan kilpi (kampanjassa ei kilpeä) on edelleen uusi ja ehjä joka aallossa.
+ */
 export function renewPlayerShield() {
-  if (PLAYER_LOOK.loadout !== "sword_shield") return;
+  if (campaignShieldEquipped || PLAYER_LOOK.loadout !== "sword_shield") { recoverPlayerShield(); return; }
   g.player.shield = SHIELDS.round;
   g.player.shieldHp = g.player.shield.durability;
   g.player.loadout = "sword_shield";
@@ -84,9 +134,12 @@ export function spawnHero() {
   activeMeleeSlot = meleeReady ? equippedMeleeSlot() : null;
   setBowOut(false, false);
   syncEquipmentCarry(ARENA_PEACEFUL);
-  // Keihään aikana kampanjan kilpi on selässä/pois näkyvistä mutta sen kunto kulkee mukana.
+  // Kampanjan kilpi tuo kuntonsa mukanaan. Keihään aikana kilpi on selässä ja metsällä leirissä,
+  // mutta sen kunto kulkee silti mukana.
   campaignShieldEquipped = campaignStore().get().player.equipment.offHand === "round_shield";
-  if (!g.player.shield && campaignShieldEquipped) g.player.shieldHp = SHIELDS.round.durability;
+  if (campaignShieldEquipped) g.player.shieldHp = campaignShieldHp();
+  shieldBaseline = g.player.shieldHp;
+  showShieldWear(g.player);
 }
 
 export function refreshCampaignStats() {
@@ -98,7 +151,10 @@ export function refreshHeroLook() {
   const previous = g.player;
   const { equipment, weaponQuickSlots } = campaignStore().get().player;
   const shieldEquipped = equipment.offHand === "round_shield";
-  const shieldHp = shieldEquipped ? (campaignShieldEquipped ? previous.shieldHp : SHIELDS.round.durability) : 0;
+  // Kampanja on kilven kunnon omistaja: vaihdettu kilpi tuo oman kuntonsa.
+  const shieldHp = shieldEquipped ? campaignShieldHp() : 0;
+  // Sama kilpi (esim. aseen vaihto kesken taistelun) säilyttää palautumattoman vahinkonsa.
+  if (!campaignShieldEquipped || Math.abs(shieldHp - previous.shieldHp) > 1e-3) shieldBaseline = shieldHp;
   campaignShieldEquipped = shieldEquipped;
   const helmetLost = previous.fighter.hasLostHelmet && previous.fighter.look.helmet === PLAYER_LOOK.helmet;
   const embedded = previous.fighter.takeEmbeddedProjectiles();
@@ -117,9 +173,7 @@ export function refreshHeroLook() {
       previous.shield = null;
       previous.loadout = "sword";
       previous.fighter.hideShield();
-    } else if (previous.shieldHp <= previous.shield.durability * previous.shield.notchAt) {
-      previous.fighter.setShieldNotch(true);
-    }
+    } else showShieldWear(previous);
   }
   if (helmetLost) previous.fighter.markHelmetLost();
   previous.fighter.restoreEmbeddedProjectiles(embedded);
@@ -168,6 +222,8 @@ export function heroAtPeace() { return !!g.encounter.peaceful && g.enemies.lengt
 export function updatePlayer(dt: number) {
   const p = g.player;
   if (p.state === "dead") return;
+  // Taistelu ohi (ei eläviä vastustajia eikä vaarallista eläintä): kilpi palautuu osittain.
+  if (g.enemies.length === 0 && !g.danger) recoverPlayerShield();
   const calm = heroAtPeace();
   syncEquipmentCarry(calm);
   if (inputs.sneakQueued && !songState && (p.state === "idle" || p.state === "weapon-switch")) {
