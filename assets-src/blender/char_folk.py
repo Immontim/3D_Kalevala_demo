@@ -121,9 +121,11 @@ def build_base_f(shape=True):
 
 # ---------- tietäjän osat ----------
 def mantle_parts(C, col=(0.6, 0.57, 0.55), edge=(0.15, 0.012, 0.008), z_hem=0.6, a_open=-58, gap=60, pleat=0.045, pleat_n=9,
-                 hem_trim="trim_diamond", cowl=True, clear=0.05, brooch_row=3):
+                 hem_trim="trim_diamond", cowl=True, clear=0.05, brooch_row=3, back_clear=None):
     """Viitta: harmaa villakangas molemmilla olkapäillä, kiinni soljella oikealla rinnalla ja
-    auki oikealta, jolloin oikea käsi jää vapaaksi. Vasen käsi jää viitan alle."""
+    auki oikealta, jolloin oikea käsi jää vapaaksi. Vasen käsi jää viitan alle.
+    back_clear: jos annettu, viitta lasketaan selässä (±35°, häivytys ±70°:een) enintään näin kauas
+    vartalosta, jotta selkään nostettu kilpi mahtuu sen päälle (naissankari). None = ennallaan."""
     prof = [(1.475, 0.085, 0.085), (1.468, 0.15, 0.115), (1.445, 0.215, 0.14), (1.37, 0.262, 0.155), (1.28, 0.285, 0.175), (1.15, 0.31, 0.195),
             (0.95, 0.34, 0.22), (0.75, 0.365, 0.245), (0.6, 0.38, 0.26)]
     # katkaistaan helman korkeudelta (lyhyt olkaviitta käyttää samaa muotoa)
@@ -149,7 +151,12 @@ def mantle_parts(C, col=(0.6, 0.57, 0.55), edge=(0.15, 0.012, 0.008), z_hem=0.6,
             re = 1.0 / math.sqrt((math.cos(a) / ry) ** 2 + (math.sin(a) / rx) ** 2)
             kb = int(((a % (2 * math.pi)) / (2 * math.pi)) * 24) % 24
             body = rad[kb] + clear if z > 0.95 else 0.0
-            r = max(re, body) * (1 + pleat * math.sin(a * pleat_n + 1.0) * s * fold[k])
+            base = max(re, body)
+            if back_clear is not None and z > 0.95:
+                flat = max(rad[kb] + back_clear, body)
+                if base > flat:
+                    base += (flat - base) * smoothstep(0.34, 0.82, -math.cos(a))
+            r = base * (1 + pleat * math.sin(a * pleat_n + 1.0) * s * fold[k])
             pt = ctr + (e1 * math.cos(a) + e2 * math.sin(a)) * r + V((0, 0, z + 0.012 * math.sin(a * 5) * s))
             ring.append(p.v(pt, _zw(z)))
         rings.append(ring)
@@ -395,9 +402,10 @@ def braid_parts(C, color):
     return parts
 
 
-def quiver_parts(C):
-    """Nahkainen nuoliviini selässä viistosti, sulat oikean olan takana, ja kantohihna."""
-    p0, p1 = V((0.07, 0.185, 1.02)), V((-0.13, 0.215, 1.44))
+def quiver_parts(C, dy=(0.0, 0.0)):
+    """Nahkainen nuoliviini selässä viistosti, sulat oikean olan takana, ja kantohihna.
+    dy = (pohja, suu): siirto selän suunnassa (naissankarin litteämmän viitan päälle)."""
+    p0, p1 = V((0.07, 0.185 + dy[0], 1.02)), V((-0.13, 0.215 + dy[1], 1.44))
     d = (p1 - p0).normalized()
     wt = {"chest": 0.7, "spine": 0.3}
     parts = [tube_part([p0, p0.lerp(p1, 0.5), p1], [0.038, 0.044, 0.048], 10, "leather", wt, (0.95, 0.85, 0.75), tile=0.25)]
@@ -420,9 +428,10 @@ def quiver_parts(C):
     return parts
 
 
-def _jousineito_core(C, shoes=True):
+def _jousineito_core(C, shoes=True, hero=False):
     """Jousineidon osat samassa järjestyksessä kuin aiemmin. shoes=False: ilman nahkakenkiä, paljas jalkaterä
-    (naissankarin modulaarinen perusasu)."""
+    (naissankarin modulaarinen perusasu). hero=True: ei selkäviiniä (se on oma kappaleensa
+    char_jousineito_viini, jonka peli piilottaa kilven ollessa selässä) ja viitta on selässä litteämpi."""
     hair = (0.6, 0.42, 0.22)
     grey = (1.0, 0.97, 0.93)
     dark = (0.3, 0.3, 0.34)
@@ -440,8 +449,10 @@ def _jousineito_core(C, shoes=True):
     P += legs_trousers_wraps(C, "wool", (0.55, 0.47, 0.38), (0.9, 0.86, 0.75), baggy=0.055)
     P += legs_shoes(C) if shoes else foot_skin_parts(C, skin)
     P += belt_parts(C, z=1.05, off=0.024, knife=True)
-    P += quiver_parts(C)
-    P += mantle_parts(C, col=dark, edge=(0.04, 0.04, 0.05), z_hem=1.27, a_open=12, gap=1, pleat=0.06, pleat_n=26, hem_trim=None, cowl=False, clear=0.03, brooch_row=2)
+    if not hero:
+        P += quiver_parts(C)
+    P += mantle_parts(C, col=dark, edge=(0.04, 0.04, 0.05), z_hem=1.27, a_open=12, gap=1, pleat=0.06, pleat_n=26, hem_trim=None, cowl=False, clear=0.03, brooch_row=2,
+                      back_clear=HERO_F_CAPE_BACK if hero else None)
     return P
 
 
@@ -458,7 +469,7 @@ def build_jousineito_modular():
     out = {}
     def put(name, parts):
         out[name] = assemble(name, parts, col_name="FOLK_F", rig_name=FEM["rig"])[1]
-    put("char_jousineito_base", _jousineito_core(C, shoes=False))
+    put("char_jousineito_base", _jousineito_core(C, shoes=False, hero=True))
     M = torso_parts(C, "mail", (1, 1, 1), 0.47, inflate=0.021, tile=0.11, smooth=5, collar=(0.9, 0.35, 0.3))
     # rengashelma: sama rivijako ja ylä- ja alareuna kuin tunikan helmalla (fitted_skirt 1,05 -> 0,62), mutta kaikki
     # säteen termit vähintään 1,2 cm suuremmat (off +1,6 cm, fit +1,6 cm, helma +1,2/+1,0 cm), joten tunikan helma
@@ -478,6 +489,11 @@ def build_jousineito_modular():
 # Nimet: char_jousineito_huotra (aina näkyvissä), char_jousineito_hihna (vain rauhan varustuksessa)
 # sekä kiinnityspisteet mount_huotra_f ja mount_kilpi_selka_f (kuten build_mounts miehelle).
 SHEATH_TOP_F = V((0.19, -0.03, 1.03))      # vyö on naisella 7 cm miestä korkeammalla
+HERO_F_CAPE_BACK = 0.04                    # olkaviitta selässä enintään 4 cm vartalosta (jousineito-NPC:llä levenee ~11 cm)
+HERO_F_QUIVER_DY = (-0.022, -0.05)         # selkäviinin pohjan ja suun siirto litteämmän viitan päälle (rako noin 1 cm)
+# Selkäkilpi: kiinnityspisteen paikka ja kallistus. Kilven alareuna kallistuu taaksepäin, jotta se kulkee
+# hameen ja pakaroiden päältä; yläosa lepää viitan ja kantohihnan päällä.
+HERO_F_SHIELD_BACK = (V((0.0, 0.205, 1.17)), 0.16)  # (paikka, kallistus rad: + = alareuna taaksepäin)
 
 
 def sheath_f_parts():
@@ -506,6 +522,7 @@ def build_hero_f_gear():
     out = {}
     out["huotra"] = assemble("char_jousineito_huotra", sheath_f_parts(), col_name="FOLK_F", rig_name=FEM["rig"])[1]
     out["hihna"] = assemble("char_jousineito_hihna", strap_parts(C, off=0.07), col_name="FOLK_F", rig_name=FEM["rig"])[1]
+    out["viini"] = assemble("char_jousineito_viini", quiver_parts(C, HERO_F_QUIVER_DY), col_name="FOLK_F", rig_name=FEM["rig"])[1]
     rig = bpy.data.objects[FEM["rig"]]
     def mount(name, bone, M):
         remove_obj(name)
@@ -518,7 +535,8 @@ def build_hero_f_gear():
         e.matrix_world = M
     R = SHEATH_D.to_track_quat('Z', 'Y').to_matrix() @ Matrix(((1, 0, 0), (0, 0, 1), (0, -1, 0)))
     mount("mount_huotra_f", "hips", Matrix.Translation(SHEATH_TOP_F - SHEATH_D * 0.06) @ R.to_4x4())
-    mount("mount_kilpi_selka_f", "chest", Matrix.Translation(V((0.0, 0.11, 1.13))) @ Matrix.Rotation(0.22, 4, 'Y') @ Matrix.Rotation(math.pi, 4, 'Z'))
+    pos, pitch = HERO_F_SHIELD_BACK
+    mount("mount_kilpi_selka_f", "chest", Matrix.Translation(pos) @ Matrix.Rotation(pitch, 4, 'X') @ Matrix.Rotation(0.22, 4, 'Y') @ Matrix.Rotation(math.pi, 4, 'Z'))
     return out
 
 
