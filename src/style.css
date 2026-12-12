@@ -148,6 +148,7 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: #1a1714; col
 .loot-find h1 { margin: 0 0 8px; color: #8f2f18; font-weight: normal; }
 #lootSource { min-height: 2.6em; margin: 0 0 12px; color: #6d4b35; }
 #lootItem { min-height: 118px; display: grid; place-items: center; }
+#lootItem:empty { display: none; }
 .loot-card { min-width: 150px; display: grid; justify-items: center; gap: 5px; padding: 12px; border: 2px solid #7e5237; background: rgba(205, 187, 148, 0.66); }
 .loot-card .inventory-item-icon { width: 48px; height: 48px; transform: scale(1.5); margin: 18px; transform-origin: center; }
 .loot-card b { color: #8f2f18; }
@@ -372,7 +373,7 @@ body.mode-scene > #mapRoot { display: none !important; }
 @media (max-width: 640px) { .ending-columns { grid-template-columns: 1fr; } }
 .map-paper { min-width: 0; }
 .inventory-view { --inventory-ink: #2a2119; --inventory-red: #8f2f18; --inventory-border: #7e5237; color: var(--inventory-ink); }
-.inventory-title, .inventory-view > h3 { margin: 0 0 9px; color: var(--inventory-red); text-align: center; font-weight: normal; }
+.inventory-title, .inventory-view > h3, .inventory-collections h3 { margin: 0 0 9px; color: var(--inventory-red); text-align: center; font-weight: normal; }
 .inventory-quickbar { display: grid; grid-template-columns: repeat(5, 43px); justify-content: center; gap: 5px; margin: 0 auto 8px; }
 .inventory-quick-slot { position: relative; width: 43px; height: 43px; margin: 0 !important; padding: 0 !important; overflow: visible;
   color: #5e3928 !important; background: rgba(205, 187, 148, 0.72) !important; border: 2px solid var(--inventory-border) !important; border-radius: 1px !important; }
@@ -459,14 +460,29 @@ body.mode-scene > #mapRoot { display: none !important; }
 .inventory-grid-slot .inventory-item-icon { transform: scale(0.82); transform-origin: center; margin: -4px; }
 .inventory-extra-grid { grid-template-columns: repeat(var(--extra-columns, 2), 46px); }
 .inventory-extra-grid:empty { display: none; }
-.inventory-grid-slot b { position: absolute; right: 3px; bottom: 1px; min-width: 18px; color: #fff1cd; background: #8f2f18; border-radius: 9px; font-size: 12px; }
+.inventory-grid-slot b { position: absolute; right: 2px; bottom: 1px; min-width: 16px; padding: 1px 3px; color: #fff1cd; background: #8f2f18;
+  border-radius: 9px; font: 700 11px/1 sans-serif; font-variant-numeric: tabular-nums; }
 .inventory-grid-slot:disabled { cursor: default; opacity: 0.45; }
+.inventory-stack-source { cursor: grab !important; }
+.inventory-stack-target { outline: 2px solid #627244; outline-offset: -3px; }
 /* Kuluvan esineen (kilven) kunto: palkki ruudun alareunassa, punainen kun esine on liian kulunut kauppaan. */
 .inventory-condition { position: absolute; left: 4px; right: 4px; bottom: 3px; height: 4px; background: #4a3626; border-radius: 2px; overflow: hidden; }
 .inventory-condition::after { content: ""; position: absolute; inset: 0 auto 0 0; width: var(--condition, 100%); background: #b9a44e; }
 .inventory-condition.worthless::after { background: #b33a2e; }
 .inventory-equipment-slot { position: relative; }
 .inventory-overflow-slot { border-style: dashed !important; border-color: #9c351c !important; }
+.inventory-collections { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px 20px; margin-top: 10px; }
+.inventory-collections h3 { margin: 0 0 6px; }
+.inventory-songs { display: grid; grid-template-columns: repeat(5, 44px); justify-content: center; gap: 4px; }
+.inventory-song-slot { display: grid; grid-template-columns: minmax(0, 1fr); align-content: start; justify-items: center; gap: 2px; min-height: 74px; }
+.inventory-song-slot .inventory-effect-name { width: 48px; font-size: 9px; hyphens: auto; overflow-wrap: anywhere; }
+.inventory-song-rune, .inventory-song-slot > .inventory-empty-mark { display: grid; place-items: center; width: 40px; height: 50px;
+  background: #e7d9b8; border: 2px dashed #b48a62; box-sizing: border-box; }
+.inventory-song-rune { font: 27px/1 Georgia, serif; color: #fff1cd; border: 2px solid var(--inventory-border); }
+.inventory-song-rune.song-bog { background: #465e3e; }
+.inventory-song-rune.song-heal { background: #873e37; }
+.inventory-song-rune.song-sleep { background: #4a4b83; }
+.inventory-song-rune.song-strength { background: #315890; }
 .inventory-effects { display: grid; grid-template-columns: repeat(3, 58px); justify-content: center; gap: 8px; }
 .inventory-effect-slot { position: relative; display: grid; justify-items: center; align-content: start; gap: 2px; width: 58px; min-height: 74px; }
 .inventory-effect-slot > .inventory-empty-mark { width: 50px; height: 50px; background: #e7d9b8; border: 2px dashed #b48a62; box-sizing: border-box; }

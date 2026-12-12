@@ -540,6 +540,35 @@ export function discardInventoryStack(inventory: Inventory, stackIndex: number):
   };
 }
 
+/**
+ * Siirtää pinosta enintään annetun määrän saman esineen pinoon tai ensimmäiseen vapaaseen paikkaan.
+ * Vajaa kohdepino täytetään pinorajaan asti ja ylijäämä jää lähteeseen. Tyhjät paikat ovat listan lopussa.
+ */
+export function moveInventoryStack(
+  inventory: Inventory, fromIndex: number, toIndex: number, quantity?: number,
+): Inventory | null {
+  const { stacks } = inventory;
+  if (!Number.isInteger(fromIndex) || fromIndex < 0 || fromIndex >= stacks.length
+    || !Number.isInteger(toIndex) || toIndex < 0 || toIndex > stacks.length || toIndex === fromIndex) return null;
+  const source = stacks[fromIndex];
+  const target = stacks[toIndex];
+  const requested = quantity ?? source.quantity;
+  if (!Number.isInteger(requested) || requested < 1 || requested > source.quantity) return null;
+  if (target) {
+    if (source.itemId !== target.itemId || itemCondition(source) !== itemCondition(target)) return null;
+  } else if (stacks.length >= inventoryCapacity(inventory)) {
+    return null;
+  }
+  const transferred = Math.min(requested, ITEMS[source.itemId].stackMax - (target?.quantity ?? 0));
+  if (transferred <= 0) return null;
+
+  const next = [...stacks];
+  next[toIndex] = { ...(target ?? source), quantity: (target?.quantity ?? 0) + transferred };
+  if (transferred === source.quantity) next.splice(fromIndex, 1);
+  else next[fromIndex] = { ...source, quantity: source.quantity - transferred };
+  return { ...inventory, stacks: next };
+}
+
 /** Ottaa yhden kuluvan esineen tietystä paikasta (tai parhaassa kunnossa olevan) ja palauttaa sen kunnon. */
 function takeWornItem(inventory: Inventory, itemId: ItemId, stackIndex?: number): { inventory: Inventory; condition: number } | null {
   let index = stackIndex ?? -1;
@@ -626,15 +655,18 @@ export function setPlayerGender(state: CampaignState, gender: PlayerGender): Cam
   return { ...state, player: { ...state.player, gender } };
 }
 
-/** Syö yhden ruuan. Palauttaa uuden tilan; epäkelpo tai loppunut ruoka ei muuta tilaa. */
-export function consumeFood(state: CampaignState, itemId: FoodId): { state: CampaignState; consumed: boolean } {
+/** Syö yhden ruuan valitusta pinosta tai ilman indeksiä ensimmäisestä vastaavasta pinosta. */
+export function consumeFood(state: CampaignState, itemId: FoodId, stackIndex?: number): { state: CampaignState; consumed: boolean } {
   const def = ITEMS[itemId];
-  const i = state.player.inventory.stacks.findIndex((stack) => stack.itemId === itemId && stack.quantity > 0);
-  if (state.player.satiety >= SATIETY_MAX || i < 0 || def.satietyGain === undefined) {
+  const { inventory } = state.player;
+  const index = stackIndex ?? inventory.stacks.findIndex((stack) => stack.itemId === itemId && stack.quantity > 0);
+  const stack = inventory.stacks[index];
+  if (state.player.satiety >= SATIETY_MAX || stack?.itemId !== itemId || stack.quantity < 1 || def.satietyGain === undefined) {
     return { state, consumed: false };
   }
-  const stacks = state.player.inventory.stacks.map((stack, index) =>
-    index === i ? { ...stack, quantity: stack.quantity - 1 } : { ...stack });
+  const stacks = [...inventory.stacks];
+  if (stack.quantity === 1) stacks.splice(index, 1);
+  else stacks[index] = { ...stack, quantity: stack.quantity - 1 };
   return {
     consumed: true,
     state: {
@@ -642,7 +674,7 @@ export function consumeFood(state: CampaignState, itemId: FoodId): { state: Camp
       player: {
         ...state.player,
         satiety: clamp(state.player.satiety + def.satietyGain, 0, SATIETY_MAX),
-        inventory: { ...state.player.inventory, stacks: stacks.filter((stack) => stack.quantity > 0) },
+        inventory: { ...inventory, stacks },
       },
     },
   };

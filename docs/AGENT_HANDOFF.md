@@ -6,18 +6,16 @@ Säännöt: `AGENTS.md`, kohta "Handoff: kontekstiin mahtuva, ei hautausmaa".
 
 ## Nykytila
 
-Päivitetty: 2026-12-12 (Claude, kotikone; pohja `origin/main` `afd0e8b`, deployattu v09.18.01). Työ `claude/moose-carcass-ground`
-nostaa version v09.18.02:een (tarkista merge-tila).
+Päivitetty: 2026-12-12 (Codex, kotikone; pohja `origin/main` `bf95635`).
 
-- **Puukilven osumaäänet (v09.18.01)** mainissa ja deployattu: kolme vaihtelevaa torjuntaääntä, matalampi kirves,
-  hajoamisessa yksi pidempi räsähdys. Avoin: tasapaino muun taistelun seassa kuunneltaessa.
-- **Kaadettu hirvi (v09.18.02, branch yllä).** Kuolinasento lepää maassa (BLENDER_HANDOFF); `engine/moose.ts`
-  `settleCarcass` kallistaa ruhon sen alla olevan maaston tasoon, `hunt.ts` `breakBuriedArrows` katkaisee maahan
-  painuvat saaliin nuolet. Savutestattu tasamaalla ja 27° rinteessä (`debugPlaceMoose`); ei pelattu käsin.
-- **Äänet mainissa.** Pihasika röhkii tonkiessaan; villisika kuuluu noin 40 m:stä ja varoittaa ennen rynnäkköä;
-  hirvi äännähtää nuoliosumassa. Nuolen osumapinta tulee törmäyskohteesta, parahdus vain HP:n laskiessa. Lintukutsu
-  lähimmän peipon tai rastaan mukaan (erämaa, harju), rantaloiskeet vedenrajalla, kuppikiven ympärillä hiljaista.
-  Viuhahdus osuu miekan iskuvaiheeseen; kivunäännähdys, kun suora osuma tai sian rynnäkkö vähentää ihmisen HP:tä.
+- **Inventaario ja saalis v09.19.00**, branch `codex/inventory-loot-stacks` (tarkista merge-tila).
+  Koodi valmis. Deployattu: ei. @Browser 1280 × 720: otettu kirves poistui vasemmalta ja tallentui oikealle,
+  hirvenlihaa kului vain klikatusta pinosta, 2/10 ja 8/10 yhdistyivät ja laulut näkyivät kartalla ja saalisruudussa.
+  Pihakohtaus noin 60 FPS. Ei konsolivirheitä. `bun install --frozen-lockfile`, `bun run test --maxWorkers=4`
+  (850), `bun run lint` ja `bun run build` läpi.
+- **Kaadettu hirvi.** `engine/moose.ts` `settleCarcass` sovittaa ruhon maahan ja `hunt.ts`
+  `breakBuriedArrows` katkaisee hautautuneet nuolet. Koko jahtia ei ole pelattu käsin.
+- **Äänet:** Puukilven osumaäänten tasapaino muun taistelun seassa odottaa kuuntelutestiä.
 - **Kypärän hajoaminen ja kaatuneen kilpi saaliina (v09.16.00)** mainissa. Kypärän hajottavaa ylälyöntiä ei pelattu.
   Koodi: `ARMOUR.helmetBreak`, `hero.ts` `breakPlayerHelmet`; `ambushLootFromRolls(…, shield)`, `lootAfterFall`;
   `SceneItemDefinition.condition` kulkee ottoon. Debug `__game.breakHelmet()`.
@@ -62,13 +60,8 @@ nostaa version v09.18.02:een (tarkista merge-tila).
   Neito: `archer.wounded` kolmannesta polkuväijytyksestä (`world/progress.ts`, `map/app.ts`),
   `song.heal.learned` vasta sarvimaksun ja onnistuneen oppitunnin jälkeen.
   Tasapainoa ja koko matkan rytmiä ei ole pelattu käsin läpi.
-- **Harju ja hirvet.** `esker.ts` (maasto, polut, `terrainLineOfSight`), `hunt/moose.ts` (lauma, luvut
-  `MOOSE`; haavoittunut `runOut` → `alone` → `rest`, `pickFleeTarget` 24 suuntaa).
-  `engine/moose.ts`: luukohtaiset osumapallot, `takeMooseCarcass`, verijälki `hunt/blood.ts` + `dropTrail`.
-  `world.ts`: `HUNT_LAND = WILDS || ESKER`, `placeEsker`, `eskerCover`. Kamerapuomi 0,45 m maan yllä.
-- **Rantamarkkinat `market`** (friendly) ovat pysyvä karttainstanssi suuren, kartan reunaan liittyvän meren
-  rannalla. Sijainti arvotaan omasta virrastaan; Esc-oikotie käyttää samaa varastoa. `marketLayout.ts`: kojut,
-  laiva ja väen asemat; `world.ts` näyttää keihäät, kilvet, kontin ja pöytäruuan tallennetun varaston mukaan.
+- **Harju ja hirvet.** `esker.ts` (maasto ja näkölinja), `hunt/moose.ts` (lauma), `engine/moose.ts` (saalis ja osumat).
+- **Rantamarkkinat `market`** ovat pysyvä karttainstanssi. Esc-oikotie käyttää samaa varastoa.
 - **Vaihtokauppa.** `marketTrade.ts` (arvio ja vaihto `CampaignStore`n kautta), `marketTradeStock.ts` (siemenestä,
   pysyvä varasto; pajan nuolet 30 päivän jaksoissa), tinkimissieto 2 hylkäystä ja porttikielto nollautuvat 45 päivän
   jaksossa. Repliikit `marketTradeLines.ts`.
@@ -104,15 +97,13 @@ nostaa version v09.18.02:een (tarkista merge-tila).
 - **Metsä ja kamera.** `Forest` vaihtaa lähimallit `forest_lod.glb`:hen Bayer-kaistalla (`nearR` 48,
   erämaa 38; `farR` 135). Kamera vetäytyy rungon eteen; `foliageFade.ts` häivyttää lähilehvästöä.
   Debug: `__world.forest`, `__world.forestNear(r)`, `__game.drawLoad()`.
-- **Erämaa `wilds` (friendly, Esc-oikotie, aloitusvalikko, `?scene=wilds`; ei karttapaikkaa).** 200 × 200 m:n
-  kuljettava alue (monikulmio ±97 m), kolme polunsuuta. Maasto `wildsHeight` (suoniitty `bogMix`,
-  paloaukea `burnMix`). ~4 900 puuta; kivet, kelot ja juurakot alle 60 m:n päähän, aluskasvillisuus
-  `ScatterField`illa 34 m:n säteellä. Piirtokuorma alussa ~0,96 milj. kolmiota.
+- **Erämaa `wilds`:** Esc-oikotie ja `?scene=wilds`. Piirtokuorma alussa ~0,96 milj. kolmiota.
 - **Paperinukke ja inventaario.** Kuusi peruspaikkaa, reppu (0–12 lisäpaikkaa, `storageCapacity`), seitsemän
   varustepaikkaa ja viisi asepikavalintaa; kartta ja 3D:n tauko (`I`) käyttävät `ui/inventoryView.ts`:ää.
   Pohjavahinko on voima × varustetun lähitaisteluaseen kerroin. Suoja on jatkuva vähennys, kypärä ja
   kilpitorjunta ratkeavat osumasta. `transition.ts`:n kampanjamuuntimet koskevat sekä lukua että 3D-voimaa.
-  Vaihdot atomisia; `discardInventoryStack` poistaa klikatun pinon vahvistuksella.
+  `songSlots` antaa inventaariolle laulut. `consumeFood` käyttää klikatun pinon indeksiä.
+  `moveInventoryStack` tukee yhdistämistä ja osamäärää. Jakamiselle ei vielä ole käyttöliittymää.
 - **3D-varusteet ja suoja.** Modulaariset base/mail/greaves/shoes-solmut ja `sword_sky_iron`. Rengaspaita × 0,85,
   säärisuojat × 0,95; vain ylälyönti irrottaa kypärän (koko isku torjutaan). Arvot `combat.ts`:n `ARMOUR`issa.
 - **Leirin arvonta.** `camp` sijoitetaan reunakaistalle vähintään kahdeksan ruudun päähän alusta ja lukitaan
@@ -131,7 +122,6 @@ nostaa version v09.18.02:een (tarkista merge-tila).
 - **Esinedomain ja pysyvyys.** `CampaignWorld.sceneItems`: otetut instanssit, `allowed|theft`-poikkeamat,
   varkaustietueet ja varaus pudotetuille esineille (UI:ta tai malleja ei vielä ole). `setSceneItemTakeMode`
   on kytketty tietäjän dialogiin. Uusi matka alkaa kolmella ohrarieskalla.
-- **Kalmistot:** Louhen kalmisto käyttää hybridi-Encounteria, toinen pysyy rauhallisena.
 - **Rauhan kävely ja eleet** (`fighter.ts`, `interact.ts`, `engine/{hero,melee,animate}.ts`): rauhassa
   (`heroAtPeace`) iskunappi = `talk`, torjuntanappi = `use`; eleet ovat `gesturePose()`-avainkehyksiä ja
   vaikutus ratkeaa `gestureEffect`issä (`TALK_ZONE` 2,3 m / ±60°). Puhuteltava väki `world.ts`:n `solid()`ista.
@@ -231,7 +221,7 @@ nostaa version v09.18.02:een (tarkista merge-tila).
 
 ## Seuraava tehtävä
 
-Kuuntelutesti lähitaistelussa. Arvioi miekan, kirveen ja kilpityönnön kilpiosumien erottuvuus muun taistelun seassa.
+Omistajan pelitesti tavallisella hirviretkellä: yhdistä vajaat pinot ja ota sen vapauttamaan paikkaan saalista.
 
 ## Ei vielä aloiteta
 
