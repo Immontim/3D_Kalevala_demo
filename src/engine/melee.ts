@@ -62,8 +62,7 @@ export function breakShield(a: Actor) {
   if (a.loadout === "sword_shield") a.loadout = "sword";
   const d = a.fighter.breakShield();
   if (d) { scene.add(d.group); g.debris.push(d); }
-  sfx.clang(false);
-  sfx.hit();
+  sfx.shieldBreak();
   fx.shake = Math.max(fx.shake, 0.25);
   fx.hitstop = Math.max(fx.hitstop, 0.1);
   if (a === g.player) { showMsg(t("combat.yourShieldBroke"), t("combat.blockWithSword"), 1.6); flash("#b33a2e", 0.25); }
@@ -72,11 +71,13 @@ export function breakShield(a: Actor) {
 
 /** Samat kestävyyden rajat lähitaistelulle ja nuolten torjunnalle. */
 export function wearShield(a: Actor, wear: number) {
-  if (wear <= 0 || !a.shield) return;
+  if (wear <= 0 || !a.shield) return false;
   a.shieldHp -= wear;
-  if (a.shieldHp <= 0) breakShield(a);
+  const broken = a.shieldHp <= 0;
+  if (broken) breakShield(a);
   else showShieldWear(a);
   if (a === g.player) savePlayerShield();
+  return broken;
 }
 
 export function spendOnBlock(a: Actor) {
@@ -184,7 +185,10 @@ export function resolveStrike(att: Actor, def: Actor) {
   g.events.push(`${isPlayer ? "pelaaja" : "vihollinen"}:${atk.kind}/${atk.weight}:${res}${graced ? "+suoja" : ""}${helmetSaved ? "+kypärä" : ""}`);
   if (g.events.length > 30) g.events.shift();
   // Kilpi kuluu torjutuista iskuista: puolivälissä siihen tulee lovi, lopussa se hajoaa.
-  wearShield(def, shieldWear(atk, res, defender));
+  const shieldBroke = wearShield(def, shieldWear(atk, res, defender));
+  if (defender.shield && !shieldBroke && (res === "blocked" || res === "parried" || res === "guardbreak")) {
+    sfx.shieldImpact({ axe: att.weapon.id === "axe" && atk.kind !== "bash", heavy, parry: res === "parried" });
+  }
   if (res === "blocked" || res === "parried") spendOnBlock(def);
   const died = def.hp <= 0;
   const pushed = atk.kind === "bash" && staggers;
@@ -220,7 +224,7 @@ export function resolveStrike(att: Actor, def: Actor) {
       def.stateTime = COMBAT.staggerTime - COMBAT.hitStagger;
     }
   } else if (res === "guardbreak") {
-    sfx.clang(false);
+    if (!defender.shield) sfx.clang(false);
     sfx.hit();
     emitSparks(contact, 36, 5);
     fx.hitstop = 0.08;
@@ -235,14 +239,14 @@ export function resolveStrike(att: Actor, def: Actor) {
     if (isPlayer) showMsg(t("combat.guardBroke"), t("combat.strikeNow"), 0.9);
     else { showMsg(t("combat.yourGuardBroke"), "", 0.8); flash("#b33a2e", 0.2); }
   } else if (res === "blocked") {
-    sfx.clang(false, swordWeaponBlock);
+    if (!defender.shield) sfx.clang(false, swordWeaponBlock);
     emitSparks(contact, 32, 4);
     att.extraRecovery = COMBAT.blockRecoil;
     fx.shake = 0.08;
     if (isPlayer) showMsg(t("combat.blocked"), "", 0.6);
     else if (graced) showMsg(t("combat.guardHeld"), "", 0.6);
   } else if (res === "parried") {
-    sfx.clang(true, swordWeaponBlock);
+    if (!defender.shield) sfx.clang(true, swordWeaponBlock);
     emitSparks(contact, 56, 6);
     fx.hitstop = 0.14;
     fx.shake = 0.18;

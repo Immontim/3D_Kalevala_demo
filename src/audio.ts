@@ -15,6 +15,9 @@ import mooseHitUrl from "../assets/audio/moose-hit.mp3?url";
 import boarHit1Url from "../assets/audio/boar-hit-1.mp3?url";
 import boarHit2Url from "../assets/audio/boar-hit-2.mp3?url";
 import pigOinkUrl from "../assets/audio/pig-oink.mp3?url";
+import shieldHitUrl from "../assets/audio/shield-hit.mp3?url";
+import shieldCrack1Url from "../assets/audio/shield-crack-1.mp3?url";
+import shieldCrack2Url from "../assets/audio/shield-crack-2.mp3?url";
 import { ambientSoundLevel } from "./ambience";
 import type { ProjectileSurface } from "./collision";
 
@@ -35,6 +38,12 @@ type AudioClip = {
 const BIRD_CALLS = [{ offset: 1.28, duration: 2.25 }, { offset: 8.67, duration: 2.3 }];
 const SHORE_SPLASHES = [{ offset: 1.0, duration: 2.7 }, { offset: 7.3, duration: 2.45 }, { offset: 14.2, duration: 2.8 }];
 const WIND_CROSSFADE = 0.9;
+// Tavalliseen osumaan käytetään räsähdyksistä vain iskun alkua.
+const SHIELD_HITS = [
+  { sample: "shieldHit", duration: 0.28 },
+  { sample: "shieldCrack1", duration: 0.11 },
+  { sample: "shieldCrack2", duration: 0.16 },
+] as const;
 const PIG_OINKS = [{ offset: 0.59, duration: 0.23 }, { offset: 0.97, duration: 0.23 }, { offset: 1.34, duration: 0.24 }];
 const BOAR_HITS = [{ sample: "boarHit1", volume: 0.65 }, { sample: "boarHit2", volume: 1.15 }] as const;
 
@@ -54,6 +63,9 @@ const ARROW_IMPACTS = {
 
 const COMBAT_SAMPLES = {
   weaponBlock: { url: weaponBlockUrl, offset: 0.08 },
+  shieldHit: { url: shieldHitUrl, offset: 0.025, duration: 0.28 },
+  shieldCrack1: { url: shieldCrack1Url, offset: 0.025, duration: 0.54 },
+  shieldCrack2: { url: shieldCrack2Url, offset: 0.098, duration: 0.49 },
   swordSwing: { url: swordSwingUrl, offset: 0.3, duration: 0.27 },
   pain1: { url: pain1Url, offset: 0, duration: 0.43 },
   pain2: { url: pain2Url, offset: 0.09, duration: 0.38 },
@@ -79,6 +91,8 @@ export class Sfx {
   private nextSplash = 0;
   private nextPain: "pain1" | "pain2" = "pain1";
   private nextBowRelease = 0;
+  private nextShieldHit = 0;
+  private nextShieldCrack: "shieldCrack1" | "shieldCrack2" = "shieldCrack1";
   private nextBoarHit = 0;
   private nextPigOink = 0;
   private farmPigTimer = 3;
@@ -290,6 +304,27 @@ export class Sfx {
     this.env(g, 0.3, 0.001, 0.05);
     n.connect(g).connect(this.master);
     n.start();
+  }
+
+  shieldImpact({ axe, heavy, parry }: { axe: boolean; heavy: boolean; parry: boolean }) {
+    const { sample, duration } = SHIELD_HITS[this.nextShieldHit];
+    this.nextShieldHit = (this.nextShieldHit + 1) % SHIELD_HITS.length;
+    const buffer = this.buffers.get(sample);
+    if (!this.ctx || !buffer) {
+      this.clang(parry);
+      return;
+    }
+    const rate = (axe ? 0.85 : 1.01) - (heavy ? 0.025 : 0) + Math.random() * 0.07;
+    const volume = 0.53 + (axe ? 0.1 : 0) + (heavy ? 0.09 : 0) + (parry ? 0.09 : 0);
+    this.playClip(buffer, { offset: COMBAT_SAMPLES[sample].offset, duration, volume, rate });
+  }
+
+  shieldBreak() {
+    const sample = this.nextShieldCrack;
+    this.nextShieldCrack = sample === "shieldCrack1" ? "shieldCrack2" : "shieldCrack1";
+    if (this.playCombatSample(sample, 0.86, 0.93 + Math.random() * 0.07)) return;
+    this.clang(false);
+    this.hit();
   }
 
   pain(delay = 0) {
