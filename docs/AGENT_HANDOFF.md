@@ -6,14 +6,16 @@ Säännöt: `AGENTS.md`, kohta "Handoff: kontekstiin mahtuva, ei hautausmaa".
 
 ## Nykytila
 
-Päivitetty: 2026-12-11 (Codex, kotikone; pohja `origin/main` `70d96cc`).
+Päivitetty: 2026-12-12 (Codex, kotikone; pohja `origin/main` `3e1e231`).
 
-- **Kartan raahaus ja paluuvihjeet v09.14.00**, branch `codex/map-pan-site-hints` (tarkista merge-tila).
-  Koodi valmis. Deployattu: ei. Käsin testattu @Browserissa (1280 × 720): valikkopaluu kahdella testissä paljastetulla
-  kohteella, pajan ahjo, kehä ja reunavihje, hiipuminen ja kartan uudelleenlataus ilman uutta vihjettä.
-  Kartan liuku ~60 FPS, myös vapautus ikkunan ulkopuolella. Sankarin sijainti ja aika säilyivät. Ei konsolivirheitä.
+- **Miekan torjuntaääni v09.14.01**, branch `codex/weapon-block-sound` (tarkista merge-tila).
+  Koodi valmis. Deployattu: ei. @Browserissa testattu 3D-käynnistys ja seitsemän ohjattua isku- ja
+  torjuntatilannetta, myös hajoava kilpi. MP3 purkautui ja soi oikeissa tilanteissa, ei konsolivirheitä.
   `bun install --frozen-lockfile`, `bun run test --maxWorkers=4` (829), `bun run lint` ja `bun run build` läpi.
-  Vihje on 8 s. 3D-sivun uudelleenlataus aloittaa uuden vertailun, mutta säilyttää tunnetut paikat.
+  Ääni ladataan kerran 3D:n alussa. Synteettinen kolahdus toimii myös ennen MP3:n latautumista.
+  Avoin: äänenvoimakkuutta suhteessa muihin tehosteisiin ei arvioitu kuuntelemalla tavallisessa taistelussa.
+- **Kartan raahaus ja paluuvihjeet** ovat mainissa. Vihje kestää 8 s. 3D-sivun uudelleenlataus aloittaa
+  uuden vertailun mutta säilyttää tunnetut paikat.
 - **Koira ja possu.** `dogLife.ts`: piha `companion`, paja `runner`, ranta ja markkinat `loafer`.
   `pigLife.ts`, `animalMove.ts`. Koiran este ja puhuteltava liikkuvat (`walkerPresence`, `animal: true`).
   Pikkusällin silityspaikka seuraa koiraa (`Station.live`, `petStation`). Debug: `__world.animals()`, `__world.dogGreet()`.

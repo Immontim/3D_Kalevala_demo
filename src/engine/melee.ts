@@ -136,6 +136,9 @@ export function resolveStrike(att: Actor, def: Actor) {
     state: defState, blockStart: def.blockStart, angleToAttacker,
     shield: def.shield, stance: def.stance, blockArc: def.weapon.blockArc,
   };
+  const swordWeaponBlock = !defender.shield
+    && (att.weapon.id === "sword" || att.weapon.id === "sky_iron_sword")
+    && (def.weapon.id === "sword" || def.weapon.id === "sky_iron_sword" || def.weapon.id === "axe");
   let res = resolveHit(geometry, defender, g.gameTime, atk);
   // Suoja-aika: juuri torjuttu isku pysäyttää hetken myös muiden lyöjien iskut samasta suunnasta.
   const arc = def.shield ? def.shield.blockArc : def.weapon.blockArc;
@@ -222,14 +225,14 @@ export function resolveStrike(att: Actor, def: Actor) {
     if (isPlayer) showMsg(t("combat.guardBroke"), t("combat.strikeNow"), 0.9);
     else { showMsg(t("combat.yourGuardBroke"), "", 0.8); flash("#b33a2e", 0.2); }
   } else if (res === "blocked") {
-    sfx.clang(false);
+    sfx.clang(false, swordWeaponBlock);
     emitSparks(contact, 32, 4);
     att.extraRecovery = COMBAT.blockRecoil;
     fx.shake = 0.08;
     if (isPlayer) showMsg(t("combat.blocked"), "", 0.6);
     else if (graced) showMsg(t("combat.guardHeld"), "", 0.6);
   } else if (res === "parried") {
-    sfx.clang(true);
+    sfx.clang(true, swordWeaponBlock);
     emitSparks(contact, 56, 6);
     fx.hitstop = 0.14;
     fx.shake = 0.18;
