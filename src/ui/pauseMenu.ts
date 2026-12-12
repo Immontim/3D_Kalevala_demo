@@ -199,7 +199,8 @@ export function initPauseMenu() {
     commit(next) {
       return campaignStore().update(() => next).ok;
     },
-    onChange(state) {
+    onChange(state, change) {
+      if (change === "stack") return;
       const loadout = combatLoadout(state.player.equipment);
       if (!loadout) return;
       PLAYER_LOOK.loadout = sceneLoadout(loadout);

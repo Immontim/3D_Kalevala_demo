@@ -69,16 +69,20 @@ function syncHeroLook() {
 function renderLoot() {
   if (!active) return;
   const loot = active.loot;
-  $("lootHint").textContent = t(active.persistent ? "loot.persistentHint" : "loot.hint");
+  const sceneItem = itemDefinition(active);
+  const claimed = !!sceneItem && campaignStore().get().world.sceneItems.takenInstanceIds.includes(sceneItem.instanceId);
+  $("lootHint").textContent = claimed ? "" : t(active.persistent ? "loot.persistentHint" : "loot.hint");
   $("lootSource").textContent = t("loot.fromCorpse", { name: active.corpseName });
   const itemRoot = $("lootItem");
   itemRoot.replaceChildren();
   const take = $("lootTake") as HTMLButtonElement;
+  const canTake = !!loot && !claimed;
+  take.classList.toggle("hidden", !canTake);
+  take.disabled = !canTake;
 
-  if (!loot) {
-    take.classList.add("hidden");
-    take.disabled = true;
-    setStatus(t("loot.empty"));
+  if (!loot || claimed) {
+    setStatus(t(claimed ? "loot.taken" : "loot.empty"));
+    if (claimed) active.resolve();
     return;
   }
 
@@ -93,12 +97,7 @@ function renderLoot() {
   card.append(itemIcon(loot.itemId), name, count);
   itemRoot.append(card);
 
-  const sceneItem = itemDefinition(active);
-  const claimed = !!sceneItem && campaignStore().get().world.sceneItems.takenInstanceIds.includes(sceneItem.instanceId);
-  take.classList.toggle("hidden", claimed);
-  take.disabled = claimed;
-  setStatus(claimed ? t("loot.taken") : "");
-  if (claimed) active.resolve();
+  setStatus("");
 }
 
 function takeLoot() {
@@ -119,7 +118,6 @@ function takeLoot() {
     return;
   }
   if (result.status === "taken" || result.status === "already-taken") {
-    active.resolve();
     inventoryView?.render();
     renderLoot();
   }
@@ -157,9 +155,9 @@ export function initLoot() {
     commit(next) {
       return campaignStore().update(() => next).ok;
     },
-    onChange() {
-      syncHeroLook();
-      setStatus(t("loot.discarded"));
+    onChange(_state, change) {
+      if (change === "edit") syncHeroLook();
+      if (change === "discard") setStatus(t("loot.discarded"));
     },
   });
   $("lootTake").addEventListener("click", takeLoot);

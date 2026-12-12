@@ -19,6 +19,7 @@ import {
   createCampaign,
   discardInventoryStack,
   inventoryCapacity,
+  moveInventoryStack,
   parseCampaign,
   sceneItemTakeMode,
   serializeCampaign,
@@ -139,6 +140,60 @@ describe("kampanjatila", () => {
     expect(result).toEqual({ state: empty, consumed: false });
     const sated = createCampaign();
     expect(consumeFood(sated, "barley_flatbread")).toEqual({ state: sated, consumed: false });
+  });
+
+  it("syö nimenomaan valitusta ruokapinosta ja ohittaa vanhentuneen valinnan", () => {
+    const start = createCampaign();
+    start.player.satiety = 50;
+    start.player.inventory.stacks = [
+      { itemId: "moose_meat", quantity: 8 },
+      { itemId: "dried_fish", quantity: 3 },
+      { itemId: "moose_meat", quantity: 2 },
+    ];
+    expect(consumeFood(start, "moose_meat", 2).state.player.inventory.stacks.map((stack) => stack.quantity))
+      .toEqual([8, 3, 1]);
+    expect(consumeFood(start, "moose_meat", 1)).toEqual({ state: start, consumed: false });
+    expect(consumeFood(start, "moose_meat", 3)).toEqual({ state: start, consumed: false });
+    expect(start.player.inventory.stacks.map((stack) => stack.quantity)).toEqual([8, 3, 2]);
+  });
+
+  it("täyttää vedon kohteena olevan pinon ja poistaa vain tyhjentyneen lähteen", () => {
+    const { inventory } = createCampaign().player;
+    inventory.stacks = [
+      { itemId: "moose_meat", quantity: 8 },
+      { itemId: "moose_meat", quantity: 3 },
+      { itemId: "moose_meat", quantity: 1 },
+    ];
+    const merged = moveInventoryStack(inventory, 1, 0)!;
+    expect(merged.stacks.map((stack) => stack.quantity)).toEqual([10, 1, 1]);
+    expect(moveInventoryStack(merged, 1, 2)?.stacks.map((stack) => stack.quantity)).toEqual([10, 2]);
+    expect(inventory.stacks.map((stack) => stack.quantity)).toEqual([8, 3, 1]);
+    expect(moveInventoryStack(merged, 1, 0)).toBeNull();
+    expect(moveInventoryStack(merged, 1, 1)).toBeNull();
+  });
+
+  it("siirtää osan pinosta vapaaseen tai vastaavaan tavarapaikkaan ja jättää muut ennalleen", () => {
+    const { inventory } = createCampaign().player;
+    const arrows = inventory.stacks.findIndex((stack) => stack.itemId === "arrow");
+    const free = inventory.stacks.length;
+    const split = moveInventoryStack(inventory, arrows, free, 5)!;
+    expect(split.stacks.slice(arrows)).toEqual([
+      { itemId: "arrow", quantity: 10 }, { itemId: "arrow", quantity: 5 },
+    ]);
+    expect(moveInventoryStack(split, free, arrows, 2)?.stacks.slice(arrows)).toEqual([
+      { itemId: "arrow", quantity: 12 }, { itemId: "arrow", quantity: 3 },
+    ]);
+    expect(moveInventoryStack(split, free, 0, 2)).toBeNull();
+    expect(moveInventoryStack(split, free, arrows, 6)).toBeNull();
+    expect(moveInventoryStack(inventory, arrows, free + 1, 5)).toBeNull();
+  });
+
+  it("sallii yhdistämisen vanhan tallennuksen ylivuodosta sekä estää uuden paikan luomisen reppurajan yli", () => {
+    const { inventory } = createCampaign().player;
+    inventory.stacks = Array.from({ length: BASE_INVENTORY_CAPACITY + 1 }, () => ({ itemId: "moose_meat", quantity: 2 }));
+    expect(moveInventoryStack(inventory, 0, inventory.stacks.length, 1)).toBeNull();
+    expect(moveInventoryStack(inventory, BASE_INVENTORY_CAPACITY, 0)?.stacks.map((stack) => stack.quantity))
+      .toEqual([4, 2, 2, 2, 2, 2]);
   });
 
   it("täyttää vajaat pinot ja luo tarvittaessa useita saman esineen pinoja", () => {

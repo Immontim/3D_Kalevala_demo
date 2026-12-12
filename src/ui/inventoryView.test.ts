@@ -6,6 +6,14 @@ import { makeAttack, strikeDamage, WEAPONS } from "../combat";
 import { discardCampaignInventoryStack, inventoryViewModel } from "./inventoryView";
 
 describe("inventoryViewModel", () => {
+  it("näyttää vain osatut laulut samassa järjestyksessä kuin laulun valinta", () => {
+    const state = createCampaign();
+    expect(inventoryViewModel(state).songs).toEqual(["bog", null, null, null, null]);
+    state.engine.flags["song.sleep.learned"] = true;
+    state.engine.flags["song.strength.learned"] = true;
+    expect(inventoryViewModel(state).songs).toEqual(["bog", "sleep", null, "strength", null]);
+  });
+
   it("käyttää samaa nälästä riippuvaa voimaa ja aseen kerrointa kuin taistelu", () => {
     const state = createCampaign();
     const base = baseStats("hero");
