@@ -96,6 +96,9 @@ Painot reisiin eivät riitä: kangas venyy jalkojen välissä. Toimiva tapa (`tr
   avainruudussa**. Silloin sormet pysyvät kielillä, vaikka rinta hengittää.
 - Jaa ranteen kierto osin kyynärvarrelle. Laske lepäävä käsi pinnalle mittaamalla, ei silmämäärin.
 - Mieti, mihin esine jää, kun hahmo puhuu: usein tarvitaan oma asento, jossa esine on mukana mutta kädet lepäävät.
+- Monelle hahmolle yhteinen leike tehdään suoraan `RIG`/`RIG_F`:ään ja viedään pelkkä luuranko (`folk_clips.py`). Vertaa
+  GLB:istä, että luiden lepo-TRS on sama kuin hahmotiedostoissa. Kohteesta toiseen siirtyvä ranne kulkee suoraan vartalon
+  läpi: lisää kaari ulospäin. Leveä hihansuu kiertyy, jos ranne kiertyy: anna kierrosta suurin osa kyynärvarrelle.
 
 ## Eläimet
 
