@@ -191,7 +191,9 @@ function chargeHitsHero(dirX: number, dirZ: number) {
   const p = g.player;
   if (p.state === "dead") return;
   const dmg = damageAfterArmour(BOAR.damage * p.stats.damageTaken, p.armour.ringMail, p.armour.greaves);
+  const hpBefore = p.hp;
   p.hp -= dmg;
+  if (p.hp < hpBefore) sfx.pain();
   const contact = p.pos.clone().setY(groundHeight(p.pos.x, p.pos.z) + 0.8);
   emitBlood(contact, 22, 2.6);
   sfx.hit();

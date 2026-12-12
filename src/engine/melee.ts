@@ -176,7 +176,11 @@ export function resolveStrike(att: Actor, def: Actor) {
       emitSparks(contact, 60, 6);
       showMsg(t("combat.yourHelmetBroke"), t("combat.helmetGone"), 1.8);
     }
-  } else def.hp -= damage;
+  } else {
+    const hpBefore = def.hp;
+    def.hp -= damage;
+    if (def.hp < hpBefore) sfx.pain();
+  }
   g.events.push(`${isPlayer ? "pelaaja" : "vihollinen"}:${atk.kind}/${atk.weight}:${res}${graced ? "+suoja" : ""}${helmetSaved ? "+kypärä" : ""}`);
   if (g.events.length > 30) g.events.shift();
   // Kilpi kuluu torjutuista iskuista: puolivälissä siihen tulee lovi, lopussa se hajoaa.
@@ -343,7 +347,8 @@ export function updateCombatant(a: Actor, dt: number) {
       a.lunged = 0;
       a.stepFrom.copy(a.pos);
       spendOnStrike(a);
-      sfx.swing();
+      const sword = a.weapon.id === "sword" || a.weapon.id === "sky_iron_sword";
+      sfx.swing(sword && a.attack.kind !== "bash");
     }
     const inRelease = a.stateTime - t.windup;
     if (phase === "release") {

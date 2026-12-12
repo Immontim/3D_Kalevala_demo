@@ -1,9 +1,22 @@
+import pain1Url from "../assets/audio/pain-1.mp3?url";
+import pain2Url from "../assets/audio/pain-2.mp3?url";
+import swordSwingUrl from "../assets/audio/sword-swing.mp3?url";
 import weaponBlockUrl from "../assets/audio/weapon-block.mp3?url";
+
+type CombatSample = { url: string; offset: number; duration?: number };
+
+const COMBAT_SAMPLES = {
+  weaponBlock: { url: weaponBlockUrl, offset: 0.08 },
+  swordSwing: { url: swordSwingUrl, offset: 0.3, duration: 0.27 },
+  pain1: { url: pain1Url, offset: 0, duration: 0.43 },
+  pain2: { url: pain2Url, offset: 0.09, duration: 0.38 },
+} satisfies Record<string, CombatSample>;
 
 export class Sfx {
   private ctx: AudioContext | null = null;
   private master!: GainNode;
-  private weaponBlockBuffer: AudioBuffer | null = null;
+  private readonly combatBuffers = new Map<string, AudioBuffer>();
+  private nextPain: "pain1" | "pain2" = "pain1";
   private drone: { gain: GainNode; oscs: OscillatorNode[] } | null = null;
 
   start() {
@@ -13,17 +26,47 @@ export class Sfx {
     this.master.gain.value = 0.5;
     this.master.connect(this.ctx.destination);
     this.ambience();
-    void this.loadWeaponBlock(this.ctx);
+    for (const [name, sample] of Object.entries(COMBAT_SAMPLES)) {
+      void this.loadCombatSample(this.ctx, name, sample.url);
+    }
   }
 
-  private async loadWeaponBlock(ctx: AudioContext) {
+  private async loadCombatSample(ctx: AudioContext, name: string, url: string) {
     try {
-      const response = await fetch(weaponBlockUrl);
+      const response = await fetch(url);
       if (!response.ok) throw new Error(`HTTP ${response.status}`);
-      this.weaponBlockBuffer = await ctx.decodeAudioData(await response.arrayBuffer());
+      this.combatBuffers.set(name, await ctx.decodeAudioData(await response.arrayBuffer()));
     } catch (error) {
-      console.warn("Asetorjunnan äänitiedostoa ei voitu ladata", error);
+      console.warn(`Taisteluääntä ${name} ei voitu ladata`, error);
     }
+  }
+
+  private playCombatSample(name: keyof typeof COMBAT_SAMPLES, volume: number, rate = 1): boolean {
+    const ctx = this.ctx;
+    const buffer = this.combatBuffers.get(name);
+    if (!ctx || !buffer) return false;
+
+    const { offset, duration }: CombatSample = COMBAT_SAMPLES[name];
+    const source = ctx.createBufferSource();
+    source.buffer = buffer;
+    source.playbackRate.value = rate;
+    const gain = ctx.createGain();
+    source.connect(gain).connect(this.master);
+
+    if (duration !== undefined) {
+      const now = ctx.currentTime;
+      const end = now + duration / rate;
+      // Lyhyet häivytykset poistavat leikkauskohdan napsahdukset.
+      gain.gain.setValueAtTime(0, now);
+      gain.gain.linearRampToValueAtTime(volume, now + 0.005);
+      gain.gain.setValueAtTime(volume, end - 0.035);
+      gain.gain.linearRampToValueAtTime(0, end);
+      source.start(now, offset, duration);
+    } else {
+      gain.gain.value = volume;
+      source.start(0, offset);
+    }
+    return true;
   }
 
   private noise(dur: number) {
@@ -84,8 +127,9 @@ export class Sfx {
     }
   }
 
-  swing() {
+  swing(sword = false) {
     if (!this.ctx) return;
+    if (sword && this.playCombatSample("swordSwing", 0.56 + Math.random() * 0.08, 0.95 + Math.random() * 0.1)) return;
     const ctx = this.ctx;
     const src = this.noise(0.25);
     const f = ctx.createBiquadFilter();
@@ -102,17 +146,8 @@ export class Sfx {
   /** Täydellinen torjunta erottuu tavallisesta torjunnasta myös äänellä. */
   clang(parry: boolean, weaponBlock = false) {
     if (!this.ctx) return;
+    if (weaponBlock && this.playCombatSample("weaponBlock", parry ? 0.8 : 0.55)) return;
     const ctx = this.ctx;
-    if (weaponBlock && this.weaponBlockBuffer) {
-      const source = ctx.createBufferSource();
-      source.buffer = this.weaponBlockBuffer;
-      const gain = ctx.createGain();
-      gain.gain.value = parry ? 0.8 : 0.55;
-      source.connect(gain).connect(this.master);
-      // Ohita tiedoston hiljainen alku, jotta kolahdus osuu torjuntahetkeen.
-      source.start(0, 0.08);
-      return;
-    }
     const base = parry ? 1320 : 880;
     for (const mult of [1, 2.76, 5.4]) {
       const o = ctx.createOscillator();
@@ -129,6 +164,15 @@ export class Sfx {
     this.env(g, 0.3, 0.001, 0.05);
     n.connect(g).connect(this.master);
     n.start();
+  }
+
+  pain() {
+    const selected = this.nextPain;
+    const alternate = selected === "pain1" ? "pain2" : "pain1";
+    const rate = 0.95 + Math.random() * 0.1;
+    const volume = 0.65 + Math.random() * 0.1;
+    if (this.playCombatSample(selected, volume, rate)) this.nextPain = alternate;
+    else this.playCombatSample(alternate, volume, rate);
   }
 
   hit() {

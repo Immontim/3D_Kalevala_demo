@@ -11,6 +11,8 @@ skripteillä `tools/fetch-*.ps1`.
 
 - `audio/weapon-block.mp3` — Timo (Immontim), generoitu peliä varten maksullisella [ElevenLabs Sound Effects](https://elevenlabs.io/sound-effects) -tilauksella. Käyttö [ElevenLabsin EU-ehtojen](https://elevenlabs.io/terms-of-use-eu) mukaisesti.
 
+- `audio/sword-swing.mp3`, `audio/pain-1.mp3` ja `audio/pain-2.mp3` — Timo (Immontim), generoitu peliä varten maksullisella [ElevenLabs Sound Effects](https://elevenlabs.io/sound-effects) -tilauksella. Käyttö [ElevenLabsin EU-ehtojen](https://elevenlabs.io/terms-of-use-eu) mukaisesti.
+
 ## `forest.glb`
 
 | Pelin malli | Lähde (Poly Haven -tunniste) | Käyttö |

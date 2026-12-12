@@ -6,8 +6,16 @@ Säännöt: `AGENTS.md`, kohta "Handoff: kontekstiin mahtuva, ei hautausmaa".
 
 ## Nykytila
 
-Päivitetty: 2026-12-12 (Claude, kotikone; pohja `origin/main` `49010fb`; dokumenttisiivous).
+Päivitetty: 2026-12-12 (Codex, kotikone; pohja `origin/main` `d05a4e9`).
 
+- **Miekan viuhahdus ja osumien kivunäännähdykset v09.16.01**, branch `codex/combat-sound-variants`
+  (tarkista merge-tila). Koodi valmis. Deployattu: ei. @Browserissa yhdeksän ohjattua tilannetta
+  läpi: pelaajan ja vihollisen osumat, torjunta, ohi, nuoli sekä miekan ja kirveen iskuvaiheet.
+  Ei konsolivirheitä. `bun install --frozen-lockfile`, `bun run test --maxWorkers=4` (844),
+  `bun run lint` ja `bun run build` läpi.
+  `audio.ts` lataa taisteluäänet 3D:n alussa. Viuhahdus alkaa miekan aktiivisesta iskuvaiheesta.
+  Kivunäännähdys kuuluu, kun suora lähitaistelu- tai nuoliosuma tai sian rynnäkkö vähentää ihmisen HP:tä.
+  Avoin: äänenvoimakkuus ja vaihtelu tavallisessa taistelussa sekä villisian rynnäkkö pelitestissä.
 - **Kypärän hajoaminen ja kaatuneen kilpi saaliina (v09.16.00)** mainissa (#173). Deployattu: ei. Savutestattu
   selainpaneelissa: `?scene=ambush&site=ambush-79-n` antaa kilpimiehen, jonka saalis on kilpi 75 %;
   `__game.breakHelmet()` tyhjentää päähineen pysyvästi. Kypärän hajottavaa oikeaa ylälyöntiä ei pelattu (arpa).
