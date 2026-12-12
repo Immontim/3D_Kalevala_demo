@@ -6,16 +6,17 @@ Säännöt: `AGENTS.md`, kohta "Handoff: kontekstiin mahtuva, ei hautausmaa".
 
 ## Nykytila
 
-Päivitetty: 2026-12-12 (Codex, kotikone; pohja `origin/main` `86b7b9f`).
+Päivitetty: 2026-12-12 (Codex, kotikone; pohja `origin/main` `1e60b0e`).
 
-- **Ympäristöäänet v09.17.00**, branch `codex/ambient-audio` (tarkista merge-tila).
-  Koodi valmis. Deployattu: ei. @Browserissa testattu erämaa ja järvenranta: tuulen limitys,
-  lintukutsujen ja loiskeiden vaimeneminen ja mykistyminen sekä kohtauskohtainen lataus.
-  Konsolivirheitä ei havaittu, HUD näytti 60 FPS. `bun install --frozen-lockfile`,
-  `bun run test --maxWorkers=4` (845), `bun run lint` ja `bun run build` läpi.
-  Lintukutsu soi lähimmän peipon tai rastaan etäisyyden mukaan erämaassa ja harjulla.
-  Etäisyys mitataan kutsun alkaessa, ja kalmiston kuppikiven ympäristön hiljaisuus säilyy.
-  Rantaloiskeet soivat vedenrajan lähellä. Avoin: tasapaino muiden äänten kanssa tavallisessa pelissä.
+- **Jousiäänet v09.17.01**, branch `codex/archery-audio` (tarkista merge-tila).
+  Koodi valmis. Deployattu: ei. @Browserissa kahdeksan ohjattua tilannetta läpi: veto ja peruminen,
+  kolme laukaisunäytettä sekä osumat maahan, puuhun, kiveen, kilpeen, elävään ja kaatuneeseen hahmoon.
+  Ei konsolivirheitä. `bun install --frozen-lockfile`, `bun run test --maxWorkers=4` (845),
+  `bun run lint` ja `bun run build` läpi.
+  Nuolen osumapinta tulee törmäyskohteesta, ja parahdus soi vain HP:n laskiessa.
+  Avoin: äänten tasapaino tavallisessa taistelussa ja vihollisjousimiehen veto pelitestissä.
+- **Ympäristöäänet mainissa.** Lintukutsu soi lähimmän peipon tai rastaan etäisyyden mukaan erämaassa
+  ja harjulla. Kalmiston kuppikiven ympäristön hiljaisuus säilyy, ja rantaloiskeet soivat vedenrajan lähellä.
 - **Taisteluäänet mainissa.** Viuhahdus osuu miekan aktiiviseen iskuvaiheeseen. Kivunäännähdys kuuluu,
   kun suora lähitaistelu- tai nuoliosuma tai sian rynnäkkö vähentää ihmisen HP:tä.
 - **Kypärän hajoaminen ja kaatuneen kilpi saaliina (v09.16.00)** mainissa (#173). Deployattu: ei. Savutestattu
@@ -233,7 +234,7 @@ Päivitetty: 2026-12-12 (Codex, kotikone; pohja `origin/main` `86b7b9f`).
 
 ## Seuraava tehtävä
 
-Kuuntelutesti erämaassa ja järvenrannalla. Arvioi lintujen ja loiskeiden etäisyysvaimennus sekä tuulen taso muun pelin äänten seassa.
+Kuuntelutesti jousella taistelussa. Arvioi vedon, laukauksen ja osumien erottuvuus muun pelin äänten seassa.
 
 ## Ei vielä aloiteta
 

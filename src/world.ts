@@ -645,10 +645,11 @@ function addPropCollider(
   const def = PROP_COLLIDERS[name];
   if (!def) return;
   const top = def.height === undefined ? {} : { top: y + def.height * scale };
+  const projectileSurface = /^(rock_|roykkio_|karajakivi_|kuppikivi$)/.test(name) ? "stone" : "wood";
   if (def.kind === "circle") {
-    collision.add({ id, kind: "circle", x, z, radius: def.radius * scale, blocksMovement: true, blocksMelee: !!def.blocksMelee, blocksCamera: !!def.blocksCamera, ...top });
+    collision.add({ id, kind: "circle", x, z, radius: def.radius * scale, blocksMovement: true, blocksMelee: !!def.blocksMelee, blocksCamera: !!def.blocksCamera, projectileSurface, ...top });
   } else {
-    collision.add({ id, kind: "box", x, z, yaw, halfX: def.halfX * scale, halfZ: def.halfZ * scale, blocksMovement: true, blocksMelee: !!def.blocksMelee, blocksCamera: !!def.blocksCamera, ...top });
+    collision.add({ id, kind: "box", x, z, yaw, halfX: def.halfX * scale, halfZ: def.halfZ * scale, blocksMovement: true, blocksMelee: !!def.blocksMelee, blocksCamera: !!def.blocksCamera, projectileSurface, ...top });
   }
 }
 

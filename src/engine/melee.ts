@@ -291,6 +291,7 @@ export function fallDown(a: Actor, fromBehind: boolean) {
 /** Yhteinen kaatuminen myös maailman vaaratekijöille (esim. nuotio). */
 export function killActor(a: Actor, fromBehind = false) {
   if (a.state === "dead") return;
+  sfx.stopBowDraw(a);
   setState(a, "dead");
   fallDown(a, fromBehind);
   if (a === g.player) onPlayerDeath();

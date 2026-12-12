@@ -12,7 +12,7 @@ export function traceProjectile(from: Vec3, to: Vec3, shooter: Actor, prey: read
     groundAt: groundHeight,
     staticHit: (a, b) => {
       const hit = world.collision.firstProjectileHit(a.x, a.y, a.z, b.x, b.y, b.z);
-      return hit ? { t: hit.t, id: hit.collider.id } : null;
+      return hit ? { t: hit.t, id: hit.collider.id, surface: hit.collider.projectileSurface } : null;
     },
     bodies: prey,
   });

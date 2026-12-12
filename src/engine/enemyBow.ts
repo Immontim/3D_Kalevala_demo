@@ -12,7 +12,7 @@ import { routeClear } from "./arrowDefense";
 import { bearing } from "./camera";
 import { isClearArrowLane, launchArrow } from "./hunt";
 import { moveActor } from "./melee";
-import { g } from "./state";
+import { g, sfx } from "./state";
 import { world } from "./view";
 
 const BOWMAN = {
@@ -94,6 +94,7 @@ export function enemyBowPose(e: Actor) {
 type EnemyBow = ReturnType<typeof giveEnemyBow>;
 
 function endDraw(e: Actor, bow: EnemyBow, delay: number) {
+  sfx.stopBowDraw(e);
   bow.tension = null;
   bow.target = null;
   bow.readyAt = g.gameTime + delay;
@@ -235,6 +236,7 @@ export function updateEnemyBow(e: Actor, dist: number, toward: THREE.Vector3, ca
     if (!lane && !allyBlocks) closeWithBow(e, toward, dt);
     if (lane && canStart && e.fighter.bowReady && g.gameTime >= bow.readyAt && Math.abs(angleBetween(e.yaw, bearing(e.pos, ai.seen))) < 0.22) {
       bow.tension = startTension();
+      sfx.bowDraw(e, 0.55);
       e.exerting = true;
       bow.aimOffset.set((Math.random() * 2 - 1) * BOWMAN.aimError, (Math.random() * 2 - 1) * BOWMAN.aimError);
     }
