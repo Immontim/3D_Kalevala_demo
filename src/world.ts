@@ -35,7 +35,7 @@ import mossDiffUrl from "../assets/ground/moss_diff.webp";
 import mossNorUrl from "../assets/ground/moss_nor.webp";
 import dirtDiffUrl from "../assets/ground/dirt_diff.webp";
 import dirtNorUrl from "../assets/ground/dirt_nor.webp";
-import { COLLISION, CollisionWorld } from "./collision";
+import { buildReliefMap, COLLISION, CollisionWorld, type ReliefMap } from "./collision";
 import { noise2, rand } from "./noise";
 import { ambushTerrainForSite } from "./ambushTerrain";
 import { ambushBogMix, ambushEskerHeight, ambushEskerSourceX } from "./ambushLandscape";
@@ -568,17 +568,19 @@ export const FIRE = SITE.fire;
  * sijoitetut instanssit saavat saman muodon automaattisesti sijainnin, kierron ja
  * mittakaavan mukaan. Uusi kohtaus ei siis tarvitse käsin merkittyjä törmäyksiä.
  */
+/** relief = nuolet osuvat mallin todelliseen pintaan (korkeuskartta luetaan mallista latauksessa). */
 export type PropColliderTemplate =
-  | { kind: "circle"; radius: number; blocksMelee?: boolean; blocksCamera?: boolean; height?: number }
-  | { kind: "box"; halfX: number; halfZ: number; blocksMelee?: boolean; blocksCamera?: boolean; height?: number };
+  | { kind: "circle"; radius: number; blocksMelee?: boolean; blocksCamera?: boolean; height?: number; relief?: boolean }
+  | { kind: "box"; halfX: number; halfZ: number; blocksMelee?: boolean; blocksCamera?: boolean; height?: number; relief?: boolean };
 
 export const PROP_COLLIDERS: Record<string, PropColliderTemplate> = {
-  rock_1: { kind: "circle", radius: 0.7, blocksMelee: true, height: 0.9 },
-  rock_2: { kind: "circle", radius: 0.7, blocksMelee: true, height: 0.9 },
-  rock_3: { kind: "circle", radius: 0.8, blocksMelee: true, height: 1.0 },
-  rock_4: { kind: "circle", radius: 0.65, blocksMelee: true, height: 0.8 },
-  rock_5: { kind: "circle", radius: 0.75, blocksMelee: true, height: 0.9 },
-  rock_6: { kind: "circle", radius: 0.7, blocksMelee: true, height: 0.9 },
+  // Kivet: liike-este on ympyrä, nuolille mallin pinta (relief). height = mallin huippu (forest.glb).
+  rock_1: { kind: "circle", radius: 0.7, blocksMelee: true, height: 1.3, relief: true },
+  rock_2: { kind: "circle", radius: 0.7, blocksMelee: true, height: 0.96, relief: true },
+  rock_3: { kind: "circle", radius: 0.8, blocksMelee: true, height: 1.56, relief: true },
+  rock_4: { kind: "circle", radius: 0.65, blocksMelee: true, height: 0.46, relief: true },
+  rock_5: { kind: "circle", radius: 0.75, blocksMelee: true, height: 1.15, relief: true },
+  rock_6: { kind: "circle", radius: 0.7, blocksMelee: true, height: 1.11, relief: true },
   pine_a: { kind: "circle", radius: 0.3, blocksMelee: true, blocksCamera: true },
   pine_b: { kind: "circle", radius: 0.34, blocksMelee: true, blocksCamera: true },
   pine_c: { kind: "circle", radius: 0.3, blocksMelee: true, blocksCamera: true },
@@ -610,10 +612,11 @@ export const PROP_COLLIDERS: Record<string, PropColliderTemplate> = {
   lyhde: { kind: "circle", radius: 0.25, blocksMelee: false, height: 1.0 },
   // Kalmisto (cairnfield.glb): röykkiöt ovat matalia, joten niiden yli lyödään, mutta päälle ei astuta.
   kuppikivi: { kind: "box", halfX: 1.02, halfZ: 0.76, blocksMelee: true, height: 0.7 },
-  roykkio_a: { kind: "circle", radius: 1.45, blocksMelee: false, height: 1.0 },
-  roykkio_b: { kind: "box", halfX: 1.9, halfZ: 1.0, blocksMelee: false, height: 1.0 },
-  roykkio_c: { kind: "circle", radius: 1.65, blocksMelee: false, height: 1.1 },
-  roykkio_d: { kind: "circle", radius: 0.95, blocksMelee: false, height: 0.8 },
+  // Röykkiöt ovat noin puolimetrisiä kumpuja (cairnfield.glb); nuolille mallin pinta kuten kivillä.
+  roykkio_a: { kind: "circle", radius: 1.45, blocksMelee: false, height: 0.48, relief: true },
+  roykkio_b: { kind: "box", halfX: 1.9, halfZ: 1.0, blocksMelee: false, height: 0.53, relief: true },
+  roykkio_c: { kind: "circle", radius: 1.65, blocksMelee: false, height: 0.55, relief: true },
+  roykkio_d: { kind: "circle", radius: 0.95, blocksMelee: false, height: 0.34, relief: true },
   karsikko: { kind: "circle", radius: 0.34, blocksMelee: true, blocksCamera: true },
   // Erämaan reunat ja paloaukea (forest_lod.glb): juurakon levy ja pystyyn kuollut mänty.
   // height = esteen korkeus metreinä mittakaavassa 1 (nuolet lentävät matalan esteen yli); puuttuva = rajaton.
@@ -638,6 +641,24 @@ export const PROP_COLLIDERS: Record<string, PropColliderTemplate> = {
   karajakivi_c: { kind: "circle", radius: COURT_STONE_RADIUS, blocksMelee: false, height: 0.48 },
 };
 
+/** Nuolten korkeuskartan ruutu mallin mittakaavassa 1 (m). */
+const RELIEF_STEP = 0.06;
+
+/** Mallin kaikkien osien kolmiot korkeuskartaksi (sama geometria, jonka peli piirtää). */
+function propRelief(parts: Proto | undefined): ReliefMap | null {
+  if (!parts?.length) return null;
+  const tris: number[] = [];
+  for (const { geometry } of parts) {
+    const pos = geometry.getAttribute("position"), index = geometry.getIndex();
+    const count = index ? index.count : pos.count;
+    for (let i = 0; i < count; i++) {
+      const v = index ? index.getX(i) : i;
+      tris.push(pos.getX(v), pos.getY(v), pos.getZ(v));
+    }
+  }
+  return buildReliefMap(tris, RELIEF_STEP);
+}
+
 function addPropCollider(
   collision: CollisionWorld,
   id: string,
@@ -647,15 +668,18 @@ function addPropCollider(
   scale: number,
   yaw: number,
   y: number,
+  reliefMap?: ReliefMap | null,
 ) {
   const def = PROP_COLLIDERS[name];
   if (!def) return;
   const top = def.height === undefined ? {} : { top: y + def.height * scale };
   const projectileSurface = /^(rock_|roykkio_|karajakivi_|kuppikivi$)/.test(name) ? "stone" : "wood";
+  // Kallistusta (muutama aste) ei huomioida: kartta kiertyy vain pystyakselin ympäri.
+  const relief = def.relief && reliefMap ? { relief: { map: reliefMap, base: y, yaw, scale } } : {};
   if (def.kind === "circle") {
-    collision.add({ id, kind: "circle", x, z, radius: def.radius * scale, blocksMovement: true, blocksMelee: !!def.blocksMelee, blocksCamera: !!def.blocksCamera, projectileSurface, ...top });
+    collision.add({ id, kind: "circle", x, z, radius: def.radius * scale, blocksMovement: true, blocksMelee: !!def.blocksMelee, blocksCamera: !!def.blocksCamera, projectileSurface, ...top, ...relief });
   } else {
-    collision.add({ id, kind: "box", x, z, yaw, halfX: def.halfX * scale, halfZ: def.halfZ * scale, blocksMovement: true, blocksMelee: !!def.blocksMelee, blocksCamera: !!def.blocksCamera, projectileSurface, ...top });
+    collision.add({ id, kind: "box", x, z, yaw, halfX: def.halfX * scale, halfZ: def.halfZ * scale, blocksMovement: true, blocksMelee: !!def.blocksMelee, blocksCamera: !!def.blocksCamera, projectileSurface, ...top, ...relief });
   }
 }
 
@@ -1588,6 +1612,12 @@ function populate(
   const batches = new Map<string, THREE.Matrix4[]>();
   let dynamicTris = 0;
   let colliderId = 0;
+  const reliefs = new Map<string, ReliefMap | null>();
+  const reliefFor = (name: string) => {
+    if (!PROP_COLLIDERS[name]?.relief) return null;
+    if (!reliefs.has(name)) reliefs.set(name, propRelief(protos.get(name)));
+    return reliefs.get(name) ?? null;
+  };
   const put = (key: string, x: number, z: number, scale: number, yaw: number, sink = 0, tilt = 0, opts: { wetOk?: boolean; y?: number; solid?: boolean } = {}) => {
     if (!opts.wetOk && wet(x, z)) return;                     // ei puita, kiviä tai heinää veteen
     dummy.position.set(x, opts.y ?? groundHeight(x, z) - sink, z);
@@ -1595,7 +1625,7 @@ function populate(
     const name = key.split("@")[0];
     // Erämaassa kaukana kuljettavan alueen ulkopuolella oleville ei tarvita törmäystä.
     // solid: false = ei estettä (harjun vesakon taimet: ohuiden vesojen läpi pääsee ja nuoli lentää).
-    if (opts.solid !== false && (!HUNT_LAND || walkableDepth(LAYOUT, x, z) > -4)) addPropCollider(collision, `prop:${name}:${colliderId++}`, name, x, z, scale, yaw, dummy.position.y);
+    if (opts.solid !== false && (!HUNT_LAND || walkableDepth(LAYOUT, x, z) > -4)) addPropCollider(collision, `prop:${name}:${colliderId++}`, name, x, z, scale, yaw, dummy.position.y, reliefFor(name));
     if (TREE_TYPES.has(name)) {
       // Puut piirtää Forest (lähellä täysi malli, kaukana kevennetty), ei kiinteä nippu.
       treeSpots.push({ type: name, x, y: dummy.position.y, z, scale, yaw, tiltX: dummy.rotation.x, tiltZ: dummy.rotation.z });

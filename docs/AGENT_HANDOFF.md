@@ -6,15 +6,16 @@ Säännöt: `AGENTS.md`, kohta "Handoff: kontekstiin mahtuva, ei hautausmaa".
 
 ## Nykytila
 
-Päivitetty: 2026-12-13 (Claude, kotikone; pohja `origin/main` `85f7d09`).
+Päivitetty: 2026-12-13 (Claude, kotikone; pohja `origin/main` `3f6e2b6`).
 
-- **Nuotiot v09.21.00**, branch `claude/campfires` (tarkista merge-tila). Koodi valmis. Deployattu: ei.
-  `world.ts`: `FIRE_PITS` valitsee kohtauksen mallin `fires.glb`:stä (aukio ja markkinat `nuotio_tahti`, pihapiiri
-  `nuotio_keko`, rauhallinen piha `nuotio_ristikko`, paja `keittotuli`) sekä liekin muodon ja törmäyssäteen `r`.
-  `makeFire` = liekki, hehku, kipinät, savu, höyry ja valo; pihan padan alla toinen tuli 60 %:lla käynneistä
-  (`YARD_COOKFIRE_CHANCE`, `YARD_POT`, kaksi pistevaloa). Vanhaa `campfire`a ja pihan `pata`a ei enää sijoiteta.
-  Katsottu Clauden selaimessa viisi kohtausta; piha kahdella tulella 60 FPS kuten ennen. Testit (858), lint ja build
-  läpi. Taistelua nuotion ääressä ei pelattu (törmäys 0,55 → 0,75–0,9 m, vahinkoalue 0,35 m sen ulkopuolella).
+- **Nuolet kivissä v09.21.01**, branch `claude/arrow-rock-collision` (tarkista merge-tila). Koodi valmis.
+  Deployattu: ei. Käsin pelattu: ei. `collision.ts`: esteen `relief` (korkeuskartta, `buildReliefMap`) korvaa
+  nuolille tasakattoisen lieriön; `world.ts` `PROP_COLLIDERS.relief` (kivet `rock_1–6`, röykkiöt) lukee kartan
+  piirrettävästä mallista (`propRelief`, ruutu 0,06 m). Liike- ja lyöntieste ennallaan. Erämaan 40 kiveä
+  selaimessa mallia vasten: ilmaan jäävät osumat 1783 → 361 / 9600 sädettä, läpimenot 1680 → 50, mediaaniero < 1 cm.
+  Testit (861), tsc, lint ja build läpi. Piirto ei muuttunut; kartat lasketaan kerran latauksessa.
+- **Nuotiot v09.21.00** mainissa. Taistelua nuotion ääressä ei pelattu (törmäys 0,75–0,9 m, vahinkoalue 0,35 m
+  sen ulkopuolella).
 - **Tehtäväloki v09.20.00** mainissa; juoniketjut odottavat kokonaista pelitestiä (`docs/QUEST_JOURNAL.md`).
 - **Tehtävien liittäminen:** `world/questJournal.ts` lukee kampanjan lippuja, esineitä ja paikkoja.
   Uudelle tehtävälle lisätään pysyvä tunniste, FI/EN-vaiheet ja tarvittaessa tunnetun paikan tunniste.
@@ -213,7 +214,9 @@ Päivitetty: 2026-12-13 (Claude, kotikone; pohja `origin/main` `85f7d09`).
 - Metsästys: täydellä jännityksellä nuolen perä on vasemman korvan kohdalla; naissankarin kilpi peittää
   tähdätessä vasemman alakulman. Nuolet puissa yli 2,2 m:ssä menetetään, samoin maahan jääneet nuolet
   kohtauksesta poistuttaessa. Ruoanlaittoa ei ole. 3D-sivun uudelleenlataus toistaa apajan (nuolet eivät
-  enää täyty). Tiheällä kartalla apaja voi jäädä hiljaa syntymättä.
+  enää täyty). Tiheällä kartalla apaja voi jäädä hiljaa syntymättä. Nuolten kivikartta ei huomioi kiven
+  muutaman asteen kallistusta, ja pohjaltaan kapenevan kiven pullistuman alla (alle ~0,3 m maasta) nuoli voi
+  pysähtyä hieman ennen pintaa. Juurakoilla, keloilla ja muilla esteillä on yhä lieriö tai laatikko.
 - Pronssipalat eivät pinoudu: neljä neljännestä vie neljä tavarapaikkaa kuudesta.
 - Markkinakaupan hinnat ja ensimmäisen käynnin tavaramäärät odottavat omistajan pelitestiä.
 - Moottori on v0: ei ajastimia, `unless`-peruutusta eikä efektien ketjureaktioita.
