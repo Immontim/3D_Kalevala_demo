@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { CollisionWorld } from "../collision";
+import { buildReliefMap, CollisionWorld } from "../collision";
 import {
   ARCHERY, type ArrowTraceWorld, BOW_TENSION, dropAt, groundCrossing, launchSpeed, launchVelocity,
   ARROW_BREAK_CHANCE, arrowBreaks, recoverArrows, segmentSphere, stepArrow, traceSegment,
@@ -108,6 +108,45 @@ describe("nuolen osumat", () => {
     const hit = c.firstProjectileHit(0, 2, -0.5, 0, 0.5, 0.5);
     expect(hit?.collider.id).toBe("rock");
     expect(hit!.y).toBeCloseTo(1, 4);
+  });
+
+  // Nelitahoinen pyramidi (huippu 1 m, pohja 2 × 2 m): pinnan korkeus on 1 - max(|x|, |z|).
+  const pyramid = (() => {
+    const A = [0, 1, 0], P = [[-1, 0, -1], [1, 0, -1], [1, 0, 1], [-1, 0, 1]];
+    return [0, 1, 2, 3].flatMap((i) => [...A, ...P[i], ...P[(i + 1) % 4]]);
+  })();
+
+  it("korkeuskartta luetaan kolmioista: korkein pinta ruudun kohdalla, mallin ulkopuolella ei mitään", () => {
+    const map = buildReliefMap(pyramid, 0.05)!;
+    const at = (x: number, z: number) => map.heights[Math.floor((x - map.minX) / map.step) + Math.floor((z - map.minZ) / map.step) * map.nx];
+    expect(at(0.01, 0.01)).toBeCloseTo(0.975, 2);
+    expect(at(0.51, 0.01)).toBeCloseTo(0.475, 2);
+    expect(map.nx).toBe(40);
+    expect(buildReliefMap([0, 0, 0, 0, 1, 0, 0, 2, 0], 0.1)).toBeNull();
+  });
+
+  it("kiven reunan ohi lentävä nuoli ei pysähdy ilmaan, mutta pintaan osuva pysähtyy pinnalle", () => {
+    const c = new CollisionWorld();
+    const relief = { map: buildReliefMap(pyramid, 0.05)!, base: 0, yaw: 0, scale: 1 };
+    c.add({ id: "rock", kind: "circle", x: 0, z: 0, radius: 1, blocksMovement: true, blocksMelee: true, top: 1, relief });
+    // Vanha lieriö (säde 1, katto 1 m) olisi pysäyttänyt tämän, mutta pinta on kohdassa x = 0,5 vain 0,5 m.
+    expect(c.firstProjectileHit(0.5, 0.7, -3, 0.5, 0.7, 3)).toBeNull();
+    const low = c.firstProjectileHit(0.5, 0.3, -3, 0.5, 0.3, 3);
+    expect(low?.collider.id).toBe("rock");
+    expect(low!.z).toBeCloseTo(-0.7, 1);
+    // Ylhäältä putoava nuoli pysähtyy pinnalle eikä lieriön tasakattoon.
+    expect(c.firstProjectileHit(0.6, 2, 0, 0.6, 0, 0)!.y).toBeCloseTo(0.4, 1);
+  });
+
+  it("korkeuskartta seuraa kiertoa ja mittakaavaa ja löytyy, vaikka malli on liike-estettä leveämpi", () => {
+    // Kapea, pitkä laatta: x ±0,2, z ±1,5, korkeus 1 m. Kierto 90° kääntää pitkän sivun maailman x-suuntaan.
+    const slab = [-0.2, 1, -1.5, 0.2, 1, -1.5, 0.2, 1, 1.5, -0.2, 1, -1.5, 0.2, 1, 1.5, -0.2, 1, 1.5];
+    const c = new CollisionWorld();
+    c.add({ id: "rock", kind: "circle", x: 10, z: 10, radius: 0.3, blocksMovement: true, blocksMelee: true, top: 2,
+      relief: { map: buildReliefMap(slab, 0.05)!, base: 0, yaw: Math.PI / 2, scale: 2 } });
+    expect(c.firstProjectileHit(12.8, 1.5, 7, 12.8, 1.5, 13)?.collider.id).toBe("rock");
+    expect(c.firstProjectileHit(12.8, 2.2, 7, 12.8, 2.2, 13)).toBeNull();
+    expect(c.firstProjectileHit(7, 1.5, 10.6, 13, 1.5, 10.6)).toBeNull();
   });
 });
 

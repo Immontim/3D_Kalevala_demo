@@ -28,6 +28,56 @@ interface ColliderBase {
    *  Vain lentävät kappaleet (nuolet) katsovat korkeutta; liike ja lyönnit ovat tasossa. */
   top?: number;
   projectileSurface?: ProjectileSurface;
+  /** Nuolille kiven todellinen muoto korkeuskarttana. Ilman sitä este on tasakattoinen lieriö tai laatikko,
+   *  jonka reunaan nuoli jäi pyöreän kiven viereen ilmaan. Liike ja lyönnit käyttävät edelleen tasomuotoa. */
+  relief?: ProjectileRelief;
+}
+
+/**
+ * Mallin korkeuskartta omassa koordinaatistossaan (mittakaava 1): ruudun (ix, iz) korkein pinta
+ * `heights[ix + iz * nx]`, NaN = ruudussa ei ole mallia. Ruudun keskipiste on (minX + (ix + 0,5) * step, ...).
+ */
+export interface ReliefMap { minX: number; minZ: number; step: number; nx: number; nz: number; heights: Float32Array }
+/** Korkeuskartta sijoitettuna: mallin origo (x, base, z), kierto yaw (kuten laatikolla) ja mittakaava. */
+export interface ProjectileRelief { map: ReliefMap; base: number; yaw: number; scale: number }
+
+/**
+ * Korkeuskartta kolmioista (xyz-kolmikot, kolme kärkeä per kolmio): jokaisen ruudun keskipisteen kohdalla
+ * korkein kolmion pinta. Kivien ja röykkiöiden muoto nuolille luetaan näin suoraan mallista.
+ */
+export function buildReliefMap(triangles: ArrayLike<number>, step: number): ReliefMap | null {
+  let minX = Infinity, maxX = -Infinity, minZ = Infinity, maxZ = -Infinity;
+  for (let i = 0; i < triangles.length; i += 3) {
+    minX = Math.min(minX, triangles[i]); maxX = Math.max(maxX, triangles[i]);
+    minZ = Math.min(minZ, triangles[i + 2]); maxZ = Math.max(maxZ, triangles[i + 2]);
+  }
+  if (!(maxX > minX && maxZ > minZ)) return null;
+  const nx = Math.ceil((maxX - minX) / step), nz = Math.ceil((maxZ - minZ) / step);
+  const heights = new Float32Array(nx * nz).fill(NaN);
+  for (let i = 0; i + 8 < triangles.length; i += 9) {
+    const ax = triangles[i], ay = triangles[i + 1], az = triangles[i + 2];
+    const bx = triangles[i + 3], by = triangles[i + 4], bz = triangles[i + 5];
+    const cx = triangles[i + 6], cy = triangles[i + 7], cz = triangles[i + 8];
+    const det = (bz - cz) * (ax - cx) + (cx - bx) * (az - cz);
+    if (Math.abs(det) < 1e-12) continue;                    // pystysuora kolmio: ei näy ylhäältä
+    const ix0 = Math.max(0, Math.floor((Math.min(ax, bx, cx) - minX) / step - 0.5));
+    const ix1 = Math.min(nx - 1, Math.ceil((Math.max(ax, bx, cx) - minX) / step - 0.5));
+    const iz0 = Math.max(0, Math.floor((Math.min(az, bz, cz) - minZ) / step - 0.5));
+    const iz1 = Math.min(nz - 1, Math.ceil((Math.max(az, bz, cz) - minZ) / step - 0.5));
+    for (let iz = iz0; iz <= iz1; iz++) {
+      const pz = minZ + (iz + 0.5) * step;
+      for (let ix = ix0; ix <= ix1; ix++) {
+        const px = minX + (ix + 0.5) * step;
+        const l1 = ((bz - cz) * (px - cx) + (cx - bx) * (pz - cz)) / det;
+        const l2 = ((cz - az) * (px - cx) + (ax - cx) * (pz - cz)) / det;
+        const l3 = 1 - l1 - l2;
+        if (l1 < -EPS || l2 < -EPS || l3 < -EPS) continue;
+        const y = l1 * ay + l2 * by + l3 * cy, k = ix + iz * nx;
+        if (!(heights[k] >= y)) heights[k] = y;
+      }
+    }
+  }
+  return { minX, minZ, step, nx, nz, heights };
 }
 
 export interface CircleCollider extends ColliderBase {
@@ -79,6 +129,14 @@ const EPS = 1e-6;
 function gridKey(x: number, z: number) { return `${x},${z}`; }
 
 function bounds(c: StaticCollider) {
+  if (c.relief) {
+    // Ruudukko kattaa myös tasomuotoa leveämmän kivimallin, jottei nuolen kysely ohita sitä.
+    const { map, scale } = c.relief;
+    const ex = Math.max(Math.abs(map.minX), Math.abs(map.minX + map.nx * map.step));
+    const ez = Math.max(Math.abs(map.minZ), Math.abs(map.minZ + map.nz * map.step));
+    const r = Math.max(c.kind === "circle" ? c.radius : Math.hypot(c.halfX, c.halfZ), Math.hypot(ex, ez) * scale);
+    return { minX: c.x - r, maxX: c.x + r, minZ: c.z - r, maxZ: c.z + r };
+  }
   if (c.kind === "circle") return { minX: c.x - c.radius, maxX: c.x + c.radius, minZ: c.z - c.radius, maxZ: c.z + c.radius };
   const s = Math.abs(Math.sin(c.yaw)), co = Math.abs(Math.cos(c.yaw));
   const ex = co * c.halfX + s * c.halfZ;
@@ -193,6 +251,47 @@ function boxSpan(x0: number, z0: number, x1: number, z1: number, c: BoxCollider)
     if (lo > hi) return null;
   }
   return [lo, hi];
+}
+
+/** Janan ensimmäinen kohta korkeuskartan pinnan alla (osuus 0..1), tai null. Näytteet puolen ruudun välein + puolitus. */
+function segmentRelief(x0: number, y0: number, z0: number, x1: number, y1: number, z1: number, c: StaticCollider, r: ProjectileRelief): number | null {
+  const { map, base, scale } = r;
+  const sin = Math.sin(r.yaw), cos = Math.cos(r.yaw);
+  const ax = ((x0 - c.x) * cos - (z0 - c.z) * sin) / scale, az = ((x0 - c.x) * sin + (z0 - c.z) * cos) / scale;
+  const bx = ((x1 - c.x) * cos - (z1 - c.z) * sin) / scale, bz = ((x1 - c.x) * sin + (z1 - c.z) * cos) / scale;
+  // Rajataan jana kartan suorakulmioon, jotta pitkäkään tähtäyssäde ei näytteistä turhaan.
+  let lo = 0, hi = 1;
+  for (const [p, d, min, max] of [[ax, bx - ax, map.minX, map.minX + map.nx * map.step], [az, bz - az, map.minZ, map.minZ + map.nz * map.step]] as const) {
+    if (Math.abs(d) <= EPS) {
+      if (p < min || p > max) return null;
+      continue;
+    }
+    let t0 = (min - p) / d, t1 = (max - p) / d;
+    if (t0 > t1) [t0, t1] = [t1, t0];
+    lo = Math.max(lo, t0);
+    hi = Math.min(hi, t1);
+    if (lo > hi) return null;
+  }
+  // > 0: piste on pinnan yläpuolella tai kiven ulkopuolella.
+  const above = (t: number) => {
+    const ix = Math.floor((ax + (bx - ax) * t - map.minX) / map.step), iz = Math.floor((az + (bz - az) * t - map.minZ) / map.step);
+    const h = ix >= 0 && ix < map.nx && iz >= 0 && iz < map.nz ? map.heights[ix + iz * map.nx] : NaN;
+    return Number.isNaN(h) ? 1 : y0 + (y1 - y0) * t - (base + h * scale);
+  };
+  if (above(lo) <= 0) return lo;
+  const steps = Math.max(1, Math.ceil(Math.hypot(bx - ax, bz - az) * (hi - lo) / (map.step * 0.5)));
+  let prev = lo;
+  for (let i = 1; i <= steps; i++) {
+    const t = lo + (hi - lo) * (i / steps);
+    if (above(t) > 0) { prev = t; continue; }
+    let a = prev, b = t;
+    for (let k = 0; k < 10; k++) {
+      const mid = (a + b) / 2;
+      if (above(mid) > 0) a = mid; else b = mid;
+    }
+    return b;
+  }
+  return null;
 }
 
 /** Lentävän kappaleen osuma kiinteään esteeseen. */
@@ -337,7 +436,8 @@ export class CollisionWorld {
   /**
    * Lentävän kappaleen (nuoli) 3D-jana esteitä vasten: esteet ovat pystysuoria lieriöitä ja laatikoita,
    * joiden yläpinta on `top` (puuttuva = rajaton). Mukana kaikki kiinteät esteet (liike-, lyönti- tai
-   * kameraeste). Jana voi myös laskeutua matalan esteen päälle ylhäältä.
+   * kameraeste). Jana voi myös laskeutua matalan esteen päälle ylhäältä. Korkeuskartalliset esteet (kivet,
+   * röykkiöt) noudattavat mallin pintaa, joten pyöreän kiven reunan ohi lentävä nuoli ei pysähdy ilmaan.
    */
   firstProjectileHit(x0: number, y0: number, z0: number, x1: number, y1: number, z1: number): ProjectileHit | null {
     const mx = (x0 + x1) / 2, mz = (z0 + z1) / 2;
@@ -345,6 +445,12 @@ export class CollisionWorld {
     let best: ProjectileHit | null = null;
     for (const c of this.nearby(mx, mz, radius)) {
       if (!c.blocksMovement && !c.blocksMelee && !c.blocksCamera) continue;
+      if (c.relief) {
+        const t = segmentRelief(x0, y0, z0, x1, y1, z1, c, c.relief);
+        if (t === null || (best && t >= best.t)) continue;
+        best = { collider: c, x: x0 + (x1 - x0) * t, y: y0 + (y1 - y0) * t, z: z0 + (z1 - z0) * t, t };
+        continue;
+      }
       const span = c.kind === "circle" ? circleSpan(x0, z0, x1, z1, c) : boxSpan(x0, z0, x1, z1, c);
       if (!span) continue;
       const top = c.top ?? Infinity;
