@@ -32,6 +32,7 @@ let merchantTrade: MerchantTrade | null = null;
 let tradeEntry: string | null = null;
 let tradeOpen = false;
 const MARKET_SELLERS: Partial<Record<string, TradeSeller>> = {
+  kauppias: "trader",
   seppa_markkina: "smith",
   emanta_markkina: "housewife",
   nainen_arki: "maid",

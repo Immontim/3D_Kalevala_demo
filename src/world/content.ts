@@ -1,7 +1,6 @@
 // Pelin varsinainen maailmadata: säännöt ja dialogit. Tyypitettyä dataa, ei skriptiä.
 // NPC:iden repliikeillä on vähintään kolme samaa tarkoittavaa muunnelmaa (`lines`), joista näytetään yksi.
 import type { TextKey } from "../i18n";
-import { WORLD_MINUTES_PER_DAY } from "../map/uiState";
 import { marketTradeLineKeys, type MarketTradeSpeaker } from "../marketTradeLines";
 import { COUNTERS, FLAGS } from "./registry";
 import { MERCHANT_DIALOGUES } from "./merchantDialogue";
@@ -42,11 +41,10 @@ export const APPEASE_HARES = 2;
 /** Todennäköisyys, että kalaa on kuunkierrolla noussut niin hyvin, että emäntä antaa sitä pyytämättä vastalahjaa. */
 export const FISH_RUN_CHANCE = 0.5;
 export const SMITHY_MEAT_PRICE = 8;
-export const SMITHY_TRADE_COOLDOWN = WORLD_MINUTES_PER_DAY * 30;
 /** Sepän pajan karttainstanssi (sama kuin `map/placement.ts`:n `SMITHY_INSTANCE_ID`, testattu). */
 export const SMITHY_SITE = "smithy";
 export const SMITHY_SPEAR = "smithy.spear";
-export const SMITHY_GREAVES = "smithy.greaves";
+const OLD_SMITHY_GREAVES = "smithy.greaves";
 
 type HousewifeId = "emanta" | "emanta_b";
 const HOUSEHOLD = {
@@ -154,59 +152,16 @@ function householdFood(npc: HousewifeId, greetChoices: DialogueChoice[]): {
   };
 }
 
-const SMITHY_ITEMS = [SMITHY_SPEAR, SMITHY_GREAVES] as const;
-
-function smithyProductTakenRule(instanceId: (typeof SMITHY_ITEMS)[number]): Rule {
-  return {
-    id: `smithy.${instanceId === SMITHY_SPEAR ? "spear" : "greaves"}-taken`,
-    intent: "Kun pelaaja ottaa lihavaihdolla valitsemansa tuotteen, toisen tuotteen lupa sulkeutuu heti eikä samalla käynnillä voi tehdä toista kauppaa.",
-    on: { type: "item.taken", instanceId, takeMode: "allowed", sceneId: "smithy", ownerId: "seppa" },
-    when: { kind: "flag", flag: "smithy.exchangeOpen" },
+export const RULES: Rule[] = [
+  {
+    id: "smithy.spear-taken",
+    intent: "Keihään noutaminen päättää sepän lihavaihdon.",
+    on: { type: "item.taken", instanceId: SMITHY_SPEAR, sceneId: "smithy", ownerId: "seppa" },
     then: [
-      { kind: "setSceneItemTakeMode", instanceId: SMITHY_SPEAR, takeMode: "theft" },
-      { kind: "setSceneItemTakeMode", instanceId: SMITHY_GREAVES, takeMode: "theft" },
       { kind: "setFlag", flag: "smithy.exchangeOpen", value: false },
       { kind: "setFlag", flag: "smithy.exchangeAsked", value: false },
-      { kind: "setFlag", flag: "smithy.tradeThisVisit" },
-    ],
-  };
-}
-
-const SMITHY_RULES: Rule[] = [
-  ...SMITHY_ITEMS.map(smithyProductTakenRule),
-  {
-    id: "smithy.trade-departure",
-    intent: "Sepän 30 päivän odotus alkaa vasta, kun pelaaja lähtee pihasta tehdyn lihavaihdon jälkeen; pelkkä vierailu ei käynnistä aikaa.",
-    on: { type: "npc.leftBehind", npcId: "seppa", sceneId: "smithy" },
-    when: { kind: "flag", flag: "smithy.tradePendingDeparture" },
-    then: [
-      { kind: "markWorldTime", counter: "smithy.lastTradeAt" },
-      { kind: "setFlag", flag: "smithy.tradePendingDeparture", value: false },
-      { kind: "setFlag", flag: "smithy.tradeThisVisit", value: false },
     ],
   },
-  {
-    id: "smithy.trade-visit-cleared",
-    intent: "Kun pelaaja lähtee sepän pihasta ilman uutta odottavaa aikaleimaa, saman käynnin yhden kaupan esto nollautuu seuraavaa käyntiä varten.",
-    on: { type: "npc.leftBehind", npcId: "seppa", sceneId: "smithy" },
-    when: { kind: "flag", flag: "smithy.tradeThisVisit" },
-    then: [{ kind: "setFlag", flag: "smithy.tradeThisVisit", value: false }],
-  },
-  {
-    id: "smithy.trade-reload-departure",
-    intent: "Jos peli ladataan uudelleen kesken maksetun sepänkaupan, uusi sisääntulo tulkitaan lähdöksi ja odotuksen aikaleima kirjataan turvallisesti.",
-    on: { type: "scene.entered", sceneId: "smithy" },
-    when: { kind: "flag", flag: "smithy.tradePendingDeparture" },
-    then: [
-      { kind: "markWorldTime", counter: "smithy.lastTradeAt" },
-      { kind: "setFlag", flag: "smithy.tradePendingDeparture", value: false },
-      { kind: "setFlag", flag: "smithy.tradeThisVisit", value: false },
-    ],
-  },
-];
-
-export const RULES: Rule[] = [
-  ...SMITHY_RULES,
   theftRule("emanta"),
   theftRule("emanta_b"),
   ...meetingRules("emanta"),
@@ -867,49 +822,41 @@ export const YOUNG_WARRIOR_DIALOGUE: Dialogue = {
   },
 };
 
-const SMITHY_SOLD_OUT: Condition = {
+const SMITHY_SOLD_OUT: Condition = { kind: "itemTaken", instanceId: SMITHY_SPEAR };
+const SPEAR_FOR_SALE: Condition = {
   kind: "all",
-  of: SMITHY_ITEMS.map((instanceId) => ({ kind: "itemTaken", instanceId })),
+  of: [
+    { kind: "not", of: SMITHY_SOLD_OUT },
+    { kind: "flag", flag: "smithy.exchangeOpen", value: false },
+  ],
 };
-const SMITHY_COOLDOWN_DONE: Condition = {
-  kind: "elapsedWorldMinutes",
-  counter: "smithy.lastTradeAt",
-  minutes: SMITHY_TRADE_COOLDOWN,
+// Vanha tallenne voi sisältää toisen maksetun vaihdon. Seppä luovuttaa puuttuvan parin itse.
+const OLD_GREAVES_DUE: Condition = {
+  kind: "all",
+  of: [
+    SMITHY_SOLD_OUT,
+    { kind: "flag", flag: "smithy.exchangeOpen" },
+    { kind: "not", of: { kind: "itemTaken", instanceId: OLD_SMITHY_GREAVES } },
+  ],
 };
 
 const SMITHY_EXCHANGE_OFFERED: Rule = {
   id: "smithy.exchange-offered",
   intent: "Kun seppä tarjoaa lihavaihtoa, pelaaja voi palata myöhemmin lihan kanssa.",
   on: { type: "npc.talked", npcId: "seppa", sceneId: "smithy" },
-  when: { kind: "all", of: [
-    { kind: "not", of: SMITHY_SOLD_OUT },
-    { kind: "flag", flag: "smithy.exchangeOpen", value: false },
-    { kind: "flag", flag: "smithy.tradeThisVisit", value: false },
-    { kind: "any", of: [{ kind: "flag", flag: "smithy.tradeMade", value: false }, SMITHY_COOLDOWN_DONE] },
-  ] },
+  when: SPEAR_FOR_SALE,
   then: [{ kind: "setFlag", flag: "smithy.exchangeAsked" }],
 };
 
-/** Seppä: kahdeksan mitä tahansa lihaa avaa yhden tuotteen, ja seuraava vaihto odottaa 30 pelipäivää. */
 export const SMITH_DIALOGUE: Dialogue = {
   id: "seppa.smithy",
   sceneId: "smithy",
   npcId: "seppa",
-  intent: "Seppä vaihtaa kahdeksan mitä tahansa lihaa keihääseen tai säärisuojiin, vain yhden tuotteen käyntiä kohti ja toisen aikaisintaan 30 pelipäivän kuluttua.",
+  intent: "Kalevalan seppä vaihtaa kahdeksan annosta lihaa yhteen keihääseen, jonka pelaaja noutaa telineestä.",
   entries: [
+    { when: OLD_GREAVES_DUE, node: "oldGreaves" },
     { when: SMITHY_SOLD_OUT, node: "soldOut" },
-    { when: { kind: "flag", flag: "smithy.exchangeOpen" }, node: "chooseWare" },
-    { when: { kind: "flag", flag: "smithy.tradeThisVisit" }, node: "onePerVisit" },
-    {
-      when: {
-        kind: "all",
-        of: [
-          { kind: "flag", flag: "smithy.tradeMade" },
-          { kind: "not", of: SMITHY_COOLDOWN_DONE },
-        ],
-      },
-      node: "busy",
-    },
+    { when: { kind: "flag", flag: "smithy.exchangeOpen" }, node: "collectSpear" },
     { node: "greet" },
   ],
   nodes: {
@@ -918,16 +865,13 @@ export const SMITH_DIALOGUE: Dialogue = {
       choices: [
         {
           id: "trade-meat",
-          text: "dialogue.smithy.smith.offerMeat",
-          when: { kind: "hasTagged", tag: "meat", quantity: SMITHY_MEAT_PRICE },
+          text: lines("dialogue.smithy.smith.offerMeat"),
+          when: { kind: "all", of: [SPEAR_FOR_SALE, { kind: "hasTagged", tag: "meat", quantity: SMITHY_MEAT_PRICE }] },
           effects: [
             { kind: "takeTagged", tag: "meat", quantity: SMITHY_MEAT_PRICE },
             { kind: "setSceneItemTakeMode", instanceId: SMITHY_SPEAR, takeMode: "allowed" },
-            { kind: "setSceneItemTakeMode", instanceId: SMITHY_GREAVES, takeMode: "allowed" },
             { kind: "setFlag", flag: "smithy.exchangeOpen" },
             { kind: "setFlag", flag: "smithy.tradeMade" },
-            { kind: "setFlag", flag: "smithy.tradePendingDeparture" },
-            { kind: "setFlag", flag: "smithy.tradeThisVisit" },
             { kind: "message", text: "world.smithy.tradeOpened", sub: "world.smithy.tradeOpenedSub" },
           ],
           next: "traded",
@@ -936,9 +880,23 @@ export const SMITH_DIALOGUE: Dialogue = {
       ],
     },
     traded: { text: lines("dialogue.smithy.smith.traded"), choices: [{ id: "leave", text: "dialogue.sage.leave" }] },
-    chooseWare: { text: lines("dialogue.smithy.smith.chooseWare"), choices: [{ id: "leave", text: "dialogue.sage.leave" }] },
-    onePerVisit: { text: lines("dialogue.smithy.smith.onePerVisit"), choices: [{ id: "leave", text: "dialogue.sage.leave" }] },
-    busy: { text: lines("dialogue.smithy.smith.busy"), choices: [{ id: "leave", text: "dialogue.sage.leave" }] },
+    collectSpear: { text: lines("dialogue.smithy.smith.collectSpear"), choices: [LEAVE] },
+    oldGreaves: {
+      text: lines("dialogue.smithy.smith.oldGreaves"),
+      choices: [
+        {
+          id: "collect-greaves",
+          text: lines("dialogue.smithy.smith.collectGreaves"),
+          when: OLD_GREAVES_DUE,
+          effects: [
+            { kind: "giveItem", itemId: "iron_greaves", quantity: 1 },
+            { kind: "setFlag", flag: "smithy.exchangeOpen", value: false },
+            { kind: "setFlag", flag: "smithy.exchangeAsked", value: false },
+          ],
+        },
+        LEAVE,
+      ],
+    },
     soldOut: { text: lines("dialogue.smithy.smith.soldOut"), choices: [{ id: "leave", text: "dialogue.sage.leave" }] },
   },
 };
@@ -1244,10 +1202,10 @@ function marketGreeting(npcId: string, speaker: MarketTradeSpeaker, intent: stri
 }
 
 export const MARKET_DIALOGUES: readonly Dialogue[] = [
-  marketGreeting("kauppias", "trader", "Vierasmaalainen kauppamies kertoo merimatkasta ja kotirannastaan."),
-  marketGreeting("seppa_markkina", "smith", "Seppä esittelee keihäitä, kilpiä ja nuolia."),
+  marketGreeting("kauppias", "trader", "Vierasmaalainen kauppias tarjoaa meritse tuomaansa suolaa."),
+  marketGreeting("seppa_markkina", "smith", "Vierasmaalainen seppä esittelee rengaspaitaa, säärisuojia, kilpiä ja nuolia."),
   marketGreeting("emanta_markkina", "housewife", "Emäntä esittelee kaloja ja rieskoja."),
-  marketGreeting("nainen_arki", "maid", "Nuori nainen esittelee tuohikonttia."),
+  marketGreeting("nainen_arki", "maid", "Nuori nainen esittelee nahkahansikkaita ja tuohikonttia."),
   marketGreeting("urho", "urho", "Nuori urho katselee tavaroita ja kauppalaivaa."),
   marketGreeting("salli_markkina", "apprentice", "Sepän sälli kiertelee kojuja vapaapäivänä."),
 ];

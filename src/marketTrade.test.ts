@@ -52,7 +52,7 @@ describe("market barter", () => {
       { itemId: "broken_bronze_ring_quarter", quantity: 1 },
     );
     const offered = [{ itemId: "broken_sword", quantity: 1 }, { itemId: "broken_bronze_ring_quarter", quantity: 1 }] as const;
-    const request = [{ itemId: "spear", quantity: 1 }] as const;
+    const request = [{ itemId: "arrow", quantity: 15 }] as const;
     expect(offerableItems(state).map(({ itemId }) => itemId)).toEqual(["barley_flatbread", "sword", "broken_sword", "broken_bronze_ring_quarter"]);
     const salvage = evaluateTrade(state, "smith", { offer: offered, request });
     if (!salvage.ok) throw new Error(salvage.reason);
@@ -105,6 +105,69 @@ describe("market barter", () => {
     expect(result).toEqual({ ok: false, reason: "full" });
     expect(itemCount(state.player.inventory, "hare_meat")).toBe(5);
     expect(sellerStock(state, "housewife").dried_fish).toBe(6);
+  });
+});
+
+describe("rantamarkkinoiden tuontitavarat", () => {
+  const mail = { itemId: "ring_mail", quantity: 1 } as const;
+  const ring = { itemId: "bronze_ring", quantity: 1 } as const;
+  const half = { itemId: "broken_bronze_ring_half", quantity: 1 } as const;
+  const twoRings = [{ ...ring, quantity: 2 }];
+
+  it("vaatii kaksi ehjää rengasta myös tingittäessä ja vaihtorahaa pyydettäessä", () => {
+    const state = createCampaign();
+    state.player.inventory.backpack = "birch_bark_pack";
+    const meat = { itemId: "moose_meat", quantity: 10 } as const;
+    state.player.inventory.stacks.push(ring, ring, half, half, meat, meat);
+    state.marketStock = { smith: { cycle: 0, items: { ring_mail: 1, broken_bronze_ring_half: 1 } } };
+    for (const mode of ["direct", "proposal"] as const) {
+      for (const offer of [[{ ...meat, quantity: 20 }], [ring, meat], [ring, { ...half, quantity: 2 }]]) {
+        expect(evaluateTrade(state, "smith", { offer, request: [mail] }, mode))
+          .toEqual({ ok: false, reason: "mail-payment" });
+      }
+      expect(evaluateTrade(state, "smith", { offer: [...twoRings, meat], request: [mail, half] }, mode))
+        .toEqual({ ok: false, reason: "mail-payment" });
+    }
+    const result = evaluateTrade(state, "smith", { offer: twoRings, request: [mail] });
+    if (!result.ok) throw new Error(result.reason);
+    const saved = parseCampaign(serializeCampaign(result.state))!;
+    expect(itemCount(saved.player.inventory, "ring_mail")).toBe(1);
+    expect(itemCount(saved.player.inventory, "bronze_ring")).toBe(0);
+    expect(sellerStock(saved, "smith").ring_mail).toBeUndefined();
+  });
+
+  it("täydentää vanhan valikoiman vain kerran eikä palauta myytyjä tavaroita", () => {
+    const state = createCampaign();
+    const saved = parseCampaign({ ...state, marketStock: {
+      smith: { cycle: 0, items: { spear: 2, arrow: 5 } }, maid: { cycle: 0, items: {} },
+    } })!;
+    expect(sellerStock(saved, "smith")).toEqual({ ring_mail: 1, iron_greaves: 1, arrow: 5 });
+    expect(sellerStock(saved, "maid")).toEqual({ leather_gloves: 1 });
+    saved.player.inventory.stacks.push(ring);
+    expect(evaluateTrade(saved, "smith", { offer: [ring], request: [{ itemId: "spear", quantity: 1 }] }))
+      .toEqual({ ok: false, reason: "sold-out" });
+    const result = evaluateTrade(saved, "smith", { offer: [ring], request: [{ itemId: "iron_greaves", quantity: 1 }] });
+    if (!result.ok) throw new Error(result.reason);
+    expect(sellerStock(parseCampaign(serializeCampaign(result.state))!, "smith")).toEqual({ ring_mail: 1, arrow: 5 });
+  });
+
+  it("kauppias vaihtaa suolaa ja nuori nainen hanskoja, ostokset säilyvät", () => {
+    const state = createCampaign();
+    const hide = { itemId: "moose_hide", quantity: 1 } as const;
+    state.player.inventory.stacks.push(half, hide);
+    const salt = { itemId: "salt_pouch", quantity: 1 } as const;
+    const result = evaluateTrade(state, "trader", { offer: [half], request: [salt] });
+    if (!result.ok) throw new Error(result.reason);
+    const gloves = evaluateTrade(result.state, "maid", {
+      offer: [hide, { itemId: "barley_flatbread", quantity: 2 }], request: [{ itemId: "leather_gloves", quantity: 1 }],
+    });
+    if (!gloves.ok) throw new Error(gloves.reason);
+    const saved = parseCampaign(serializeCampaign(gloves.state))!;
+    expect(sellerStock(saved, "trader").salt_pouch).toBe(1);
+    expect(sellerStock(saved, "maid").leather_gloves).toBeUndefined();
+    expect(itemCount(saved.player.inventory, "leather_gloves")).toBe(1);
+    expect(itemCount(saved.player.inventory, "salt_pouch")).toBe(1);
+    expect(evaluateTrade(saved, "housewife", { offer: [salt], request: [{ itemId: "dried_fish", quantity: 6 }] }).ok).toBe(true);
   });
 });
 
@@ -173,10 +236,10 @@ describe("market haggling", () => {
 
   it("bans a rude offer even with shared bronze, independently of other sellers", () => {
     const state = customer(5);
-    state.marketStock = { smith: { cycle: 0, items: { spear: 1, round_shield: 1, broken_bronze_ring_quarter: 2 } } };
+    state.marketStock = { smith: { cycle: 0, items: { round_shield: 1, broken_bronze_ring_quarter: 2 } } };
     const result = evaluateTrade(state, "smith", {
       offer: [{ itemId: "broken_sword", quantity: 1 }, { itemId: "broken_bronze_ring_half", quantity: 1 }],
-      request: [{ itemId: "spear", quantity: 1 }, { itemId: "broken_bronze_ring_quarter", quantity: 2 }],
+      request: [{ itemId: "round_shield", quantity: 1 }, { itemId: "broken_bronze_ring_quarter", quantity: 2 }],
     }, "proposal");
     if (result.ok || !result.state) throw new Error("expected saved ban");
     expect(result.reason).toBe("banned");
@@ -185,7 +248,7 @@ describe("market haggling", () => {
     expect(sellerBargaining(banned, "housewife").banned).toBe(false);
     banned.world.worldMinutes = 45 * WORLD_MINUTES_PER_DAY;
     expect(sellerBargaining(banned, "smith")).toMatchObject({ round: 1, banned: false, attempts: 0 });
-    expect(sellerStock(banned, "smith").spear).toBe(1);
+    expect(sellerStock(banned, "smith").round_shield).toBe(1);
     expect(evaluateTrade(banned, "smith", shield).ok).toBe(true);
   });
 

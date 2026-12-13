@@ -10,11 +10,13 @@ type Situation = Parameters<typeof marketTradeLineKeys>[1];
 type Status = Situation | "ready" | "empty" | "full" | "pack-owned" | "missing" | "save-failed";
 
 const PRODUCT_LINES: Partial<Record<ItemId, Situation>> = {
-  spear: "spear", round_shield: "shield", arrow: "arrows", dried_fish: "fish",
+  ring_mail: "mail", iron_greaves: "greaves", leather_gloves: "gloves", salt_pouch: "salt",
+  round_shield: "shield", arrow: "arrows", dried_fish: "fish",
   barley_flatbread: "flatbread", birch_bark_pack: "backpack",
 };
 
 const FAILURE_STATUS: Record<TradeFailure, Status> = {
+  "mail-payment": "mailPayment",
   empty: "empty", "too-small": "tooSmall", unwanted: "unwanted", "sold-out": "soldOut",
   missing: "missing", full: "full", "pack-owned": "pack-owned",
   banned: "banned", strict: "strict", distrust: "distrust", "haggle-refused": "haggleRefused",
@@ -42,7 +44,7 @@ export function mountTrade(seller: TradeSeller | MerchantTrade, host: HTMLElemen
   const offered = new Map<ItemId, number>();
   const requested = new Map<ItemId, number>();
   const store = campaignStore();
-  const speaker = typeof seller !== "string" ? "traveller" : seller === "forge" ? "smith" : seller;
+  const speaker = typeof seller !== "string" ? "traveller" : seller;
   const haggling = typeof seller === "string" && seller !== "forge";
   let lastSituation: Situation | undefined;
   let lastLine: TextKey | undefined;

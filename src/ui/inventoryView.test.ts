@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { createCampaign, tryAddItem, tryEquipItem } from "../map/campaign";
+import { createCampaign, tryAddItem, tryEquipItem, tryUnequipItem } from "../map/campaign";
 import { applyCampaignStatModifiers } from "../map/transition";
 import { baseStats, type Modifier } from "../stats";
 import { makeAttack, strikeDamage, WEAPONS } from "../combat";
@@ -26,6 +26,19 @@ describe("inventoryViewModel", () => {
       expect(inventoryViewModel(state).baseDamage).toBeCloseTo(damage);
       expect(strikeDamage(actor.stats.power, attack, "hit", "idle")).toBeCloseTo(damage);
     }
+  });
+
+  it("nahkahanskat vähentävät jäljelle jäävää vahinkoa viisi prosenttia vain puettuina", () => {
+    const state = createCampaign();
+    state.player.inventory = tryAddItem(state.player.inventory, "leather_gloves", 1)!;
+    expect(inventoryViewModel(state).damageReduction).toBe(0);
+    const worn = tryEquipItem(state, "leather_gloves").state;
+    expect(inventoryViewModel(worn).damageReduction).toBeCloseTo(0.05);
+    worn.player.equipment.torso = "ring_mail";
+    worn.player.equipment.legs = "iron_greaves";
+    expect(inventoryViewModel(worn).damageReduction).toBeCloseTo(0.232875, 6);
+    const removed = tryUnequipItem(worn, "hands").state;
+    expect(inventoryViewModel(removed).damageReduction).toBeCloseTo(0.1925);
   });
 
   it("näyttää rengaspaidan ja säärisuojien yhteisen prosenttisuojan", () => {

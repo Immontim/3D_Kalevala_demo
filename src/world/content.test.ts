@@ -7,8 +7,7 @@ import { GENERATED_MAP_ID, generateMap } from "../map/generator";
 import { newSiteInstances } from "../map/siteInstances";
 import { conditionRefs, itemCount, moonRoll } from "./conditions";
 import {
-  ARCHER_ARROW_ASK_MAX, ARCHER_ARROW_GIFT, FISH_RUN_CHANCE, GAME_WORLD, SMITHY_GREAVES, SMITHY_MEAT_PRICE, SMITHY_SITE,
-  SMITHY_SPEAR, SMITHY_TRADE_COOLDOWN,
+  ARCHER_ARROW_ASK_MAX, ARCHER_ARROW_GIFT, FISH_RUN_CHANCE, GAME_WORLD, SMITHY_MEAT_PRICE, SMITHY_SITE, SMITHY_SPEAR,
 } from "./content";
 import { SMITHY_INSTANCE_ID } from "../map/placement";
 import { resolveInstanceId } from "./instances";
@@ -18,7 +17,7 @@ import { SCENE_ITEM_LABELS } from "./registry";
 import { takeSceneItemWithEvents } from "./take";
 import type { Condition, Effect, GameEvent } from "./types";
 import { nodeVariants } from "./dialogue";
-import { WORLD_MINUTES_PER_DAY, WORLD_MINUTES_PER_MOON } from "../map/uiState";
+import { WORLD_MINUTES_PER_MOON } from "../map/uiState";
 
 
 const PACK: SceneItemDefinition = {
@@ -645,9 +644,6 @@ describe("sepän pajan dialogit ja lihavaihto", () => {
   const spear: SceneItemDefinition = {
     instanceId: SMITHY_SPEAR, siteId: "smithy", itemId: "spear", quantity: 1, takeMode: "theft", ownerId: "seppa",
   };
-  const greaves: SceneItemDefinition = {
-    instanceId: SMITHY_GREAVES, siteId: "smithy", itemId: "iron_greaves", quantity: 1, takeMode: "theft", ownerId: "seppa",
-  };
   const ids = (talk: { view: { choices: { id: string }[] } }) => talk.view.choices.map((c) => c.id);
   // Jousi ja nuolet pois, jotta 16 lihaa (neljä pinoa) mahtuu kuuteen peruspaikkaan rieskojen kanssa.
   const giveMeat = (store: Store, hare: number, boar = 0) => store.update((s) => {
@@ -681,71 +677,50 @@ describe("sepän pajan dialogit ja lihavaihto", () => {
     giveMeat(sixteen.store, 8, 8);
     expect(trade(sixteen.runtime).saved).toBe(true);
     expect(itemCount(sixteen.store.get(), "hare_meat") + itemCount(sixteen.store.get(), "boar_meat")).toBe(8);
-    expect(smith(sixteen.runtime).view.nodeId).toBe("chooseWare");
+    expect(smith(sixteen.runtime).view.nodeId).toBe("collectSpear");
   });
 
-  it("lihan jälkeen molemmat tuotteet ovat luvallisia, mutta yhden otto palauttaa molemmat varkaustasolle", () => {
+  it("liha avaa vain keihään, eikä seppä tee toista vaihtoa myöhemmälläkään käynnillä", () => {
     const { store, runtime } = setup();
-    giveMeat(store, SMITHY_MEAT_PRICE);
+    giveMeat(store, SMITHY_MEAT_PRICE, SMITHY_MEAT_PRICE);
     expect(sceneItemTakeMode(store.get(), spear)).toBe("theft");
-    trade(runtime);
-    expect(sceneItemTakeMode(store.get(), spear)).toBe("allowed");
-    expect(sceneItemTakeMode(store.get(), greaves)).toBe("allowed");
-    expect(take(store, spear).take).toMatchObject({ status: "taken", takeMode: "allowed" });
-    expect(sceneItemTakeMode(store.get(), spear)).toBe("theft");
-    expect(sceneItemTakeMode(store.get(), greaves)).toBe("theft");
-    expect(store.get().engine.flags["smithy.exchangeOpen"]).toBeUndefined();
-    expect(store.get().engine.flags["smithy.tradeThisVisit"]).toBe(true);
-  });
-
-  it("pelkkä käynti ei käynnistä aikaa, mutta vaihdon jälkeinen lähtö käynnistää", () => {
-    const empty = setup();
-    leave(empty.runtime);
-    expect(empty.store.get().engine.counters["smithy.lastTradeAt"]).toBeUndefined();
-
-    const paid = setup();
-    giveMeat(paid.store, SMITHY_MEAT_PRICE);
-    trade(paid.runtime);
-    expect(paid.store.get().engine.counters["smithy.lastTradeAt"]).toBeUndefined();
-    leave(paid.runtime);
-    expect(paid.store.get().engine.counters["smithy.lastTradeAt"]).toBe(1);
-    expect(paid.store.get().engine.flags["smithy.tradePendingDeparture"]).toBeUndefined();
-    expect(paid.store.get().engine.flags["smithy.tradeThisVisit"]).toBeUndefined();
-  });
-
-  it("toinen vaihto on lukossa 29 päivää ja avautuu 30 päivän kohdalla", () => {
-    const { store, runtime } = setup();
-    giveMeat(store, 8, 8);
-    trade(runtime);
-    take(store, spear);
+    const offer = smith(runtime);
+    expect(runtime.choose(offer, "trade-meat").saved).toBe(true);
+    expect(runtime.choose(offer, "trade-meat").saved).toBe(false);
+    expect(store.get().world.sceneItems.takeModeOverrides).toEqual([{ instanceId: SMITHY_SPEAR, takeMode: "allowed" }]);
     leave(runtime);
-    store.update((s) => ({ ...s, world: { ...s.world, worldMinutes: 29 * WORLD_MINUTES_PER_DAY } }));
-    expect(smith(runtime).view.nodeId).toBe("busy");
-    store.update((s) => ({ ...s, world: { ...s.world, worldMinutes: SMITHY_TRADE_COOLDOWN } }));
-    expect(smith(runtime).view.nodeId).toBe("greet");
-    expect(ids(smith(runtime))).toContain("trade-meat");
-  });
-
-  it("avoin aiempi lupa ohittaa odotuksen ja yhdellä käynnillä saa silti vain yhden tuotteen", () => {
-    const { store, runtime } = setup();
-    giveMeat(store, 8, 8);
-    trade(runtime);
-    leave(runtime); // odotus alkaa, vaikka tavaraa ei vielä valittu
-    expect(smith(runtime).view.nodeId).toBe("chooseWare");
-    take(store, greaves);
-    expect(smith(runtime).view.nodeId).toBe("onePerVisit");
-    expect(ids(smith(runtime))).not.toContain("trade-meat");
-    expect(itemCount(store.get(), "hare_meat") + itemCount(store.get(), "boar_meat")).toBe(8);
-  });
-
-  it("uudelleenlatauksen scene.entered varmistaa odottavan vaihdon aikaleiman", () => {
-    const { store, runtime } = setup();
-    giveMeat(store, SMITHY_MEAT_PRICE);
-    trade(runtime);
     runtime.post({ type: "scene.entered", sceneId: "smithy" });
-    expect(store.get().engine.counters["smithy.lastTradeAt"]).toBe(1);
-    expect(store.get().engine.flags["smithy.tradePendingDeparture"]).toBeUndefined();
+    expect(smith(runtime).view.nodeId).toBe("collectSpear");
+    expect(take(store, spear).take).toMatchObject({ status: "taken", takeMode: "allowed" });
+    expect(runtime.choose(offer, "trade-meat").saved).toBe(false);
+    expect(store.get().engine.flags["smithy.exchangeOpen"]).toBeUndefined();
+    expect(smith(runtime).view.nodeId).toBe("soldOut");
+    leave(runtime);
+    store.update((s) => ({ ...s, world: { ...s.world, worldMinutes: 2 * WORLD_MINUTES_PER_MOON } }));
+    expect(smith(runtime).view.nodeId).toBe("soldOut");
+    expect(ids(smith(runtime))).toEqual(["leave"]);
+  });
+
+  it("keihään varastaminen sulkee kaupan eikä oikeuta vanhaan noutoon", () => {
+    const { store, runtime } = setup();
+    expect(take(store, spear).take).toMatchObject({ status: "taken", takeMode: "theft" });
+    expect(smith(runtime).view.nodeId).toBe("soldOut");
+  });
+
+  it("vanhan tallenteen maksetut säärisuojat saa sepältä kerran, vaikka tavaratila olisi ensin täynnä", () => {
+    const { store, runtime } = setup({ "smithy.exchangeOpen": true, "smithy.tradeMade": true });
+    const old = parseCampaign(serializeCampaign(store.get()))!;
+    old.world.sceneItems.takenInstanceIds = [SMITHY_SPEAR];
+    old.world.sceneItems.takeModeOverrides = [{ instanceId: "smithy.greaves", takeMode: "allowed" }];
+    old.player.inventory = tryAddItem(old.player.inventory, "sword", 3)!;
+    store.update(() => parseCampaign(serializeCampaign(old))!);
+    expect(smith(runtime).view.nodeId).toBe("oldGreaves");
+    expect(runtime.choose(smith(runtime), "collect-greaves").saved).toBe(false);
     expect(store.get().engine.flags["smithy.exchangeOpen"]).toBe(true);
+    store.update((s) => ({ ...s, player: { ...s.player, inventory: createCampaign().player.inventory } }));
+    expect(runtime.choose(smith(runtime), "collect-greaves").saved).toBe(true);
+    expect(itemCount(store.get(), "iron_greaves")).toBe(1);
+    expect(smith(runtime).view.nodeId).toBe("soldOut");
   });
 
   it("pikkusälli kysyy koirasta vain työasetelmassa", () => {

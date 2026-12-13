@@ -98,7 +98,7 @@ export interface Stall extends Pose {
 export const STALL_FOOD: Stall = { key: "food", model: "katos_vaate", x: -8.4, z: -1.0, yaw: 2.45, clear: 2.0 };
 /** Tuohikoju (nuori nainen): ruukut, tuohiastiat ja vilja viltillä katoksen alla. */
 export const STALL_CRAFT: Stall = { key: "craft", model: "katos_tuohi", x: -3.0, z: 0.4, yaw: 2.88, clear: 2.15 };
-/** Asekoju (seppä): keihäät, kilvet ja kirveet telineessä. */
+/** Vierasmaalaisen sepän koju, kilvet ja kirveet telineessä. */
 export const STALL_ARMS: Stall = { key: "arms", model: "aseteline", x: 2.7, z: 0.2, yaw: -2.92, clear: 1.9 };
 /** Kauppamiehen nahkasuoja laivan keulan luona, etusivu torille ja tuulensuoja järvelle päin. */
 export const STALL_TRADER: Stall = { key: "trader", model: "katos_nahka", x: 7.6, z: -1.6, yaw: -2.25, clear: 1.75 };

@@ -491,11 +491,14 @@ describe("taivaanrautamiekka (V6)", () => {
 });
 
 describe("puettavat suojavarusteet", () => {
-  it("rengaspaita ja säärisuojat vähentävät vahinkoa erikseen ja yhdessä", () => {
-    expect(damageAfterArmour(100, false, false)).toBe(100);
-    expect(damageAfterArmour(100, true, false)).toBeCloseTo(100 * ARMOUR.ringMailDamage);
-    expect(damageAfterArmour(100, false, true)).toBeCloseTo(100 * ARMOUR.greavesDamage);
-    expect(damageAfterArmour(100, true, true)).toBeCloseTo(80.75);
+  it("rengaspaita, säärisuojat ja hanskat vähentävät vahinkoa erikseen ja yhdessä", () => {
+    const none = { ringMail: false, greaves: false, gloves: false };
+    expect(damageAfterArmour(100, none)).toBe(100);
+    expect(damageAfterArmour(100, { ...none, ringMail: true })).toBeCloseTo(100 * ARMOUR.ringMailDamage);
+    expect(damageAfterArmour(100, { ...none, greaves: true })).toBeCloseTo(100 * ARMOUR.greavesDamage);
+    expect(damageAfterArmour(100, { ...none, gloves: true })).toBeCloseTo(95);
+    expect(damageAfterArmour(100, { ringMail: true, greaves: true, gloves: false })).toBeCloseTo(80.75);
+    expect(damageAfterArmour(100, { ringMail: true, greaves: true, gloves: true })).toBeCloseTo(76.7125);
   });
 
   it("vain ylälyönti voi irrottaa kypärän ja irtoamistodennäköisyys riippuu painosta", () => {

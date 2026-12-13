@@ -8,7 +8,7 @@ import ukkoBlessingUrl from "../../assets/map/effect-ukko-blessing.png?url";
 import { getLanguage, t, type TextKey } from "../i18n";
 import { damageAfterArmour, WEAPONS } from "../combat";
 import { baseStats, effectiveStats } from "../stats";
-import { campaignStatModifiers } from "../map/transition";
+import { campaignArmour, campaignStatModifiers } from "../map/transition";
 import { SONGS, songSlots, type SongId } from "../songLogic";
 import {
   BASE_INVENTORY_CAPACITY,
@@ -94,7 +94,7 @@ export function inventoryViewModel(state: CampaignState): InventoryViewModel {
     extraStacks: Array.from({ length: extraLength }, (_, index) => stackAt(BASE_INVENTORY_CAPACITY + index)),
     extraCapacity,
     baseDamage: stats.power * (weapon?.damage ?? 0),
-    damageReduction: 1 - damageAfterArmour(stats.damageTaken, equipment.torso === "ring_mail", equipment.legs === "iron_greaves"),
+    damageReduction: 1 - damageAfterArmour(stats.damageTaken, campaignArmour(equipment)),
     songs: songSlots(state.engine.flags),
     effects: Array.from({ length: LONG_EFFECT_SLOTS }, (_, index) => {
       const effect = activeLongEffects(state)[index];

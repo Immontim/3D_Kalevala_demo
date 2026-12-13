@@ -12,7 +12,7 @@ import { canSingAtPeace, openChoice, songState } from "./song";
 import { DEG, aim, g, inputs, keys, sfx } from "./state";
 import { t } from "../i18n";
 import { ARENA_PEACEFUL, SPAWN, groundHeight, sceneLoadout } from "../world";
-import { applyActiveMapTransition, applyCampaignStatModifiers } from "../map/transition";
+import { applyActiveMapTransition, applyCampaignStatModifiers, campaignArmour } from "../map/transition";
 import { campaignStore } from "./store";
 import { focusedSceneItemId, hasFocusedArrow, lockFocusedSceneItem } from "./sceneItems";
 import { bowActive, hunt, playerAimingBow, rebindHeroBow, setBowOut } from "./hunt";
@@ -132,6 +132,7 @@ export function renewPlayerShield() {
 export function spawnHero() {
   g.sneaking = false;
   g.player = makeActor({ ...PLAYER_LOOK }, new THREE.Vector3(SPAWN.x, groundHeight(SPAWN.x, SPAWN.z), SPAWN.z), 0, 0xffd27a);
+  g.player.armour = campaignArmour(campaignStore().get().player.equipment);
   g.player.yaw = SPAWN.yaw;
   aim.yaw = SPAWN.yaw;
   applyActiveMapTransition(g.player, g.gameTime);
@@ -172,7 +173,7 @@ export function refreshHeroLook() {
   previous.trail = visual.trail;
   previous.weapon = visual.weapon;
   previous.loadout = visual.loadout;
-  previous.armour = visual.armour;
+  previous.armour = campaignArmour(equipment);
   previous.attack = visual.attack;
   previous.shield = visual.shield;
   previous.shieldHp = shieldHp;

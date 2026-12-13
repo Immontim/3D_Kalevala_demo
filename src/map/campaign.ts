@@ -46,7 +46,7 @@ export type EquipmentItemId =
   | "round_shield";
 /** Metsästysjousi ja sen nuolet: jousi on pikavalinnan 5 ase, nuolet kuluvat ammuttaessa. */
 export type HuntingItemId = "bow" | "arrow";
-export type ItemId = FoodId | TreasureItemId | SalvageItemId | TrophyItemId | HuntingItemId | EquipmentItemId | "birch_bark_pack" | "pohja_charm";
+export type ItemId = FoodId | TreasureItemId | SalvageItemId | TrophyItemId | HuntingItemId | EquipmentItemId | "birch_bark_pack" | "pohja_charm" | "salt_pouch";
 /**
  * Esineen tyyppi tehtäviä varten: esim. uhriksi kelpaa mikä tahansa liha. Uudet lihalajit (hirvi,
  * vasa) saavat saman tyypin, jolloin uhri ja muut tyyppiä kysyvät ehdot toimivat niillä suoraan.
@@ -69,6 +69,7 @@ export interface ItemDefinition {
 }
 
 export const ITEMS: Record<ItemId, ItemDefinition> = {
+  salt_pouch: { id: "salt_pouch", nameKey: "map.item.saltPouch", stackMax: 5 },
   pohja_charm: { id: "pohja_charm", nameKey: "map.item.pohjaCharm", stackMax: 1, essential: true },
   barley_flatbread: {
     id: "barley_flatbread",
@@ -363,8 +364,8 @@ export interface CampaignStart {
 }
 
 /**
- * Uusi kampanja alkaa kolmella rieskalla, jousella ja täydellä nuolipinolla. Keihäs ja säärisuojat
- * hankitaan myöhemmin sepän pajalta.
+ * Uusi kampanja alkaa kolmella rieskalla, jousella ja täydellä nuolipinolla. Keihään saa myöhemmin
+ * Kalevalan sepältä ja säärisuojat markkinoilta.
  */
 export function createCampaign(start: CampaignStart = {}): CampaignState {
   const width = start.width ?? 30;

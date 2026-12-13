@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 48">
+  <defs>
+    <linearGradient id="cloth" x2="1" y2=".3">
+      <stop stop-color="#805033"/><stop offset=".38" stop-color="#d5aa6e"/>
+      <stop offset=".68" stop-color="#c08b4d"/><stop offset="1" stop-color="#764531"/>
+    </linearGradient>
+  </defs>
+  <ellipse cx="24" cy="42" rx="19" ry="3" fill="#3a241c" opacity=".3"/>
+  <g stroke="#45291c" stroke-width="1.6" stroke-linejoin="round">
+    <path fill="url(#cloth)" d="M16 15 11 7Q20 4 31 7L27 15C37 21 41 36 34 40Q22 45 9 40C1 34 9 21 16 15Z"/>
+    <path fill="#fff9df" d="M11 7 15 5 17 6 22 2 25 4 28 4 31 7Q22 12 11 7Z"/>
+    <path fill="none" stroke="#794525" d="m18 18-6 10m12-10 4 9m-7-10-1 6m-8 12 2 4"/>
+    <path fill="none" stroke="#f1ca83" d="m16 18-5 8m5 3-2 5"/>
+    <path fill="#9d4929" d="m15 12 13 1-1 4-12-1Z"/>
+    <path fill="none" d="M27 15q10-8 7-2l-7 2q6 1 7 6"/>
+  </g>
+  <path fill="#fff9eb" stroke="#99765c" d="m22 42 3-5 4-1 3-4 4 3 3 1 5 6Zm-4-1 2-3 2 3Zm21-10 2-2 2 3Z"/>
+  <path fill="#c6d1d1" d="m31 40 4-4 2 3 4 2H30Z"/>
+</svg>
