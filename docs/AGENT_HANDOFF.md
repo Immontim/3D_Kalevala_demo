@@ -6,13 +6,16 @@ Säännöt: `AGENTS.md`, kohta "Handoff: kontekstiin mahtuva, ei hautausmaa".
 
 ## Nykytila
 
-Päivitetty: 2026-12-12 (Codex, kotikone; pohja `origin/main` `eb96a25`).
+Päivitetty: 2026-12-13 (Claude, kotikone; pohja `origin/main` `85f7d09`).
 
-- **Tehtäväloki v09.20.00**, branch `codex/quest-journal` (tarkista merge-tila). Koodi valmis. Deployattu: ei.
-  @Browserissa testattu lokin avaus, kutistus, FI/EN ja uhrikalmiston kohdistus kartalta ja 3D-rannalta.
-  Näkymät 1920 × 900, 1280 × 720 ja 1024 × 600. Hehku noin 8 s, ranta noin 60 FPS, ei konsolivirheitä.
-  `bun install --frozen-lockfile`, `bun run test --maxWorkers=4` (858), `bun run lint` ja `bun run build` läpi.
-  Pidemmät juoniketjut on tarkistettu automaattisesti ja odottavat kokonaista pelitestiä.
+- **Nuotiot v09.21.00**, branch `claude/campfires` (tarkista merge-tila). Koodi valmis. Deployattu: ei.
+  `world.ts`: `FIRE_PITS` valitsee kohtauksen mallin `fires.glb`:stä (aukio ja markkinat `nuotio_tahti`, pihapiiri
+  `nuotio_keko`, rauhallinen piha `nuotio_ristikko`, paja `keittotuli`) sekä liekin muodon ja törmäyssäteen `r`.
+  `makeFire` = liekki, hehku, kipinät, savu, höyry ja valo; pihan padan alla toinen tuli 60 %:lla käynneistä
+  (`YARD_COOKFIRE_CHANCE`, `YARD_POT`, kaksi pistevaloa). Vanhaa `campfire`a ja pihan `pata`a ei enää sijoiteta.
+  Katsottu Clauden selaimessa viisi kohtausta; piha kahdella tulella 60 FPS kuten ennen. Testit (858), lint ja build
+  läpi. Taistelua nuotion ääressä ei pelattu (törmäys 0,55 → 0,75–0,9 m, vahinkoalue 0,35 m sen ulkopuolella).
+- **Tehtäväloki v09.20.00** mainissa; juoniketjut odottavat kokonaista pelitestiä (`docs/QUEST_JOURNAL.md`).
 - **Tehtävien liittäminen:** `world/questJournal.ts` lukee kampanjan lippuja, esineitä ja paikkoja.
   Uudelle tehtävälle lisätään pysyvä tunniste, FI/EN-vaiheet ja tarvittaessa tunnetun paikan tunniste.
   Dialogi tai maailmasääntö tallentaa liipaisimen normaaliin kampanjatilaan. Kartta ja 3D käyttävät samaa rekisteriä.
@@ -27,8 +30,7 @@ Päivitetty: 2026-12-12 (Codex, kotikone; pohja `origin/main` `eb96a25`).
   omistaja valitsi piilon kilven alle). Siihen asti viini ei näy sankarilla. Kilven uusi paikka tulee
   `mount_kilpi_selka_f`stä ilman koodia (katsottu pihalla levossa ja juostessa, ei läpimenoa).
   Avoin päätös: jousi piirtyy selässä kilven päälle (omistajan kuvassa).
-- **Kaadettu hirvi.** `engine/moose.ts` `settleCarcass` sovittaa ruhon maahan ja `hunt.ts`
-  `breakBuriedArrows` katkaisee hautautuneet nuolet. Koko jahtia ei ole pelattu käsin.
+- **Kaadettu hirvi** (`moose.ts` `settleCarcass`, `hunt.ts` `breakBuriedArrows`): koko jahtia ei pelattu käsin.
 - **Äänet:** Puukilven osumaäänten tasapaino muun taistelun seassa odottaa kuuntelutestiä.
 - **Kypärän hajoaminen ja kaatuneen kilpi saaliina (v09.16.00)** mainissa. Kypärän hajottavaa ylälyöntiä ei pelattu.
   Koodi: `ARMOUR.helmetBreak`, `hero.ts` `breakPlayerHelmet`; `ambushLootFromRolls(…, shield)`, `lootAfterFall`;
