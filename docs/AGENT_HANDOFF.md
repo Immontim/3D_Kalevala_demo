@@ -6,22 +6,17 @@ Säännöt: `AGENTS.md`, kohta "Handoff: kontekstiin mahtuva, ei hautausmaa".
 
 ## Nykytila
 
-Päivitetty: 2026-12-13 (Codex, kotikone; pohja `origin/main` `32201b6`).
+Päivitetty 2026-12-13 (Codex, pohja `origin/main` `1b791d9`).
 
-- **Apajat v09.22.00**, branch `codex/hunt-grounds` (tarkista merge-tila). Koodi valmis. Deployattu: ei.
-  Käsin testattu: harjun ja erämaan aloitus, C-hiipiminen ja noin 58–60 FPS alussa. Lisäksi selaimen
-  savutestissä molemmilla maastoilla esiintyi kaikki kolme lajia, tehtäväharjulla oli uros ja molempia
-  torahammaslaatuja siirtyi ruhosta inventaarioon lihan ohella. Koko jahtia ei pelattu. Konsolissa oli
-  aiemmallakin versiolla näkynyt v11-tallenteen hylkäys.
+- **Aloitusvarustus v09.22.01** haarassa `codex/hero-start` (tarkista merge-tila). Koodi valmis, ei deployattu.
+  Käsin testattu koottu peli nuotioaukiolla. Miessankarilla tunika, kengät ja paljas pää, inventaariossa
+  suoja 0 %, noin 60 FPS, ei konsolivirheitä. Molempien GLB:n erilliset rengaspaidat tarkistettu.
+  Naissankaria ja taistelutasapainoa ei pelitestattu. Uudella matkalla kypärää ja rengaspaitaa ei saa
+  nykyisestä saaliista tai kaupasta. Vanhat tallennukset säilyttävät varusteensa.
   `bun install --frozen-lockfile`, `bun run test --maxWorkers=4` (872), `bunx tsc --noEmit`,
-  `bun run lint` ja `bun run build` läpi.
-  `hunt/spawns.ts` arpoo lisälajit ennen sijoittelua. Harjun itäiset vesakot ovat lauman lähtöpisteitä.
-  Jänikset ja sika aloittavat länsikuusikossa. `hunt/boar.ts` valitsee pakoreitille sisämaan kohteen
-  alle 8 m:n päässä rajasta ja jatkaa pakoa 24 m kerran. Testit kattavat kummankin apajan rajageometrian.
-- **Nuolet kivissä v09.21.01** mainissa. Kiviin osumista ei pelattu käsin. `collision.ts`:n `relief`
-  lukee kiven pinnan mallista nuolia varten (`propRelief`, ruutu 0,06 m).
-- **Nuotiot v09.21.00** mainissa. Taistelua nuotion ääressä ei pelattu (törmäys 0,75–0,9 m, vahinkoalue 0,35 m
-  sen ulkopuolella).
+  `bun run lint` ja `bun run build` läpi. Dev-palvelin aikakatkaisi, `bun run preview` toimi.
+- **Apajat** (`hunt/spawns.ts`, `hunt/boar.ts`). Koko jahtia ei pelattu.
+- **Nuotiot**. Taistelua nuotion ääressä ei pelattu (törmäys 0,75–0,9 m, vahinkoalue 0,35 m sen ulkopuolella).
 - **Tehtäväloki v09.20.00** mainissa; juoniketjut odottavat kokonaista pelitestiä (`docs/QUEST_JOURNAL.md`).
 - **Tehtävien liittäminen:** `world/questJournal.ts` lukee kampanjan lippuja, esineitä ja paikkoja.
   Uudelle tehtävälle lisätään pysyvä tunniste, FI/EN-vaiheet ja tarvittaessa tunnetun paikan tunniste.
@@ -37,7 +32,6 @@ Päivitetty: 2026-12-13 (Codex, kotikone; pohja `origin/main` `32201b6`).
   omistaja valitsi piilon kilven alle). Siihen asti viini ei näy sankarilla. Kilven uusi paikka tulee
   `mount_kilpi_selka_f`stä ilman koodia (katsottu pihalla levossa ja juostessa, ei läpimenoa).
   Avoin päätös: jousi piirtyy selässä kilven päälle (omistajan kuvassa).
-- **Kaadettu hirvi** (`moose.ts` `settleCarcass`, `hunt.ts` `breakBuriedArrows`): koko jahtia ei pelattu käsin.
 - **Äänet:** Puukilven osumaäänten tasapaino muun taistelun seassa odottaa kuuntelutestiä.
 - **Kypärän hajoaminen ja kaatuneen kilpi saaliina (v09.16.00)** mainissa. Kypärän hajottavaa ylälyöntiä ei pelattu.
   Koodi: `ARMOUR.helmetBreak`, `hero.ts` `breakPlayerHelmet`; `ambushLootFromRolls(…, shield)`, `lootAfterFall`;
@@ -47,8 +41,6 @@ Päivitetty: 2026-12-13 (Codex, kotikone; pohja `origin/main` `32201b6`).
   `savePlayerShield` joka osumasta, `recoverPlayerShield` kun `g.enemies` tyhjä eikä `g.danger` sekä
   `returnToMap`issa; harjoituskilpi uusiutuu aalloittain. Ulkoasu `SHIELD_HOLES` (myös nuolten osumatesti),
   `SHIELD_GOUGES`, `uWear` 0–4. Kauppa `sellWorn`. Debug `__game.shieldCondition(c)`, `wearShield(n)`.
-- **Miekan torjuntaääni (v09.14.01)** mainissa. `audio.ts` lataa MP3:n kerran 3D:n alussa; synteettinen kolahdus
-  soi ennen latautumista. Avoin: äänenvoimakkuutta ei arvioitu kuuntelemalla taistelussa.
 - **Koira ja possu.** `dogLife.ts`: piha `companion`, paja `runner`, ranta ja markkinat `loafer`.
   `pigLife.ts`, `animalMove.ts`. Koiran este ja puhuteltava liikkuvat (`walkerPresence`, `animal: true`).
   Pikkusällin silityspaikka seuraa koiraa (`Station.live`, `petStation`). Debug: `__world.animals()`, `__world.dogGreet()`.

@@ -404,9 +404,9 @@ export function createCampaign(start: CampaignStart = {}): CampaignState {
         ],
       },
       equipment: {
-        head: "iron_helmet",
-        torso: "ring_mail",
-        hands: "leather_gloves",
+        head: null,
+        torso: null,
+        hands: null,
         legs: null,
         feet: "leather_shoes",
         mainHand: "sword",

@@ -32,7 +32,7 @@ import {
   type SceneItemDefinition,
 } from "./campaign";
 import { WORLD_MINUTES_PER_DAY } from "./uiState";
-import { ARMOUR, damageAfterArmour } from "../combat";
+import { damageAfterArmour } from "../combat";
 
 function legacyPlayer(state: ReturnType<typeof createCampaign>) {
   return {
@@ -71,7 +71,7 @@ describe("kampanjatila", () => {
     expect(ARROW_STACK).toBe(15);
     expect(ITEMS.arrow.stackMax).toBe(15);
     expect(state.player.equipment).toEqual({
-      head: "iron_helmet", torso: "ring_mail", hands: "leather_gloves",
+      head: null, torso: null, hands: null,
       legs: null, feet: "leather_shoes", mainHand: "sword", offHand: "round_shield",
     });
     expect(state.player.weaponQuickSlots).toEqual(["sword", null, null, null, "bow"]);
@@ -107,15 +107,14 @@ describe("kampanjatila", () => {
     expect(addUpTo(result.inventory, "arrow", 3)).toEqual({ inventory: result.inventory, added: 0 });
   });
 
-  it("aloitussankari saa vain rengaspaidan vahingonvähennyksen ilman säärisuojia", () => {
+  it("aloitussankari ottaa torjumattoman iskun täydellä vahingolla", () => {
     const equipment = createCampaign().player.equipment;
     const damage = damageAfterArmour(
       100,
       equipment.torso === "ring_mail",
       equipment.legs === "iron_greaves",
     );
-    expect(damage).toBeCloseTo(100 * ARMOUR.ringMailDamage);
-    expect(damage).not.toBeCloseTo(100 * ARMOUR.ringMailDamage * ARMOUR.greavesDamage);
+    expect(damage).toBe(100);
   });
 
   it("syö yhden ruuan, kasvattaa kylläisyyttä ja poistaa tyhjän pinon", () => {
@@ -292,6 +291,7 @@ describe("kampanjatila", () => {
 
   it("riisuu vaatevarusteen tavaroihin mutta ei jätä 3D-sankaria ilman pääasetta", () => {
     const state = createCampaign();
+    state.player.equipment.head = "iron_helmet";
     const helmet = tryUnequipItem(state, "head");
     expect(helmet.status).toBe("unequipped");
     expect(helmet.state.player.equipment.head).toBeNull();
@@ -576,7 +576,10 @@ describe("kampanjatallennus", () => {
     expect(migrated!.player.satiety).toBe(27);
     expect(migrated!.world).toEqual(current.world);
     expect(migrated!.player.inventory.stacks.some((stack) => stack.itemId === "spear")).toBe(false);
-    expect(migrated!.player.equipment).toEqual(current.player.equipment);
+    expect(migrated!.player.equipment).toEqual({
+      head: "iron_helmet", torso: "ring_mail", hands: "leather_gloves",
+      legs: null, feet: "leather_shoes", mainHand: "sword", offHand: "round_shield",
+    });
     expect(migrated!.player.gender).toBe("male");
   });
 
