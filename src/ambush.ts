@@ -225,10 +225,11 @@ export function warriorNameKey(look: EnemyRosterMember): TextKey {
  * Väijyjien tulopaikat kohtauksen koordinaateissa (sankari saapuu +z-päästä ja katsoo −z:aan). Ensimmäinen
  * seisoo polulla edessä, muut tulevat metsän reunasta sivuilta tai polulta kauempaa.
  */
-export function ambushSpawns(count: number, seed: number): { x: number; z: number }[] {
+export function ambushSpawns(count: number, seed: number, layoutSpots?: readonly { x: number; z: number }[]): { x: number; z: number }[] {
   const rnd = seededRandom(seed ^ 0x9e3779b9);
-  const spots = [{ x: 0.4, z: -8 }];
-  const others = [{ x: -8.0, z: -3.0 }, { x: 8.0, z: -5.0 }, { x: -0.4, z: -12.0 }];
+  // Laajoilla maastoilla (ambushWide.ts) paikat ovat kohtaamispisteen ympärillä samassa järjestyksessä.
+  const spots = [layoutSpots?.[0] ?? { x: 0.4, z: -8 }];
+  const others = layoutSpots?.slice(1) ?? [{ x: -8.0, z: -3.0 }, { x: 8.0, z: -5.0 }, { x: -0.4, z: -12.0 }];
   for (let i = others.length - 1; i > 0; i--) {
     const j = Math.floor(rnd() * (i + 1));
     [others[i], others[j]] = [others[j], others[i]];

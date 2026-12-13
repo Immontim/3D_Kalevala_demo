@@ -319,3 +319,10 @@ mittasuhteet muotoiltu hahmoittain. Kankaiden ja nahan rakenne Poly Havenista (C
 `poly_wool_herringbone`, `cotton_jersey`, `brown_leather`. Itse tehty (`assets-src/blender/char_travel.py`, `travel_*.py`): vaatteet,
 koristenauhat, hiukset, parrat, päähineet, kontit, säkki, nyytti, pussit, puukot, sauva, kori, tuohi-, turkis-, neule- ja kasvotekstuurit,
 kangassimulaatio ja leikkeet. Nauhakuviot on piirretty itse kansanomaisten kirjonta-aiheiden hengessä, ei jäljennetty.
+
+## `shore.glb`
+
+Rantapolun kallistuneet männyt ja koivu, rantatörmän reunapalat sekä ruoko ja kaisla. Geometria itse tehty Blenderissä
+(skripti `assets-src/blender/shore.py`, lukee `trees.py`:n ja `lakeside.py`:n). Kaarna `pine_bark` (Poly Haven, CC0) ja
+oma koivunkaarna, oksakorttiatlas (`assets-src/cards`, oma), törmän maapinta `forest_ground_04` ja sammal kuten
+`ground/`-kansiossa (Poly Haven, CC0). Ei uusia ulkopuolisia lähteitä.

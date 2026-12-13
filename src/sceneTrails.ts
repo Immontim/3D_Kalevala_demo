@@ -1,5 +1,7 @@
 import { CatmullRomCurve3, MathUtils, Vector3 } from "three";
 import { AMBUSH_ESKER_PATH } from "./ambushLandscape";
+import { isWideAmbushTerrain, type AmbushVariant } from "./ambushTerrain";
+import { wideLand } from "./ambushWide";
 import type { SceneId } from "./app/route";
 import { ESKER_PATHS } from "./esker";
 import { MARKET_SQUARE } from "./marketLayout";
@@ -46,7 +48,14 @@ function forestExit(exit: SceneExit, bend: number): Vec2[] {
   ], 20);
 }
 
-export function sceneTrails(scene: SceneId, ambushOnEsker = false): readonly (readonly Vec2[])[] {
+/** `ambush`: väijytyksen maasto (vanha totuusarvo = harju). */
+export function sceneTrails(scene: SceneId, ambush: AmbushVariant | boolean = false): readonly (readonly Vec2[])[] {
+  const variant = typeof ambush === "boolean" ? null : ambush;
+  const ambushOnEsker = ambush === true || variant?.terrain === "esker";
+  if (scene === "ambush" && variant && isWideAmbushTerrain(variant.terrain)) {
+    // Polku seuraa jo valmiiksi kaartuvaa harjun lakea tai rantaa: ei lisäheiluntaa kapealla laella.
+    return [wideLand(variant.terrain, variant.side).path];
+  }
   const exits = sceneLayout(scene).exits;
   const [north, east, south] = exits;
   if (scene === "esker") {

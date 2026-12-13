@@ -15,8 +15,8 @@ import {
 import { eskerHerdCenters } from "../hunt/spawns";
 import { t } from "../i18n";
 import { ITEMS, tryAddItem, type ItemId } from "../map/campaign";
-import { clampToWalkable, sceneLayout, walkableDepth } from "../sceneLayout";
-import { ARENA, SPAWN, groundHeight } from "../world";
+import { clampToWalkable, walkableDepth } from "../sceneLayout";
+import { ARENA, SPAWN, groundHeight, LAYOUT as SCENE_LAYOUT } from "../world";
 import { dropTrail, ensureBlood } from "./boars";
 import { emitBlood } from "./effects";
 import { showMsg } from "./hud";
@@ -70,7 +70,7 @@ interface MooseView {
 
 const views: MooseView[] = [];
 let herd: MooseHerd | null = null;
-const layout = sceneLayout(ARENA);
+const layout = SCENE_LAYOUT;
 const tmp = [new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3()];
 
 /** Arpoo lauman lähtöpaikan ja aloittaa mallien latauksen. */
