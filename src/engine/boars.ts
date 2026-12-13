@@ -9,11 +9,12 @@ import { loadGltf } from "../folk";
 import type { ArrowBody, Vec3 } from "../hunt/archery";
 import { bloodSplat } from "../hunt/blood";
 import {
-  BOAR, type Boar, type BoarEvent, type BoarSound, WOUNDED_ENGAGE_RANGE, arrowDamage, boarCount, boarDangerous,
-  boarHitSpheres, boarMeatToTake, boarWounded, damageBoar, meleeBoarDamage, spawnBoar, updateBoar,
+  BOAR, type Boar, type BoarEvent, type BoarSound, WOUNDED_ENGAGE_RANGE, arrowDamage, boarDangerous,
+  boarHitSpheres, boarWounded, damageBoar, meleeBoarDamage, spawnBoar, takeBoarCarcass, updateBoar,
 } from "../hunt/boar";
+import { eskerSpruceSide } from "../hunt/spawns";
 import { t } from "../i18n";
-import { ITEMS, tryAddItem } from "../map/campaign";
+import { ITEMS, type ItemStack } from "../map/campaign";
 import { clampToWalkable, sceneLayout, walkableDepth } from "../sceneLayout";
 import { ARENA, SPAWN, groundHeight } from "../world";
 import { type Actor, setState } from "./actor";
@@ -67,12 +68,11 @@ const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), sc = new THREE.Vecto
 const FLAT = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1, 0, 0), -Math.PI / 2);
 const UP = new THREE.Vector3(0, 1, 0);
 
-/** Arpoo apajan siat (0–2) ja aloittaa mallin latauksen. Kutsutaan initHunt-vaiheessa. */
-export function initBoars(rng: () => number = Math.random) {
+/** Sijoittaa apajan siat ja aloittaa mallin latauksen. */
+export function initBoars(count: number, rng: () => number = Math.random) {
   setCreatureStrike(heroStrikesBoar);
   ensureBlood();
-  const n = boarCount(rng());
-  for (let i = 0; i < n; i++) {
+  for (let i = 0; i < count; i++) {
     const spot = pickSpot(rng);
     if (spot) addBoar(spot.x, spot.z, rng() * Math.PI * 2);
   }
@@ -81,6 +81,7 @@ export function initBoars(rng: () => number = Math.random) {
 function pickSpot(rng: () => number): { x: number; z: number } | null {
   for (let tries = 0; tries < 200; tries++) {
     const x = (rng() * 2 - 1) * BOAR_AREA, z = (rng() * 2 - 1) * BOAR_AREA;
+    if (ARENA === "esker" && !eskerSpruceSide(x, z)) continue;
     if (Math.hypot(x - SPAWN.x, z - SPAWN.z) < BOAR_AVOID_SPAWN) continue;
     if (walkableDepth(layout, x, z) < BOAR_EDGE_MARGIN) continue;
     if (views.some((v) => Math.hypot(v.boar.x - x, v.boar.z - z) < BOAR_MIN_GAP)) continue;
@@ -292,6 +293,7 @@ export function updateBoars(dt: number, sounds: readonly BoarSound[]) {
   const hero = { x: p.pos.x, z: p.pos.z, alive, hittable: alive && p.state !== "dodge", sneaking: isPlayerSneaking() };
   const env = {
     rng: Math.random,
+    depth: (x: number, z: number) => walkableDepth(layout, x, z),
     move: (x: number, z: number, dx: number, dz: number, radius: number) => {
       const m = world.collision.moveDisc(x, z, dx, dz, radius, "slide");
       return clampToWalkable(layout, m.x, m.z, radius);
@@ -379,31 +381,35 @@ export function boarPickables(
   for (const v of views) {
     const b = v.boar;
     if (b.state !== "dead") continue;
-    const itemId = BOAR.meat.itemId;
-    const fits = (n: number) => tryAddItem(campaignStore().get().player.inventory, itemId, n) !== null;
     out.push({
       id: `hunt:${b.id}`, x: b.x, y: groundHeight(b.x, b.z) + 0.45, z: b.z, radius: 0.9,
       label: t("hunt.carcass", { animal: t(BOAR.nameKey) }),
-      room: () => boarMeatToTake(b, fits) > 0,
+      room: () => takeBoarCarcass(b, campaignStore().get().player.inventory) !== null,
       fullText: t("interact.inventoryFull"),
       take: () => {
-        const count = boarMeatToTake(b, fits);
-        if (count === 0) return false;
+        let taken: ItemStack[] = [];
         const update = campaignStore().update((state) => {
-          const inventory = tryAddItem(state.player.inventory, itemId, count);
-          return inventory ? { ...state, player: { ...state.player, inventory } } : state;
+          const plan = takeBoarCarcass(b, state.player.inventory);
+          taken = plan?.taken ?? [];
+          return plan ? { ...state, player: { ...state.player, inventory: plan.inventory } } : state;
         });
         if (!update.ok) { showMsg(t("interact.saveFailed"), "", 1.6); return false; }
-        b.meat -= count;
+        if (!taken.length) return false;
+        for (const { itemId, quantity } of taken) {
+          if (itemId === BOAR.meat.itemId) b.meat -= quantity;
+          else b.tusks.quantity -= quantity;
+          g.events.push(`pelaaja:otti:${b.id}:${itemId}`);
+        }
         const arrows = salvageArrows(b.id);
-        if (b.meat <= 0) {
+        if (b.meat === 0 && b.tusks.quantity === 0) {
           v.root.removeFromParent();
           views.splice(views.indexOf(v), 1);
         }
-        const item = t(ITEMS[itemId].nameKey);
-        const name = count > 1 ? `${item} ×${count}` : item;
-        announce(name, arrows);
-        g.events.push(`pelaaja:otti:${b.id}:${itemId}`);
+        const names = taken.map(({ itemId, quantity }) => {
+          const name = t(ITEMS[itemId].nameKey);
+          return quantity > 1 ? `${name} ×${quantity}` : name;
+        });
+        announce(names.join(", "), arrows);
         onTaken();
         return true;
       },
@@ -425,7 +431,8 @@ export function hurtBoarDebug(id: string, amount: number): string {
 export function boarDebug() {
   return views.map((v) => ({
     id: v.boar.id, state: v.boar.state, hp: +v.boar.hp.toFixed(2), x: +v.boar.x.toFixed(1), z: +v.boar.z.toFixed(1),
-    yaw: +v.boar.yaw.toFixed(2), speed: +v.boar.speed.toFixed(1), meat: v.boar.meat, clip: v.clip, loaded: !!v.model,
+    yaw: +v.boar.yaw.toFixed(2), speed: +v.boar.speed.toFixed(1), meat: v.boar.meat,
+    tusks: { ...v.boar.tusks }, clip: v.clip, loaded: !!v.model,
   }));
 }
 

@@ -11,7 +11,7 @@ import hareUrl from "../../assets/animals/janis.glb?url";
 import { loadGltf } from "../folk";
 import { ARROW_LEN, buildArrow, buildBow, type BowModel } from "../hunt/models";
 import { SPECIES, type Prey, type Stimulus, killPrey, meatToTake, spawnPrey, updatePrey } from "../hunt/prey";
-import { pickHareSpots } from "../hunt/spawns";
+import { pickEskerHareSpots, pickHareSpots, rollHuntRoster } from "../hunt/spawns";
 import { boarArrowHit, boarBodies, boarPickables, boarRoot, initBoars, isBoarBody, updateBoars } from "./boars";
 import { initMoose, isMooseBody, mooseArrowHit, mooseArrowHost, mooseBodies, mooseDebug, moosePickables, updateMoose } from "./moose";
 import { ITEMS, addUpTo, itemCount, tryAddItem, tryRemoveItem } from "../map/campaign";
@@ -32,7 +32,7 @@ import { TensionHold } from "./tension";
 import { campaignStore } from "./store";
 import { camera, scene, world } from "./view";
 
-/** Metsästyskohtaukset: erämaa (jänikset ja villisiat) ja harju (hirvet). */
+/** Metsästyskohtaukset: jänisapajan erämaa ja hirviapajan harju. */
 export const HUNTING = ARENA === "wilds" || ARENA === "esker";
 
 /** Jänikset eivät synny näin lähelle saapumispaikkaa (m): muuten ensimmäinen pakenisi heti. */
@@ -250,21 +250,21 @@ export function initHunt() {
   nocked.visible = false;
   scene.add(nocked);
   if (!HUNTING) return;
-  // Harjulla on vain hirvilauma (moose.ts).
-  if (ARENA === "esker") { initMoose(); return; }
-  // Jokainen käynti arpoo eläimet uusiin paikkoihin (tasapainon luvut: hunt/spawns.ts).
-  const spots = pickHareSpots({
+  const esker = ARENA === "esker";
+  const healing = esker && new URLSearchParams(location.search).get("site") === "hunt-healing";
+  const roster = rollHuntRoster(esker, healing, Math.random);
+  const placement = {
     rng: Math.random,
-    bog: WILDS_ZONES.bog,
-    burn: WILDS_ZONES.burn,
-    anywhere: HARE_ANYWHERE,
-    valid: (x, z) => {
+    valid: (x: number, z: number) => {
       if (walkableDepth(layout, x, z) < HARE_EDGE_MARGIN) return false;
       const free = world.collision.depenetrateDisc(x, z, 0.4);
       return Math.hypot(free.x - x, free.z - z) < 0.05;
     },
     avoid: { x: SPAWN.x, z: SPAWN.z, radius: HARE_AVOID_SPAWN },
-  });
+  };
+  const spots = esker
+    ? pickEskerHareSpots(roster.eskerHares, placement)
+    : pickHareSpots({ ...placement, ...WILDS_ZONES, anywhere: HARE_ANYWHERE });
   for (const [i, { x: x0, z: z0 }] of spots.entries()) {
     const free = world.collision.depenetrateDisc(x0, z0, 0.4);
     const p = spawnPrey(`hare-${i + 1}`, "hare", free.x, free.z, rng() * Math.PI * 2);
@@ -272,8 +272,8 @@ export function initHunt() {
     scene.add(view.root);
     game.push({ prey: p, view, lastState: p.state });
   }
-  // Villisiat: 0–2 apajaa kohti (boars.ts).
-  initBoars();
+  initMoose(roster.moose);
+  initBoars(roster.boars);
 }
 
 /** Sankari on luotu uudelleen (uusi yritys tai varustevaihto): jousi uudelle hahmolle. */

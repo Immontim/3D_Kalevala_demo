@@ -6,14 +6,20 @@ Säännöt: `AGENTS.md`, kohta "Handoff: kontekstiin mahtuva, ei hautausmaa".
 
 ## Nykytila
 
-Päivitetty: 2026-12-13 (Claude, kotikone; pohja `origin/main` `3f6e2b6`).
+Päivitetty: 2026-12-13 (Codex, kotikone; pohja `origin/main` `32201b6`).
 
-- **Nuolet kivissä v09.21.01**, branch `claude/arrow-rock-collision` (tarkista merge-tila). Koodi valmis.
-  Deployattu: ei. Käsin pelattu: ei. `collision.ts`: esteen `relief` (korkeuskartta, `buildReliefMap`) korvaa
-  nuolille tasakattoisen lieriön; `world.ts` `PROP_COLLIDERS.relief` (kivet `rock_1–6`, röykkiöt) lukee kartan
-  piirrettävästä mallista (`propRelief`, ruutu 0,06 m). Liike- ja lyöntieste ennallaan. Erämaan 40 kiveä
-  selaimessa mallia vasten: ilmaan jäävät osumat 1783 → 361 / 9600 sädettä, läpimenot 1680 → 50, mediaaniero < 1 cm.
-  Testit (861), tsc, lint ja build läpi. Piirto ei muuttunut; kartat lasketaan kerran latauksessa.
+- **Apajat v09.22.00**, branch `codex/hunt-grounds` (tarkista merge-tila). Koodi valmis. Deployattu: ei.
+  Käsin testattu: harjun ja erämaan aloitus, C-hiipiminen ja noin 58–60 FPS alussa. Lisäksi selaimen
+  savutestissä molemmilla maastoilla esiintyi kaikki kolme lajia, tehtäväharjulla oli uros ja molempia
+  torahammaslaatuja siirtyi ruhosta inventaarioon lihan ohella. Koko jahtia ei pelattu. Konsolissa oli
+  aiemmallakin versiolla näkynyt v11-tallenteen hylkäys.
+  `bun install --frozen-lockfile`, `bun run test --maxWorkers=4` (872), `bunx tsc --noEmit`,
+  `bun run lint` ja `bun run build` läpi.
+  `hunt/spawns.ts` arpoo lisälajit ennen sijoittelua. Harjun itäiset vesakot ovat lauman lähtöpisteitä.
+  Jänikset ja sika aloittavat länsikuusikossa. `hunt/boar.ts` valitsee pakoreitille sisämaan kohteen
+  alle 8 m:n päässä rajasta ja jatkaa pakoa 24 m kerran. Testit kattavat kummankin apajan rajageometrian.
+- **Nuolet kivissä v09.21.01** mainissa. Kiviin osumista ei pelattu käsin. `collision.ts`:n `relief`
+  lukee kiven pinnan mallista nuolia varten (`propRelief`, ruutu 0,06 m).
 - **Nuotiot v09.21.00** mainissa. Taistelua nuotion ääressä ei pelattu (törmäys 0,75–0,9 m, vahinkoalue 0,35 m
   sen ulkopuolella).
 - **Tehtäväloki v09.20.00** mainissa; juoniketjut odottavat kokonaista pelitestiä (`docs/QUEST_JOURNAL.md`).
@@ -74,7 +80,7 @@ Päivitetty: 2026-12-13 (Claude, kotikone; pohja `origin/main` `3f6e2b6`).
   Neito: `archer.wounded` kolmannesta polkuväijytyksestä (`world/progress.ts`, `map/app.ts`),
   `song.heal.learned` vasta sarvimaksun ja onnistuneen oppitunnin jälkeen.
   Tasapainoa ja koko matkan rytmiä ei ole pelattu käsin läpi.
-- **Harju ja hirvet.** `esker.ts` (maasto ja näkölinja), `hunt/moose.ts` (lauma), `engine/moose.ts` (saalis ja osumat).
+- **Hirvet.** `esker.ts` (harjun maasto ja näkölinja), `hunt/moose.ts` (lauma), `engine/moose.ts` (saalis ja osumat).
 - **Rantamarkkinat `market`** ovat pysyvä karttainstanssi. Esc-oikotie käyttää samaa varastoa.
 - **Vaihtokauppa.** `marketTrade.ts` (arvio ja vaihto `CampaignStore`n kautta), `marketTradeStock.ts` (siemenestä,
   pysyvä varasto; pajan nuolet 30 päivän jaksoissa), tinkimissieto 2 hylkäystä ja porttikielto nollautuvat 45 päivän
@@ -89,7 +95,7 @@ Päivitetty: 2026-12-13 (Claude, kotikone; pohja `origin/main` `3f6e2b6`).
   työn tai kaupan kokoonpanon; assetit latautuvat vain pajassa. `smithy.spear` ja `.greaves` alkavat
   varkautena; kahdeksan `meat`-esinettä avaa yhden, toinen kauppa 30 pelipäivän päästä lähdöstä. Sällin
   kertadialogi paljastaa neidon maatilan. Paljemorphit ja kisällin IK lukevat samaa `actionTime`-kelloa.
-- **Villisika (v08.04, `hunt/boar.ts` + `engine/boars.ts`).** 0–2 sikaa, luvut `BOAR`-vakiossa; lyönnit
+- **Villisika (`hunt/boar.ts` + `engine/boars.ts`).** Luvut `BOAR`-vakiossa; lyönnit
   `melee.setCreatureStrike`. `g.danger` kumoaa `heroAtPeace`n. Lukitus ei tunne sikaa.
 - **Piha (`content.ts`, `world.ts`, `yardLife.ts`).** Neito terveenä/parannettuna seisoo, haavoittuneena
   makaa vuoteella. `housewifeDialogue(npc)` (`emanta`, `emanta_b`): huhu, kuukausittainen
@@ -227,7 +233,7 @@ Päivitetty: 2026-12-13 (Claude, kotikone; pohja `origin/main` `3f6e2b6`).
 
 ## Seuraava tehtävä
 
-Omistajan pelitesti: pyydä rannan tietäjältä Pohjolan unta, löydä uhrikalmisto tehtävälokilla ja tarkista uhrin jälkeen, että loki ohjaa takaisin tietäjälle.
+Omistajan pelitesti: aja villisika apajan laidalle ja tarkista, että se koukkaa puiden välistä takaisin sisämaahan ja jää kaadettavaksi sopivan matkan päähän.
 
 ## Ei vielä aloiteta
 
@@ -290,7 +296,8 @@ Omistajan pelitesti: pyydä rannan tietäjältä Pohjolan unta, löydä uhrikalm
   sidottavissa Esc-valikossa (2026-11-21). Jännitys (2026-12-01): täysi 12 kestävyyttä, täyden pito 1/s, 3 s:n
   jälkeen tärinä; kestävyyden loppuessa jänne lepää ja nuoli jää. Erillinen raahattava mittari keskellä ylhäällä.
   Erämaassa pelaajan mittarit ovat aina näkyvissä (kohtaus voi muuttua vihamieliseksi).
-- Villisika: 0–2 apajalla, osa pakenee ja osa ryntää; nuoli suututtaa; 3 nuolta kaataa; kilpi jää leiriin,
+- Villisika: jänisapajalla 0–2, harjulla yksi 20 %:n todennäköisyydellä. Osa pakenee ja osa ryntää. Nuoli suututtaa,
+  kolme nuolta kaataa. Saalis 4–6 lihaa ja 1–2 torahammasta, joista koko erä on suuri 10 %:ssa kaadoista. Kilpi jää leiriin,
   joten väistetään tai lyödään. Haavoittunut pakenee useammin ja kauemmas ja jättää verijäljen. Kuolema
   apajalla palauttaa kartalle saaliin kanssa. X vaihtaa vaarassa jousen ja aseen (2026-11-22).
 - Metsästysapajat: kertakäyttöisiä (kuluvat sisään mentäessä), uudella matkalla 2–4 jänisapajaa + yksi harju.
@@ -312,8 +319,9 @@ Omistajan pelitesti: pyydä rannan tietäjältä Pohjolan unta, löydä uhrikalm
   luvan ottaa rieskat ja kalat.
 - Riista: alkuun pako 12 m:stä, mutta näkö ja kuulo pidetään erillisinä; jänis ei ole ainoa riista.
   Saalis poimitaan kaadetusta eläimestä lihana, joka on toistaiseksi syötävää (2026-11-21).
-- Hirvet (2026-12-03): oma apaja harjulla (kuiva soraharju, itään koivikko ja vesakko, länteen kuusikko, harva
-  kasvusto). 1–3 lehmää ja 0–1 sarvipää laumana; huomaavat kaukaa, ihmettelevät hetken, sitten koko lauma pakenee ja
+- Hirvet: harjun itäkoivikossa 1–3 lehmää ja 0–1 sarvipää laumana. Länsikuusikossa 1–3 jänistä.
+  Jänisapajan hirvi- ja sikamäärä (0/1/2, 40/40/20 %) arvotaan erikseen ja lisähirven sukupuoli arvotaan tasan.
+  Hirvet huomaavat kaukaa, ihmettelevät hetken, sitten koko lauma pakenee ja
   rauhoittuu syömään. Osuma ruhoon tai päähän (ei jalkoihin), kaato arvotulla 3–5 nuolella, haavoittunut vuotaa.
   Saalis (2026-12-04): liha (lehmä 6–9, sarvipää 8–12), sarvipäältä aina sarvet, nahka 70 %. Verijälki on
   harva ja epätasainen (sika ja hirvi), jottei vanaa voi seurata vaivatta.

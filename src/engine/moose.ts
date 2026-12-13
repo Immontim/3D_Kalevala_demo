@@ -1,17 +1,18 @@
-// Hirvet harjulla (hirviapaja): mallit ja leikkeet (assets/animals/hirvi_naaras.glb ja hirvi_uros.glb),
+// Hirvet apajoilla: mallit ja leikkeet (assets/animals/hirvi_naaras.glb ja hirvi_uros.glb),
 // lauman arvonta, osumapallot mallin luista, verijälki ja ruhon poiminta. Käytös on puhtaassa
 // moduulissa src/hunt/moose.ts; tämä tiedosto kytkee sen 3D-maailmaan (kuten boars.ts villisian).
 import * as THREE from "three";
 import * as SkeletonUtils from "three/examples/jsm/utils/SkeletonUtils.js";
 import cowUrl from "../../assets/animals/hirvi_naaras.glb?url";
 import bullUrl from "../../assets/animals/hirvi_uros.glb?url";
-import { ESKER_BROWSE, browseNear, terrainLineOfSight } from "../esker";
+import { browseNear, terrainLineOfSight } from "../esker";
 import { loadGltf } from "../folk";
 import type { ArrowBody, Vec3 } from "../hunt/archery";
 import {
   MOOSE, type Moose, type MooseEvent, type MooseHerd, type MooseSound, hitMoose, mooseCarcassEmpty, mooseFallbackSpheres, mooseTurning,
-  mooseWounded, takeMooseCarcass, spawnHerd, herdMakeup, updateHerd,
+  mooseWounded, takeMooseCarcass, spawnHerd, type MooseSex, updateHerd,
 } from "../hunt/moose";
+import { eskerHerdCenters } from "../hunt/spawns";
 import { t } from "../i18n";
 import { ITEMS, tryAddItem, type ItemId } from "../map/campaign";
 import { clampToWalkable, sceneLayout, walkableDepth } from "../sceneLayout";
@@ -26,7 +27,7 @@ import { campaignStore } from "./store";
 import { scene, world } from "./view";
 
 /** Lauma arvotaan vähintään näin kauas saapumispaikasta (m) vesakon luo. */
-const HERD_AVOID_SPAWN = 80;
+const HERD_AVOID_SPAWN = MOOSE.sight + 12;
 /** Piirtoetäisyys (m): iso eläin erottuu sumussa kauempaa kuin sika. */
 const MOOSE_DRAW_RANGE = 115;
 /** Silmien korkeus näkölinjaan (m): hirvi ja sankari. */
@@ -72,14 +73,14 @@ let herd: MooseHerd | null = null;
 const layout = sceneLayout(ARENA);
 const tmp = [new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3()];
 
-/** Arpoo lauman vesakon luo kauas saapumispaikasta ja aloittaa mallien latauksen (initHunt). */
-export function initMoose(rng: () => number = Math.random) {
+/** Arpoo lauman lähtöpaikan ja aloittaa mallien latauksen. */
+export function initMoose(sexes: MooseSex[], rng: () => number = Math.random) {
+  if (!sexes.length) return;
+  const valid = (x: number, z: number) => Math.hypot(x - SPAWN.x, z - SPAWN.z) >= HERD_AVOID_SPAWN
+    && walkableDepth(layout, x, z) > 18;
+  const center = ARENA === "esker" ? pickEskerCenter(rng, valid) : pickWildsCenter(rng, valid);
+  if (!center) return;
   ensureBlood();
-  const spots = ESKER_BROWSE.filter((c) => Math.hypot(c.x - SPAWN.x, c.z - SPAWN.z) >= HERD_AVOID_SPAWN && walkableDepth(layout, c.x, c.z) > 12);
-  const center = spots.length ? spots[Math.floor(rng() * spots.length)] : { x: 40, z: 20 };
-  const healingSite = new URLSearchParams(location.search).get("site") === "hunt-healing";
-  // Tietäjän osoittama tehtäväapaja takaa sarvet myös uuden yrityksen yhteydessä.
-  const sexes = herdMakeup(rng, healingSite);
   herd = spawnHerd("moose", { x: center.x, z: center.z }, rng, sexes);
   for (const m of herd.members) {
     const free = world.collision.depenetrateDisc(m.x, m.z, MOOSE.radius);
@@ -88,6 +89,19 @@ export function initMoose(rng: () => number = Math.random) {
     m.z = p.z;
     addView(m);
   }
+}
+
+function pickEskerCenter(rng: () => number, valid: (x: number, z: number) => boolean) {
+  const spots = eskerHerdCenters(valid);
+  return spots[Math.floor(rng() * spots.length)];
+}
+
+function pickWildsCenter(rng: () => number, valid: (x: number, z: number) => boolean) {
+  for (let i = 0; i < 100; i++) {
+    const x = (rng() * 2 - 1) * 80, z = (rng() * 2 - 1) * 80;
+    if (valid(x, z)) return { x, z };
+  }
+  return null;
 }
 
 function addView(m: Moose) {
@@ -242,7 +256,7 @@ export function updateMoose(dt: number, sounds: readonly MooseSound[]) {
       return clampToWalkable(layout, m.x, m.z, radius);
     },
     sees: (x: number, z: number, hx: number, hz: number) => terrainLineOfSight(groundHeight, x, z, MOOSE_EYE, hx, hz, HERO_EYE),
-    browse: browseNear,
+    browse: ARENA === "esker" ? browseNear : () => [],
     // Hirvenaisti: syvyys alueen sisällä, jotta lauma pysyy erossa reunan tiheiköstä.
     depth: (x: number, z: number) => walkableDepth(layout, x, z),
   };
