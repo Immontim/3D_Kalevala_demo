@@ -282,6 +282,21 @@ describe("travelling merchant", () => {
     expect(merchant.stock(trade.state)).toMatchObject({ arrow: 5 });
   });
 
+  it("values a tusk below a hide and a large tusk above it", () => {
+    const state = customer();
+    state.player.inventory.backpack = "birch_bark_pack";
+    state.player.inventory.stacks.push(
+      { itemId: "boar_tusk", quantity: 1 }, { itemId: "large_boar_tusk", quantity: 1 },
+    );
+    const request = [{ itemId: "arrow", quantity: 10 }] as const;
+    expect(evaluateTrade(state, merchant, { offer: [{ itemId: "boar_tusk", quantity: 1 }], request }))
+      .toEqual({ ok: false, reason: "too-small" });
+    const trade = evaluateTrade(state, merchant, { offer: [{ itemId: "large_boar_tusk", quantity: 1 }], request });
+    if (!trade.ok) throw new Error(trade.reason);
+    expect(trade.overpay).toBe(true);
+    expect(itemCount(trade.state.player.inventory, "large_boar_tusk")).toBe(0);
+  });
+
   it("only lets the player buy the pack once, keeping the exchange atomic and the stock through reloads", () => {
     const state = customer();
     const offer = [{ itemId: "broken_bronze_ring_quarter", quantity: 1 }, { itemId: "broken_bronze_ring_half", quantity: 1 }] as const;

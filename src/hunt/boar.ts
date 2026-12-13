@@ -4,7 +4,7 @@
 // uuden rynnäkön tai pakenee. Haavoittunut pakenee useammin ja kauemmas, jättää verijäljen ja asettuu
 // lopulta makuulle. Omistajan päätökset 2026-11-22.
 
-import type { FoodId } from "../map/campaign";
+import { addUpTo, type FoodId, type Inventory, type ItemStack } from "../map/campaign";
 import { BLOOD_TRAIL, nextBloodGap } from "./blood";
 import { SNEAK_SIGHT_SCALE } from "./senses";
 
@@ -14,6 +14,7 @@ export type BoarState =
 export const BOAR = {
   nameKey: "hunt.species.boar" as const,
   meat: { itemId: "boar_meat" as FoodId, quantity: [4, 6] as const },
+  largeTuskChance: 0.1,
   /** Elämä: täysin jännitetty nuoli tekee 1, joten kolme osumaa kaataa. */
   maxHp: 3,
   /** Törmäysympyrän säde (m) ja osumapallot rungon suuntaisesti (etu- ja takaosa). */
@@ -54,6 +55,10 @@ export const BOAR = {
   /** Terve sika pakenee näin pitkälle (m), haavoittunut selvästi pidemmälle (jänis noin 24). */
   fleeDistance: 34,
   woundedFleeDistance: [70, 100] as const,
+  /** Reunalla sika koukkaa sisämaahan ja jatkaa pakoa tavallista kauemmas. */
+  fleeEdgeMargin: 8,
+  fleeEdgeExtra: 24,
+  fleePassDistance: 3.5,
   walkSpeed: 1.2,
   rootTime: [3, 8] as const,
   wander: [1, 4] as const,
@@ -88,6 +93,9 @@ export interface Boar {
   /** Pako: kuljettu ja tavoiteltu matka (m). */
   travelled: number;
   fleeGoal: number;
+  /** Reunalla valittu pakokohde ja tieto, onko tämän paon matkaa jo jatkettu. */
+  fleeInland: { x: number; z: number } | null;
+  fleeExtended: boolean;
   /** Rynnäkön jälkeen suuttunut: seuraava varoitus on lyhyempi. */
   angry: boolean;
   bloodAcc: number;
@@ -97,10 +105,13 @@ export interface Boar {
   detour: number;
   /** Kaadetussa jäljellä olevat lihapalat. */
   meat: number;
+  tusks: { itemId: "boar_tusk" | "large_boar_tusk"; quantity: number };
 }
 
 export interface BoarEnv {
   rng: () => number;
+  /** Etumerkillinen etäisyys kohtauksen reunaan (positiivinen sisällä). */
+  depth?(x: number, z: number): number;
   /** Liike esteiden ja kohtauksen rajan kanssa: palauttaa uuden paikan. */
   move(x: number, z: number, dx: number, dz: number, radius: number): { x: number; z: number };
 }
@@ -122,7 +133,9 @@ export function spawnBoar(id: string, x: number, z: number, yaw = 0): Boar {
   return {
     id, x, z, yaw, state: "root", stateTime: 0, timer: 2 + (id.length % 3), home: { x, z }, target: null,
     hp: BOAR.maxHp, speed: 0, threat: null, chargeHit: false, passed: false, travelled: 0, fleeGoal: 0,
+    fleeInland: null, fleeExtended: false,
     angry: false, bloodAcc: 0, bloodGap: BOAR.bloodGap[0], detour: 0, meat: 0,
+    tusks: { itemId: "boar_tusk", quantity: 0 },
   };
 }
 
@@ -152,6 +165,8 @@ function startThreat(b: Boar) {
 function startFlee(b: Boar, env: BoarEnv, farther = false) {
   setState(b, "flee");
   b.travelled = 0;
+  b.fleeInland = null;
+  b.fleeExtended = false;
   // Edellisen paon kierto ei saa jäädä voimaan: muuten sika pitäisi vanhan suuntansa (voi osoittaa sankariin).
   b.detour = 0;
   b.fleeGoal = boarWounded(b) || farther ? between(env.rng, BOAR.woundedFleeDistance) : BOAR.fleeDistance;
@@ -164,7 +179,7 @@ function decide(b: Boar, env: BoarEnv, p: number, events: BoarEvent[]) {
 }
 
 /**
- * Osuma nuolesta tai aseesta. Palauttaa "dead", kun sika kaatuu (lihamäärä arvotaan), muuten "hurt":
+ * Osuma nuolesta tai aseesta. Palauttaa "dead", kun sika kaatuu (saalis arvotaan), muuten "hurt":
  * sika hätkähtää hetken ja valitsee sitten rynnäkön tai paon (haavoittuneena useammin paon).
  */
 export function damageBoar(b: Boar, amount: number, from: { x: number; z: number }, rng: () => number = Math.random): "dead" | "hurt" | "none" {
@@ -177,6 +192,10 @@ export function damageBoar(b: Boar, amount: number, from: { x: number; z: number
     b.speed = 0;
     const [lo, hi] = BOAR.meat.quantity;
     b.meat = lo + Math.min(hi - lo, Math.floor(rng() * (hi - lo + 1)));
+    b.tusks = {
+      quantity: rng() < 0.5 ? 1 : 2,
+      itemId: rng() < BOAR.largeTuskChance ? "large_boar_tusk" : "boar_tusk",
+    };
     return "dead";
   }
   b.angry = true;
@@ -207,6 +226,32 @@ const turnToward = (from: number, to: number, max: number) => {
   const d = wrap(to - from);
   return from + Math.max(-max, Math.min(max, d));
 };
+
+/** Reunalta valitaan juoksulinja syvemmälle alueelle, tarvittaessa sankarin sivuitse. */
+function inlandFleeTarget(b: Boar, depth: NonNullable<BoarEnv["depth"]>, here: number) {
+  const threat = b.threat;
+  const tx = threat ? threat.x - b.x : 0, tz = threat ? threat.z - b.z : 0;
+  const threatDist = Math.hypot(tx, tz);
+  const keep = Math.min(BOAR.fleePassDistance, threatDist * 0.85);
+  let best: Boar["fleeInland"] = null, bestScore = -Infinity;
+  for (let i = 0; i < 24; i++) {
+    const yaw = i * Math.PI / 12;
+    const sx = Math.sin(yaw), sz = Math.cos(yaw);
+    for (let d = 5; d <= 45; d += 5) {
+      const x = b.x + sx * d, z = b.z + sz * d;
+      const inner = depth(x, z);
+      if (inner < BOAR.radius) break;
+      if (d < 10 || inner <= here + 2) continue;
+      const along = Math.max(0, Math.min(d, tx * sx + tz * sz));
+      const miss = Math.hypot(tx - sx * along, tz - sz * along);
+      const pass = Math.max(0, keep - miss);
+      const gain = Math.hypot(sx * d - tx, sz * d - tz) - threatDist;
+      const score = Math.min(inner, 30) * 2 + d * 0.25 + gain * 0.2 - pass * 8;
+      if (score > bestScore) { best = { x, z }; bestScore = score; }
+    }
+  }
+  return best;
+}
 
 /** Yksi päivitysaskel. Palauttaa tapahtumat, joihin pelimoottori reagoi (ääni, vahinko, verijälki). */
 export function updateBoar(b: Boar, dt: number, hero: BoarHero | null, sounds: readonly BoarSound[], env: BoarEnv): BoarEvent[] {
@@ -329,13 +374,30 @@ export function updateBoar(b: Boar, dt: number, hero: BoarHero | null, sounds: r
     case "flee": {
       const t = b.threat;
       const away = t ? Math.atan2(b.x - t.x, b.z - t.z) : b.yaw;
+      if (b.fleeInland && Math.hypot(b.x - b.fleeInland.x, b.z - b.fleeInland.z) < 3) b.fleeInland = null;
+      if (!b.fleeInland && env.depth) {
+        const depth = env.depth(b.x, b.z);
+        if (depth < BOAR.fleeEdgeMargin) {
+          b.fleeInland = inlandFleeTarget(b, env.depth, depth);
+          if (b.fleeInland) {
+            b.detour = 0;
+            if (!b.fleeExtended) {
+              b.fleeGoal += BOAR.fleeEdgeExtra;
+              b.fleeExtended = true;
+            }
+          }
+        }
+      }
       // Pieni kaari: sika ei juokse viivasuoraan, mutta pitää suunnan poispäin uhasta.
-      const want = away + Math.sin(b.stateTime * 0.9 + b.id.length) * 0.35;
-      // Kierto esteen tai kohtauksen reunan ohi: uusi suunta pidetään hetki, ettei sika kääntyisi
-      // heti takaisin samaan esteeseen.
+      const want = b.fleeInland
+        ? Math.atan2(b.fleeInland.x - b.x, b.fleeInland.z - b.z)
+        : away + Math.sin(b.stateTime * 0.9 + b.id.length) * 0.35;
+      // Esteen kierron suunta pidetään hetki, ettei sika kääntyisi heti takaisin samaan esteeseen.
       if (b.detour > 0) b.detour -= dt;
       else b.yaw = turnToward(b.yaw, want, 2.2 * dt);
-      b.speed = Math.min(BOAR.fleeSpeed, b.speed + BOAR.fleeSpeed * 2 * dt);
+      const tightTurn = b.fleeInland && b.detour <= 0 && Math.abs(wrap(want - b.yaw)) > 1;
+      const cap = tightTurn ? BOAR.fleeSpeed * 0.4 : BOAR.fleeSpeed;
+      b.speed = Math.min(cap, b.speed + BOAR.fleeSpeed * 2 * dt);
       moved = travel(b, env, dt);
       b.travelled += moved;
       // Este edessä: käännös sivulle (satunnaisesti kumpaan), jottei sika jää jumiin.
@@ -345,6 +407,7 @@ export function updateBoar(b: Boar, dt: number, hero: BoarHero | null, sounds: r
       }
       if (b.travelled >= b.fleeGoal) {
         b.detour = 0;
+        b.fleeInland = null;
         b.home = { x: b.x, z: b.z };
         b.angry = false;
         if (boarWounded(b)) setState(b, "bed", between(env.rng, BOAR.bedTime));
@@ -376,10 +439,15 @@ export function updateBoar(b: Boar, dt: number, hero: BoarHero | null, sounds: r
   return events;
 }
 
-/** Kuinka monta lihapalaa ruhosta otetaan, kun inventaarioon mahtuu `fits(n)`: suurin mahtuva. */
-export function boarMeatToTake(b: Boar, fits: (n: number) => boolean): number {
-  for (let n = b.meat; n > 0; n--) if (fits(n)) return n;
-  return 0;
+/** Mahtumaton saalis jää ruhoon. Kutsuja vähentää otetut vasta tallennuksen jälkeen. */
+export function takeBoarCarcass(b: Boar, inventory: Inventory): { inventory: Inventory; taken: ItemStack[] } | null {
+  const taken: ItemStack[] = [];
+  for (const { itemId, quantity } of [{ itemId: BOAR.meat.itemId, quantity: b.meat }, b.tusks]) {
+    const result = addUpTo(inventory, itemId, quantity);
+    inventory = result.inventory;
+    if (result.added > 0) taken.push({ itemId, quantity: result.added });
+  }
+  return taken.length ? { inventory, taken } : null;
 }
 
 /** Osumapallot maailmassa (nuolet ja lyönnit): keskipisteet rungon suuntaisesti. */

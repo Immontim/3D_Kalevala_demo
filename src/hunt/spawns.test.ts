@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest";
+import { ridgeOffset, ridgeX } from "../esker";
 import { rngStream } from "../map/placement";
-import { HARE_SPAWN, type HareSpawnOptions, pickHareSpots } from "./spawns";
+import { sceneLayout, walkableDepth } from "../sceneLayout";
+import { HARE_SPAWN, type HareSpawnOptions, eskerHerdCenters, pickEskerHareSpots, pickHareSpots, rollHuntRoster } from "./spawns";
 
 const bog = { x: -6, z: 4, rx: 19, rz: 14 };
 const burn = { x: 52, z: -40, rx: 16, rz: 13 };
@@ -58,6 +60,37 @@ describe("jänisten arvonta", () => {
       for (let j = i + 1; j < spots.length; j++) {
         expect(Math.hypot(spots[i].x - spots[j].x, spots[i].z - spots[j].z)).toBeGreaterThanOrEqual(HARE_SPAWN.minGap / 2);
       }
+    }
+  });
+});
+
+describe("apajojen lajiyhdistelmät", () => {
+  const roll = (esker: boolean, healing: boolean, ...rolls: number[]) =>
+    rollHuntRoster(esker, healing, () => rolls.shift()!);
+
+  it("arpoo erämaan hirvi- ja sikamäärät erikseen ja jokaisen hirven sukupuolen tasan", () => {
+    expect(roll(false, false, 0.39, 0.4)).toMatchObject({ moose: [], boars: 1 });
+    expect(roll(false, false, 0.4, 0.39, 0.5)).toMatchObject({ moose: ["cow"], boars: 0 });
+    expect(roll(false, false, 0.8, 0.8, 0.49, 0.5)).toMatchObject({ moose: ["bull", "cow"], boars: 2 });
+  });
+
+  it("arpoo harjun sian ja jänikset erikseen ja säilyttää tehtäväuroksen", () => {
+    expect(roll(true, false, 0, 0.9, 0.19, 0.99)).toEqual({ moose: ["cow"], boars: 1, eskerHares: 3 });
+    expect(roll(true, true, 0, 0.9, 0.2, 0)).toEqual({ moose: ["cow", "bull"], boars: 0, eskerHares: 1 });
+  });
+
+  it("pitää jänisten ja hirvien lähtöpaikat harjun eri puolilla useissa maaston kohdissa", () => {
+    const layout = sceneLayout("esker");
+    const avoid = { x: ridgeX(-86) + 0.5, z: -86, radius: 22 };
+    const centers = eskerHerdCenters((x, z) => walkableDepth(layout, x, z) > 18
+      && Math.hypot(x - avoid.x, z - avoid.z) >= 44);
+    expect(centers.some((c) => c.z < -55)).toBe(true);
+    expect(centers.some((c) => c.z > 55)).toBe(true);
+    expect(centers.every((c) => ridgeOffset(c.x, c.z) >= 46)).toBe(true);
+    for (let seed = 1; seed <= 30; seed++) {
+      const spots = pickEskerHareSpots(3, options(seed, { avoid, valid: (x, z) => walkableDepth(layout, x, z) >= 8 }));
+      expect(spots).toHaveLength(3);
+      expect(spots.every((p) => ridgeOffset(p.x, p.z) <= -28)).toBe(true);
     }
   });
 });

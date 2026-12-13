@@ -31,8 +31,8 @@ export type TreasureItemId =
   | "broken_bronze_ring_quarter";
 /** Väijyjiltä nostetut aseet, joita sankari ei (vielä) voi käyttää: ehjä kirves ja rikkinäiset aseet. */
 export type SalvageItemId = "axe" | "broken_sword" | "broken_axe" | "broken_spear";
-/** Riistan muut saaliit kuin liha (v08.21): sarvipään sarvet ja hirvennahka. */
-export type TrophyItemId = "moose_antlers" | "moose_hide";
+/** Riistan muut saaliit kuin liha. */
+export type TrophyItemId = "moose_antlers" | "moose_hide" | "boar_tusk" | "large_boar_tusk";
 export type EquipmentSlot = "head" | "torso" | "hands" | "legs" | "feet" | "mainHand" | "offHand";
 export type EquipmentItemId =
   | "iron_helmet"
@@ -110,6 +110,8 @@ export const ITEMS: Record<ItemId, ItemDefinition> = {
   // Hirven sarvet ja nahka (v08.21): kookkaita, eivät pinoudu; kelpaavat vaihtokauppaan.
   moose_antlers: { id: "moose_antlers", nameKey: "map.item.mooseAntlers", stackMax: 1 },
   moose_hide: { id: "moose_hide", nameKey: "map.item.mooseHide", stackMax: 1 },
+  boar_tusk: { id: "boar_tusk", nameKey: "map.item.boarTusk", stackMax: 10 },
+  large_boar_tusk: { id: "large_boar_tusk", nameKey: "map.item.largeBoarTusk", stackMax: 10 },
   birch_bark_pack: {
     id: "birch_bark_pack",
     nameKey: "map.item.birchBarkPack",

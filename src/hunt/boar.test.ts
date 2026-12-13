@@ -1,7 +1,9 @@
 import { describe, expect, it } from "vitest";
+import type { Inventory } from "../map/campaign";
+import { clampToWalkable, sceneLayout, walkableDepth } from "../sceneLayout";
 import {
-  BOAR, type BoarEnv, type BoarEvent, type BoarHero, arrowDamage, boarCount, boarDangerous, boarMeatToTake,
-  damageBoar, meleeBoarDamage, spawnBoar, updateBoar,
+  BOAR, type BoarEnv, type BoarEvent, type BoarHero, arrowDamage, boarCount, boarDangerous,
+  damageBoar, meleeBoarDamage, spawnBoar, takeBoarCarcass, updateBoar,
 } from "./boar";
 
 const free = (r = 0.5): BoarEnv => ({ rng: () => r, move: (x, z, dx, dz) => ({ x: x + dx, z: z + dz }) });
@@ -133,7 +135,6 @@ describe("haavoittuminen ja pako", () => {
     expect(damageBoar(b, arrowDamage(1), { x: 0, z: -10 }, () => 0.5)).toBe("hurt");
     expect(damageBoar(b, arrowDamage(1), { x: 0, z: -10 }, () => 0.99)).toBe("dead");
     expect(b.meat).toBe(6);
-    expect(boarMeatToTake(b, (n) => n <= 4)).toBe(4);
     const c = spawnBoar("c", 0, 0);
     for (let i = 0; i < 3; i++) damageBoar(c, arrowDamage(1), { x: 0, z: 0 }, () => 0);
     expect(c.meat).toBe(4);
@@ -193,15 +194,46 @@ describe("haavoittuminen ja pako", () => {
     expect(Math.hypot(b.home.x, b.home.z)).toBeGreaterThan(BOAR.fleeDistance * 0.8);
   });
 
-  it("kohtauksen reunalla pakeneva sika kiertää reunaa pitkin eikä jää paikalleen", () => {
-    // Seinä z = 5: suoraan poispäin sankarista pääsee vain sivulle.
-    const wall: BoarEnv = { rng: () => 0.3, move: (x, z, dx, dz) => ({ x: x + dx, z: Math.min(5, z + dz) }) };
-    const b = spawnBoar("b", 0, 0);
-    damageBoar(b, 1, { x: 0, z: -10 });
-    run(b, BOAR.flinchTime + 0.05, hero(0, -10), { ...wall, rng: () => 0.1 });
+  it.each(["wilds", "esker"] as const)("%s: reunalla sika koukkaa sankarin sivuitse sisämaahan", (scene) => {
+    const layout = sceneLayout(scene);
+    const depth = (x: number, z: number) => walkableDepth(layout, x, z);
+    const env: BoarEnv = {
+      rng: () => 0.9,
+      depth,
+      move: (x, z, dx, dz, r) => clampToWalkable(layout, x + dx, z + dz, r),
+    };
+    const b = spawnBoar("b", 0, 95);
+    const h = hero(0, 85);
+    const events = run(b, BOAR.alertTime + 0.08, h, env);
     expect(b.state).toBe("flee");
-    run(b, 8, hero(0, -10), wall);
-    expect(Math.abs(b.x)).toBeGreaterThan(20);
+    expect(b.fleeGoal).toBe(BOAR.fleeDistance + BOAR.fleeEdgeExtra);
+    let nearest = Infinity;
+    for (let i = 0; i < 500 && b.state === "flee"; i++) {
+      events.push(...updateBoar(b, 0.02, h, [], env));
+      nearest = Math.min(nearest, Math.hypot(b.x - h.x, b.z - h.z));
+    }
+    expect(nearest).toBeGreaterThan(BOAR.contactRange);
+    expect(events.some((e) => e.kind === "contact")).toBe(false);
+    expect(b.state).toBe("root");
+    expect(h.z - b.home.z).toBeGreaterThan(24);
+    expect(depth(b.home.x, b.home.z)).toBeGreaterThan(BOAR.fleeEdgeMargin);
+  });
+
+  it("pakomatka pitenee myös silloin kun reuna tulee vastaan kesken juoksun", () => {
+    const layout = sceneLayout("esker");
+    const depth = (x: number, z: number) => walkableDepth(layout, x, z);
+    const env: BoarEnv = {
+      rng: () => 0.9,
+      depth,
+      move: (x, z, dx, dz, r) => clampToWalkable(layout, x + dx, z + dz, r),
+    };
+    const b = spawnBoar("b", 0, 73);
+    const h = hero(0, 63);
+    run(b, BOAR.alertTime + 0.08, h, env);
+    expect(b.fleeGoal).toBe(BOAR.fleeDistance);
+    run(b, 8, h, env);
+    expect(b.fleeGoal).toBe(BOAR.fleeDistance + BOAR.fleeEdgeExtra);
+    expect(depth(b.x, b.z)).toBeGreaterThan(BOAR.fleeEdgeMargin);
   });
 
   it("uusi pako ei peri edellisen paon kiertosuuntaa", () => {
@@ -233,5 +265,34 @@ describe("apajan siat", () => {
     expect(boarCount(0.1)).toBe(0);
     expect(boarCount(0.5)).toBe(1);
     expect(boarCount(0.9)).toBe(2);
+  });
+});
+
+describe("villisian saalis", () => {
+  it.each([
+    [0.49, 0.1, "boar_tusk", 1],
+    [0.5, 0.1, "boar_tusk", 2],
+    [0.49, 0.099, "large_boar_tusk", 1],
+    [0.5, 0.099, "large_boar_tusk", 2],
+  ])("määräarvalla %f ja kokoarvalla %f saa lajia %s %i kpl", (countRoll, sizeRoll, itemId, quantity) => {
+    const b = spawnBoar("b", 0, 0);
+    const rolls = [0, countRoll, sizeRoll];
+    damageBoar(b, BOAR.maxHp, { x: 0, z: 0 }, () => rolls.shift()!);
+    const plan = takeBoarCarcass(b, { backpack: null, stacks: [] });
+    expect(plan?.taken).toEqual([{ itemId: "boar_meat", quantity: 4 }, { itemId, quantity }]);
+  });
+
+  it("ottaa lihaa ja hampaita sen verran kuin mahtuu, myös täydestä inventaariosta", () => {
+    const b = spawnBoar("b", 0, 0);
+    damageBoar(b, BOAR.maxHp, { x: 0, z: 0 }, () => 0.9);
+    const inventory: Inventory = { backpack: null, stacks: [
+      { itemId: "boar_meat", quantity: 6 },
+      { itemId: "boar_tusk", quantity: 9 },
+      ...Array.from({ length: 4 }, () => ({ itemId: "moose_hide" as const, quantity: 1 })),
+    ] };
+    const plan = takeBoarCarcass(b, inventory)!;
+    expect(plan.taken).toEqual([{ itemId: "boar_meat", quantity: 4 }, { itemId: "boar_tusk", quantity: 1 }]);
+    expect(takeBoarCarcass(b, plan.inventory)).toBeNull();
+    expect([b.meat, b.tusks.quantity]).toEqual([6, 2]);
   });
 });
