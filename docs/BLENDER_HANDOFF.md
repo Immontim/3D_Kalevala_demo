@@ -6,8 +6,12 @@ Kanoninen Blender-mallien ja asset-putkien nykytila. Työtavat ovat `docs/BLENDE
 
 ## Nykytila
 
-Päivitetty: 2026-12-12 (Claude, kotikone; pohja `origin/main` `293decd`). Naissankarin selkäkilpi ja -viini korjattu.
+Päivitetty: 2026-12-13 (Claude, kotikone; pohja `origin/main` `85f7d09`). Uudet nuotiot `fires.glb`.
 Kyläläisten yhteiset leikkeet ovat valmiina, **peli ei vielä käytä niitä**.
+
+- **Nuotiot** (`fires.glb` 1,3 Mt; `fires.py`, taustalla alle minuutti): `nuotio_keko`, `nuotio_ristikko`, `nuotio_tahti`
+  ja `keittotuli` (pata tulikivillä, suu 0,48 m), 2 500–4 400 kolmiota. Mitat skriptin alussa, liekki on koodia.
+  `forest.glb`:n vanha `campfire` jäi käyttämättä.
 
 - **Kyläläisten yhteiset leikkeet** (`folk_clips_m.glb` 0,36 Mt, `folk_clips_f.glb` 0,37 Mt; `folk_clips.py`, taustalla
   `characters.blend`in kopiolla noin 3 min mittauksineen, `-- mf nocheck` alle minuutin). Vain luuranko ja 10 leikettä
@@ -29,8 +33,7 @@ Kyläläisten yhteiset leikkeet ovat valmiina, **peli ei vielä käytä niitä**
 - **Tietäjän koti** (`assets/sagehome.glb`, 0,9 Mt; `sagehome.py`, taustalla alle minuutti; pelissä v09.06:sta): `koju`
   (3 700 kolmiota, seinät 2,5 × 2,3 m, harja 2,5 m, ovi −Y), `poyta_matala` (levy 0,62 m), `penkki_matala` (istuinpinta
   0,38 m, runolaulajan leikkeille) ja `karajakivi_a`–`c` (728, laki 0,42–0,48 m). Karttakuvake: `tools/sagehome-icon.py`.
-- **Pensaat** (`bushes.glb`, `bushes.py`): kaksi lehtipensasta ja kaksi katajaa, kullekin `_lod1`.
-  Jyrkässä rinteessä pensaan alareunasta näkyy varsia alarinteen puolella.
+- **Pensaat** (`bushes.glb`, `bushes.py`): jyrkässä rinteessä alareunasta näkyy varsia alarinteen puolella.
 
 - **Runolaulaja eli toinen tietäjä** (`assets/runolaulaja.glb`, 2,4 Mt; `char_runolaulaja.py` + `runo_kirjonta.py`, taustalla
   `characters.blend`in kopiolla alle minuutti; oma lähde `assets-src/runolaulaja.blend`, ei Gitissä). Pelissä v09.06:sta (`folkSeat.ts`).

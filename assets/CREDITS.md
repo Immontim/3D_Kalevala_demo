@@ -179,6 +179,13 @@ tekstuurilähteet samat kuin `homestead.glb`:ssä ja `household.glb`:ssä
 (Poly Haven `pine_bark`, `forest_leaves_02`, `clay_plaster`, `thatch_roof_angled`,
 CC0). Ei uusia ulkopuolisia lähteitä.
 
+## `fires.glb`
+
+Nuotiot ja keittotuli: kekonuotio, halkoristikko, tähtinuotio ja savipata tulikivillä. Geometria itse tehty
+Blenderissä (skripti `assets-src/blender/fires.py`). Poly Haven (CC0): kivipinta `mossy_rock` ilman sammalta kuten
+kalmistossa, kaarna `pine_bark`, pata `clay_plaster`; puun ja tuohen tekstuurit kuten `household.glb`:ssä.
+Ei uusia ulkopuolisia lähteitä.
+
 ## `sagehome.glb`
 
 Tietäjän koti metsässä: koju, matala pöytä ja penkki sekä kolme käräjäkiveä. Geometria itse tehty Blenderissä (skripti

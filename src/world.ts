@@ -8,6 +8,7 @@ import homesteadUrl from "../assets/homestead.glb?url";
 import householdUrl from "../assets/household.glb?url";
 import yardUrl from "../assets/yard.glb?url";
 import lakesideUrl from "../assets/lakeside.glb?url";
+import firesUrl from "../assets/fires.glb?url";
 import lakeruinUrl from "../assets/lakeruin.glb?url";
 import cairnfieldUrl from "../assets/cairnfield.glb?url";
 import smithyUrl from "../assets/smithy.glb?url";
@@ -351,6 +352,10 @@ const RACK = onRing(126, 15.4, 2.0, 0.8, 0.8);
 const STY = onRing(74, 13.7, 1.85, 2.15, 2.2);
 const COOP = onRing(-80, 9.7, 0.8, 0.65, 0.65);
 const TABLE = { x: -4.4, z: -6.6, yaw: 0.22 };
+/** Emännän keittotuli pöydän päädyssä (fires.glb `keittotuli`, pöydän paikallisissa koordinaateissa 2,5; -0,5). */
+const YARD_POT = (() => { const [x, z] = fromLocal({ ...TABLE, hx: 0, front: 0, back: 0 }, 2.5, -0.5); return { x, z }; })();
+/** Kuinka usein padan alla palaa tuli, kun pihaan tullaan. */
+const YARD_COOKFIRE_CHANCE = 0.6;
 /** Jousineidon vuode nuotion länsipuolella (household.glb `vuode`): pääty +X (pielus) on tuleen päin. */
 const BED = { x: 1.0, z: -6.4, yaw: 0.1, hx: 1.06, front: 0.47, back: 0.47 };
 /** Vuoteen makuupinta maasta (household.py `BED_TOP` 0,50 m, hahmo painuu taljaan hieman). */
@@ -596,6 +601,7 @@ export const PROP_COLLIDERS: Record<string, PropColliderTemplate> = {
   vuode: { kind: "box", halfX: 1.04, halfZ: 0.46, blocksMelee: false, height: 0.6 },
   kanakoppi: { kind: "box", halfX: 0.8, halfZ: 0.65, blocksMelee: true, height: 1.6 },
   pata: { kind: "circle", radius: 0.5, blocksMelee: false, height: 0.6 },
+  keittotuli: { kind: "circle", radius: 0.6, blocksMelee: false, height: 0.6 },
   tuohikontti: { kind: "circle", radius: 0.2, blocksMelee: false, height: 0.6 },
   // Järven rannan esineet (lakeside.glb); mökki, laituri ja nuotio saavat törmäyksensä erikseen.
   istuinhirsi: { kind: "box", halfX: 0.66, halfZ: 0.2, blocksMelee: false, height: 0.45 },
@@ -1313,33 +1319,63 @@ function makeSmithySparks(parent: THREE.Object3D, color: number, count = 32) {
   };
 }
 
-function buildFire(scene: THREE.Scene) {
-  const fy = groundHeight(FIRE.x, FIRE.z);
+/**
+ * Nuotion rakenne kohtauksittain (fires.glb): malli, liekin leveys ja korkeus suhteessa perusliekkiin sekä
+ * liekin pohjan nosto (ristikossa tuli palaa pölkkyjen päällä) sekä kivikehän törmäyssäde (r). Kohtaukset ilman
+ * riviä eivät saa nuotiomallia.
+ */
+const FIRE_PITS: Partial<Record<ArenaId, { model: string; w: number; h: number; lift: number; r: number; embers?: number }>> = {
+  clearing: { model: "nuotio_tahti", w: 0.95, h: 0.62, lift: 0, r: 0.8 },
+  homestead: { model: "nuotio_keko", w: 0.82, h: 0.75, lift: 0.04, r: 0.75 },
+  yard: { model: "nuotio_ristikko", w: 0.92, h: 0.9, lift: 0.14, r: 0.9 },
+  market: { model: "nuotio_tahti", w: 0.95, h: 0.62, lift: 0, r: 0.8 },
+  // Sepän emännän keittotuli: pata tulikivillä, liekki nuoleskelee padan kylkiä.
+  smithy: { model: "keittotuli", w: 1.5, h: 0.37, lift: 0, r: 0.55, embers: 24 },
+};
+const FIRE_PIT = FIRE_PITS[ARENA];
+
+interface FireOptions {
+  x: number; z: number;
+  /** Koko tuli (liekit, hehku, kipinät, savu ja valon korkeus). */
+  scale: number;
+  /** Liekin leveys ja korkeus sekä pohjan nosto metreinä ennen skaalausta. */
+  w?: number; h?: number; lift?: number;
+  /** Valon voimakkuus ja kantama. */
+  light?: number; range?: number;
+  /** Padan suun korkeus maasta, jos padasta nousee höyryä. */
+  steamY?: number;
+  smoke?: boolean;
+  embers?: number;
+  /** Kipinät nousevat tämän säteen kehältä (padan reunoilta) eivätkä keskeltä. */
+  emberRing?: number;
+  /** Tuli on piilossa (esim. vihjeleirin sammunut nuotio). */
+  out?: () => boolean;
+}
+
+/** Liekki, hehku, kipinät, savu ja valo; malli (kivet ja puut) sijoitetaan erikseen. */
+function makeFire(scene: THREE.Scene, o: FireOptions) {
+  const fy = groundHeight(o.x, o.z);
   const group = new THREE.Group();
-  const fs = SITE.fireScale ?? 1;
-  group.position.set(FIRE.x, fy, FIRE.z);
+  const fs = o.scale;
+  const fw = o.w ?? 1, fh = o.h ?? 1, lift = o.lift ?? 0;
+  const lightMax = o.light ?? 9;
+  group.position.set(o.x, fy, o.z);
   group.scale.setScalar(fs);
   scene.add(group);
-  if (RUIN || NO_FIRE) {
-    // Tuhon jälkeen tuli on sammunut (tuhka on mallissa); kalmistolla ei ole tulta lainkaan: ei liekkiä, hehkua, kipinöitä, savua eikä valoa.
-    const dead = new THREE.PointLight(0xff8a3c, 0, 16, 1.5);
-    dead.visible = false;
-    scene.add(dead);
-    return { light: dead, update() { /* sammunut */ } };
-  }
 
-  // Kaksi lomittaista liekkitasoa, jotka kääntyvät kameraa kohti.
+  // Kolme lomittaista liekkitasoa, jotka kääntyvät kameraa kohti.
   const flames: THREE.ShaderMaterial[] = [];
   const billboard = new THREE.Group();
+  billboard.position.y = lift;
   group.add(billboard);
   [[1.15, 1.7, 0.0, 0], [0.8, 1.25, 0.06, 1.7], [0.55, 0.9, 0.12, 4.1]].forEach(([w, h, zoff, seed]) => {
     const m = new THREE.ShaderMaterial({
-      uniforms: { uTime: { value: 0 }, uSeed: { value: seed } },
+      uniforms: { uTime: { value: 0 }, uSeed: { value: seed + o.x } },
       vertexShader: "varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }",
       fragmentShader: FLAME_FRAG, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide,
     });
-    const q = new THREE.Mesh(new THREE.PlaneGeometry(w, h), m);
-    q.position.set(0, h / 2 + 0.08, zoff);
+    const q = new THREE.Mesh(new THREE.PlaneGeometry(w * fw, h * fh), m);
+    q.position.set(0, (h * fh) / 2 + 0.08, zoff);
     billboard.add(q);
     flames.push(m);
   });
@@ -1360,12 +1396,14 @@ function buildFire(scene: THREE.Scene) {
   glow.position.y = 0.06;
   group.add(glow);
 
-  const light = new THREE.PointLight(0xff8a3c, 9, 16, 1.5);
-  light.position.set(FIRE.x, fy + 0.9 * fs, FIRE.z);
+  const light = new THREE.PointLight(0xff8a3c, lightMax, o.range ?? 16, 1.5);
+  const ly = fy + (0.9 * fh + lift) * fs;
+  light.position.set(o.x, ly, o.z);
   scene.add(light);
 
   // Kipinät
-  const emberCount = 70;
+  const emberCount = o.embers ?? 70;
+  const ring = (o.emberRing ?? 0) / fs;
   const ePos = new Float32Array(emberCount * 3);
   const eLife = new Float32Array(emberCount);
   for (let i = 0; i < emberCount; i++) eLife[i] = (i / emberCount) * 2.4;
@@ -1378,39 +1416,55 @@ function buildFire(scene: THREE.Scene) {
   embers.frustumCulled = false;
   group.add(embers);
 
-  const smoke = makeSmoke(group, 22, 7, 1.2, 2.2, 0.16);
-  // Keittotulella padasta nousee ohut höyry (pata on 0,92 m korkeudella).
-  const steam = LAKESIDE ? makeSmoke(group, 9, 3.4, 0.92 / fs, 0.5, 0.11) : null;
+  const smoke = o.smoke === false ? null : makeSmoke(group, 22, 7, 1.2 * fh + lift, 2.2, 0.16);
+  // Keittotulella padasta nousee ohut höyry.
+  const steam = o.steamY !== undefined ? makeSmoke(group, 9, 3.4, o.steamY / fs, 0.5, 0.11) : null;
 
   let ft = 0;
   return {
     light,
     update(dt: number, camera: THREE.Camera) {
       // Maailma rakentuu jo moduulien latauksessa; kampanjan leiritila asetetaan vasta initScene3d:ssä.
-      group.visible = !raidFireOut();
+      group.visible = !o.out?.();
       light.visible = group.visible;
       if (!group.visible) return;
       ft += dt;
       flames.forEach((m) => (m.uniforms.uTime.value = ft));
-      billboard.rotation.y = Math.atan2(camera.position.x - FIRE.x, camera.position.z - FIRE.z);
-      const flick = 0.78 + 0.14 * Math.sin(ft * 11) * Math.sin(ft * 6.3 + 1) + 0.08 * Math.sin(ft * 23.7);
-      light.intensity = 9 * flick;
-      light.position.x = FIRE.x + Math.sin(ft * 7.1) * 0.06;
-      light.position.z = FIRE.z + Math.cos(ft * 5.3) * 0.06;
+      billboard.rotation.y = Math.atan2(camera.position.x - o.x, camera.position.z - o.z);
+      const flick = 0.78 + 0.14 * Math.sin(ft * 11 + o.x) * Math.sin(ft * 6.3 + 1) + 0.08 * Math.sin(ft * 23.7);
+      light.intensity = lightMax * flick;
+      light.position.x = o.x + Math.sin(ft * 7.1) * 0.06;
+      light.position.z = o.z + Math.cos(ft * 5.3) * 0.06;
       (glow.material as THREE.MeshBasicMaterial).opacity = 0.6 + 0.4 * flick;
       for (let i = 0; i < emberCount; i++) {
         eLife[i] += dt;
         if (eLife[i] > 2.4) eLife[i] = 0;
         const l = eLife[i], seed = i * 1.37;
-        ePos[i * 3] = Math.sin(seed + l * 2.3) * 0.22 * (0.3 + l);
-        ePos[i * 3 + 1] = 0.35 + l * 1.5 + Math.sin(seed * 3 + l * 5) * 0.05;
-        ePos[i * 3 + 2] = Math.cos(seed * 1.7 + l * 1.7) * 0.22 * (0.3 + l);
+        ePos[i * 3] = Math.sin(seed + l * 2.3) * 0.22 * (0.3 + l) + Math.sin(seed * 2.9) * ring;
+        ePos[i * 3 + 1] = 0.35 * fh + lift + l * 1.5 + Math.sin(seed * 3 + l * 5) * 0.05;
+        ePos[i * 3 + 2] = Math.cos(seed * 1.7 + l * 1.7) * 0.22 * (0.3 + l) + Math.cos(seed * 2.9) * ring;
       }
       eGeo.attributes.position.needsUpdate = true;
-      smoke(dt);
+      smoke?.(dt);
       steam?.(dt);
     },
   };
+}
+
+function buildFire(scene: THREE.Scene) {
+  if (RUIN || NO_FIRE) {
+    // Tuhon jälkeen tuli on sammunut (tuhka on mallissa); kalmistolla ei ole tulta lainkaan: ei liekkiä, hehkua, kipinöitä, savua eikä valoa.
+    const dead = new THREE.PointLight(0xff8a3c, 0, 16, 1.5);
+    dead.visible = false;
+    scene.add(dead);
+    return { light: dead, update() { /* sammunut */ } };
+  }
+  return makeFire(scene, {
+    x: FIRE.x, z: FIRE.z, scale: SITE.fireScale ?? 1, w: FIRE_PIT?.w, h: FIRE_PIT?.h, lift: FIRE_PIT?.lift,
+    embers: FIRE_PIT?.embers, emberRing: FIRE_PIT?.model === "keittotuli" ? 0.24 : 0,
+    // Keittotulella padasta nousee höyry (rannan padan suu 0,92 m, maapadan 0,48 m).
+    steamY: LAKESIDE ? 0.92 : FIRE_PIT?.model === "keittotuli" ? 0.48 : undefined, out: raidFireOut,
+  });
 }
 
 // ---------- Blender-mallien sijoittelu ----------
@@ -1720,7 +1774,9 @@ function populate(
     put(r() < 0.5 ? "fern_a" : "fern_b", x, z, 0.9 + r() * 0.8, r() * 6.28, 0.01);
   }
 
-  if (!NO_FIRE) put(LAKESIDE ? (RUIN ? "keittopaikka_sammunut@near" : "keittopaikka@near") : "campfire@near", FIRE.x, FIRE.z, 1, LAKESIDE ? 0 : 0.4, 0.02);
+  // Nuotio kivikehineen (fires.glb, FIRE_PITS); rannalla keittopaikka kolmijalkoineen, sepän pihassa pelkkä pata.
+  if (LAKESIDE) put(RUIN ? "keittopaikka_sammunut@near" : "keittopaikka@near", FIRE.x, FIRE.z, 1, 0, 0.02);
+  else if (FIRE_PIT) put(`${FIRE_PIT.model}@near`, FIRE.x, FIRE.z, 1, 0.4, 0.02);
   if (ARENA === "clearing") {
     put("kota@near", KOTA.x, KOTA.z, 1, 2.45, 0.05);     // oviaukko aukiolle päin
   } else if (CAIRN) {
@@ -1802,7 +1858,6 @@ function populate(
     for (const log of SMITH_LOGS) put("pino@near", log.x, log.z, 1, log.yaw, 0.02);
     put("polkky@near", -5.253, -8.743, 1, 0.8, 0.02);
     put("penkki@near", -12.904, -1.491, 1, 7.5922, 0.01);
-    put("pata@near", SMITH_COOKFIRE.x, SMITH_COOKFIRE.z, 1, 8.1922, 0.01);
     // Sama aidattu kehämalli kuin muilla pihoilla. Paja, talo ja aitta leikkaavat omat aukkonsa.
     const step = 2.0 / FENCE_R;
     for (let a = GATE_HALF + step / 2; a < Math.PI * 2 - GATE_HALF - step / 2 + 1e-6; a += step) {
@@ -1873,7 +1928,7 @@ function populate(
         const [x, z] = fromLocal(tb, lx, lz);
         put(key + "@near", x, z, scale, TABLE.yaw + yaw, 0.005);
       };
-      at("pata", 2.5, -0.5, 1, 0.6);
+      put("keittotuli@near", YARD_POT.x, YARD_POT.z, 1, TABLE.yaw + 0.6, 0.005);
       at("tuohikontti", -1.6, 0.5, 1, 2.6);
       at("kori", -1.75, -0.25, 1, 0.9);
       at("nauriit", -1.45, -0.15, 1, 0.3);
@@ -2482,7 +2537,7 @@ function populateYardLife(scene: THREE.Scene, collision: CollisionWorld) {
   const listed = <S extends Spot>(who: string, spots: S[]) => { yardDebug.spots[who] = spots.map(({ key, x, z }) => ({ key, x, z })); return spots; };
   const people: Point[] = [];
   const apart = (p: Point) => people.every((q) => Math.hypot(p.x - q.x, p.z - q.z) > 1.5);
-  const [potX, potZ] = fromLocal(tb, 2.5, -0.5);
+  const { x: potX, z: potZ } = YARD_POT;
   const [jarX, jarZ] = fromLocal(tb, 2.0, 0.55);
   avoid.push({ x: potX, z: potZ, r: 0.6 }, { x: jarX, z: jarZ, r: 0.3 }, { x: FIRE.x + 1.9, z: FIRE.z + 1.3, r: 0.7 });
 
@@ -3336,14 +3391,20 @@ export function buildWorld(scene: THREE.Scene, renderer: THREE.WebGLRenderer): W
     for (const id of ids) removeSceneItem(id);
   };
   const fire = buildFire(scene);
+  // Emännän keittotuli padan alla palaa osalla käynneistä (arvotaan kuten pihaväen paikat).
+  const cookfire = ARENA === "yard" && Math.random() < YARD_COOKFIRE_CHANCE ? makeFire(scene, {
+    x: YARD_POT.x, z: YARD_POT.z, scale: 0.45, w: 1.9, h: 0.48, light: 3.2, range: 7, embers: 24, emberRing: 0.24, smoke: false,
+    steamY: 0.48,
+  }) : null;
+  const fireCore = FIRE_PIT?.r ?? COLLISION.fireCoreRadius;
   const collision = new CollisionWorld();
   if (!NO_FIRE) collision.add({
-    id: "campfire", kind: "circle", x: FIRE.x, z: FIRE.z, radius: COLLISION.fireCoreRadius,
+    id: "campfire", kind: "circle", x: FIRE.x, z: FIRE.z, radius: fireCore,
     blocksMovement: true, blocksMelee: true,
   });
   if (!RUIN && !NO_FIRE) collision.addHazard({
     // Rantakohtauksen keittotuli on pieni ja rauhallinen: kivikehän vierestä ei pala.
-    id: "campfire", kind: "circle", x: FIRE.x, z: FIRE.z, radius: LAKE ? COLLISION.fireHazardRadius * 0.45 : COLLISION.fireHazardRadius,
+    id: "campfire", kind: "circle", x: FIRE.x, z: FIRE.z, radius: LAKE ? COLLISION.fireHazardRadius * 0.45 : Math.max(COLLISION.fireHazardRadius, fireCore + 0.35),
     get damagePerSecond() { return raidFireOut() ? 0 : COLLISION.fireDamagePerSecond; },
   });
   const buildingFootprints = SMITHY_SITE ? [SMITH_HOUSE, SMITH_STOREHOUSE] : SITE.footprints;
@@ -3377,7 +3438,7 @@ export function buildWorld(scene: THREE.Scene, renderer: THREE.WebGLRenderer): W
     : SAGE_HOME ? [forestUrl, sagehomeUrl]
     : MARKET ? [forestUrl, homesteadUrl, householdUrl, marketUrl, marketGoodsUrl, marketBoatUrl, charactersUrl, kirveetUrl]
     : LAKESIDE ? [forestUrl, homesteadUrl, householdUrl, lakesideUrl, ...(RUIN ? [lakeruinUrl] : [])]
-      : HAS_YARD ? [forestUrl, homesteadUrl] : [forestUrl])];
+      : HAS_YARD ? [forestUrl, homesteadUrl] : [forestUrl]), ...(FIRE_PIT ? [firesUrl] : [])];
   const ready = Promise.all(files.map((u) => loader.loadAsync(u))).then((gltfs) => {
     for (const gltf of gltfs) {
       for (const child of gltf.scene.children) {
@@ -3460,6 +3521,7 @@ export function buildWorld(scene: THREE.Scene, renderer: THREE.WebGLRenderer): W
       // kameran kantaman (300 m) taakse ja taustaväri näkyisi puiden välistä.
       sky.position.copy(camera.position);
       fire.update(dt, camera);
+      cookfire?.update(dt, camera);
       // Työväki päivitetään ensin: palkeet ja kipinät lukevat saman ruudun hahmokelloa.
       updateFolk(dt, focus ?? null);
       for (const chore of chores) chore.update(dt);
