@@ -30,7 +30,9 @@ describe("inventoryViewModel", () => {
 
   it("näyttää rengaspaidan ja säärisuojien yhteisen prosenttisuojan", () => {
     const state = createCampaign();
+    expect(inventoryViewModel(state).damageReduction).toBe(0);
     state.player.equipment.torso = "ring_mail";
+    expect(inventoryViewModel(state).damageReduction).toBeCloseTo(0.15);
     state.player.equipment.legs = "iron_greaves";
     expect(inventoryViewModel(state).damageReduction).toBeCloseTo(0.1925);
     state.player.equipment.torso = null;
