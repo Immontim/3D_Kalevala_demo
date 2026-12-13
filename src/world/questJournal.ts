@@ -200,15 +200,22 @@ const QUESTS: Readonly<Record<string, (context: QuestContext) => QuestStep | und
     };
   },
   "smiths-exchange": ({ has, taken }) => {
-    if (taken("smithy.spear") && taken("smithy.greaves")) return;
+    if (taken("smithy.spear")) {
+      if (!has("smithy.exchangeOpen") || taken("smithy.greaves")) return;
+      return {
+        fi: "Säärisuojat on jo maksettu. Pyydä ne Kalevalan sepältä.",
+        en: "The greaves are already paid for. Ask the smith of Kalevala for them.",
+        siteId: "smithy",
+      };
+    }
     if (has("smithy.exchangeOpen")) return {
-      fi: "Seppä sai lihat. Valitse pajalta yksi jäljellä oleva vaihtotavara.",
-      en: "The smith has the meat. Choose one of the remaining goods at the smithy.",
+      fi: "Seppä sai lihat. Ota keihäs pajan telineestä.",
+      en: "The smith has the meat. Take the spear from the rack at the smithy.",
       siteId: "smithy",
     };
     if (has("smithy.exchangeAsked")) return {
-      fi: "Seppä pyysi vaihtotavarasta kahdeksan lihaa. Vie lihat pajalle.",
-      en: "The smith asked for eight pieces of meat in barter. Bring the meat to the smithy.",
+      fi: "Kalevalan seppä pyysi keihäästä kahdeksan lihaa. Vie lihat pajalle.",
+      en: "The smith of Kalevala wants eight cuts of meat for a spear. Bring the meat to the smithy.",
       siteId: "smithy",
     };
   },

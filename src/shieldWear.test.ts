@@ -90,11 +90,11 @@ describe("kuluneen kilven vaihtoarvo", () => {
 
   it("myy kuluneimman kauppakelpoisen ensin ja hinnoittelee sen kunnon mukaan", () => {
     const state = withSpareShields(0.3, 1, 0.6);
-    state.marketStock = { smith: { cycle: 0, items: { spear: 1 } } };
-    // Seppä maksaa ehjästä 45, keihäs maksaa 55: 60 % kilpi (27) ei riitä, ehjä ja 60 % yhdessä riittävät.
-    const one = evaluateTrade(state, "smith", { offer: [{ itemId: "round_shield", quantity: 1 }], request: [{ itemId: "spear", quantity: 1 }] });
+    // Kymmenen nuolta maksaa 30. 60 % kilpi (27) ei riitä, ehjä ja 60 % yhdessä riittävät.
+    const request = [{ itemId: "arrow", quantity: 10 }] as const;
+    const one = evaluateTrade(state, "smith", { offer: [{ itemId: "round_shield", quantity: 1 }], request });
     expect(one).toMatchObject({ ok: false, reason: "too-small" });
-    const two = evaluateTrade(state, "smith", { offer: [{ itemId: "round_shield", quantity: 2 }], request: [{ itemId: "spear", quantity: 1 }] });
+    const two = evaluateTrade(state, "smith", { offer: [{ itemId: "round_shield", quantity: 2 }], request });
     if (!two.ok) throw new Error(two.reason);
     expect(two.overpay).toBe(true);
     expect(two.state.player.inventory.stacks.filter((stack) => stack.itemId === "round_shield").map(itemCondition)).toEqual([0.3]);

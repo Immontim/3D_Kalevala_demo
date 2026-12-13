@@ -3,15 +3,16 @@ import { SITE_PATTERN } from "./app/route";
 import { rngStream } from "./map/placement";
 import { WORLD_MINUTES_PER_DAY } from "./map/uiState";
 
-export const TRADE_SELLERS = ["smith", "housewife", "maid", "forge"] as const;
+export const TRADE_SELLERS = ["smith", "housewife", "maid", "trader", "forge"] as const;
 export type TradeSeller = (typeof TRADE_SELLERS)[number];
 export const CHANGE_ITEMS = ["broken_bronze_ring_quarter", "broken_bronze_ring_half"] as const;
 type ChangeItem = (typeof CHANGE_ITEMS)[number];
 
 export const TRADE_GOODS = {
-  smith: { spear: 2, round_shield: 2, arrow: 15 },
+  smith: { ring_mail: 1, iron_greaves: 1, round_shield: 2, arrow: 15 },
   housewife: { dried_fish: 6, barley_flatbread: 6 },
-  maid: { birch_bark_pack: 1 },
+  maid: { birch_bark_pack: 1, leather_gloves: 1 },
+  trader: { salt_pouch: 2 },
   forge: { arrow: 15 },
 } as const satisfies Record<TradeSeller, Partial<Record<ItemId, number>>>;
 
@@ -22,13 +23,14 @@ export type TradeStock = Partial<Record<StockItem, number>>;
 export const MERCHANT_GOODS = { birch_bark_pack: 1, arrow: 15, barley_flatbread: 6 } as const;
 export type MerchantGood = keyof typeof MERCHANT_GOODS;
 export const MAX_HAGGLE_REFUSALS = 2;
+export const MARKET_CATALOGUE = 2;
 export interface BargainingState {
   round: number;
   attempts: number;
   refusals: number;
   banned: boolean;
 }
-export type MarketStockSave = Partial<Record<TradeSeller, { cycle: number; items: TradeStock; bargaining?: BargainingState }>> & {
+export type MarketStockSave = Partial<Record<TradeSeller, { cycle: number; items: TradeStock; bargaining?: BargainingState; catalogue?: number }>> & {
   /** Yksi vaihtuva merkintä riittää käynnissä olevan polkukohtaamisen uudelleenlatauksille. */
   traveller?: { siteId: string; items: TradeStock };
 };
@@ -98,8 +100,16 @@ export function parseMarketStock(value: unknown): MarketStockSave | undefined {
         || (item === "arrow" && quantity % 5 !== 0)) continue;
       items[item] = quantity;
     }
+    // Vanhassa valikoimassa näitä ei voinut ostaa. Täydennä kerran, myös loppuun myytyyn kojuun.
+    if (entry.catalogue === undefined) {
+      if (seller === "smith") {
+        items.ring_mail = TRADE_GOODS.smith.ring_mail;
+        items.iron_greaves = TRADE_GOODS.smith.iron_greaves;
+      }
+      if (seller === "maid") items.leather_gloves = TRADE_GOODS.maid.leather_gloves;
+    }
     const bargaining = seller === "forge" ? undefined : parseBargaining(entry.bargaining);
-    result[seller] = { cycle: entry.cycle, items, ...(bargaining && { bargaining }) };
+    result[seller] = { catalogue: MARKET_CATALOGUE, cycle: entry.cycle, items, ...(bargaining && { bargaining }) };
   }
   const traveller = value.traveller;
   if (isRecord(traveller) && typeof traveller.siteId === "string" && SITE_PATTERN.test(traveller.siteId)

@@ -1873,8 +1873,7 @@ function populate(
     for (const s of MARKET_STALLS) if (s.model !== "aseteline") put(`${s.model}@near`, s.x, s.z, 1, s.yaw, 0);
     put("myyntipoyta@near", FOOD_TABLE.x, FOOD_TABLE.z, 1, FOOD_TABLE.yaw, 0);
     put("maavaate@near", TRADER_CLOTH.x, TRADER_CLOTH.z, 1, TRADER_CLOTH.yaw, 0, 0, { y: groundHeight(TRADER_CLOTH.x, TRADER_CLOTH.z) });
-    for (const g of [...MARKET_GOODS, ...SHIP_CARGO]) {
-      if (Object.hasOwn(MARKET_DISPLAY_GOODS, g.model)) continue;
+    for (const g of [...MARKET_GOODS.filter((good) => !Object.hasOwn(MARKET_DISPLAY_GOODS, good.model)), ...SHIP_CARGO]) {
       const y = groundHeight(g.x, g.z) + (g.lift ?? -0.005);
       put(`${g.model}@near`, g.x, g.z, g.scale ?? 1, g.yaw, 0, 0, { y });
     }
@@ -2428,7 +2427,9 @@ function stationAt(key: string, x: number, z: number, yaw: number, extra: Partia
 }
 
 /** Pihan väen nimi tunnisteesta: "kana_2", "kana_b" ja "emanta_b" ovat kanoja ja emäntiä. */
-const folkName = (id: string) => t(`folk.${id.replace(/_[a-z0-9]+$/, "")}` as TextKey);
+const folkName = (id: string) => id === "seppa_markkina"
+  ? t("folk.seppa_markkina")
+  : t(`folk.${id.replace(/_[a-z0-9]+$/, "")}` as TextKey);
 
 /** Savutesteille: tämän käynnin arvottu sepän pihan kokoonpano. */
 export const smithyDebug: {
@@ -2475,9 +2476,8 @@ function populateSmithyLife(scene: THREE.Scene, collision: CollisionWorld, plan 
     smithyDebug.people[id] = { x, z };
   };
 
-  // Myytävät säärisuojat riippuvat telineessä pajan etukulmassa (smithy.glb, Blender-piste 2,58; −3,16;
-  // korkeus noin 1,16 m). Seppä kävelee niiden ja myyntipöydän väliin näyttämään tavaroita.
-  const goodsAt = smithyPoint({ x: 2.58, z: 3.16 });
+  // Seppä esittelee keihästä telineen ensimmäisessä paikassa (mount_keihas_1).
+  const goodsAt = smithyPoint({ x: 1.25, z: 3.28 });
   const goods = { ...goodsAt, y: groundHeight(goodsAt.x, goodsAt.z) + 1.16 };
   const showAt = freeNear(collision, ...Object.values(smithyPoint({ x: 0.8, z: 3.75 })) as [number, number]);
   const showStation = (): Station => ({
@@ -2796,11 +2796,12 @@ function populateLakeLife(scene: THREE.Scene, collision: CollisionWorld) {
 /** Savutesteille: markkinaväen aloituspaikat (`__world.market`). */
 export const marketDebug: { people: Record<string, string>; waterMask: number } = { people: {}, waterMask: 0 };
 
-type MarketDisplaySeller = "smith" | "housewife" | "maid";
+type MarketDisplaySeller = "smith" | "housewife" | "maid" | "trader";
 const MARKET_DISPLAY_GOODS: Record<string, { seller: MarketDisplaySeller; item: StockItem }> = {
   rieska: { seller: "housewife", item: "barley_flatbread" },
   kuivakalat: { seller: "housewife", item: "dried_fish" },
   tuohikontti: { seller: "maid", item: "birch_bark_pack" },
+  nassakka: { seller: "trader", item: "salt_pouch" },
 };
 const marketDisplay: { object: THREE.Object3D; seller: MarketDisplaySeller; item: StockItem; position: number }[] = [];
 let marketDisplayStock: Readonly<Record<MarketDisplaySeller, TradeStock>> = TRADE_GOODS;
@@ -3108,9 +3109,7 @@ function installSmithyVisuals(
     mesh.material = Array.isArray(mesh.material) ? materials : materials[0];
   });
 
-  const greaves = root.getObjectByName("saarisuojat_myytavat");
-  if (greaves) registerSmithySceneItem(scene, sceneItems, taken, greaves, { id: "smithy.greaves", itemId: "iron_greaves", focusRadius: 0.52 });
-  else console.warn("Sepän myytävät säärisuojat puuttuvat mallista");
+  root.getObjectByName("saarisuojat_myytavat")?.removeFromParent();
 
   const mountSpear = root.getObjectByName("mount_keihas_1");
   const spearSource = charactersGltf.scene.getObjectByName("spear");
@@ -3198,7 +3197,7 @@ function installSmithyVisuals(
   };
 }
 
-/** Kloonaa mallin kiinnityspisteen maailmamuunnokseen (asetelineen keihäät, kilvet ja kirveet). */
+/** Kloonaa mallin kiinnityspisteen maailmamuunnokseen (asetelineen kilvet ja kirveet). */
 function mountClone(scene: THREE.Scene, mount: THREE.Object3D | undefined, source: THREE.Object3D | undefined, what: string) {
   if (!mount || !source) { console.warn("Markkinoiden kiinnityspiste tai malli puuttuu:", what); return; }
   mount.updateWorldMatrix(true, false);
@@ -3302,15 +3301,14 @@ function installMarketVisuals(
     rack.updateMatrixWorld(true);
     const from = (gltf: GLTF, name: string) => gltf.scene.getObjectByName(name);
     for (const i of [1, 2]) {
-      const spear = mountClone(scene, rack.getObjectByName(`mount_keihas_${i}`), from(charactersGltf, "spear"), `keihäs ${i}`);
       const shield = mountClone(scene, rack.getObjectByName(`mount_kilpi_${i}`), from(charactersGltf, i === 1 ? "shield_urho" : "shield_pohja"), `kilpi ${i}`);
-      if (spear) marketDisplay.push({ object: spear, seller: "smith", item: "spear", position: i });
       if (shield) marketDisplay.push({ object: shield, seller: "smith", item: "round_shield", position: i });
     }
     mountClone(scene, rack.getObjectByName("mount_kirves_1"), from(axesGltf, "kirves_parta"), "kirves 1");
     mountClone(scene, rack.getObjectByName("mount_kirves_2"), from(axesGltf, "kirves_karjala"), "kirves 2");
   } else console.warn("Aseteline puuttuu market.glb:stä");
 
+  const displayed = new Map<string, number>();
   for (const good of MARKET_GOODS) {
     if (!Object.hasOwn(MARKET_DISPLAY_GOODS, good.model)) continue;
     const parts = protos.get(good.model);
@@ -3326,7 +3324,9 @@ function installMarketVisuals(
       object.add(mesh);
     }
     scene.add(object);
-    marketDisplay.push({ object, ...MARKET_DISPLAY_GOODS[good.model], position: 1 });
+    const position = (displayed.get(good.model) ?? 0) + 1;
+    displayed.set(good.model, position);
+    marketDisplay.push({ object, ...MARKET_DISPLAY_GOODS[good.model], position });
   }
   setMarketDisplayStock(marketDisplayStock);
 

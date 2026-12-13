@@ -4,7 +4,17 @@ import { SCENE_IDS, SITE_PATTERN, type SceneId, type SceneKind } from "../app/ro
 import { MAP_DIRS, type MapDir } from "../sceneLayout";
 import { effectiveStats, withModifier, type Modifier, type Stats } from "../stats";
 import { LONG_EFFECT_MOD_PREFIX, longEffectModifiers } from "./longEffects";
-import type { CampaignState } from "./campaign";
+import type { Armour } from "../combat";
+import type { CampaignState, Equipment } from "./campaign";
+
+/** Inventaario ja 3D-taistelu lukevat saman suojan myös varusteille, joilla ei ole mallia. */
+export function campaignArmour(equipment: Equipment): Armour {
+  return {
+    ringMail: equipment.torso === "ring_mail",
+    greaves: equipment.legs === "iron_greaves",
+    gloves: equipment.hands === "leather_gloves",
+  };
+}
 
 export interface SceneTransitionBalance {
   hungryBelow: number;

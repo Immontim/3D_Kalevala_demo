@@ -99,6 +99,7 @@ export const COMBAT = {
 export const ARMOUR = {
   ringMailDamage: 0.85,
   greavesDamage: 0.95,
+  glovesDamage: 0.95,
   helmetLightKnock: 0.25,
   helmetHeavyKnock: 0.6,
   helmetFatalKnock: 1,
@@ -111,8 +112,16 @@ export function helmetBreaks(roll: number): boolean {
   return roll < ARMOUR.helmetBreak;
 }
 
-export function damageAfterArmour(damage: number, ringMail: boolean, greaves: boolean): number {
-  return damage * (ringMail ? ARMOUR.ringMailDamage : 1) * (greaves ? ARMOUR.greavesDamage : 1);
+export interface Armour {
+  ringMail: boolean;
+  greaves: boolean;
+  gloves: boolean;
+}
+
+export function damageAfterArmour(damage: number, armour: Armour): number {
+  return damage * (armour.ringMail ? ARMOUR.ringMailDamage : 1)
+    * (armour.greaves ? ARMOUR.greavesDamage : 1)
+    * (armour.gloves ? ARMOUR.glovesDamage : 1);
 }
 
 /** Kypärä voi irrota vain osuvasta ylälyönnistä; irrotessaan se ottaa koko iskun vastaan. */

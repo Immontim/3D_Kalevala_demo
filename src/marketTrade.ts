@@ -6,12 +6,13 @@ import { rngStream } from "./map/placement";
 import type { MerchantTrade } from "./merchantTrade";
 import { withFlag } from "./world/state";
 import {
-  CHANGE_ITEMS, MAX_HAGGLE_REFUSALS, sellerBargaining, sellerStock, stockCycle, stockItems,
+  CHANGE_ITEMS, MARKET_CATALOGUE, MAX_HAGGLE_REFUSALS, sellerBargaining, sellerStock, stockCycle, stockItems,
   type BargainingState, type StockItem, type TradeSeller, type TradeStock,
 } from "./marketTradeStock";
 
 const ASK_VALUES: Record<StockItem, number> = {
-  spear: 55, round_shield: 75, arrow: 3, birch_bark_pack: 20,
+  ring_mail: 200, iron_greaves: 100, leather_gloves: 40, salt_pouch: 50,
+  round_shield: 75, arrow: 3, birch_bark_pack: 20,
   dried_fish: 8, barley_flatbread: 5,
   broken_bronze_ring_quarter: 25, broken_bronze_ring_half: 50,
 };
@@ -26,7 +27,7 @@ const BRONZE_VALUES: Partial<Record<ItemId, number>> = {
 };
 const FOOD_VALUES = { hare_meat: 8, boar_meat: 10, moose_meat: 10, dried_fish: 5, barley_flatbread: 3 };
 const SMITH_VALUES = {
-  ...BRONZE_VALUES, ...FOOD_VALUES, bronze_spiral_clasp: 55,
+  ...BRONZE_VALUES, ...FOOD_VALUES, bronze_spiral_clasp: 55, salt_pouch: 50,
   sword: 60, broken_sword: 35, axe: 80, broken_axe: 40, spear: 45, broken_spear: 20, round_shield: 45,
   // Sarvi kahvoiksi ja nahka palkeisiin ja hihnoihin.
   ...HUNT_TROPHY_VALUES, moose_antlers: 30,
@@ -34,7 +35,8 @@ const SMITH_VALUES = {
 const BUY_VALUES: Record<TradeSeller, Partial<Record<ItemId, number>>> = {
   smith: SMITH_VALUES,
   forge: SMITH_VALUES,
-  housewife: { ...BRONZE_VALUES, hare_meat: 11, boar_meat: 13, moose_meat: 13 },
+  trader: { ...BRONZE_VALUES, ...HUNT_TROPHY_VALUES },
+  housewife: { ...BRONZE_VALUES, hare_meat: 11, boar_meat: 13, moose_meat: 13, salt_pouch: 50 },
   maid: { ...BRONZE_VALUES, ...FOOD_VALUES, bronze_spiral_clasp: 45, moose_hide: 35, boar_tusk: 30, large_boar_tusk: 45 },
 };
 
@@ -44,7 +46,7 @@ export interface TradeOffer {
 }
 
 export type TradeFailure = "empty" | "too-small" | "unwanted" | "sold-out" | "missing" | "full" | "pack-owned"
-  | "banned" | "strict" | "distrust" | "haggle-refused";
+  | "banned" | "strict" | "distrust" | "haggle-refused" | "mail-payment";
 export type TradeResult =
   | { ok: false; reason: TradeFailure; state?: CampaignState }
   | { ok: true; state: CampaignState; overpay: boolean; changeShortfall: boolean };
@@ -88,7 +90,7 @@ function saveBargain(state: CampaignState, seller: TradeSeller, bargaining: Barg
   return {
     ...state,
     marketStock: { ...state.marketStock, [seller]: {
-      cycle: stockCycle(state, seller), items: sellerStock(state, seller), bargaining,
+      catalogue: MARKET_CATALOGUE, cycle: stockCycle(state, seller), items: sellerStock(state, seller), bargaining,
     } },
   };
 }
@@ -147,6 +149,13 @@ export function evaluateTrade(state: CampaignState, seller: TradeSeller | Mercha
     cost += price * quantity;
   }
 
+  // Varaa kaksi ehjää rengasta paidalle. Muita tuotteita voi vaihtaa samalla kertaa,
+  // mutta vaihtoraha tai tinkiminen ei saa syödä paidan osuutta.
+  const mailCost = incoming.some(({ itemId }) => itemId === "ring_mail") ? ASK_VALUES.ring_mail : 0;
+  if (mailCost && ((offered.find(({ itemId }) => itemId === "bronze_ring")?.quantity ?? 0) < 2
+    || bronzeValue(offered) - bronzeValue(requested) < mailCost)) {
+    return { ok: false, reason: "mail-payment" };
+  }
   const prices = marketSeller ? BUY_VALUES[marketSeller] : MERCHANT_BUY_VALUES;
   let value = 0;
   let inventory = state.player.inventory;
@@ -190,7 +199,7 @@ export function evaluateTrade(state: CampaignState, seller: TradeSeller | Mercha
     if (mode === "direct") return { ok: false, reason: "too-small" };
     const attempt = { ...bargaining, attempts: bargaining.attempts + 1 };
     // Sama vaskiarvo eri nimellisarvoina ei laimenna tinkimisen suuruutta.
-    const sharedBronze = Math.min(bronzeValue(offered), bronzeValue(requested));
+    const sharedBronze = mailCost + Math.min(bronzeValue(offered) - mailCost, bronzeValue(requested));
     if ((value - sharedBronze) * 3 < (cost - sharedBronze) * 2) {
       return { ok: false, reason: "banned", state: saveBargain(state, marketSeller, {
         ...attempt, refusals: MAX_HAGGLE_REFUSALS, banned: true,
@@ -223,7 +232,10 @@ export function evaluateTrade(state: CampaignState, seller: TradeSeller | Mercha
   const soldMeatToSmith = (marketSeller === "smith" || marketSeller === "forge")
     && offered.some(({ itemId }) => itemHasTag(itemId, "meat"));
   const stockEntry: NonNullable<CampaignState["marketStock"]> = typeof seller === "string"
-    ? { [seller]: { cycle: stockCycle(state, seller), items: remaining, ...(nextBargaining?.attempts && { bargaining: nextBargaining }) } }
+    ? { [seller]: {
+      catalogue: MARKET_CATALOGUE, cycle: stockCycle(state, seller), items: remaining,
+      ...(nextBargaining?.attempts && { bargaining: nextBargaining }),
+    } }
     : { traveller: { siteId: seller.siteId, items: remaining } };
   return {
     ok: true,

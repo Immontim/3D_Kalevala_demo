@@ -6,15 +6,14 @@ Säännöt: `AGENTS.md`, kohta "Handoff: kontekstiin mahtuva, ei hautausmaa".
 
 ## Nykytila
 
-Päivitetty 2026-12-13 (Codex, pohja `origin/main` `1b791d9`).
+Päivitetty 2026-12-13 (Codex, pohja `origin/main` `5ef6f02`).
 
-- **Aloitusvarustus v09.22.01** haarassa `codex/hero-start` (tarkista merge-tila). Koodi valmis, ei deployattu.
-  Käsin testattu koottu peli nuotioaukiolla. Miessankarilla tunika, kengät ja paljas pää, inventaariossa
-  suoja 0 %, noin 60 FPS, ei konsolivirheitä. Molempien GLB:n erilliset rengaspaidat tarkistettu.
-  Naissankaria ja taistelutasapainoa ei pelitestattu. Uudella matkalla kypärää ja rengaspaitaa ei saa
-  nykyisestä saaliista tai kaupasta. Vanhat tallennukset säilyttävät varusteensa.
-  `bun install --frozen-lockfile`, `bun run test --maxWorkers=4` (872), `bunx tsc --noEmit`,
-  `bun run lint` ja `bun run build` läpi. Dev-palvelin aikakatkaisi, `bun run preview` toimi.
+- **Rantamarkkinat v09.23.00** haarassa `codex/market-smith` (tarkista merge-tila). Koodi valmis, ei deployattu.
+  Käsin testattu liikkuminen, markkinasepän puhe ja valikoima, molempien telineet, noin 60 FPS, ei konsolivirheitä.
+  Erillisellä testivarastolla kauppapaneelissa lihatarjouksen hylkäys, rengaspaidan, suolan ja hanskojen ostot.
+  Pajan dialogi testattu automaattisesti. Hintatasapainoa ja hanskoja taistelussa ei pelitestattu.
+  `bun install --frozen-lockfile`, `bun run test --maxWorkers=4` (879), `bunx tsc --noEmit`,
+  `bun run lint` ja `bun run build` läpi.
 - **Apajat** (`hunt/spawns.ts`, `hunt/boar.ts`). Koko jahtia ei pelattu.
 - **Nuotiot**. Taistelua nuotion ääressä ei pelattu (törmäys 0,75–0,9 m, vahinkoalue 0,35 m sen ulkopuolella).
 - **Tehtäväloki v09.20.00** mainissa; juoniketjut odottavat kokonaista pelitestiä (`docs/QUEST_JOURNAL.md`).
@@ -24,8 +23,6 @@ Päivitetty 2026-12-13 (Codex, pohja `origin/main` `1b791d9`).
   Laajennusohje, juonikaavio ja savutestin lähtötila ovat `docs/QUEST_JOURNAL.md`:ssä.
   3D:n kohdepainike käyttää tavallista lähtösääntöä. Se voi tappaa parantamatta jätetyn jousineidon.
 
-- **Inventaario ja saalis v09.19.00** mainissa. Pinot yhdistyvät ja kuluvat klikatusta pinosta; omistajan
-  pelitesti puuttuu (seuraava tehtävä).
 - **Naissankarin selkäviini odottaa koodia (Codex).** `villagers_f.glb` (PR #183): selkäviini on poistettu
   `char_jousineito_base`sta omaksi solmukseen `char_jousineito_viini`. Lisää se `Fighter.build`in `keep`-joukkoon
   naissankarille ja näytä `applyEquipmentCarry`ssä, kun kilpi **ei** ole selässä (käänteinen hihnan ehdolle:
@@ -76,7 +73,8 @@ Päivitetty 2026-12-13 (Codex, pohja `origin/main` `1b791d9`).
 - **Rantamarkkinat `market`** ovat pysyvä karttainstanssi. Esc-oikotie käyttää samaa varastoa.
 - **Vaihtokauppa.** `marketTrade.ts` (arvio ja vaihto `CampaignStore`n kautta), `marketTradeStock.ts` (siemenestä,
   pysyvä varasto; pajan nuolet 30 päivän jaksoissa), tinkimissieto 2 hylkäystä ja porttikielto nollautuvat 45 päivän
-  jaksossa. Repliikit `marketTradeLines.ts`.
+  jaksossa. Repliikit `marketTradeLines.ts`. `catalogue` erottaa vanhan valikoiman loppuunmyydystä.
+  `smith` vaatii paidasta kaksi ehjää pronssirengasta. `trader` myy suolaa. `folk.ts` värjää markkinasepän villan ja parran.
 - **Jousineidon arkipuhe (`content.ts`):** nuolia kerran viisi, kun omia ≤ 5; haavoittuneena vain haava ja viesti.
 - **Väijytykset:** `ambushMapStep` tallentaa `ambush.chanceSteps`- ja `ambush.cooldown`-laskurit.
   `ambushTerrain.ts` sisältää maastojen painot ja reittitunnisteen. `world.ts`:n `AMBUSH_SCENERY` liittää
@@ -84,8 +82,8 @@ Päivitetty 2026-12-13 (Codex, pohja `origin/main` `1b791d9`).
   `__map.setAmbushChance(1)`. Saalis otetaan atomisesti `tryTakeSceneItem`illä.
 - **Uusi kohtaus tarvitsee `world.ts`:n kohtausketjuun oman haaran** (muuten pihan näkymätön aita tulee mukaan).
 - **Sepän paja (v08.06, `smithyLayout.ts`, `smithyLife.ts`, `world.ts`, `world/content.ts`).** Käynti arpoo
-  työn tai kaupan kokoonpanon; assetit latautuvat vain pajassa. `smithy.spear` ja `.greaves` alkavat
-  varkautena; kahdeksan `meat`-esinettä avaa yhden, toinen kauppa 30 pelipäivän päästä lähdöstä. Sällin
+  työn tai kaupan kokoonpanon. Keihäs maksaa 8 lihaa. Jo maksetut vanhan tallenteen säärisuojat saa
+  puhumalla sepälle, kun keihäs on jo haettu. Sällin
   kertadialogi paljastaa neidon maatilan. Paljemorphit ja kisällin IK lukevat samaa `actionTime`-kelloa.
 - **Villisika (`hunt/boar.ts` + `engine/boars.ts`).** Luvut `BOAR`-vakiossa; lyönnit
   `melee.setCreatureStrike`. `g.danger` kumoaa `heroAtPeace`n. Lukitus ei tunne sikaa.
@@ -110,7 +108,7 @@ Päivitetty 2026-12-13 (Codex, pohja `origin/main` `1b791d9`).
   `songSlots` antaa inventaariolle laulut. `consumeFood` käyttää klikatun pinon indeksiä.
   `moveInventoryStack` tukee yhdistämistä ja osamäärää. Jakamiselle ei vielä ole käyttöliittymää.
 - **3D-varusteet ja suoja.** Modulaariset base/mail/greaves/shoes-solmut ja `sword_sky_iron`. Rengaspaita × 0,85,
-  säärisuojat × 0,95; vain ylälyönti irrottaa kypärän (koko isku torjutaan). Arvot `combat.ts`:n `ARMOUR`issa.
+  säärisuojat ja hanskat kumpikin × 0,95. Vain ylälyönti irrottaa kypärän (koko isku torjutaan). Arvot `combat.ts`:n `ARMOUR`issa.
 - **Leirin arvonta.** `camp` sijoitetaan reunakaistalle vähintään kahdeksan ruudun päähän alusta ja lukitaan
   lipulla `louhi.banished`. `archer`-pihan jousineito antaa oman GLB-mallin `sky_iron_sword`in (vahinko 1,3).
 - **Louhen yhteenotto ja karkotus (v08.05).** Puhdas `louhiEncounter.ts` + `engine/louhi.ts`: haaste tai Pohjolan
@@ -166,7 +164,7 @@ Päivitetty 2026-12-13 (Codex, pohja `origin/main` `1b791d9`).
   Kulumisvaiheet 1–2 (naarmut) ovat kaukaa hienovaraisia; lovet (3–4) erottuvat selvästi. Hajoava kypärä
   lentää päästä kuten ehjäkin; hajoamisen kertovat vain viesti ja kipinät.
 - Sepän työliikkeet ovat koodilla tehtyjä asentoja. Työpäivänä koira on sisällä (repliikki).
-  Uuden kauppatuotteen lisääminen vaatii toistaiseksi myös sepän kahden takeMode-efektilistan laajentamisen.
+  Kypärää ei saa uudella matkalla.
 - Generoidut kartat, matkavauhti ja kylläisyys 3,6 pistettä/päivä kaipaavat pidempää pelitestiä.
   Pihaniitty voi liittyä valmiiseen aukeaan. Kerää
   Esc-valikon arviot useista kartoista ennen sääntöjen kiristämistä.
@@ -175,7 +173,7 @@ Päivitetty 2026-12-13 (Codex, pohja `origin/main` `1b791d9`).
   kanoja; koiraa ne odottavat 2 s, ja koira väistää itse. Pelaajan seistessä tiellä kävelijä odottaa.
   Koira ei laukkaa eikä haistele, ja kääntyminen paikallaan on kävelyleike. Vasarapäivänä seppä ei
   osoita oikealla olevaa telinettä, vaan ojentaa vasemman kätensä vartalon eteen. Emännän helma pullistuu askeleessa hieman (ei repeämää lähikuvassa).
-- Paperinukke ei kerrostu vaatekappaleittain; hansikkailla ei 3D-meshiä eikä kengillä/hansikkailla
+- Paperinukke ei kerrostu vaatekappaleittain; hansikkailla ei 3D-mallia eikä kengillä
   pelivaikutusta. Rauhassa kypärä on tarkoituksella pois. Naissankari ja pihan jousineito-NPC näyttävät samalta.
 - Jousineito: vain polunsuu ja valikon paluu ovat "lähtö" (`npc.leftBehind`); sivun lataus ei. Kuollut neito
   jää vuoteelle silmät auki. `COOP_ROOST` ei seuraa kaltevaa kattoa.
@@ -225,7 +223,7 @@ Päivitetty 2026-12-13 (Codex, pohja `origin/main` `1b791d9`).
 
 ## Seuraava tehtävä
 
-Omistajan pelitesti: aja villisika apajan laidalle ja tarkista, että se koukkaa puiden välistä takaisin sisämaahan ja jää kaadettavaksi sopivan matkan päähän.
+Pelitestaa, ehtiikö tavallisella matkalla kerätä kaksi ehjää pronssirengasta ennen Louhen kohtaamista.
 
 ## Ei vielä aloiteta
 
@@ -241,7 +239,7 @@ Omistajan pelitesti: aja villisika apajan laidalle ja tarkista, että se koukkaa
 - 3D-kohtausten mount/dispose ilman sivun uudelleenlatausta.
 - Git LFS (omistajan päätös 2026-11-10: ei vielä).
 - Isojen skannattujen puiden lataus ja kevennys.
-- Eestiläisen kauppiaan omat tuotteet ja ostotarpeet, markkinakalenteri ja varkaus.
+- Markkinakalenteri ja varkaus markkinoilla.
 - Kylä ja vihollisten pako. Muut riistalajit ja ruoanlaitto. Hirven
   osumakohtien painotus ja heittokeihäs vasta harjun pelitestin jälkeen.
 - Aseiden laatuerot ja vahingon hajonta.

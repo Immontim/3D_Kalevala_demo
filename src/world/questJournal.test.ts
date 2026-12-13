@@ -120,6 +120,18 @@ describe("tehtäväloki", () => {
     expect(entry("strength-song")).toBeUndefined();
   });
 
+  it("opastaa hakemaan vanhassa tallenteessa maksetut säärisuojat suoraan sepältä", () => {
+    const { store, entry, talk, choose } = journey();
+    store.update((s) => ({
+      ...s,
+      engine: { ...s.engine, flags: { ...s.engine.flags, "smithy.exchangeOpen": true } },
+      world: { ...s.world, sceneItems: { ...s.world.sceneItems, takenInstanceIds: ["smithy.spear"] } },
+    }));
+    expect(entry("smiths-exchange")?.text).toContain("Säärisuojat");
+    choose(talk("smithy", "seppa"), "collect-greaves");
+    expect(entry("smiths-exchange")).toBeUndefined();
+  });
+
   it("päivittää sepän pyynnön maksetuksi vaihdoksi ja sulkee sen, kun tavara otetaan", () => {
     const { talk, choose, reveal, give, world, entry } = journey();
     reveal("smithy");
@@ -128,7 +140,7 @@ describe("tehtäväloki", () => {
     expect(entry("smiths-exchange")).toMatchObject({ text: expect.stringContaining("kahdeksan lihaa"), site: { id: "smithy" } });
     give("hare_meat", 8);
     choose(talk("smithy", "seppa"), "trade-meat");
-    expect(entry("smiths-exchange")?.text).toContain("Valitse");
+    expect(entry("smiths-exchange")?.text).toContain("Ota keihäs");
     world.post({ type: "item.taken", sceneId: "smithy", siteId: "smithy", ownerId: "seppa", instanceId: "smithy.spear", itemId: "spear", takeMode: "allowed" });
     expect(entry("smiths-exchange")).toBeUndefined();
   });

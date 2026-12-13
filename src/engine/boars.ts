@@ -192,7 +192,7 @@ export function dropBlood(x: number, z: number, amount = 1) {
 function chargeHitsHero(dirX: number, dirZ: number) {
   const p = g.player;
   if (p.state === "dead") return;
-  const dmg = damageAfterArmour(BOAR.damage * p.stats.damageTaken, p.armour.ringMail, p.armour.greaves);
+  const dmg = damageAfterArmour(BOAR.damage * p.stats.damageTaken, p.armour);
   const hpBefore = p.hp;
   p.hp -= dmg;
   if (p.hp < hpBefore) sfx.pain();

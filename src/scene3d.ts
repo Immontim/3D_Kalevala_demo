@@ -89,6 +89,7 @@ export function initScene3d(route: Extract<AppRoute, { mode: "scene" }>) {
   if (route.scene === "market") {
     const refreshMarketDisplay = (state: CampaignState) => setMarketDisplayStock({
       smith: sellerStock(state, "smith"),
+      trader: sellerStock(state, "trader"),
       housewife: sellerStock(state, "housewife"),
       maid: sellerStock(state, "maid"),
     });

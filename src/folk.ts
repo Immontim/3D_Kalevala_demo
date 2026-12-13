@@ -530,6 +530,17 @@ class Villager implements Living, FolkBody, VillagerHandle {
       }
     }
     prepareMeshes(clone);
+    // Marketfolk jakaa materiaalit. Värjää vain tämän sepän villavaatteet ja parta.
+    if (def.character === "seppa_markkina") {
+      clone.traverse((part) => {
+        if (!(part instanceof THREE.Mesh)) return;
+        const mat = part.material as THREE.MeshStandardMaterial;
+        if (mat.name !== "C_Wool" && mat.name !== "C_Hair") return;
+        part.material = mat.clone();
+        if (mat.name === "C_Wool") part.material.color.setRGB(0.32, 0.94, 2.45);
+        else part.material.color.setRGB(2.4, 1.1, 0.75);
+      });
+    }
     this.root.add(clone);
     this.root.updateMatrixWorld(true);
     if (def.seat && seatProp) {

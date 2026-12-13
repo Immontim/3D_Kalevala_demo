@@ -33,6 +33,7 @@ import {
 } from "./campaign";
 import { WORLD_MINUTES_PER_DAY } from "./uiState";
 import { damageAfterArmour } from "../combat";
+import { campaignArmour } from "./transition";
 
 function legacyPlayer(state: ReturnType<typeof createCampaign>) {
   return {
@@ -109,11 +110,7 @@ describe("kampanjatila", () => {
 
   it("aloitussankari ottaa torjumattoman iskun täydellä vahingolla", () => {
     const equipment = createCampaign().player.equipment;
-    const damage = damageAfterArmour(
-      100,
-      equipment.torso === "ring_mail",
-      equipment.legs === "iron_greaves",
-    );
+    const damage = damageAfterArmour(100, campaignArmour(equipment));
     expect(damage).toBe(100);
   });
 

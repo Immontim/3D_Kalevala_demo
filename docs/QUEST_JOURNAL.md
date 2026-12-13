@@ -49,7 +49,7 @@ flowchart TD
   end
 ```
 
-Terve jousineito voi neuvoa pajan ja hirviapajan. Kisälli voi neuvoa jousineidon kotitalon. Seppä vaihtaa kahdeksan lihaa keihääseen tai säärisuojiin yksi esine kerrallaan. Vaihtojen välisen 30 pelipäivän odotus alkaa vaihdon jälkeisestä lähdöstä pajalta. Kumman tahansa kalmiston kuppikivellä voi muistaa Ukkoa kerran kuussa yhteensä. Nämä reitit ovat vapaaehtoisia.
+Terve jousineito voi neuvoa pajan ja hirviapajan. Kisälli voi neuvoa jousineidon kotitalon. Kalevalan seppä vaihtaa kahdeksan lihaa keihääseen, joka noudetaan pajan telineestä. Säärisuojia myy markkinoiden vierasmaalainen seppä. Jos vanhassa tallennuksessa keihäs on jo haettu ja toinen vaihto maksettu, säärisuojat saa puhumalla Kalevalan sepälle. Kumman tahansa kalmiston kuppikivellä voi muistaa Ukkoa kerran kuussa yhteensä. Nämä reitit ovat vapaaehtoisia.
 
 Dialogit ja laulusäännöt ovat tiedostossa [world/content.ts](../src/world/content.ts). Vihjeleirien arvonta ja poistuminen löytyvät tiedostosta [map/storySites.ts](../src/map/storySites.ts). Haavoittumisen laskee [world/progress.ts](../src/world/progress.ts).
 
