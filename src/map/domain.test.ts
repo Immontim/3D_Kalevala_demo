@@ -39,12 +39,12 @@ describe("maailmankartan määrittely", () => {
   });
 
   it("skaalaa kulun päivän murto-osiin maaston mukaan", () => {
-    expect(TERRAINS.meadow.minuteCost * 6).toBeCloseTo(WORLD_MINUTES_PER_DAY);
-    expect(TERRAINS.forest.minuteCost * 4).toBeCloseTo(WORLD_MINUTES_PER_DAY);
-    expect(TERRAINS.deepForest.minuteCost * 3).toBeCloseTo(WORLD_MINUTES_PER_DAY);
-    expect(TERRAINS.rock.minuteCost * 2).toBeCloseTo(WORLD_MINUTES_PER_DAY);
-    expect(TERRAINS.bog.minuteCost).toBeCloseTo(WORLD_MINUTES_PER_DAY * 0.7);
-    expect(CROSSINGS.bridge.minuteCost).toBeCloseTo(WORLD_MINUTES_PER_DAY * 0.4);
+    expect(TERRAINS.meadow.minuteCost * 12).toBeCloseTo(WORLD_MINUTES_PER_DAY);
+    expect(TERRAINS.forest.minuteCost * 8).toBeCloseTo(WORLD_MINUTES_PER_DAY);
+    expect(TERRAINS.deepForest.minuteCost * 6).toBeCloseTo(WORLD_MINUTES_PER_DAY);
+    expect(TERRAINS.rock.minuteCost * 4).toBeCloseTo(WORLD_MINUTES_PER_DAY);
+    expect(TERRAINS.bog.minuteCost).toBeCloseTo(WORLD_MINUTES_PER_DAY * 0.35);
+    expect(CROSSINGS.bridge.minuteCost).toBeCloseTo(WORLD_MINUTES_PER_DAY * 0.2);
   });
 
   it("hylkää vääränkokoisen kartan", () => {
@@ -114,18 +114,18 @@ describe("karttaliike, aika ja kylläisyys", () => {
     const result = moveOnMap(map, start, "right");
     expect(result).toMatchObject({ moved: true, minutesSpent: CROSSINGS.bridge.minuteCost });
     expect(result.state).toMatchObject({ x: 11, y: 10 });
-    expect(result.state.worldMinutes).toBeCloseTo(50 + WORLD_MINUTES_PER_DAY * 0.4);
-    expect(result.state.satiety).toBeCloseTo(88 - 1.44);
+    expect(result.state.worldMinutes).toBeCloseTo(50 + WORLD_MINUTES_PER_DAY * 0.2);
+    expect(result.state.satiety).toBeCloseTo(88 - 0.72);
   });
 
-  it("kuusi niittyliikettä kuluttaa päivän ja 3,6 kylläisyyspistettä", () => {
+  it("kuusi niittyliikettä kuluttaa puoli päivää ja 1,8 kylläisyyspistettä", () => {
     const map = mapWith();
     let state = createWorldMapState(map, { x: 10, y: 10 });
     for (const direction of ["right", "left", "right", "left", "right", "left"] as const) {
       state = moveOnMap(map, state, direction).state;
     }
-    expect(state.worldMinutes).toBeCloseTo(WORLD_MINUTES_PER_DAY);
-    expect(state.satiety).toBeCloseTo(96.4);
+    expect(state.worldMinutes).toBeCloseTo(WORLD_MINUTES_PER_DAY / 2);
+    expect(state.satiety).toBeCloseTo(98.2);
   });
 
   it("kohdetiilin aika kasvattaa maailmanaikaa ja vähentää kylläisyyttä", () => {

@@ -102,7 +102,7 @@ export class Sfx {
   private readonly bowDraws = new WeakMap<object, () => void>();
   private drone: { gain: GainNode; oscs: OscillatorNode[] } | null = null;
 
-  start(ambience: { shore: boolean; songbirds: boolean }) {
+  start(ambience: { shore: boolean; songbirds: boolean; rain?: boolean }) {
     if (this.ctx) return;
     this.ctx = new AudioContext();
     const master = this.ctx.createGain();
@@ -124,6 +124,7 @@ export class Sfx {
     void this.loadSample(this.ctx, "pigOink", pigOinkUrl);
     if (ambience.shore) void this.loadSample(this.ctx, "shore", shoreSplashesUrl);
     if (ambience.songbirds) void this.loadSample(this.ctx, "bird", distantBirdsUrl);
+    if (ambience.rain) this.startRain();
     for (const [name, sample] of Object.entries(COMBAT_SAMPLES)) {
       void this.loadSample(this.ctx, name, sample.url);
     }
@@ -221,6 +222,21 @@ export class Sfx {
     g.gain.value = 0.05;
     src.connect(f).connect(g).connect(this.channels.ambient);
     src.start();
+  }
+
+  private startRain() {
+    const ctx = this.ctx!;
+    const rain = this.noise(6);
+    rain.loop = true;
+    const filter = ctx.createBiquadFilter();
+    filter.type = "bandpass";
+    filter.frequency.value = 2250;
+    filter.Q.value = 0.62;
+    const gain = ctx.createGain();
+    gain.gain.setValueAtTime(0, ctx.currentTime);
+    gain.gain.linearRampToValueAtTime(0.13, ctx.currentTime + 0.45);
+    rain.connect(filter).connect(gain).connect(this.channels.ambient);
+    rain.start();
   }
 
   /** Etäisyyksiä tarvitaan vain silloin, kun uusi kutsu tai loiske voi alkaa. */

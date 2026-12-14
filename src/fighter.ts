@@ -10,6 +10,7 @@ import glovesUrl from "../assets/gloves.glb?url";
 import { FINGER_OPEN, loadGltf } from "./folk";
 import type { Loadout } from "./combat";
 import { SIDESTEP, sidestepPose } from "./sidestep";
+import { landedFoot, wetFootfall } from "./summerRain";
 import { ARCHERY } from "./hunt/archery";
 import { SHIELD_HOLES, segmentEllipsoid, shieldNotchAt } from "./projectileTargets";
 
@@ -1713,6 +1714,7 @@ export class Fighter {
     // Sykli etenee niin, että maassa olon aikana vartalo kulkee täsmälleen askelsyklin pituuden.
     const duty = THREE.MathUtils.lerp(G.duty, G.dutyRun, THREE.MathUtils.smoothstep(speed, G.walkSpeed, G.runSpeed));
     this.duty = THREE.MathUtils.lerp(duty, SNEAK_GAIT.duty, this.sneakBlend);
+    const previousWalkPhase = this.walkPhase;
     this.walkPhase = (this.walkPhase + dt * this.duty * speed / this.stepLen) % 1;
     this.idleT += dt;
     this.projectileFlinch.age = Math.min(PROJECTILE_FLINCH_TIME, this.projectileFlinch.age + dt);
@@ -1722,6 +1724,9 @@ export class Fighter {
     this.body.rotation.y = this.fallen.bodyYaw * this.fall;
     this.body.position.y = tip * this.fallen.lift;
     this.apply();
+    const landed = !this.sidestep && this.fall === 0 && speed > G.startSpeed ? landedFoot(previousWalkPhase, this.walkPhase) : null;
+    const foot = landed ? this.bones.get(landed === "L" ? "foot_L" : "foot_R")?.bone : undefined;
+    if (foot) wetFootfall(foot, speed);
   }
 
   setGlow(amount: number) {

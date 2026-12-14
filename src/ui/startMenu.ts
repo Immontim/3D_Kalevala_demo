@@ -6,6 +6,7 @@ import { LOADOUTS, LOADOUT_STORE, PLAYER_LOOK, spawnHero } from "../engine/hero"
 import { lockPointer } from "../engine/input";
 
 import { g, sfx } from "../engine/state";
+import { world } from "../engine/view";
 import { ARENA, ARENAS, ArenaId, HUNT_LAND, LAKE, saveArena } from "../world";
 import { Language, getLanguage, setLanguage, t } from "../i18n";
 import { sceneKind, sceneUrl, type SceneId } from "../app/route";
@@ -85,7 +86,8 @@ export function initStartMenu(options: { returnToMap?: boolean; scene?: SceneId;
 
   $("startBtn").addEventListener("click", () => {
     $("start").classList.add("hidden");
-    sfx.start({ shore: LAKE, songbirds: HUNT_LAND });
+    const raining = world.environment.weather === "rain";
+    sfx.start({ shore: LAKE, songbirds: HUNT_LAND && !raining, rain: raining });
     g.running = true;
     g.encounter.start();
     lockPointer();

@@ -9,6 +9,7 @@ import * as SkeletonUtils from "three/examples/jsm/utils/SkeletonUtils.js";
 import { bellowsMotion, hammerMotion } from "./smithyMotion";
 import { engageTurn, faceYaw, newTurnState, requestTurn, stepLift, updateTurn, yawToward, type TurnState } from "./npcTurn";
 import { FOLK_GAIT, advanceGait, footCycle, newGait, newMove, stepMove, type MoveState } from "./folkGait";
+import { landedFoot, wetFootfall } from "./summerRain";
 import type { FolkActivity, FolkBody, Routine } from "./folkRoutine";
 import type { NavGrid, Point } from "./navGrid";
 import { CHOP_PERIOD, CHOP_PLACE_AT, CHOP_RESUME_AT, CHOP_STRIKE_AT, LOG, axeAxes, axeLodged, chopPose, type ChopPose } from "./chopMotion";
@@ -1465,11 +1466,14 @@ class Villager implements Living, FolkBody, VillagerHandle {
     this.t += dt;
     this.seat?.restore();
     this.routine?.update(dt, this);
+    const previousPhase = this.gait.phase;
     this.updateMove(dt, focus);
     this.updateAction(dt, focus);
     this.updateWalkLegs(dt);
     this.updateSeat(dt);
     this.updateCarried();
+    const landed = this.move.speed > 0.2 && !this.seat?.active ? landedFoot(previousPhase, this.gait.phase) : null;
+    if (landed && this.legs) wetFootfall(this.legs[landed].foot, this.move.speed);
   }
 }
 
