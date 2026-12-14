@@ -175,7 +175,7 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: #1a1714; col
 .panel .meter-actions button.secondary { margin-left: 0; }
 /* Taukoikkunan välilehdet ja säätövälilehti. */
 .tabs { display: flex; gap: 6px; margin: 0 0 12px; }
-.panel button.tab { margin: 0; padding: 6px 18px; font-size: 15px; background: transparent; color: var(--bronze); border: 1px solid rgba(217, 164, 65, 0.45); }
+.panel button.tab { margin: 0; padding: 6px 11px; font-size: 15px; background: transparent; color: var(--bronze); border: 1px solid rgba(217, 164, 65, 0.45); }
 .panel button.tab.on { background: var(--bronze); color: #1a1209; }
 .pane.hidden { display: none; }
 #pause.showing-inventory .panel { max-width: 700px; }
