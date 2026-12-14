@@ -337,3 +337,9 @@ Nahkaiset taisteluhansikkaat viidelle vartalolle. Geometria, painot ja värit it
 `assets-src/blender/gloves.py`), mitattu valmiiden hahmotiedostojen käsistä. Nahan rakenne `brown_leather` kuten tiedostossa
 `characters.glb` (Poly Haven, CC0). Omistajan viitekuvat (nahkaiset kyynärvarsisuojat ja sormettomat hansikkaat) olivat
 vain tyyliviite; niitä ei ole jäljennetty eikä käytetty tekstuurina. Ei uusia ulkopuolisia lähteitä.
+
+## `shoes.glb`
+
+Sankarin ja naissankarin nahkaiset nilkkakengät. Geometria, painot ja värit itse tehty Blenderissä (skripti
+`assets-src/blender/shoes.py`), muoto mitattu valmiiden hahmotiedostojen jaloista. Nahan rakenne `brown_leather` kuten
+tiedostossa `characters.glb` (Poly Haven, CC0). Omistajan hahmokuva oli vain tyyliviite. Ei uusia ulkopuolisia lähteitä.

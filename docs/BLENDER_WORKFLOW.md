@@ -97,6 +97,9 @@ samat painot. Kangas pysyy kellona, rypyt puuttuvat.
 - Jokainen irrotettava osa omaksi solmukseen samaan luurankoon. Osan alle tarvitaan ehjä pinta (paljaat jalat kengän alle).
 - **Varuste valmiiden hahmojen päälle** (`gloves.py`): mittaa hahmo-GLB:istä, vie omaan tiedostoonsa; peli sitoo sen vartalon
   luurankoon luun nimellä (`fighter.ts`: `attachGloves`). Vartalotiedostoja ei viedä uudelleen.
+  Vaatekerroksen päälle tuleva osa saa painot lähimmän pinnan kulmista interpoloituna (`shoes.py`: `weight_source`);
+  k-lähimmät verteksit tai jäykkä paino tuottivat läpimenoja. Läpimeno mitataan säteillä luun kehyksessä (sisällä = osuu
+  joka suuntaan), ei lähimmän pinnan normaalista: ohuessa, avoimessa kuoressa normaali antaa vääriä osumia.
 
 ### Kädet ja leikkeet
 

@@ -6,17 +6,25 @@ Kanoninen Blender-mallien ja asset-putkien nykytila. Työtavat ovat `docs/BLENDE
 
 ## Nykytila
 
-Päivitetty 2026-12-14 (Claude, pohja `origin/main` `d5956fb`; Louhen rumpu ja leikkeet).
+Päivitetty 2026-12-14 (Claude, pohja `origin/main` `52f3d50`; sankarin nahkakengät, branch `claude/hero-shoes`,
+tarkista merge-tila).
 
-- **Louhen noitarumpu ja leikkeet** (`claude/louhi-drum`, tarkista merge-tila; pelissä v09.27.00:sta).
-  `louhi_drum.py` (tyhjästä, alle 5 s): `noitarumpu` (soikea 0,50 × 0,42 m, origo kahvassa, kahva +Y, nahka +Z) ja
-  `rumpuvasara` (origo otteessa, varsi +Y), 2 750 kolmiota, materiaali `D_Rumpu` (1024² maalattu nahka × verteksiväri).
-  `louhi_clips.py` (`characters.blend`in kopiolla, noin 15 s) lisää `RIG_F`:ään helmaluut `skirt_F/B/L/R` ja painottaa
-  helman ja esiliinan niihin, liittää rummun `hand_L`:n ja vasaran `hand_R`:n otekanavaan ja leipoo leikkeet `seisoo` 6 s,
-  `kavely` 1,2 s (0,55 m/s), `rumpu` 1,3 s (osuma 0,52 s), `laulu` 4 s ja `osuma` 0,5 s → `louhi.glb` (2,1 Mt, 30 300
-  kolmiota, 27 luuta). CHECK: ote 0 mm, käsivarsia vartalon sisällä ≤ 1 verteksi, seistessä kenkä ei puhkaise helmaa.
-  Kantaiskussa mittari näyttää kengän sivulla enintään 3,5 cm helman reunan yllä; kuvissa varvas näkyy helman alta.
-  Kasvoja ja nyrkkejä ei hiottu (nyrkki on möhkälemäinen lähikuvassa).
+- **Sankarin nahkakengät** (`shoes.glb`, 702 kt; `shoes.py`, taustalla noin minuutti). **Peli ei vielä käytä.** Lukee
+  `characters.glb`:n ja `villagers_f.glb`:n muuttamatta niitä. Solmut `kengat_hero` (`char_hero_base`) ja `kengat_f`
+  (`char_jousineito_base`) luurangoissa `RIG_characters` / `RIG_f`, samat luiden nimet ja lepoasento (IBM-ero 1e-5).
+  Liitetään kuten hansikkaat (`attachGloves`) ja vanha `char_<hahmo>_shoes` jätetään silloin pois (ohut kuori paljaan
+  jalan muodossa, varpaat näkyvät). Nilkkakenkä: varsi kääreiden alareunan päällä (yläreuna z 0,12 edessä – 0,135 takana),
+  pohjasauma, rypytetty kärkisauma, nilkkanauha ja solmu ulkosivulla, kärki 6 mm koholla. Pohja 5 mm maan alla kuten
+  vanhassa. 5 550 kolmiota/pari (vanha 4 700), yksi materiaali `K_Nahka` (`C_Leather` × verteksiväri); pinnat ulospäin.
+  Painot interpoloitu lähimmästä vartalopinnasta (iho tai kääre). CHECK viidessä asennossa (nilkka −0,35…+0,45 rad, kuten
+  pelin `foot = slerp(sääri, lepo, 0,7)`): lepo ja kävely 0 läpimenoa, iho ≥ 0,8 mm sisällä. Miehellä nilkan koukistuksessa
+  kääre nousee varren etureunan yli ≤ 14 mm, ojennuksessa 2–3 ihoverteksiä nilkan takana kääreen alla (ei näy kuvissa);
+  nainen 0 kaikissa. Katsottu Blenderissä asennoissa ja three.js:ssä lepoasennossa, ei pelissä liikkeessä.
+
+- **Louhen noitarumpu ja leikkeet** (pelissä v09.27.00:sta). `louhi_drum.py`: `noitarumpu` (origo kahvassa) ja
+  `rumpuvasara`. `louhi_clips.py` (`characters.blend`in kopiolla) lisää `RIG_F`:ään helmaluut, liittää rummun ja vasaran
+  otekanaviin ja leipoo leikkeet `seisoo`, `kavely`, `rumpu` (osuma 0,52 s), `laulu`, `osuma` → `louhi.glb`.
+  Kantaiskussa kenkä näkyy helman alta; kasvoja ja nyrkkejä ei hiottu.
 
 - **Taisteluhansikkaat** (`gloves.glb`, 702 kt; `gloves.py`, taustalla alle minuutti). Lukee valmiit hahmo-GLB:t muuttamatta niitä.
   Solmut `hanskat_hero|pohja|f|tanakka|hoikka` (vanha `char_pohja` = pohja), noin 3 200 kolmiota/vartalo, luurangot `RIG_*`
@@ -147,25 +155,17 @@ Päivitetty 2026-12-14 (Claude, pohja `origin/main` `d5956fb`; Louhen rumpu ja l
   `kukko` ja `kana_b`). Juurisolmu on eläimen nimi, origo jalkojen välissä, nokka -Y, koko metreinä. Omissa tiedostoissa
   (luiden nimet menevät päällekkäin), materiaali `M_AN_*`. `key_static_channels` kirjoittaa leikkeisiin luiden
   avaimettomat kanavat (muuten viikset ja varpaat siirtyvät viennissä). Uusi eläin = rivi `ANIMALS`-taulukkoon.
-- **Villisika** (`assets/animals/villisika.glb`, 0,53 Mt; `boar.py`, taustalla; itse mallinnettu): karju 3 430
-  kolmiota, verteksivärit, 1,52 m, origo maassa, kärsä −Y. Juurisolmu `villisika` (28 luuta). Leikkeet 30 fps:
-  `idle`, `walk`, `run`, `attack` (osuma 0,30–0,45 s), `hit`, `death`. Pelissä v08.04:stä (`engine/boars.ts`).
-- **Metsäjänis** (`assets/animals/janis.glb`, 0,71 Mt; `hare.py`, taustalla 1–2 min; pelissä v08.19:stä, `engine/hunt.ts`):
-  3 320 kolmiota, 0,56 m, juurisolmu `janis` (29 luuta), origo maassa, kuono −Y. Leikkeet 30 fps: `idle`, `graze`, `alert` →
-  `alert_loop`, `hop` (liukumaton 1,6 m/s), `run` (6,67 m/s), `hit` (ei käytössä) ja `death` (pidä viimeinen ruutu).
-  Riskit: kuolemassa jalat jäykät; laukkaa ei ole katsottu lähikuvassa.
+- **Villisika** (`villisika.glb`, `boar.py`; pelissä v08.04:stä) ja **metsäjänis** (`janis.glb`, `hare.py`; v08.19:stä):
+  origo maassa, kuono −Y, mitat ja leikkeet skriptin alussa. Jäniksen `hit` ei käytössä, `death`: pidä viimeinen ruutu.
+  Riskit: jäniksen kuolemassa jalat jäykät, laukkaa ei katsottu lähikuvassa.
 - **Hirvet** (`assets/animals/hirvi_uros.glb` 0,99 Mt / 6 080 kolmiota, `hirvi_naaras.glb` 0,89 Mt / 4 950; `moose.py`,
   taustalla 1–3 min, `KALEVALA_SEX=uros|naaras`). 29 luuta, säkä 1,85 / 1,69 m, kuono–peppu 2,64 / 2,43 m, origo maassa,
   kuono −Y. Leikkeet 30 fps: `idle`, `graze`, `alert` → `alert_loop`, `walk`, `trot`, `hit`, `death`. Reisilihakset ovat
-  rungon lohkoja (`HAM_D`), painotus reiteen ja osin sääreen. Kuolinasento (12-12): runko lepää maassa
-  (`DEATH_SINK`), kaulan nosto haetaan `fit_death_head`illa (pää tai alempi sarvi 3 cm turpeessa). Pelivalossa uroksen kylki noin 66/255 auringossa, 28 varjossa.
+  rungon lohkoja (`HAM_D`). Kuolinasennossa runko lepää maassa (`DEATH_SINK`, `fit_death_head`).
   Riskit: peppu ulkonee 0,08 × säkä kintereen taakse, pakaran ja säären välissä 2–3 cm:n reunus, turkin raidat
   säteilevät hännästä (ympärysmitan mukainen UV hylättiin), säkäkyttyrä puuttuu, pää putkimainen, kuollut ruho jäykkä.
-- **Taustalinnut** (`assets/animals/linnut.glb`, 0,2 Mt; `birds.py`, taustalla alle minuutti; itse mallinnettu, värit
-  Wikimedia Commonsin kuvista). Juuret `peippo`, `rastas`, `korppi`; osat `<laji>_runko`/`_siivet`/`_paa`.
-  Y ylös, nokka +Z, jalat y = 0, pituus 1,04. Siiven sarana x ±0,12, y 0,28 ja niska y 0,30, z 0,20.
-  1 260 / 2 039 / 1 308 kolmiota, materiaali `M_Lintu`, verteksivärit. Siipiverkon `fold` taittaa siivet suppuun
-  ja sisältää verteksien sekä normaalien suhteelliset siirtymät. Tarkistettu Blenderissä ja GLTFLoaderilla.
+- **Taustalinnut** (`linnut.glb`, `birds.py`): juuret `peippo`, `rastas`, `korppi`; osat `<laji>_runko`/`_siivet`/`_paa`.
+  Y ylös, nokka +Z, jalat y = 0. Saranat ja mitat skriptissä; siipiverkon `fold` taittaa siivet suppuun.
 - **Blender-putket:** skriptit `assets-src/blender/`, ajotavat `docs/BLENDER_WORKFLOW.md`.
 
 ## Tunnetut rajoitteet ja riskit
