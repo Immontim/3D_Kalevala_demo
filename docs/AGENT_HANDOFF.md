@@ -148,7 +148,7 @@ Päivitetty 2026-12-14 (Claude, pohja `origin/main` `ace1bec`; edellinen Codex `
 - **Taistelun kestävyys:** kevyt isku 6, raskas 12, torjunta 4 ja torjunta-asento 1,5/s. Palautuminen 1/s.
   Pelaajan lisähinta koskee myös ohilyöntejä, raskaita iskuja ja kilpityöntöjä. Tauko lasketaan viime iskun
   laukeamisesta. Jos kestävyys ei riitä lisähinnalliseen kevyeen iskuun, pelaaja lyö heikon iskun.
-- **Riippuvuustarkistus:** 2026-12-14: `bun audit` puhdas; odottaa rajojen sisäinen Vite 8.4.1 → 8.4.3 (ehdotettu omistajalle).
+- **Riippuvuustarkistus:** 2026-12-14: Vite 8.4.3 (`claude/vite-8.4.3`, tarkista merge-tila), `bun audit` puhdas, mitään ei odota.
 - Debug: kartalla `window.__map` (tila, `move`, `enterSite`, paluukuorma),
   3D:ssä `window.__game`. Selainpaneelin fokus voi pysäyttää 3D-pelin.
 
