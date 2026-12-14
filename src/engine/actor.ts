@@ -97,7 +97,7 @@ export function makeActor(look: FighterLook, pos: THREE.Vector3, level: number, 
   return {
     base, mods: [], stats, stamina: stats.maxStamina, strikeChain: null, exerting: false,
     weapon, shield, shieldHp: shield ? shield.durability : 0,
-    armour: { ringMail: !!look.ringMail, greaves: !!look.greaves, gloves: false }, stance: "slash", charging: false,
+    armour: { ringMail: !!look.ringMail, greaves: !!look.greaves, gloves: !!look.gloves }, stance: "slash", charging: false,
     fighter, trail, pos: pos.clone(), radius: COLLISION.actorRadius, yaw: 0, state: "idle", stateTime: 0, timing: { windup: 0.3, release: 0.1, recovery: 0.3 },
     attack: makeAttack(weapon, styleFor(weapon, "slash"), "light"), character: look.character, loadout: look.loadout, struck: false, hp: stats.maxHp,
     blockStart: -99, rootTime: 0, rootedDamageMultiplier: COMBAT.rootedDamage, bogDot: null, dotPulse: 0, dodgeDir: new THREE.Vector3(), dodgeCd: 0,

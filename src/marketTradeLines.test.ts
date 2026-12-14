@@ -11,7 +11,7 @@ describe("markkinaväen repliikit", () => {
     smith: [...market, "mail", "mailPayment", "greaves", "shield", "arrows"],
     forge: [...common, "arrows"],
     trader: [...market, "salt"],
-    maid: [...market, "backpack", "largeBackpack", "gloves"],
+    maid: [...market, "backpack", "largeBackpack", "gloves", "glovesBlack"],
   } as const satisfies Partial<Record<MarketTradeSpeaker, readonly MarketTradeSituation[]>>;
 
   for (const speaker of Object.keys(speakers) as (keyof typeof speakers)[]) {

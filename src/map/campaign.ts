@@ -38,6 +38,7 @@ export type EquipmentItemId =
   | "iron_helmet"
   | "ring_mail"
   | "leather_gloves"
+  | "leather_gloves_black"
   | "iron_greaves"
   | "leather_shoes"
   | "sword"
@@ -156,6 +157,7 @@ export const ITEMS: Record<ItemId, ItemDefinition> = {
   iron_helmet: { id: "iron_helmet", nameKey: "map.item.ironHelmet", stackMax: 1, equipmentSlot: "head" },
   ring_mail: { id: "ring_mail", nameKey: "map.item.ringMail", stackMax: 1, equipmentSlot: "torso" },
   leather_gloves: { id: "leather_gloves", nameKey: "map.item.leatherGloves", stackMax: 1, equipmentSlot: "hands" },
+  leather_gloves_black: { id: "leather_gloves_black", nameKey: "map.item.leatherGlovesBlack", stackMax: 1, equipmentSlot: "hands" },
   iron_greaves: { id: "iron_greaves", nameKey: "map.item.ironGreaves", stackMax: 1, equipmentSlot: "legs" },
   leather_shoes: { id: "leather_shoes", nameKey: "map.item.leatherShoes", stackMax: 1, equipmentSlot: "feet" },
   sword: { id: "sword", nameKey: "map.item.sword", stackMax: 1, equipmentSlot: "mainHand" },
@@ -206,7 +208,7 @@ export function inventoryCapacity(inventory: Pick<Inventory, "backpack">): numbe
 export interface Equipment {
   head: Extract<EquipmentItemId, "iron_helmet"> | null;
   torso: Extract<EquipmentItemId, "ring_mail"> | null;
-  hands: Extract<EquipmentItemId, "leather_gloves"> | null;
+  hands: Extract<EquipmentItemId, "leather_gloves" | "leather_gloves_black"> | null;
   legs: Extract<EquipmentItemId, "iron_greaves"> | null;
   feet: Extract<EquipmentItemId, "leather_shoes"> | null;
   mainHand: Extract<EquipmentItemId, "sword" | "sky_iron_sword" | "spear"> | null;
@@ -774,6 +776,11 @@ function isSwordMain(item: Equipment["mainHand"]): boolean {
 }
 
 /** Onko pääkädessä taivaanrautamiekka? */
+/** Puettujen hansikkaiden väri 3D-mallille (fighter.ts GloveColour); ilman hansikkaita undefined. */
+export function gloveColour(equipment: Pick<Equipment, "hands">): "brown" | "black" | undefined {
+  return equipment.hands === "leather_gloves_black" ? "black" : equipment.hands === "leather_gloves" ? "brown" : undefined;
+}
+
 export function isSkyIron(equipment: Pick<Equipment, "mainHand">): boolean {
   return equipment.mainHand === "sky_iron_sword";
 }
@@ -1200,7 +1207,7 @@ function validEquipment(value: unknown): value is Equipment {
   const off = value.offHand;
   if (!(value.head === null || value.head === "iron_helmet")
     || !(value.torso === null || value.torso === "ring_mail")
-    || !(value.hands === null || value.hands === "leather_gloves")
+    || !(value.hands === null || value.hands === "leather_gloves" || value.hands === "leather_gloves_black")
     || !(value.legs === null || value.legs === "iron_greaves")
     || !(value.feet === null || value.feet === "leather_shoes")) return false;
   if (!(main === null || main === "sword" || main === "sky_iron_sword" || main === "spear")

@@ -9,7 +9,7 @@ import { DEFAULTS, FIELDS, TUNE_STORE, applyChanges, changedValues, exportTuning
 import { VERSION } from "../version";
 import { mountInventoryView, type InventoryView } from "./inventoryView";
 import { campaignStore } from "../engine/store";
-import { combatLoadout, isSkyIron } from "../map/campaign";
+import { combatLoadout, gloveColour, isSkyIron } from "../map/campaign";
 import { PLAYER_LOOK, heroAtPeace, refreshHeroLook } from "../engine/hero";
 import { sceneLoadout } from "../world";
 import { parseAppRoute } from "../app/route";
@@ -226,6 +226,7 @@ export function initPauseMenu() {
       PLAYER_LOOK.ringMail = state.player.equipment.torso === "ring_mail";
       PLAYER_LOOK.greaves = state.player.equipment.legs === "iron_greaves";
       PLAYER_LOOK.shoes = state.player.equipment.feet === "leather_shoes";
+      PLAYER_LOOK.gloves = gloveColour(state.player.equipment);
       refreshHeroLook();
     },
   });

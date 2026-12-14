@@ -188,6 +188,16 @@ export function initDebug() {
       scene.traverse((o) => { if (o.name === name) out.push(o.getWorldPosition(new THREE.Vector3()).toArray().map((v) => +v.toFixed(2))); });
       return out;
     },
+    /** Hansikkaiden kappaleet; visible piilottaa tai näyttää ne (vertailukuvat otteesta ilman hansikkaita). */
+    gloves(visible?: boolean) {
+      const out: string[] = [];
+      scene.traverse((o) => {
+        if (!o.name.startsWith("hanskat_")) return;
+        if (visible !== undefined) o.visible = visible;
+        out.push(o.name);
+      });
+      return out;
+    },
     /** Kävelykorkeus kohdassa (x, z) (kuvakaappausten kameran asetukseen). */
     ground(x: number, z: number) { return +groundHeight(x, z).toFixed(3); },
     /** Piirtokuorma nimetyittäin instanssinipuittain: kolmiot tällä hetkellä (suurimmat ensin). */

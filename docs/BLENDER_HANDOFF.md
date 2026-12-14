@@ -6,7 +6,17 @@ Kanoninen Blender-mallien ja asset-putkien nykytila. Työtavat ovat `docs/BLENDE
 
 ## Nykytila
 
-Päivitetty 2026-12-14 (Codex, pohja `origin/main` `3370b97`).
+Päivitetty 2026-12-14 (Claude, pohja `origin/main` `9af6d94`; iso kontti alla Codexin).
+
+- **Taisteluhansikkaat** (`gloves.glb`, 702 kt; `gloves.py`, taustalla alle minuutti). Lukee valmiit hahmo-GLB:t muuttamatta niitä.
+  Solmut `hanskat_hero|pohja|f|tanakka|hoikka` (vanha `char_pohja` = pohja), noin 3 200 kolmiota/vartalo, luurangot `RIG_*`
+  samoilla luiden nimillä. Kyynärvarsisuoja (kaksipuolinen nahka, reunarullat, hihna ja pronssinasta, ristinyörit), läppä
+  kämmenselässä (vain `hand_*`-paino; naisella 4 cm ennen rystysiä, koska jousen kahva kulkee pelissä kämmenselän läpi)
+  ja peukalolenkki (ei naisella: peukalo on otekanavassa). `G_Nahka` = `brown_leather`;
+  musta pelissä (`BLACK` = `GLOVE_TINT.black`). Suojan alku ja loppu vartaloittain `FILES`issa (hihansuun ali tai ohi).
+  Skripti keskeyttää, jos sormiluilla on painoa, läppä ylittää rystyset tai kämmenen puolen tai osa tulee alle 1 mm:n
+  päähän otekanavasta (pienin väli 5,0 mm). Pelissä aseet istuvat kättä syvemmällä kuin kanava: miesten läpän kärki on
+  4–8 mm kahvan tai väistimen sisällä (piilossa, kuten käsikin). Riski: taivutuksessa läpän reuna painuu ihoon.
 
 - **Iso tuohikontti** (`codex/trader-large-pack`, tarkista merge-tila). Malli valmis, ei deployattu.
   `blender --background --factory-startup --python-exit-code 1 --python assets-src/blender/large_pack.py`
@@ -155,12 +165,7 @@ Päivitetty 2026-12-14 (Codex, pohja `origin/main` `3370b97`).
   Y ylös, nokka +Z, jalat y = 0, pituus 1,04. Siiven sarana x ±0,12, y 0,28 ja niska y 0,30, z 0,20.
   1 260 / 2 039 / 1 308 kolmiota, materiaali `M_Lintu`, verteksivärit. Siipiverkon `fold` taittaa siivet suppuun
   ja sisältää verteksien sekä normaalien suhteelliset siirtymät. Tarkistettu Blenderissä ja GLTFLoaderilla.
-- **Blender-putket** (`assets-src/blender/`): metsä `build_all.py`,
-  taistelijat `char_all.py` → `run_chars()`, kyläläiset `char_folk.py` →
-  `run_folk()`, suo `bog.py` → `build_bog()`, pihapiiri `homestead.py` ja
-  esineet `household.py`, rauhallisen pihan rakennelmat `yard.py`,
-  eläimet `animals.py`, villisika `boar.py`, taustalinnut `birds.py` ja sepän paja `smithy.py` (sepän talo `homestead.py`).
-  Ajotavat, hahmon työvaiheet, vienti ja tarkistus: `docs/BLENDER_WORKFLOW.md`.
+- **Blender-putket:** skriptit `assets-src/blender/`, ajotavat `docs/BLENDER_WORKFLOW.md`.
 
 ## Tunnetut rajoitteet ja riskit
 

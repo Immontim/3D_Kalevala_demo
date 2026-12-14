@@ -89,6 +89,8 @@ Painot reisiin eivät riitä: kangas venyy jalkojen välissä. Toimiva tapa (`tr
 - Neutraali tekstuuri ja valkoiset verteksivärit, sävy vain perusväriin (`baseColorFactor`): peli vaihtaa asun värin yhdellä
   rivillä. Koristenauhat yhteen atlakseen, josta tekstuurin siirto valitsee rivin.
 - Jokainen irrotettava osa omaksi solmukseen samaan luurankoon. Osan alle tarvitaan ehjä pinta (paljaat jalat kengän alle).
+- **Varuste valmiiden hahmojen päälle** (`gloves.py`): mittaa hahmo-GLB:istä, vie omaan tiedostoonsa; peli sitoo sen vartalon
+  luurankoon luun nimellä (`fighter.ts`: `attachGloves`). Vartalotiedostoja ei viedä uudelleen.
 
 ### Kädet ja leikkeet
 
@@ -133,6 +135,7 @@ Malliesimerkit `trees.py` ja `bushes.py`: oikeat varret, lehvästö oksakorteist
 - Usean leikkeen muotoavaimet on varminta kirjoittaa GLB:hen itse (`finish_glb`). Samalla painot ja värit tavuiksi
   (`compact`): noin viidennes pois tiedostosta.
 - Rinnakkaisilla ajoilla pitää olla omat `KALEVALA_TEXDIR`-kansiot, muuten välitekstuurit menevät ristiin.
+- Blender 5.4: `Mesh.set_sharp_from_angle`. Tuodun hahmomateriaalin verteksiväri on attribuutti `Color` (muuten musta).
 
 - Verteksiväreillä pientä kuviota (pilkut) ei saa pintojen väreistä: tulee ruutuja tai möhkäleitä. Matala pieni
   pyramidi pinnalla antaa terävän pisaran muutamalla kolmiolla (`birds.py`, rastaan rinta).

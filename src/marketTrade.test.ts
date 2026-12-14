@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { createCampaign, itemCount, parseCampaign, serializeCampaign } from "./map/campaign";
+import { createCampaign, gloveColour, itemCount, parseCampaign, serializeCampaign, tryEquipItem } from "./map/campaign";
+import { campaignArmour } from "./map/transition";
 import { createCampaignStore } from "./map/campaignStore";
 import { WORLD_MINUTES_PER_DAY } from "./map/uiState";
 import { evaluateTrade, haggleAcceptanceChance, offerableItems, type TradeOffer } from "./marketTrade";
@@ -142,7 +143,7 @@ describe("rantamarkkinoiden tuontitavarat", () => {
       smith: { cycle: 0, items: { spear: 2, arrow: 5 } }, maid: { cycle: 0, items: {} },
     } })!;
     expect(sellerStock(saved, "smith")).toEqual({ ring_mail: 1, iron_greaves: 1, arrow: 5 });
-    expect(sellerStock(saved, "maid")).toEqual({ leather_gloves: 1, large_birch_bark_pack: 1 });
+    expect(sellerStock(saved, "maid")).toEqual({ leather_gloves: 1, leather_gloves_black: 1, large_birch_bark_pack: 1 });
     saved.player.inventory.stacks.push(ring);
     expect(evaluateTrade(saved, "smith", { offer: [ring], request: [{ itemId: "spear", quantity: 1 }] }))
       .toEqual({ ok: false, reason: "sold-out" });
@@ -168,6 +169,34 @@ describe("rantamarkkinoiden tuontitavarat", () => {
     expect(itemCount(saved.player.inventory, "leather_gloves")).toBe(1);
     expect(itemCount(saved.player.inventory, "salt_pouch")).toBe(1);
     expect(evaluateTrade(saved, "housewife", { offer: [salt], request: [{ itemId: "dried_fish", quantity: 6 }] }).ok).toBe(true);
+  });
+
+  it("nuori nainen myy myös mustat hansikkaat, jotka voi pukea ja jotka suojaavat kuten ruskeat", () => {
+    const state = createCampaign();
+    expect(sellerStock(state, "maid")).toMatchObject({ leather_gloves: 1, leather_gloves_black: 1 });
+    state.player.inventory.stacks.push(half);
+    const black = { itemId: "leather_gloves_black", quantity: 1 } as const;
+    const bought = evaluateTrade(state, "maid", { offer: [half], request: [black] });
+    if (!bought.ok) throw new Error(bought.reason);
+    const saved = parseCampaign(serializeCampaign(bought.state))!;
+    expect(sellerStock(saved, "maid").leather_gloves_black).toBeUndefined();
+    expect(sellerStock(saved, "maid").leather_gloves).toBe(1);
+    const worn = tryEquipItem(saved, "leather_gloves_black");
+    expect(worn.status).toBe("equipped");
+    const restored = parseCampaign(serializeCampaign(worn.state))!;
+    expect(restored.player.equipment.hands).toBe("leather_gloves_black");
+    expect(gloveColour(restored.player.equipment)).toBe("black");
+    expect(campaignArmour(restored.player.equipment).gloves).toBe(true);
+    expect(gloveColour({ hands: "leather_gloves" })).toBe("brown");
+    expect(gloveColour({ hands: null })).toBeUndefined();
+  });
+
+  it("vanha valikoima 3 saa mustat hansikkaat kerran, ei uudelleen myynnin jälkeen", () => {
+    const state = createCampaign();
+    const old = parseCampaign({ ...state, marketStock: { maid: { catalogue: 3, cycle: 0, items: { leather_gloves: 1 } } } })!;
+    expect(sellerStock(old, "maid")).toEqual({ leather_gloves: 1, leather_gloves_black: 1 });
+    const sold = parseCampaign({ ...state, marketStock: { maid: { catalogue: 4, cycle: 0, items: { leather_gloves: 1 } } } })!;
+    expect(sellerStock(sold, "maid")).toEqual({ leather_gloves: 1 });
   });
 });
 
@@ -197,14 +226,14 @@ describe("rantakojun kontit", () => {
       stacks: [...Array.from({ length: 11 }, () => ({ itemId: "sword" as const, quantity: 1 })), { ...meat, quantity: 5 }],
     };
     const old = parseCampaign({ ...state, marketStock: { maid: { catalogue: 2, cycle: 0, items: {} } } })!;
-    expect(sellerStock(old, "maid")).toEqual({ large_birch_bark_pack: 1 });
+    expect(sellerStock(old, "maid")).toEqual({ large_birch_bark_pack: 1, leather_gloves_black: 1 });
     const trade = evaluateTrade(old, "maid", { offer: [meat], request: [large] });
     if (!trade.ok) throw new Error(trade.reason);
     const restored = parseCampaign(serializeCampaign(trade.state))!;
     expect(restored.player.inventory.backpack).toBe(large.itemId);
     expect(restored.player.inventory.stacks).toHaveLength(12);
     expect(itemCount(restored.player.inventory, "boar_meat")).toBe(1);
-    expect(sellerStock(restored, "maid")).toEqual({});
+    expect(sellerStock(restored, "maid")).toEqual({ leather_gloves_black: 1 });
     expect(old.player.inventory.backpack).toBe(small.itemId);
     expect(itemCount(old.player.inventory, "boar_meat")).toBe(5);
   });

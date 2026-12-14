@@ -223,7 +223,7 @@ const LINES = {
       ["»Kokeilehan nahkahansikkaita. Kontteja punoin kahta kokoa, jos kannettavaa kertyy.»", "“Try the leather gloves. I wove packs in two sizes, too, if you have much to carry.”"],
       ["»Kontti selkään ja hansikkaat käteen. Kummasta tehdään kaupat?»", "“Pack on your back, gloves on your hands. Which shall we trade for?”"],
       ["»Ompelin hansikkaat itse. Äiti opetti punomaan ensin pienen kontin, sitten ison.»", "“I sewed the gloves myself. Mother taught me to weave a small pack first, then a large one.”"],
-      ["»Tarvitsetko nahkahansikkaita vai tuohikonttia? Kumpaakin saat sovittaa.»", "“Leather gloves or a birch-bark pack? You can try either on.”"],
+      ["»Tarvitsetko nahkahansikkaita vai tuohikonttia? Hansikkaita on ruskeat ja mustat, saat sovittaa.»", "“Leather gloves or a birch-bark pack? I have the gloves in brown and black. Try them on.”"],
     ],
     accepted: [
       ["»Sovittu. Ota omasi, niin minä nostan nämä talteen.»", "“Agreed. Take what is yours, and I will put these away.”"],
@@ -286,10 +286,16 @@ const LINES = {
       ["»Tällä kertaa suostun. Minä panen nämä talteen ja sinä viet omasi.»", "“This time I agree. I will put these away, and you can take yours.”"],
     ],
     gloves: [
-      ["»Pehmitin nahan itse. Koetahan, kuinka se myötäilee kättä.»", "“I softened the leather myself. Feel how it follows your hand.”"],
-      ["»Kokeile sormia. Jätin saumoihin tilaa, etteivät purista.»", "“Try bending your fingers. I left room at the seams so they won’t pinch.”"],
-      ["»Näillä säästät rystysiäsi. Katso, miten paksua nahka on.»", "“These will spare your knuckles. See how thick the leather is.”"],
-      ["»Ompelin hansikkaisiin kaksinkertaiset kämmenet. Ne kestävät kulutusta.»", "“I stitched double palms into the gloves. They’ll stand up to wear.”"],
+      ["»Pehmitin nahan itse. Sormet jätin vapaiksi, ettei ote kahvasta lipsu.»", "“I softened the leather myself. I left the fingers free, so your grip on the hilt won’t slip.”"],
+      ["»Kämmenselkään ompelin kaksinkertaisen läpän. Se säästää rystysiäsi.»", "“I stitched a double flap over the back of the hand. It will spare your knuckles.”"],
+      ["»Kyynärvarren suojan nyöritin ristiin. Kiristä sen verran kuin hiha antaa myöten.»", "“I laced the forearm guard crosswise. Tighten it as far as your sleeve allows.”"],
+      ["»Kämmen jää paljaaksi, niin kahva tuntuu kädessä. Ruskea nahka kestää sateen ja kurin.»", "“The palm stays bare, so you can feel the grip. The brown leather stands up to rain and mud.”"],
+    ],
+    glovesBlack: [
+      ["»Värjäsin nämä lepänkuorella ja raudalla. Sain värin tasaiseksi kuin syysyön.»", "“I dyed these with alder bark and iron. I got the colour as even as an autumn night.”"],
+      ["Nuori nainen kääntelee mustaa hansikasta. »Katso, ei yhtään laikkua. Kolmesti kastoin, ennen kuin musta tarttui.»", "The young woman turns a black glove over. “Look, not a single blotch. I dipped it three times before the black took.”"],
+      ["»Mustat ovat ylpeyteni. Väri on syvä kuin syysyö, eikä se haalistu sateessa.»", "“The black pair is my pride. The colour is as deep as an autumn night, and rain won’t fade it.”"],
+      ["»Musta maksaa vähän enemmän. Värjäys vei viikon, mutta katso, miten tasainen siitä tuli.»", "“The black pair costs a little more. The dyeing took a week, but see how even it came out.”"],
     ],
     largeBackpack: [
       ["»Isossa on kaksitoista lisäpaikkaa. Tuohisuikaleitakin siihen kului kahden kontin edestä.»", "“The large one gives you twelve extra slots. It took two packs’ worth of bark to weave.”"],

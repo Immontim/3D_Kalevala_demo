@@ -6,7 +6,13 @@ Säännöt: `AGENTS.md`, kohta "Handoff: kontekstiin mahtuva, ei hautausmaa".
 
 ## Nykytila
 
-Päivitetty 2026-12-14 (Codex, pohja `origin/main` `3370b97`).
+Päivitetty 2026-12-14 (Claude, pohja `origin/main` `9af6d94`).
+
+- **Taisteluhansikkaat v09.26.00**, `claude/combat-gloves` (tarkista merge-tila). Koodi valmis, ei deployattu. Käsin: mustien
+  osto (UI avattu moduulista, ei NPC:n kautta), pukeminen inventaariosta, suoja 5 %, piirtoaika sama. `leather_gloves_black` (50),
+  `campaign.gloveColour`, `MARKET_CATALOGUE` 4. `fighter.ts` `attachGloves` sitoo `gloves.glb`:n vartalon luurankoon luun nimellä.
+  Pohja: `enemyRoster.withPohjaGloves` (1/3, `null` = ilman; väijytys siemenestä, muut `addEnemy`ssä). `__game.gloves(bool)`.
+  Tarkastusagentti: sormet, kämmen ja ote ennallaan kaikilla aseilla ja vartaloilla (sauva vain mitattu). Mustat häviävät mustaa nuttua vasten.
 
 - **Kauppa v09.25.00**, `codex/trader-large-pack` (tarkista merge-tila). Koodi valmis, ei deployattu.
   Käsin testattu testikampanjalla rannalla ison kontin osto pienen tilalle, viltin päivitys ja 18 paikkaa,
@@ -29,8 +35,7 @@ Päivitetty 2026-12-14 (Codex, pohja `origin/main` `3370b97`).
 - **Tehtäväloki** (`world/questJournal.ts`, `docs/QUEST_JOURNAL.md`). Juoniketjut odottavat pelitestiä.
   3D:n kohdepainike käyttää tavallista lähtösääntöä. Se voi tappaa parantamatta jätetyn jousineidon.
 
-- **Naissankarin selkäviini** (PR #183). Lisää `char_jousineito_viini` naisen `Fighter.build`in `keep`-joukkoon
-  ja näytä `applyEquipmentCarry`ssä vain kun kilpi ei ole selässä. Jousi piirtyy selässä kilven päälle.
+- **Naissankarin selkäviini:** `char_jousineito_viini` näkyy vain, kun kilpi ei ole selässä (`applyEquipmentCarry`).
 - **Äänet:** Puukilven osumaäänten tasapaino muun taistelun seassa odottaa kuuntelutestiä.
 - **Kypärä** (`ARMOUR.helmetBreak`, `breakPlayerHelmet`). Hajoamista ei pelattu. Debug `__game.breakHelmet()`.
 - **Kilven kuluminen (v09.15.00)** mainissa: `ItemStack.condition`, `offHandCondition`, `hero.ts` `savePlayerShield` /
@@ -104,7 +109,7 @@ Päivitetty 2026-12-14 (Codex, pohja `origin/main` `3370b97`).
   kilpitorjunta ratkeavat osumasta. `transition.ts`:n kampanjamuuntimet koskevat sekä lukua että 3D-voimaa.
   `songSlots` antaa inventaariolle laulut. `consumeFood` käyttää klikatun pinon indeksiä.
   `moveInventoryStack` tukee yhdistämistä ja osamäärää. Jakamiselle ei vielä ole käyttöliittymää.
-- **3D-varusteet ja suoja.** Modulaariset base/mail/greaves/shoes-solmut ja `sword_sky_iron`. Rengaspaita × 0,85,
+- **3D-varusteet ja suoja.** Modulaariset base/mail/greaves/shoes-solmut, hansikkaat ja `sword_sky_iron`. Rengaspaita × 0,85,
   säärisuojat ja hanskat kumpikin × 0,95. Vain ylälyönti irrottaa kypärän (koko isku torjutaan). Arvot `combat.ts`:n `ARMOUR`issa.
 - **Leirin arvonta.** `camp` sijoitetaan reunakaistalle vähintään kahdeksan ruudun päähän alusta ja lukitaan
   lipulla `louhi.banished`. `archer`-pihan jousineito antaa oman GLB-mallin `sky_iron_sword`in (vahinko 1,3).
@@ -170,7 +175,7 @@ Päivitetty 2026-12-14 (Codex, pohja `origin/main` `3370b97`).
   kanoja; koiraa ne odottavat 2 s, ja koira väistää itse. Pelaajan seistessä tiellä kävelijä odottaa.
   Koira ei laukkaa eikä haistele, ja kääntyminen paikallaan on kävelyleike. Vasarapäivänä seppä ei
   osoita oikealla olevaa telinettä, vaan ojentaa vasemman kätensä vartalon eteen. Emännän helma pullistuu askeleessa hieman (ei repeämää lähikuvassa).
-- Paperinukke ei kerrostu vaatekappaleittain; hansikkailla ei 3D-mallia eikä kengillä
+- Paperinukke ei kerrostu vaatekappaleittain; kengillä ei
   pelivaikutusta. Rauhassa kypärä on tarkoituksella pois. Naissankari ja pihan jousineito-NPC näyttävät samalta.
 - Jousineito: vain polunsuu ja valikon paluu ovat "lähtö" (`npc.leftBehind`); sivun lataus ei. Kuollut neito
   jää vuoteelle silmät auki. `COOP_ROOST` ei seuraa kaltevaa kattoa.
