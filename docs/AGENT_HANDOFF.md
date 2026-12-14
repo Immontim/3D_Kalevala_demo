@@ -6,22 +6,18 @@ Säännöt: `AGENTS.md`, kohta "Handoff: kontekstiin mahtuva, ei hautausmaa".
 
 ## Nykytila
 
-Päivitetty 2026-12-14 (Claude, pohja `origin/main` `ace1bec`; edellinen Codex `52f3d50`).
+Päivitetty 2026-12-14 (Codex, pohja `origin/main` `fcc4d3f`).
 
-- **Sankarin nahkakengät v09.30.00**, `claude/hero-shoes-ingame` (tarkista merge-tila). `fighter.ts` `attachPart`
-  liittää `shoes.glb`:n `kengat_hero`/`kengat_f` modulaariseen sankariin (`look.shoes !== false`); vanha `char_*_shoes`
-  vain, jos kappale puuttuu. Testit (932), lint ja build läpi; `?scene=yard` kengät seistessä ja juoksussa ilman
-  läpimenoja tai varoituksia, mies/nainen × päällä/pois oikein. Naista liikkeessä ja omistajan pelitestiä ei tehty.
-
-- **Kesäsää v09.29.00**, `codex/summer-weather` (tämän handoffin commit, tarkista merge-tila
+- **Karttapilvet v09.30.01**, `codex/map-cloud-art` (tämän handoffin commit, tarkista merge-tila
   `git fetch origin` ja `git merge-base --is-ancestor HEAD origin/main` haarassa).
   Koodi valmis, julkaisematta. `bun install --frozen-lockfile`, `bun run test --maxWorkers=4` (932),
-  `bunx tsc --noEmit`, `bun run lint`, `bun run build` läpi. In-app-selaimessa kokeiltu
-  06→08 niityllä, kartta–3D–kartta samalla kellolla, sade ja märkä piha askelroiskeineen sekä usvaväijytys.
-  Erillinen testaaja arvioi sääkuvat ja tarkisti järvenrannan korjatut aamu-, ilta- ja yösävyt.
-  Kuivan/sateisen pihan ja polun HUD näytti paikalliskokeessa noin 60 FPS kummassakin, ei konsolivirheitä.
-  Kuuntelutesti ja pitkä matka pelaajan koneella avoinna.
-  `world/summer.ts` johtaa sään, märkyyden ja kellon kampanjasta, `summerLighting.ts` ja `summerRain.ts` piirtävät 3D:n.
+  `bunx tsc --noEmit`, `bun run lint`, `bun run build` läpi. Sisäisessä selaimessa sadepilvien ääriviivat
+  ja sadeviivat erottuivat, maasto ja sankari näkyivät, sää ja taivaspaneeli päivittyivät askeleella.
+  Konsolivirheitä ei ollut. `map/summerArt.ts` piirtää pilvet karttakoordinaateissa.
+- **Sankarin kengät.** `fighter.ts` `attachPart` käyttää `shoes.glb`:n mies- ja naismalleja sekä vanhaa
+  jalkinemeshiä varalla. Naissankarin kengät liikkeessä odottavat pelitestiä.
+- **Kesäsää.** `world/summer.ts` johtaa sään, märkyyden ja kellon kampanjasta. `summerLighting.ts` ja
+  `summerRain.ts` piirtävät 3D:n. Sateen kuuntelutesti ja pitkä matka pelaajan koneella avoinna.
   Testiosoite `?scene=yard&weather=rain&hour=14`, lisävalinnat `mist=1`, `wet=1`, `shade=0..1`.
   `__game.weather` ja `__game.puddles`. Sateen kohina käyttää ympäristöäänikanavaa.
 - **Äänet.** `ui/audioControls.ts` on molempien Esc-valikkojen paneeli. Säädöt tallentuvat selaimeen
@@ -263,6 +259,7 @@ puolittuneen matkustusajan vaikutus ravinnon kulutukseen ja päiväkohtaiseen uu
   kylläisyys ei tapa. Kampanjatila on eri asia kuin 3D:n `Actor` ja aika.
 - Kuunkierrossa on 180 tausta-aikayksikköä ja 28 pelipäivää. Matkapäivä alkaa klo 06.00,
   ja vain karttaliike kuluttaa kampanja-aikaa. Ikuinen kesä ja vaalea kesäyö.
+  Vuorokaudenaika päätellään kartan auringosta ja kuusta. Päivä ja kuunkierto näkyvät tekstinä.
 - Nälkäisen taistelurangaistus muuttaa HP:n ja staminan kattoa, ei vain
   hetkellistä nykyarvoa; ystävällisissä kohtauksissa katot säilyvät. Lähitaisteluvoima pienenee
   kaikissa kohtauksissa 20 % kylläisyydellä alle 50 ja 40 % kylläisyydellä 0.
