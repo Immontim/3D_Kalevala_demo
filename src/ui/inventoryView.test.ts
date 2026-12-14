@@ -86,6 +86,16 @@ describe("inventoryViewModel", () => {
     expect(model.extraStacks).toEqual([null, null, null, null, null, null]);
   });
 
+  it("näyttää ison tuohikontin kanssa yhteensä 18 tavarapaikkaa", () => {
+    const state = createCampaign();
+    state.player.inventory = tryAddItem(state.player.inventory, "large_birch_bark_pack", 1)!;
+    const model = inventoryViewModel(state);
+    expect(model.backpack).toBe("large_birch_bark_pack");
+    expect(model.extraCapacity).toBe(12);
+    expect(model.extraStacks).toHaveLength(12);
+    expect(model.baseStacks).toHaveLength(6);
+  });
+
   it("heijastaa atomisen varustevaihdon malliin", () => {
     const state = createCampaign();
     state.player.inventory = tryAddItem(state.player.inventory, "spear", 1)!;

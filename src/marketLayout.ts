@@ -140,7 +140,7 @@ export const MARKET_GOODS: readonly Good[] = [
   good(STALL_FOOD, "kori", 1.75, 0.6, 2.0),
   good(STALL_FOOD, "pata", -1.55, -0.85, 0.6),
   // Tuohikoju: viltillä ruukut ja tuohiastiat, viljakorit viltin vieressä.
-  good(CRAFT_CLOTH, "ruukku", -0.55, 0.15, 0.3, { lift: 0.012 }),
+  good(CRAFT_CLOTH, "iso_tuohikontti", -0.62, 0.12, 0.15, { lift: 0.012 }),
   good(CRAFT_CLOTH, "ruukku", -0.15, -0.2, 2.1, { lift: 0.012, scale: 0.8 }),
   good(CRAFT_CLOTH, "ruukku", 0.3, 0.22, 4.0, { lift: 0.012, scale: 1.1 }),
   good(CRAFT_CLOTH, "tuohikontti", 0.68, -0.2, 2.6, { lift: 0.012 }),

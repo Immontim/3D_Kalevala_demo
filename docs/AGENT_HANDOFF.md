@@ -6,13 +6,16 @@ Säännöt: `AGENTS.md`, kohta "Handoff: kontekstiin mahtuva, ei hautausmaa".
 
 ## Nykytila
 
-Päivitetty 2026-12-13 (Claude, pohja `origin/main` `9865614`).
+Päivitetty 2026-12-14 (Codex, pohja `origin/main` `3370b97`).
 
-- **Polkukohtaamiset veden äärellä v09.24.00** haarassa `claude/shore-isthmus` (tarkista merge-tila). Koodi valmis,
-  ei deployattu. Maastot `shore` ja `isthmus`, suon laajennus ja suonsilmät katsottu selaimessa (myös peilattu ranta),
-  ei konsolivirheitä. `renderBench` 1024 × 768: ranta 146 FPS / 1,4 milj. kolmiota, kannas 135–177 / 0,9 milj.
-  (vanha harjupolku 130 / 2,0 milj.). **Koko taistelua ja kauppiasta uusilla maastoilla ei pelattu.**
-  `bun run test --maxWorkers=4` (899), `bunx tsc --noEmit`, `bun run lint` ja `bun run build` läpi.
+- **Kauppa v09.25.00**, `codex/trader-large-pack` (tarkista merge-tila). Koodi valmis, ei deployattu.
+  Käsin testattu testikampanjalla rannalla ison kontin osto pienen tilalle, viltin päivitys ja 18 paikkaa,
+  58–60 FPS, ei konsolivirheitä. Kulkukauppiaan paneelissa rengas, hirvennahka ja iso torahammas kävivät.
+  Polun kohtaamista ei pelattu. `bun install --frozen-lockfile`, `bun run test --maxWorkers=4` (909),
+  `bunx tsc --noEmit`, `bun run lint` ja `bun run build` läpi.
+  `catalogue` 3 lisää ison kontin kerran. `large_pack.glb` vain markkinoilla (BLENDER_HANDOFF).
+  Yksi reppupaikka, isompi korvaa pienemmän ilman hyvitystä. Kontti ei näy sankarin selässä.
+- **Ranta ja kannas.** Koko taistelua ja kauppiasta uusilla maastoilla ei pelattu.
   - `ambushWide.ts` (puhdas): maasto, polku, kuljettava alue (noin 116 m pitkä), kohtaamispiste ja väijyjien paikat
     perusasennossa vesi +x, sivu `l` peilaa. `ambushLandscape.ts`: `ambushLayout(variant)` ja suon `AMBUSH_BOG_POOLS`.
   - Aktiivinen muoto on `world.ts`:n `LAYOUT`; moottorin moduulit lukevat sen (ei enää `sceneLayout(ARENA)`).
@@ -23,23 +26,13 @@ Päivitetty 2026-12-13 (Claude, pohja `origin/main` `9865614`).
   - Savutesti: `?scene=ambush&site=ambush-1-n-shore-r` (myös `-isthmus-l`, `-bog`), `__game.placePlayer(x, z)`.
 - **Apajat** (`hunt/spawns.ts`, `hunt/boar.ts`). Koko jahtia ei pelattu.
 - **Nuotiot**. Taistelua nuotion ääressä ei pelattu (törmäys 0,75–0,9 m, vahinkoalue 0,35 m sen ulkopuolella).
-- **Tehtäväloki v09.20.00** mainissa; juoniketjut odottavat kokonaista pelitestiä (`docs/QUEST_JOURNAL.md`).
-- **Tehtävien liittäminen:** `world/questJournal.ts` lukee kampanjan lippuja, esineitä ja paikkoja.
-  Uudelle tehtävälle lisätään pysyvä tunniste, FI/EN-vaiheet ja tarvittaessa tunnetun paikan tunniste.
-  Dialogi tai maailmasääntö tallentaa liipaisimen normaaliin kampanjatilaan. Kartta ja 3D käyttävät samaa rekisteriä.
-  Laajennusohje, juonikaavio ja savutestin lähtötila ovat `docs/QUEST_JOURNAL.md`:ssä.
+- **Tehtäväloki** (`world/questJournal.ts`, `docs/QUEST_JOURNAL.md`). Juoniketjut odottavat pelitestiä.
   3D:n kohdepainike käyttää tavallista lähtösääntöä. Se voi tappaa parantamatta jätetyn jousineidon.
 
-- **Naissankarin selkäviini odottaa koodia (Codex).** `villagers_f.glb` (PR #183): selkäviini on poistettu
-  `char_jousineito_base`sta omaksi solmukseen `char_jousineito_viini`. Lisää se `Fighter.build`in `keep`-joukkoon
-  naissankarille ja näytä `applyEquipmentCarry`ssä, kun kilpi **ei** ole selässä (käänteinen hihnan ehdolle:
-  omistaja valitsi piilon kilven alle). Siihen asti viini ei näy sankarilla. Kilven uusi paikka tulee
-  `mount_kilpi_selka_f`stä ilman koodia (katsottu pihalla levossa ja juostessa, ei läpimenoa).
-  Avoin päätös: jousi piirtyy selässä kilven päälle (omistajan kuvassa).
+- **Naissankarin selkäviini** (PR #183). Lisää `char_jousineito_viini` naisen `Fighter.build`in `keep`-joukkoon
+  ja näytä `applyEquipmentCarry`ssä vain kun kilpi ei ole selässä. Jousi piirtyy selässä kilven päälle.
 - **Äänet:** Puukilven osumaäänten tasapaino muun taistelun seassa odottaa kuuntelutestiä.
-- **Kypärän hajoaminen ja kaatuneen kilpi saaliina (v09.16.00)** mainissa. Kypärän hajottavaa ylälyöntiä ei pelattu.
-  Koodi: `ARMOUR.helmetBreak`, `hero.ts` `breakPlayerHelmet`; `ambushLootFromRolls(…, shield)`, `lootAfterFall`;
-  `SceneItemDefinition.condition` kulkee ottoon. Debug `__game.breakHelmet()`.
+- **Kypärä** (`ARMOUR.helmetBreak`, `breakPlayerHelmet`). Hajoamista ei pelattu. Debug `__game.breakHelmet()`.
 - **Kilven kuluminen (v09.15.00)** mainissa: `ItemStack.condition`, `offHandCondition`, `hero.ts` `savePlayerShield` /
   `recoverPlayerShield`, ulkoasu `SHIELD_HOLES`, `SHIELD_GOUGES`, `uWear`. Debug `__game.shieldCondition(c)`, `wearShield(n)`.
 - **Koira ja possu.** `dogLife.ts`: piha `companion`, paja `runner`, ranta ja markkinat `loafer`.
@@ -146,7 +139,7 @@ Päivitetty 2026-12-13 (Claude, pohja `origin/main` `9865614`).
   säekaarten `verseGlow` (CSS `drop-shadow`). Opetuksen kaaripolku on tarkistettu vain koodina.
 - **Kartta:** `map/generator.ts` ja `map/app.ts` piirtävät 30 × 30 -saarikartan Canvas 2D:llä.
   `?scene=<id>&return=map` lataa `scene3d.ts`:n. `generateMap` välimuistittaa 16 siementä.
-  `mapPan.ts` liikuttaa näkymää ja `siteHints.ts` piirtää vihjeet erilliselle tasolle.
+
 - **Aika ja kylläisyys.** Kulku kohderuudun mukaan (niitty 1/6 päivää, kallio 1/2, silta 0,4),
   kylläisyys −3,6/päivä.
 - **Kampanjatallennus** (`campaign.ts`, `storage.ts`): `campaign.v12` hyväksyy vain

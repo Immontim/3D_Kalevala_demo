@@ -10,20 +10,20 @@ import {
   type BargainingState, type StockItem, type TradeSeller, type TradeStock,
 } from "./marketTradeStock";
 
+const MARKET_PACK_PRICE = 20;
 const ASK_VALUES: Record<StockItem, number> = {
   ring_mail: 200, iron_greaves: 100, leather_gloves: 40, salt_pouch: 50,
-  round_shield: 75, arrow: 3, birch_bark_pack: 20,
+  round_shield: 75, arrow: 3, birch_bark_pack: MARKET_PACK_PRICE, large_birch_bark_pack: 2 * MARKET_PACK_PRICE,
   dried_fish: 8, barley_flatbread: 5,
   broken_bronze_ring_quarter: 25, broken_bronze_ring_half: 50,
 };
 const MERCHANT_ASK_VALUES: Partial<Record<StockItem, number>> = { birch_bark_pack: 25, arrow: 4, barley_flatbread: 5 };
 const HUNT_TROPHY_VALUES = { moose_hide: 40, boar_tusk: 35, large_boar_tusk: 50 };
-const MERCHANT_BUY_VALUES: Partial<Record<ItemId, number>> = {
-  ...HUNT_TROPHY_VALUES, broken_bronze_ring_quarter: 25, broken_bronze_ring_half: 50,
-};
-
 const BRONZE_VALUES: Partial<Record<ItemId, number>> = {
   bronze_ring: 100, broken_bronze_ring_half: 50, broken_bronze_ring_quarter: 25,
+};
+const MERCHANT_BUY_VALUES: Partial<Record<ItemId, number>> = {
+  ...BRONZE_VALUES, bronze_spiral_clasp: 55, ...HUNT_TROPHY_VALUES,
 };
 const FOOD_VALUES = { hare_meat: 8, boar_meat: 10, moose_meat: 10, dried_fish: 5, barley_flatbread: 3 };
 const SMITH_VALUES = {
@@ -177,15 +177,19 @@ export function evaluateTrade(state: CampaignState, seller: TradeSeller | Mercha
   if (bargaining?.refusals === MAX_HAGGLE_REFUSALS && value <= cost) return { ok: false, reason: "strict" };
   if (value < cost && !bargaining) return { ok: false, reason: "too-small" };
 
-  // Kontti avaa uusille tavaroille tilaa tässä samassa vaihdossa.
-  if (incoming.some(({ itemId }) => itemId === "birch_bark_pack")) {
-    const expanded = tryAddItem(inventory, "birch_bark_pack", 1);
-    if (!expanded) return { ok: false, reason: "pack-owned" };
-    inventory = expanded;
+  // Vaihda kontti ennen muita ostoksia. Täydenkin pienen kontin sisältö siirtyy suoraan isoon.
+  const packs = incoming.filter(({ itemId }) => ITEMS[itemId].storageCapacity !== undefined);
+  if (packs.length) {
+    const pack = packs[0];
+    const current = inventory.backpack ? ITEMS[inventory.backpack].storageCapacity ?? 0 : 0;
+    if (packs.length > 1 || pack.quantity !== 1 || (ITEMS[pack.itemId].storageCapacity ?? 0) <= current) {
+      return { ok: false, reason: "pack-owned" };
+    }
+    inventory = { ...inventory, backpack: pack.itemId };
   }
   const remaining: TradeStock = { ...stock };
   for (const { itemId, quantity } of incoming) {
-    if (itemId !== "birch_bark_pack") {
+    if (ITEMS[itemId].storageCapacity === undefined) {
       const next = tryAddItem(inventory, itemId, quantity);
       if (!next) return { ok: false, reason: "full" };
       inventory = next;

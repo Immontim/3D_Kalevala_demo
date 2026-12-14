@@ -6,25 +6,26 @@ Kanoninen Blender-mallien ja asset-putkien nykytila. Työtavat ovat `docs/BLENDE
 
 ## Nykytila
 
-Päivitetty: 2026-12-13 (Claude, kotikone; pohja `origin/main` `9865614`). Uusi `shore.glb` haarassa `claude/shore-isthmus`.
-Kyläläisten yhteiset leikkeet ovat valmiina, **peli ei vielä käytä niitä**.
+Päivitetty 2026-12-14 (Codex, pohja `origin/main` `3370b97`).
 
-- **Rantapolku** (`shore.glb` 1,5 Mt; `shore.py`, taustalla noin 10 s, `KALEVALA_PREVIEW=<kansio>` esikatselee): `rantamanty_a/b`
-  ja `rantakoivu_a` (2 300–3 200 kolmiota) kallistuvat −Y:hen eli veden puolelle ja kaartuvat ylös, ja 3–5 juurta roikkuu
-  törmän yli. Juuret olettavat törmän reunan 0,4 m puun eteen. `rantatorma_a/b` (3,0 / 2,5 m, ~1 000) ovat penkan
-  reunapaloja: sammalhuuli z = 0, maakerrosten pinta z = −1,8:aan, juuria ja kiviä. Pinta on avoin levy, rivitetään
-  0,25–0,4 m limittäin, ja pinnan pitää olla maaston penkan edessä. Ruoko ja kaisla kuten `lakeside.glb`:ssä. Oma
-  rajattu lehvästöatlas ja puolikokoinen kaarna. Pelissä v09.24:stä. Katsottu pelissä kaukaa, ei lähikuvassa.
+- **Iso tuohikontti** (`codex/trader-large-pack`, tarkista merge-tila). Malli valmis, ei deployattu.
+  `blender --background --factory-startup --python-exit-code 1 --python assets-src/blender/large_pack.py`
+  lukee `kulkukauppias.glb`:n `char_kulkukauppias_kontti`n ilman olkahihnoja, vie ja tarkistaa
+  `assets/large_pack.glb`:n (323 kt, 5 492 kolmiota). Staattinen `iso_tuohikontti` ilman luita ja leikkeitä,
+  XYZ 0,453 × 0,657 × 0,389 m, pohja y=0, keskitetty, läppä ja pata +Z. Kuusi materiaalia
+  `T_Tuohi/T_Puu/T_Nahka/T_Kangas/T_Metalli/V_Turkis`. Käsin tarkistettu neljä Blender-kuvaa
+  (`KALEVALA_PREVIEW=<kansio>`), GLTFLoaderilla mitat. Pelitesti AGENT_HANDOFFissa.
+  Padalle ja turkiksille tehdyt sovitukset on mitoitettu nykyiselle lähteelle.
+- **Rantapolku** (`shore.glb`, `shore.py`, v09.24). `rantamanty_a/b` ja `rantakoivu_a` kallistuvat
+  veden puolelle (−Y), juuret olettavat törmän reunan 0,4 m eteen. `rantatorma_a/b` (3,0 / 2,5 m)
+  ovat avoimia levyjä z=0…−1,8 m, limitys 0,25–0,4 m. Katsottu vain kaukaa.
 - **Nuotiot** (`fires.glb` 1,3 Mt; `fires.py`, taustalla alle minuutti): `nuotio_keko`, `nuotio_ristikko`, `nuotio_tahti`
   ja `keittotuli` (pata tulikivillä, suu 0,48 m), 2 500–4 400 kolmiota. Mitat skriptin alussa, liekki on koodia.
   `forest.glb`:n vanha `campfire` jäi käyttämättä.
 
-- **Kyläläisten yhteiset leikkeet** (`folk_clips_m.glb` 0,36 Mt, `folk_clips_f.glb` 0,37 Mt; `folk_clips.py`, taustalla
-  `characters.blend`in kopiolla noin 3 min mittauksineen, `-- mf nocheck` alle minuutin). Vain luuranko ja 10 leikettä
-  sukupuolta kohti: `seisoo`, `puhe_a`, `puhe_b`, `puuskassa`, `kumarrus`, `nauru`, `istuutuu`, `istuu_poyta`, `syo`,
-  `nousee`. Lepoasento on bitilleen sama kuin villagers-, smithfolk- ja marketfolk-tiedostoissa. Kädet ratkaistaan IK:lla
-  kohteistaan joka avainruudussa; istuinkorkeus sovitetaan mittaamalla pakarat penkkiin (0,44 m). Toteutusohje, pöydän ja
-  penkin mitat ja rajoitukset: `docs/FOLK_CLIPS_INTEGRATION.md`. Katsottu three.js:ssä kuudella miehellä ja neljällä naisella.
+- **Kyläläisten yhteiset leikkeet** (`folk_clips_m.glb`, `folk_clips_f.glb`). Peli ei vielä käytä.
+  `folk_clips.py` ajetaan `characters.blend`in kopiolla. Lepoasento sama kuin villagers-, smithfolk- ja
+  marketfolk-tiedostoissa. 10 leikettä sukupuolta kohti, istuinkorkeus 0,44 m. `docs/FOLK_CLIPS_INTEGRATION.md`.
 - **Koiran ja possun leikkeet** (`animal_clips.py`; pelissä v09.13:sta): koira `kavely` 0,72 m/s, `ravi` 1,78, `istuu`, `tassu`;
   possu `kavely`, `seisoo`, `tonkii`. Ei laukkaa, kääntymistä, haistelua eikä possun makuuta.
 
@@ -72,11 +73,8 @@ Kyläläisten yhteiset leikkeet ovat valmiina, **peli ei vielä käytä niitä**
   valmiin `forest.glb`:n): `<puu>_lod1` (päärunko + kolme valaisematonta kuvakorttia, atlas 2048², glTF MASK),
   `metsaseina` ja `juurakko`. Mitat skriptin alussa. Pelissä v06:sta; valaisematon atlas korjataan `world.ts`:n
   `LOD_TINT`illä (`M_BarkLOD` × 0,62).
-- **Järvenrannan kohtaus** (`assets/lakeside.glb`, 0,9 Mt / 9 300 kolmiota; `lakeside.py`, taustalla, lukee
-  `homestead.py`:n ja `household.py`:n): `mokki`
-  (ovi −Y), `keittopaikka` (tyhjät `mount_tuli`, `mount_pata`), `istuinhirsi`, `laituri`, `vene`, `mela`,
-  `ruoko_a/b`, `kaisla`. Mitat ja törmäykset skriptin alussa. Vesi, rantaviiva ja liekki ovat pelikoodin
-  asia. Pelissä paikassa `lakeside`.
+- **Järvenranta** (`lakeside.glb`, `lakeside.py`, lukee `homestead.py` ja `household.py`).
+  `keittopaikka` sisältää tyhjät `mount_tuli` ja `mount_pata`. Mitat ja törmäykset skriptissä.
 - **Sankarin rauhan varustus** (`characters.glb`, `char_build.py`): huotra 0,80 m, painotettu vain lantioon
   (`SHEATH_*`). Tyhjät `mount_huotra` (`hips`-luun lapsi) ja `mount_kilpi_selka` (`chest`): ase tai kilpi pisteen
   lapseksi nollasijaintiin ja -kiertoon. `char_hero_hihna` (72 kolmiota) on kilven kantohihna; `char_`-alkuisena
@@ -94,11 +92,8 @@ Kyläläisten yhteiset leikkeet ovat valmiina, **peli ei vielä käytä niitä**
   Kilven väli vartaloon, rengaspaitaan ja hihnaan ≥ 1,3 cm levossa ja kävelyn/juoksun ääriasennoissa (taustamittaus
   `characters.blend`in kopiolla; vain `build_hero_f_gear` + `build_jousineito_modular` + `export_folk`, muu GLB pysyi
   bitilleen samana). Kilpi on 7–11 cm irti vyötäröstä. Huotra menee kävellessä reiden läpi kuten miehen.
-- **Hävitetty ranta** (`assets/lakeruin.glb`, 1,9 Mt; `lakeruin.py`, taustalla, lukee ensin `lakeside.py`:n):
-  `mokki_palanut` (5 500 kolmiota; sama pohja kuin `mokki`, hiiltyneet seinät eri korkeuksille, sortuneet parrut),
-  `keittopaikka_sammunut` (3 100; sortunut kolmijalka, kaatunut pata suu +X), `haasia_kaatunut` (900),
-  `verilammikko` (1 300) ja `verilammikko_pieni`. Veren väri tulee verteksiväreistä (`M_Blood` valkoinen, kiiltävä);
-  peli nostaa sen syvyydessä.
+- **Hävitetty ranta** (`lakeruin.glb`, `lakeruin.py`, lukee `lakeside.py`).
+  Verilammikoiden väri verteksiväreistä (`M_Blood` valkoinen, kiiltävä).
 - **Kalmisto** (`assets/cairnfield.glb`, 5,0 Mt; `cairnfield.py`, taustalla, lukee ensin `homestead.py`:n ja
   `household.py`:n; `trees.py` omaan nimiavaruuteensa; esikatselu `KALEVALA_PREVIEW`): `kuppikivi` (26 000 kolmiota;
   lakipinta 2,2 x 1,75 m, 11 kuppia ja ura korkeuskentässä, helma 0,3 m maan alla), `roykkio_a`–`d` (sammalkumpu
@@ -116,15 +111,9 @@ Kyläläisten yhteiset leikkeet ovat valmiina, **peli ei vielä käytä niitä**
   säteellä ≥ 1,2 cm tunikan helman ulkopuolella. Tarkistus `char_modular_check.py` (`check_set("hero"|"fem")`, viisi
   asentoa). Ääriasennossa (jalka eteen yli 0,35 rad) tunika pistää rengashelman läpi kuten legacyssa; naisen
   säärisuojat jäävät housujen alle polvessa.
-- **Pihapiiri** (`homestead.py` → `build_homestead()`): `talo`, `kuoppatalo`, `aitta`, `katos`, `aita`, `portinpieli`,
-  `pino`, `polkky`, `haasia`, `ruukku`. Kuoppatalon kulkukuilun mitat samat skriptissä ja `src/world.ts`:ssä. Ei
-  hirsisalvosta eikä savupiippua (myöhempiä). **Rauhallisen pihan** `yard.glb` (`yard.py`, lukee `homestead.py`:n):
-  `sikolatti` (940 kolmiota, aitaus 2,9 × 2,4 m) ja `kanakoppi` (718, orsi 0,6 m); etusivu -Y, origo pohjan keskellä.
-- **Talousesineet** (`assets/household.glb`, 1,42 Mt / 20 100 kolmiota; `assets-src/blender/household.py`):
-  `pukkipoyta`, `penkki`, `vuode`, `tuohikontti`, `pata`, `rieska`, `nauriit`, `kuivakalat`, `lyhde`
-  (myös emännän käteen), `kulho`, `kuppi`, `kauha`, `lautanen`, `kori` ja `poyta_kattaus` (sama origo kuin
-  pöydällä; levyn pinta 0,76 m). `HH` muuntaa sRGB-värit lineaarisiksi. `vuode` 2,12 × 0,94 m,
-  pielus +X, makaavan hahmon pinta `BED_TOP` 0,50 m.
+- **Pihapiiri** (`homestead.py` → `build_homestead()`). Kuoppatalon kulkukuilun mitat myös `src/world.ts`:ssä.
+  `yard.glb` (`yard.py`): `sikolatti` 2,9 × 2,4 m ja `kanakoppi` (orsi 0,6 m), etusivu −Y, origo pohjan keskellä.
+- **Taloesineet** (`household.glb`, `household.py`). Pöytä 2,12 × 0,94 m, pinta 0,76 m. Vuode `BED_TOP` 0,50 m.
 - **Tietäjä** (`villagers.glb`, `char_folk.py` → `run_folk()`): `char_tietaja` (29 700 kolmiota, sama `RIG`) ja `sauva`
   (ote origossa, linnunpää -Y, nokka +Z). Viitta ja kotelo painotettu vartaloon; vasen käsi viitan alla.
 - **Louhi** (`assets/louhi.glb`, 1,7 Mt; `char_louhi.py` → `run_louhi()`, lukee ensin `char_folk.py`:n; ajetaan

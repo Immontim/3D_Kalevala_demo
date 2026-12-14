@@ -142,7 +142,7 @@ describe("rantamarkkinoiden tuontitavarat", () => {
       smith: { cycle: 0, items: { spear: 2, arrow: 5 } }, maid: { cycle: 0, items: {} },
     } })!;
     expect(sellerStock(saved, "smith")).toEqual({ ring_mail: 1, iron_greaves: 1, arrow: 5 });
-    expect(sellerStock(saved, "maid")).toEqual({ leather_gloves: 1 });
+    expect(sellerStock(saved, "maid")).toEqual({ leather_gloves: 1, large_birch_bark_pack: 1 });
     saved.player.inventory.stacks.push(ring);
     expect(evaluateTrade(saved, "smith", { offer: [ring], request: [{ itemId: "spear", quantity: 1 }] }))
       .toEqual({ ok: false, reason: "sold-out" });
@@ -168,6 +168,45 @@ describe("rantamarkkinoiden tuontitavarat", () => {
     expect(itemCount(saved.player.inventory, "leather_gloves")).toBe(1);
     expect(itemCount(saved.player.inventory, "salt_pouch")).toBe(1);
     expect(evaluateTrade(saved, "housewife", { offer: [salt], request: [{ itemId: "dried_fish", quantity: 6 }] }).ok).toBe(true);
+  });
+});
+
+describe("rantakojun kontit", () => {
+  const small = { itemId: "birch_bark_pack", quantity: 1 } as const;
+  const large = { itemId: "large_birch_bark_pack", quantity: 1 } as const;
+  const meat = { itemId: "boar_meat", quantity: 4 } as const;
+
+  it("myy ison kahden pienen hinnalla, muttei kahta konttia samaan reppupaikkaan", () => {
+    const state = createCampaign();
+    state.player.inventory.stacks.push(meat, meat);
+    for (const [pack, price] of [[small, 2], [large, 4]] as const) {
+      const request = [pack];
+      expect(evaluateTrade(state, "maid", { offer: [{ ...meat, quantity: price - 1 }], request }))
+        .toMatchObject({ ok: false, reason: "too-small" });
+      expect(evaluateTrade(state, "maid", { offer: [{ ...meat, quantity: price }], request }))
+        .toMatchObject({ ok: true, overpay: false, state: { player: { inventory: { backpack: pack.itemId } } } });
+    }
+    expect(evaluateTrade(state, "maid", { offer: [{ ...meat, quantity: 6 }], request: [small, large] }))
+      .toEqual({ ok: false, reason: "pack-owned" });
+  });
+
+  it("vaihtaa täyden pienen kontin isoon, säilyttää tavarat eikä täydennä kojua uudelleen", () => {
+    const state = createCampaign();
+    state.player.inventory = {
+      backpack: small.itemId,
+      stacks: [...Array.from({ length: 11 }, () => ({ itemId: "sword" as const, quantity: 1 })), { ...meat, quantity: 5 }],
+    };
+    const old = parseCampaign({ ...state, marketStock: { maid: { catalogue: 2, cycle: 0, items: {} } } })!;
+    expect(sellerStock(old, "maid")).toEqual({ large_birch_bark_pack: 1 });
+    const trade = evaluateTrade(old, "maid", { offer: [meat], request: [large] });
+    if (!trade.ok) throw new Error(trade.reason);
+    const restored = parseCampaign(serializeCampaign(trade.state))!;
+    expect(restored.player.inventory.backpack).toBe(large.itemId);
+    expect(restored.player.inventory.stacks).toHaveLength(12);
+    expect(itemCount(restored.player.inventory, "boar_meat")).toBe(1);
+    expect(sellerStock(restored, "maid")).toEqual({});
+    expect(old.player.inventory.backpack).toBe(small.itemId);
+    expect(itemCount(old.player.inventory, "boar_meat")).toBe(5);
   });
 });
 
@@ -329,10 +368,26 @@ describe("travelling merchant", () => {
     expect(rollMerchantStock(roll(0.99, 0.66, 0.32))).toEqual({ barley_flatbread: 6 });
   });
 
-  it("refuses whole rings and underbids, and accepts an elk hide", () => {
+  it.each([
+    "bronze_ring", "bronze_spiral_clasp", "broken_bronze_ring_half", "broken_bronze_ring_quarter",
+    "moose_hide", "boar_tusk", "large_boar_tusk",
+  ] as const)("lists and accepts %s for the travelling merchant", (itemId) => {
+    const state = customer();
+    const payment = { itemId, quantity: 1 };
+    state.player.inventory.stacks = [payment];
+    expect(offerableItems(state)).toEqual([payment]);
+    const trade = evaluateTrade(state, merchant, {
+      offer: [payment], request: [{ itemId: "birch_bark_pack", quantity: 1 }],
+    });
+    if (!trade.ok) throw new Error(trade.reason);
+    expect(itemCount(trade.state.player.inventory, itemId)).toBe(0);
+    expect(trade.state.player.inventory.backpack).toBe("birch_bark_pack");
+  });
+
+  it("refuses food and underbids, and accepts a moose hide", () => {
     const state = customer();
     const request = [{ itemId: "arrow", quantity: 10 }] as const;
-    expect(evaluateTrade(state, merchant, { offer: [{ itemId: "bronze_ring", quantity: 1 }], request }))
+    expect(evaluateTrade(state, merchant, { offer: [{ itemId: "barley_flatbread", quantity: 1 }], request }))
       .toEqual({ ok: false, reason: "unwanted" });
     expect(evaluateTrade(state, merchant, { offer: [{ itemId: "broken_bronze_ring_quarter", quantity: 1 }], request }, "proposal"))
       .toEqual({ ok: false, reason: "too-small" });

@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 48" shape-rendering="crispEdges">
+  <defs>
+    <pattern id="bark" width="12" height="10" patternUnits="userSpaceOnUse">
+      <path fill="#945b2d" d="M0 0h12v10H0z"/>
+      <path fill="#e1ae64" d="M0 0h5v4H0zm6 5h5v4H6z"/>
+      <path fill="#ba803f" d="M6 0h5v4H6zM0 5h5v4H0z"/>
+    </pattern>
+  </defs>
+  <path fill="#321e16" d="M5 8h38v30h-3v6H8v-6H5z"/>
+  <path fill="url(#bark)" d="M7 11h34v25h-3v6H10v-6H7z"/>
+  <path fill="#542e1b" d="M4 13V5h3V2h34v3h3v8h-3v2H7v-2z"/>
+  <path fill="#943b26" d="M6 6h3V4h30v2h3v6H6z"/>
+  <path fill="#d57144" d="M9 5h29v2H9z"/>
+  <path fill="#60381d" d="M12 3h4v39h-4zm20 0h4v39h-4zM7 17h34v3H7z"/>
+  <path fill="#ffda88" d="M12 16h4v3h-4zm20 0h4v3h-4z"/>
+  <path fill="#46281c" d="M17 25h14v10h-2v2H19v-2h-2z"/>
+  <path fill="#ba643e" d="M19 27h10v7H19z"/>
+  <path fill="#ffd194" d="M19 27h10v2H19z"/>
+</svg>
