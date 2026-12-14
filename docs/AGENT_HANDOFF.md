@@ -6,7 +6,12 @@ Säännöt: `AGENTS.md`, kohta "Handoff: kontekstiin mahtuva, ei hautausmaa".
 
 ## Nykytila
 
-Päivitetty 2026-12-14 (Codex, pohja `origin/main` `52f3d50`).
+Päivitetty 2026-12-14 (Claude, pohja `origin/main` `ace1bec`; edellinen Codex `52f3d50`).
+
+- **Sankarin nahkakengät v09.30.00**, `claude/hero-shoes-ingame` (tarkista merge-tila). `fighter.ts` `attachPart`
+  liittää `shoes.glb`:n `kengat_hero`/`kengat_f` modulaariseen sankariin (`look.shoes !== false`); vanha `char_*_shoes`
+  vain, jos kappale puuttuu. Testit (932), lint ja build läpi; `?scene=yard` kengät seistessä ja juoksussa ilman
+  läpimenoja tai varoituksia, mies/nainen × päällä/pois oikein. Naista liikkeessä ja omistajan pelitestiä ei tehty.
 
 - **Kesäsää v09.29.00**, `codex/summer-weather` (tämän handoffin commit, tarkista merge-tila
   `git fetch origin` ja `git merge-base --is-ancestor HEAD origin/main` haarassa).
@@ -82,7 +87,7 @@ Päivitetty 2026-12-14 (Codex, pohja `origin/main` `52f3d50`).
   `ambushTerrain.ts` sisältää maastojen painot ja reittitunnisteen. `world.ts`:n `AMBUSH_SCENERY` liittää
   maaston 3D:hen saman `ambush`-kohtauksen sisällä. Vanha tunniste avaa metsäpolun. Debug `__map.ambushChance`,
   `__map.setAmbushChance(1)`. Saalis otetaan atomisesti `tryTakeSceneItem`illä.
-- **Uusi kohtaus tarvitsee `world.ts`:n kohtausketjuun oman haaran** (muuten pihan näkymätön aita tulee mukaan).
+- **Uusi kohtaus tarvitsee `world.ts`:n kohtausketjuun oman haaran** (muuten pihan aita tulee mukaan).
 - **Sepän paja (v08.06, `smithyLayout.ts`, `smithyLife.ts`, `world.ts`, `world/content.ts`).** Käynti arpoo
   työn tai kaupan kokoonpanon. Keihäs maksaa 8 lihaa. Jo maksetut vanhan tallenteen säärisuojat saa
   puhumalla sepälle, kun keihäs on jo haettu. Sällin
@@ -96,20 +101,16 @@ Päivitetty 2026-12-14 (Codex, pohja `origin/main` `52f3d50`).
 - **Kohtausmalli (`src/sceneLayout.ts`, puhdas).** `SceneLayout`: kuljettava monikulmio `bounds`, `arena`
   ja polunsuut `exits` (`mapDir`); kuljettava = monikulmio tai polunsuun käytävä, rajaus `clampToWalkable`.
   Vanhat kohtaukset ovat 11 m:n ympyröitä. Konventio: 3D:n −z = pohjoinen, +x = itä.
-- **Polunsuusta poistuminen (`src/engine/exit.ts`).** 1 s:n häivytys (`#exitFade`), jonka aikana peli jatkuu;
-  kuolema tai paluu peruu. `?return=map`: `postLeftBehind` → `returnToMap(scene, mapDir)` → kartta
-  astuu ruudun `exitDir`iin. Vihje "Polku vie pois" alle 6 m:stä. `__game.exitState()`.
+- **Polunsuusta poistuminen (`src/engine/exit.ts`).** 1 s:n häivytys; kuolema tai paluu peruu. `?return=map`:
+  `postLeftBehind` → `returnToMap(scene, mapDir)` → kartta astuu ruudun `exitDir`iin. `__game.exitState()`.
 - **Metsä ja kamera.** `Forest` vaihtaa lähimallit `forest_lod.glb`:hen Bayer-kaistalla (`nearR` 48,
   erämaa 38; `farR` 135). Kamera vetäytyy rungon eteen; `foliageFade.ts` häivyttää lähilehvästöä.
   Debug: `__world.forest`, `__world.forestNear(r)`, `__game.drawLoad()`.
 - **Erämaa `wilds`:** Esc-oikotie ja `?scene=wilds`. Piirtokuorma alussa ~0,96 milj. kolmiota.
-- **Paperinukke ja inventaario.** Kuusi peruspaikkaa, reppu (0–12 lisäpaikkaa, `storageCapacity`), seitsemän
-  varustepaikkaa ja viisi asepikavalintaa; kartta ja 3D:n tauko (`I`) käyttävät `ui/inventoryView.ts`:ää.
-  Pohjavahinko on voima × varustetun lähitaisteluaseen kerroin. Suoja on jatkuva vähennys, kypärä ja
-  kilpitorjunta ratkeavat osumasta. `transition.ts`:n kampanjamuuntimet koskevat sekä lukua että 3D-voimaa.
-  `songSlots` antaa inventaariolle laulut. `consumeFood` käyttää klikatun pinon indeksiä.
-  `moveInventoryStack` tukee yhdistämistä ja osamäärää. Jakamiselle ei vielä ole käyttöliittymää.
-- **3D-varusteet ja suoja.** Modulaariset base/mail/greaves/shoes-solmut, hansikkaat ja `sword_sky_iron`. Rengaspaita × 0,85,
+- **Paperinukke ja inventaario** (`ui/inventoryView.ts`, kartta ja 3D:n tauko `I`). Reppu `storageCapacity`.
+  Pohjavahinko = voima × lähitaisteluaseen kerroin; suoja jatkuva, kypärä ja kilpitorjunta osumasta.
+  `transition.ts`:n kampanjamuuntimet koskevat lukua ja 3D-voimaa. Pinon jakamiselle ei ole käyttöliittymää.
+- **3D-varusteet ja suoja.** Modulaariset base/mail/greaves-solmut, `shoes.glb`:n kengät, hansikkaat ja `sword_sky_iron`. Rengaspaita × 0,85,
   säärisuojat ja hanskat kumpikin × 0,95. Vain ylälyönti irrottaa kypärän (koko isku torjutaan). Arvot `combat.ts`:n `ARMOUR`issa.
 - **Leirin arvonta.** `camp` sijoitetaan reunakaistalle vähintään kahdeksan ruudun päähän alusta ja lukitaan
   lipulla `louhi.banished`. `archer`-pihan jousineito antaa oman GLB-mallin `sky_iron_sword`in (vahinko 1,3).

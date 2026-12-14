@@ -6,20 +6,19 @@ Kanoninen Blender-mallien ja asset-putkien nykytila. Työtavat ovat `docs/BLENDE
 
 ## Nykytila
 
-Päivitetty 2026-12-14 (Claude, pohja `origin/main` `52f3d50`; sankarin nahkakengät, branch `claude/hero-shoes`,
-tarkista merge-tila).
+Päivitetty 2026-12-14 (Claude, pohja `origin/main` `ace1bec`; sankarin nahkakengät pelissä, `claude/hero-shoes-ingame`).
 
-- **Sankarin nahkakengät** (`shoes.glb`, 702 kt; `shoes.py`, taustalla noin minuutti). **Peli ei vielä käytä.** Lukee
+- **Sankarin nahkakengät** (`shoes.glb`, 702 kt; `shoes.py`, taustalla noin minuutti; pelissä v09.30.00:sta). Lukee
   `characters.glb`:n ja `villagers_f.glb`:n muuttamatta niitä. Solmut `kengat_hero` (`char_hero_base`) ja `kengat_f`
   (`char_jousineito_base`) luurangoissa `RIG_characters` / `RIG_f`, samat luiden nimet ja lepoasento (IBM-ero 1e-5).
-  Liitetään kuten hansikkaat (`attachGloves`) ja vanha `char_<hahmo>_shoes` jätetään silloin pois (ohut kuori paljaan
-  jalan muodossa, varpaat näkyvät). Nilkkakenkä: varsi kääreiden alareunan päällä (yläreuna z 0,12 edessä – 0,135 takana),
+  Peli liittää ne kuten hansikkaat (`fighter.ts`: `attachPart`) ja jättää vanhan `char_<hahmo>_shoes`in pois (ohut kuori
+  paljaan jalan muodossa). Nilkkakenkä: varsi kääreiden alareunan päällä (yläreuna z 0,12 edessä – 0,135 takana),
   pohjasauma, rypytetty kärkisauma, nilkkanauha ja solmu ulkosivulla, kärki 6 mm koholla. Pohja 5 mm maan alla kuten
   vanhassa. 5 550 kolmiota/pari (vanha 4 700), yksi materiaali `K_Nahka` (`C_Leather` × verteksiväri); pinnat ulospäin.
   Painot interpoloitu lähimmästä vartalopinnasta (iho tai kääre). CHECK viidessä asennossa (nilkka −0,35…+0,45 rad, kuten
   pelin `foot = slerp(sääri, lepo, 0,7)`): lepo ja kävely 0 läpimenoa, iho ≥ 0,8 mm sisällä. Miehellä nilkan koukistuksessa
   kääre nousee varren etureunan yli ≤ 14 mm, ojennuksessa 2–3 ihoverteksiä nilkan takana kääreen alla (ei näy kuvissa);
-  nainen 0 kaikissa. Katsottu Blenderissä asennoissa ja three.js:ssä lepoasennossa, ei pelissä liikkeessä.
+  nainen 0 kaikissa. Pelissä nähty miehellä seistessä ja juoksuaskeleessa; naista ei ole nähty liikkeessä.
 
 - **Louhen noitarumpu ja leikkeet** (pelissä v09.27.00:sta). `louhi_drum.py`: `noitarumpu` (origo kahvassa) ja
   `rumpuvasara`. `louhi_clips.py` (`characters.blend`in kopiolla) lisää `RIG_F`:ään helmaluut, liittää rummun ja vasaran
