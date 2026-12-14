@@ -1205,7 +1205,7 @@ export const MARKET_DIALOGUES: readonly Dialogue[] = [
   marketGreeting("kauppias", "trader", "Vierasmaalainen kauppias tarjoaa meritse tuomaansa suolaa."),
   marketGreeting("seppa_markkina", "smith", "Vierasmaalainen seppä esittelee rengaspaitaa, säärisuojia, kilpiä ja nuolia."),
   marketGreeting("emanta_markkina", "housewife", "Emäntä esittelee kaloja ja rieskoja."),
-  marketGreeting("nainen_arki", "maid", "Nuori nainen esittelee nahkahansikkaita ja tuohikonttia."),
+  marketGreeting("nainen_arki", "maid", "Nuori nainen esittelee nahkahansikkaita ja kahta erikokoista tuohikonttia."),
   marketGreeting("urho", "urho", "Nuori urho katselee tavaroita ja kauppalaivaa."),
   marketGreeting("salli_markkina", "apprentice", "Sepän sälli kiertelee kojuja vapaapäivänä."),
 ];

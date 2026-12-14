@@ -220,9 +220,9 @@ const LINES = {
   },
   maid: {
     greet: [
-      ["»Kokeilehan nahkahansikkaita. Kontinkin punoin, jos kannettavaa kertyy.»", "“Try the leather gloves. I wove a pack too, if you have much to carry.”"],
+      ["»Kokeilehan nahkahansikkaita. Kontteja punoin kahta kokoa, jos kannettavaa kertyy.»", "“Try the leather gloves. I wove packs in two sizes, too, if you have much to carry.”"],
       ["»Kontti selkään ja hansikkaat käteen. Kummasta tehdään kaupat?»", "“Pack on your back, gloves on your hands. Which shall we trade for?”"],
-      ["»Ompelin hansikkaat itse. Tuohikontin tein äidin opissa.»", "“I sewed the gloves myself. Mother taught me to weave the pack.”"],
+      ["»Ompelin hansikkaat itse. Äiti opetti punomaan ensin pienen kontin, sitten ison.»", "“I sewed the gloves myself. Mother taught me to weave a small pack first, then a large one.”"],
       ["»Tarvitsetko nahkahansikkaita vai tuohikonttia? Kumpaakin saat sovittaa.»", "“Leather gloves or a birch-bark pack? You can try either on.”"],
     ],
     accepted: [
@@ -290,6 +290,12 @@ const LINES = {
       ["»Kokeile sormia. Jätin saumoihin tilaa, etteivät purista.»", "“Try bending your fingers. I left room at the seams so they won’t pinch.”"],
       ["»Näillä säästät rystysiäsi. Katso, miten paksua nahka on.»", "“These will spare your knuckles. See how thick the leather is.”"],
       ["»Ompelin hansikkaisiin kaksinkertaiset kämmenet. Ne kestävät kulutusta.»", "“I stitched double palms into the gloves. They’ll stand up to wear.”"],
+    ],
+    largeBackpack: [
+      ["»Isossa on kaksitoista lisäpaikkaa. Tuohisuikaleitakin siihen kului kahden kontin edestä.»", "“The large one gives you twelve extra slots. It took two packs’ worth of bark to weave.”"],
+      ["»Tähän punoin leveät viilekkeet. Kaksitoista lisäpaikkaa, kahden pienen kontin hinta.»", "“I wove broad straps for this one. Twelve extra slots for the price of two small packs.”"],
+      ["»Pitkälle matkalle ottaisin ison. Se vetää kahden pienen verran ja maksaa saman kuin ne yhteensä.»", "“For a long journey I’d take the large one. It holds as much as two small packs and costs the same as the pair.”"],
+      ["»Jos kannat paljon, valitse tämä. Kaksitoista paikkaa lisää, pienessä on kuusi.»", "“If you carry a heavy load, take this one. Twelve extra slots, where the small one has six.”"],
     ],
     backpack: [
       ["»Tuohi on punottu kahteen kertaan. Sateellakin sen sisällä säilyvät eväät.»", "“The bark is woven in two layers. Your provisions will keep inside even in the rain.”"],
@@ -374,10 +380,10 @@ const LINES = {
   },
   traveller: {
     greet: [
-      ["»Näytä vaskenpalasi tai hirvenvuota. Semmoisia kelpaa minun kantaa.»", "“Show me bronze pieces or an elk hide. Those I can carry.”"],
-      ["»Vaihdan vaskenpaloihin ja hirvenvuotaan. Mitä lienee matkassasi?»", "“I trade for bronze pieces and elk hides. What have you brought along?”"],
-      ["»Konttini kulkee pitkän tien. Vaskenpala sopii pussiin, vuodan saan rullalle.»", "“My pack has far to go. Bronze pieces fit in a pouch, and a hide rolls up.”"],
-      ["»Hirvenvuota tai palanen vaskea. Näillä me teemme kaupat.»", "“An elk hide or a piece of bronze. With those we can strike a bargain.”"],
+      ["»Onko sinulla pronssia, hirvennahkaa tai torahampaita? Näytähän.»", "“Have you bronze, moose hides or tusks? Let me see.”"],
+      ["»Pronssisoljet, renkaat ja renkaanpalat kelpaavat. Hirvennahka ja torahampaatkin käyvät.»", "“I take bronze brooches and rings, even pieces of a ring. Moose hides and tusks too.”"],
+      ["»Torahammas kelpaa, isosta annan enemmän. Myös pronssi ja hirvennahka käyvät kaupaksi.»", "“I’ll take a tusk and give more for a large one. Bronze and moose hides sell well too.”"],
+      ["»Minun kotikylässäni kysellään hirvennahkoja ja torahampaita. Pronssille löytyy ottaja kaikkialla.»", "“They ask for moose hides and tusks in my village. Bronze finds a buyer anywhere.”"],
     ],
     accepted: [
       ["»Sovittu. Jatkukoon tiesi kevein mielin.»", "“Agreed. May you go on with a light heart.”"],
@@ -392,10 +398,10 @@ const LINES = {
       ["»Pyydä vähän vähemmän tai pane tarjoukseen lisää.»", "“Ask for a little less, or put more into the bargain.”"],
     ],
     unwanted: [
-      ["»Hankala on tuota kantaa. Vaskenpalat ja hirvenvuota minulle kelpaavat.»", "“That is awkward to carry. Bronze pieces and elk hides will do for me.”"],
-      ["»Pidä tuo itselläsi. Vaskenpalat kulkevat pussissa, hirvenvuota rullalla.»", "“Keep that for yourself. Bronze pieces fit in my pouch and an elk hide rolls up.”"],
-      ["»En kanna sitä taipaleen yli. Olisiko sinulla hirvenvuota tahi pala vaskea?»", "“I cannot carry that down the trail. Have you an elk hide or a piece of bronze?”"],
-      ["»Yhden ihmisen selkä ei kaikkea kanna. Otan vain vaskenpaloja tai hirvenvuotaa.»", "“One back cannot carry everything. I take only bronze pieces or elk hide.”"],
+      ["»Tuota en ota. Tarjoa pronssia, hirvennahkaa tai torahampaita.»", "“I’ll pass on that. Offer bronze, moose hide or tusks.”"],
+      ["»Pidä tuo itselläsi. Löytyisikö pronssia, vaikkapa solki? Myös hirvennahka tai torahammas kävisi.»", "“Keep that. Any bronze, perhaps a brooch? A moose hide or a tusk would do too.”"],
+      ["»Tuolle en löydä ostajaa. Pronssin, hirvennahan ja torahampaat saan kyllä kaupaksi.»", "“I’d find no buyer for that. Bronze, moose hides and tusks I can sell.”"],
+      ["»Yhden ihmisen selkä ei kaikkea kanna. Otan vain pronssia, hirvennahkoja ja villisian torahampaita.»", "“One back cannot carry everything. I take only bronze, moose hides and boar tusks.”"],
     ],
     soldOut: [
       ["»Nyt se viimeinenkin meni. Tyhjää kumisee konttini.»", "“There went the last of it. My pack rings hollow.”"],
@@ -454,7 +460,8 @@ const UI = {
   "trade.more": ["Lisää tarjoukseen", "Add to the exchange"],
   "trade.less": ["Poista tarjouksesta", "Remove from the exchange"],
   "trade.unavailable": ["Tarjous on muuttunut. Tarkista valitut tavarat.", "The offer has changed. Check the selected goods."],
-  "trade.packOwned": ["Sinulla on jo tuohikontti.", "You already have a birch-bark pack."],
+  "trade.packOwned": ["Voit kantaa vain yhtä konttia. Voit vaihtaa pienen isompaan.", "You can carry only one pack. You can upgrade a small pack to a larger one."],
+  "trade.packUpgrade": ["Iso kontti korvaa pienen. Tavarat siirtyvät mukana.", "The large pack replaces the small one. Your belongings transfer with it."],
 } as const satisfies Record<string, Translation>;
 
 export type MarketTradeSpeaker = keyof typeof LINES;

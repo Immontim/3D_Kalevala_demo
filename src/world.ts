@@ -19,6 +19,7 @@ import sagehomeUrl from "../assets/sagehome.glb?url";
 import runolaulajaUrl from "../assets/runolaulaja.glb?url";
 import marketUrl from "../assets/market.glb?url";
 import marketGoodsUrl from "../assets/market_goods.glb?url";
+import largePackUrl from "../assets/large_pack.glb?url";
 import marketBoatUrl from "../assets/market_boat.glb?url";
 import marketfolkUrl from "../assets/marketfolk.glb?url";
 import marketfolkFUrl from "../assets/marketfolk_f.glb?url";
@@ -3089,6 +3090,7 @@ const MARKET_DISPLAY_GOODS: Record<string, { seller: MarketDisplaySeller; item: 
   rieska: { seller: "housewife", item: "barley_flatbread" },
   kuivakalat: { seller: "housewife", item: "dried_fish" },
   tuohikontti: { seller: "maid", item: "birch_bark_pack" },
+  iso_tuohikontti: { seller: "maid", item: "large_birch_bark_pack" },
   nassakka: { seller: "trader", item: "salt_pouch" },
 };
 const marketDisplay: { object: THREE.Object3D; seller: MarketDisplaySeller; item: StockItem; position: number }[] = [];
@@ -3762,7 +3764,7 @@ export function buildWorld(scene: THREE.Scene, renderer: THREE.WebGLRenderer): W
     : SMITHY_SITE ? [forestUrl, homesteadUrl, householdUrl, smithyUrl, charactersUrl]
     : CAIRN ? [forestUrl, cairnfieldUrl]
     : SAGE_HOME ? [forestUrl, sagehomeUrl]
-    : MARKET ? [forestUrl, homesteadUrl, householdUrl, marketUrl, marketGoodsUrl, marketBoatUrl, charactersUrl, kirveetUrl]
+    : MARKET ? [forestUrl, homesteadUrl, householdUrl, marketUrl, marketGoodsUrl, largePackUrl, marketBoatUrl, charactersUrl, kirveetUrl]
     : LAKESIDE ? [forestUrl, homesteadUrl, householdUrl, lakesideUrl, ...(RUIN ? [lakeruinUrl] : [])]
       : HAS_YARD ? [forestUrl, homesteadUrl]
       : WIDE_LAND?.terrain === "shore" ? [forestUrl, shoreUrl] : [forestUrl]), ...(FIRE_PIT ? [firesUrl] : [])];

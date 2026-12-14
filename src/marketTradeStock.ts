@@ -11,7 +11,7 @@ type ChangeItem = (typeof CHANGE_ITEMS)[number];
 export const TRADE_GOODS = {
   smith: { ring_mail: 1, iron_greaves: 1, round_shield: 2, arrow: 15 },
   housewife: { dried_fish: 6, barley_flatbread: 6 },
-  maid: { birch_bark_pack: 1, leather_gloves: 1 },
+  maid: { birch_bark_pack: 1, large_birch_bark_pack: 1, leather_gloves: 1 },
   trader: { salt_pouch: 2 },
   forge: { arrow: 15 },
 } as const satisfies Record<TradeSeller, Partial<Record<ItemId, number>>>;
@@ -23,7 +23,7 @@ export type TradeStock = Partial<Record<StockItem, number>>;
 export const MERCHANT_GOODS = { birch_bark_pack: 1, arrow: 15, barley_flatbread: 6 } as const;
 export type MerchantGood = keyof typeof MERCHANT_GOODS;
 export const MAX_HAGGLE_REFUSALS = 2;
-export const MARKET_CATALOGUE = 2;
+export const MARKET_CATALOGUE = 3;
 export interface BargainingState {
   round: number;
   attempts: number;
@@ -107,6 +107,9 @@ export function parseMarketStock(value: unknown): MarketStockSave | undefined {
         items.iron_greaves = TRADE_GOODS.smith.iron_greaves;
       }
       if (seller === "maid") items.leather_gloves = TRADE_GOODS.maid.leather_gloves;
+    }
+    if (seller === "maid" && (entry.catalogue === undefined || entry.catalogue === 2)) {
+      items.large_birch_bark_pack = TRADE_GOODS.maid.large_birch_bark_pack;
     }
     const bargaining = seller === "forge" ? undefined : parseBargaining(entry.bargaining);
     result[seller] = { catalogue: MARKET_CATALOGUE, cycle: entry.cycle, items, ...(bargaining && { bargaining }) };

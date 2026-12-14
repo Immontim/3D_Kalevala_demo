@@ -46,7 +46,8 @@ export type EquipmentItemId =
   | "round_shield";
 /** Metsästysjousi ja sen nuolet: jousi on pikavalinnan 5 ase, nuolet kuluvat ammuttaessa. */
 export type HuntingItemId = "bow" | "arrow";
-export type ItemId = FoodId | TreasureItemId | SalvageItemId | TrophyItemId | HuntingItemId | EquipmentItemId | "birch_bark_pack" | "pohja_charm" | "salt_pouch";
+export type ItemId = FoodId | TreasureItemId | SalvageItemId | TrophyItemId | HuntingItemId | EquipmentItemId
+  | "birch_bark_pack" | "large_birch_bark_pack" | "pohja_charm" | "salt_pouch";
 /**
  * Esineen tyyppi tehtäviä varten: esim. uhriksi kelpaa mikä tahansa liha. Uudet lihalajit (hirvi,
  * vasa) saavat saman tyypin, jolloin uhri ja muut tyyppiä kysyvät ehdot toimivat niillä suoraan.
@@ -118,6 +119,12 @@ export const ITEMS: Record<ItemId, ItemDefinition> = {
     nameKey: "map.item.birchBarkPack",
     stackMax: 1,
     storageCapacity: 6,
+  },
+  large_birch_bark_pack: {
+    id: "large_birch_bark_pack",
+    nameKey: "map.item.largeBirchBarkPack",
+    stackMax: 1,
+    storageCapacity: 12,
   },
   bronze_ring: {
     id: "bronze_ring",

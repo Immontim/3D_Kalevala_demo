@@ -12,7 +12,7 @@ type Status = Situation | "ready" | "empty" | "full" | "pack-owned" | "missing" 
 const PRODUCT_LINES: Partial<Record<ItemId, Situation>> = {
   ring_mail: "mail", iron_greaves: "greaves", leather_gloves: "gloves", salt_pouch: "salt",
   round_shield: "shield", arrow: "arrows", dried_fish: "fish",
-  barley_flatbread: "flatbread", birch_bark_pack: "backpack",
+  barley_flatbread: "flatbread", birch_bark_pack: "backpack", large_birch_bark_pack: "largeBackpack",
 };
 
 const FAILURE_STATUS: Record<TradeFailure, Status> = {
@@ -144,6 +144,8 @@ export function mountTrade(seller: TradeSeller | MerchantTrade, host: HTMLElemen
     const overpay = result.ok && result.overpay;
     voice.textContent = reaction(status, overpay);
     if (status === "ready" && overpay) voice.append(" ", t("trade.overpay"));
+    if (state.player.inventory.backpack === "birch_bark_pack" && requested.get("large_birch_bark_pack")
+      && (result.ok || result.reason === "too-small")) voice.append(" ", t("trade.packUpgrade"));
     const actions = document.createElement("div");
     actions.className = "trade-actions";
     function submit(mode: "direct" | "proposal") {
