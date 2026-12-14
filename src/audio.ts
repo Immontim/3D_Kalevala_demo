@@ -18,12 +18,15 @@ import pigOinkUrl from "../assets/audio/pig-oink.mp3?url";
 import shieldHitUrl from "../assets/audio/shield-hit.mp3?url";
 import shieldCrack1Url from "../assets/audio/shield-crack-1.mp3?url";
 import shieldCrack2Url from "../assets/audio/shield-crack-2.mp3?url";
+import { audioSettings, type AudioSettings } from "./audioSettings";
 import { ambientSoundLevel } from "./ambience";
 import type { ProjectileSurface } from "./collision";
 
 type CombatSample = { url: string; offset: number; duration?: number };
 type SoundPoint = { x: number; y: number; z: number };
+type AudioChannel = "effects" | "ambient" | "speech";
 type AudioClip = {
+  channel?: AudioChannel;
   volume: number;
   rate: number;
   offset: number;
@@ -82,7 +85,7 @@ const COMBAT_SAMPLES = {
 
 export class Sfx {
   private ctx: AudioContext | null = null;
-  private master!: GainNode;
+  private channels!: Record<AudioChannel, GainNode>;
   private readonly buffers = new Map<string, AudioBuffer>();
   private windEnd = 0;
   private shoreTimer = 1.5;
@@ -102,9 +105,21 @@ export class Sfx {
   start(ambience: { shore: boolean; songbirds: boolean }) {
     if (this.ctx) return;
     this.ctx = new AudioContext();
-    this.master = this.ctx.createGain();
-    this.master.gain.value = 0.5;
-    this.master.connect(this.ctx.destination);
+    const master = this.ctx.createGain();
+    master.connect(this.ctx.destination);
+    this.channels = {
+      effects: this.ctx.createGain(), ambient: this.ctx.createGain(), speech: this.ctx.createGain(),
+    };
+    for (const channel of Object.values(this.channels)) channel.connect(master);
+    // 100 % vastaa alkuperäistä miksausta. Mykistys ei muuta kanavien tasoja.
+    const apply = (settings: Readonly<AudioSettings>) => {
+      master.gain.value = settings.muted ? 0 : 0.5 * settings.master / 100;
+      this.channels.effects.gain.value = settings.effects / 100;
+      this.channels.ambient.gain.value = settings.ambient / 100;
+      this.channels.speech.gain.value = settings.speech / 100;
+    };
+    apply(audioSettings.get());
+    audioSettings.subscribe(apply);
     void this.loadSample(this.ctx, "wind", spruceWindUrl);
     void this.loadSample(this.ctx, "pigOink", pigOinkUrl);
     if (ambience.shore) void this.loadSample(this.ctx, "shore", shoreSplashesUrl);
@@ -134,7 +149,7 @@ export class Sfx {
   }
 
   private playClip(buffer: AudioBuffer, {
-    volume, rate, offset, duration, start, fadeIn = 0.005, fadeOut = 0.035, lowpass,
+    channel = "effects", volume, rate, offset, duration, start, fadeIn = 0.005, fadeOut = 0.035, lowpass,
   }: AudioClip) {
     const ctx = this.ctx!;
     const now = start ?? ctx.currentTime;
@@ -149,7 +164,7 @@ export class Sfx {
       filter.frequency.value = lowpass;
       source.connect(filter).connect(gain);
     }
-    gain.connect(this.master);
+    gain.connect(this.channels[channel]);
 
     if (duration !== undefined) {
       const end = now + duration / rate;
@@ -191,7 +206,7 @@ export class Sfx {
     const rate = 0.97 + Math.random() * 0.06;
     this.windEnd = start + wind.duration / rate;
     this.playClip(wind, {
-      volume: 1.7, rate, offset: 0, duration: wind.duration, start, fadeIn: WIND_CROSSFADE, fadeOut: WIND_CROSSFADE,
+      channel: "ambient", volume: 1.7, rate, offset: 0, duration: wind.duration, start, fadeIn: WIND_CROSSFADE, fadeOut: WIND_CROSSFADE,
     });
   }
 
@@ -204,7 +219,7 @@ export class Sfx {
     f.frequency.value = 400;
     const g = ctx.createGain();
     g.gain.value = 0.05;
-    src.connect(f).connect(g).connect(this.master);
+    src.connect(f).connect(g).connect(this.channels.ambient);
     src.start();
   }
 
@@ -219,7 +234,7 @@ export class Sfx {
       this.songbirdTimer = level > 0 ? 4 + Math.random() * 5 : 1;
       if (level > 0) {
         this.playClip(bird, {
-          ...BIRD_CALLS[this.nextBirdCall], volume: 0.22 * level, rate: 0.95 + Math.random() * 0.1,
+          channel: "ambient", ...BIRD_CALLS[this.nextBirdCall], volume: 0.22 * level, rate: 0.95 + Math.random() * 0.1,
           fadeIn: 0.05, fadeOut: 0.12,
         });
         this.nextBirdCall = (this.nextBirdCall + 1) % BIRD_CALLS.length;
@@ -232,7 +247,7 @@ export class Sfx {
       this.shoreTimer = level > 0 ? 5 + Math.random() * 8 : 1;
       if (level > 0) {
         this.playClip(shore, {
-          ...SHORE_SPLASHES[this.nextSplash], volume: 0.55 * level, rate: 0.95 + Math.random() * 0.1,
+          channel: "ambient", ...SHORE_SPLASHES[this.nextSplash], volume: 0.55 * level, rate: 0.95 + Math.random() * 0.1,
           fadeIn: 0.25, fadeOut: 0.35,
         });
         this.nextSplash = (this.nextSplash + 1) % SHORE_SPLASHES.length;
@@ -261,7 +276,7 @@ export class Sfx {
       g.gain.setValueAtTime(0.0001, t0);
       g.gain.exponentialRampToValueAtTime(0.045 * level, t0 + 0.012);
       g.gain.exponentialRampToValueAtTime(0.0001, t0 + 0.09);
-      o.connect(g).connect(this.master);
+      o.connect(g).connect(this.channels.ambient);
       o.start(t0);
       o.stop(t0 + 0.1);
     }
@@ -279,7 +294,7 @@ export class Sfx {
     f.frequency.exponentialRampToValueAtTime(2200, ctx.currentTime + 0.18);
     const g = ctx.createGain();
     this.env(g, 0.35, 0.03, 0.2);
-    src.connect(f).connect(g).connect(this.master);
+    src.connect(f).connect(g).connect(this.channels.effects);
     src.start();
   }
 
@@ -295,14 +310,14 @@ export class Sfx {
       o.frequency.value = base * mult * (0.98 + Math.random() * 0.04);
       const g = ctx.createGain();
       this.env(g, (parry ? 0.25 : 0.18) / mult, 0.002, parry ? 0.9 : 0.4);
-      o.connect(g).connect(this.master);
+      o.connect(g).connect(this.channels.effects);
       o.start();
       o.stop(ctx.currentTime + 1);
     }
     const n = this.noise(0.05);
     const g = ctx.createGain();
     this.env(g, 0.3, 0.001, 0.05);
-    n.connect(g).connect(this.master);
+    n.connect(g).connect(this.channels.effects);
     n.start();
   }
 
@@ -345,7 +360,7 @@ export class Sfx {
     o.frequency.exponentialRampToValueAtTime(50, ctx.currentTime + 0.2);
     const g = ctx.createGain();
     this.env(g, 0.6, 0.005, 0.25);
-    o.connect(g).connect(this.master);
+    o.connect(g).connect(this.channels.effects);
     o.start();
     o.stop(ctx.currentTime + 0.3);
     const n = this.noise(0.1);
@@ -354,7 +369,7 @@ export class Sfx {
     f.frequency.value = 900;
     const g2 = ctx.createGain();
     this.env(g2, 0.4, 0.002, 0.1);
-    n.connect(f).connect(g2).connect(this.master);
+    n.connect(f).connect(g2).connect(this.channels.effects);
     n.start();
   }
 
@@ -376,7 +391,7 @@ export class Sfx {
       o.start();
       return o;
     });
-    f.connect(gain).connect(this.master);
+    f.connect(gain).connect(this.channels.effects);
     this.drone = { gain, oscs };
   }
 
@@ -401,7 +416,7 @@ export class Sfx {
     o.frequency.value = good ? scale[step % scale.length] * 2 : 180;
     const g = ctx.createGain();
     this.env(g, good ? 0.35 : 0.12, 0.003, good ? 0.9 : 0.15);
-    o.connect(g).connect(this.master);
+    o.connect(g).connect(this.channels.effects);
     o.start();
     o.stop(ctx.currentTime + 1);
   }
@@ -446,7 +461,7 @@ export class Sfx {
     o.frequency.exponentialRampToValueAtTime(70, now + 0.12);
     const g = ctx.createGain();
     this.env(g, 0.25 + 0.2 * strength, 0.002, 0.14);
-    o.connect(g).connect(this.master);
+    o.connect(g).connect(this.channels.effects);
     o.start();
     o.stop(now + 0.2);
     const n = this.noise(0.2);
@@ -457,7 +472,7 @@ export class Sfx {
     f.frequency.exponentialRampToValueAtTime(900, now + 0.18);
     const g2 = ctx.createGain();
     this.env(g2, 0.12 + 0.1 * strength, 0.01, 0.16);
-    n.connect(f).connect(g2).connect(this.master);
+    n.connect(f).connect(g2).connect(this.channels.effects);
     n.start();
   }
 
@@ -478,7 +493,7 @@ export class Sfx {
     f.frequency.value = hard ? 1600 : 500;
     const g = ctx.createGain();
     this.env(g, hard ? 0.35 : 0.22, 0.001, hard ? 0.07 : 0.1);
-    n.connect(f).connect(g).connect(this.master);
+    n.connect(f).connect(g).connect(this.channels.effects);
     n.start();
   }
 
@@ -495,7 +510,10 @@ export class Sfx {
     const volume = warning ? 0.9 : (farm ? 0.23 : 0.70) * ambientSoundLevel(distance, farm ? 19 : 65);
     if (volume <= 0) return false;
     const rate = (farm ? 0.97 : 0.88) + Math.random() * 0.1;
-    this.playClip(buffer, { ...PIG_OINKS[this.nextPigOink], volume, rate, fadeIn: 0.015, fadeOut: 0.035 });
+    this.playClip(buffer, {
+      channel: kind === "farm" ? "ambient" : "effects",
+      ...PIG_OINKS[this.nextPigOink], volume, rate, fadeIn: 0.015, fadeOut: 0.035,
+    });
     this.nextPigOink = (this.nextPigOink + 1) % PIG_OINKS.length;
     return true;
   }
@@ -519,7 +537,7 @@ export class Sfx {
     f.frequency.value = 420 + 300 * strength;
     const g = ctx.createGain();
     this.env(g, 0.18 + 0.22 * strength, 0.02, 0.3);
-    o.connect(f).connect(g).connect(this.master);
+    o.connect(f).connect(g).connect(this.channels.effects);
     o.start();
     o.stop(now + 0.36);
     const n = this.noise(0.3);
@@ -529,7 +547,7 @@ export class Sfx {
     nf.Q.value = 1.5;
     const g2 = ctx.createGain();
     this.env(g2, 0.12 + 0.12 * strength, 0.02, 0.26);
-    n.connect(nf).connect(g2).connect(this.master);
+    n.connect(nf).connect(g2).connect(this.channels.effects);
     n.start();
   }
 
@@ -555,7 +573,7 @@ export class Sfx {
     f.Q.value = 1.2;
     const g = ctx.createGain();
     this.env(g, 0.2 * level, 0.01, 0.4);
-    o.connect(f).connect(g).connect(this.master);
+    o.connect(f).connect(g).connect(this.channels.effects);
     o.start();
     o.stop(now + 0.48);
   }
@@ -568,7 +586,7 @@ export class Sfx {
     o.frequency.value = 1800;
     const g = ctx.createGain();
     this.env(g, 0.05, 0.001, 0.04);
-    o.connect(g).connect(this.master);
+    o.connect(g).connect(this.channels.effects);
     o.start();
     o.stop(ctx.currentTime + 0.06);
   }
@@ -583,7 +601,7 @@ export class Sfx {
     o.frequency.exponentialRampToValueAtTime(52, now + 0.32);
     const g = ctx.createGain();
     this.env(g, 0.85 * volume, 0.004, 0.55);
-    o.connect(g).connect(this.master);
+    o.connect(g).connect(this.channels.effects);
     o.start(now);
     o.stop(now + 0.62);
     const n = this.noise(0.12);
@@ -593,7 +611,7 @@ export class Sfx {
     f.Q.value = 0.9;
     const gn = ctx.createGain();
     this.env(gn, 0.32 * volume, 0.002, 0.09);
-    n.connect(f).connect(gn).connect(this.master);
+    n.connect(f).connect(gn).connect(this.channels.effects);
     n.start(now);
   }
 
@@ -609,14 +627,14 @@ export class Sfx {
     f.Q.value = 2.2;
     const g = ctx.createGain();
     this.env(g, 0.45, 0.03, 0.8);
-    n.connect(f).connect(g).connect(this.master);
+    n.connect(f).connect(g).connect(this.channels.effects);
     n.start(now);
     const o = ctx.createOscillator();
     o.type = "triangle";
     o.frequency.setValueAtTime(heal ? 220 : 147, now);
     const go = ctx.createGain();
     this.env(go, 0.16, 0.05, 0.9);
-    o.connect(go).connect(this.master);
+    o.connect(go).connect(this.channels.effects);
     o.start(now);
     o.stop(now + 1.0);
   }
@@ -631,7 +649,7 @@ export class Sfx {
     f.frequency.linearRampToValueAtTime(80, ctx.currentTime + 1.2);
     const g = ctx.createGain();
     this.env(g, 0.7, 0.05, 1.1);
-    n.connect(f).connect(g).connect(this.master);
+    n.connect(f).connect(g).connect(this.channels.effects);
     n.start();
   }
 }

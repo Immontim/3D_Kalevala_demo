@@ -1,0 +1,29 @@
+.audio-controls {
+  --audio-accent: var(--bronze);
+  padding: 12px 16px;
+  border: 1px solid var(--audio-accent);
+  text-align: left;
+  accent-color: var(--audio-accent);
+}
+.map-settings-card .audio-controls {
+  --audio-accent: #8f2f18;
+  border: 2px solid #a16a45;
+  background: rgba(239, 224, 189, 0.48);
+}
+.audio-controls header, .audio-controls header label {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.audio-controls header { color: var(--audio-accent); margin-bottom: 6px; }
+.audio-controls > label {
+  display: grid;
+  grid-template-columns: 35% 1fr 4em;
+  align-items: center;
+  min-height: 30px;
+}
+.audio-controls span { text-align: right; font-variant-numeric: tabular-nums; }
+.audio-controls input[type="range"] { width: 100%; min-width: 0; margin: 0; }
+.audio-controls label, .audio-controls input, #pause .audio-controls input { cursor: pointer; }
+.audio-controls small { display: block; margin-top: 6px; }

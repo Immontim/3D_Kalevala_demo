@@ -6,12 +6,18 @@ Säännöt: `AGENTS.md`, kohta "Handoff: kontekstiin mahtuva, ei hautausmaa".
 
 ## Nykytila
 
-Päivitetty 2026-12-14 (Claude, pohja `origin/main` `d5956fb`).
+Päivitetty 2026-12-14 (Codex, pohja `origin/main` `d3e420b`).
 
-- **Louhen rumpu ja noitasäe v09.27.00**, `claude/louhi-drum` (tarkista merge-tila). Koodi valmis, ei deployattu, ei
-  käsin pelattu. Clauden selaimessa (`?scene=cairnfield`): Louhi kävelee, lyö 5 s kohdalla, säe osuu sankariin (−20 HP,
-  ei horjahdusta, kirous, pohjavahinko 20 → 16) tai soturiin (+20 HP), suolaulu vuorottelee rummun kanssa.
-  `bun run test --maxWorkers=4` (925), `bun run lint`, `bun run build` läpi.
+- **Äänet v09.28.00**, `codex/audio-settings` (tämän tiedoston päivityscommit, tarkista merge-tila
+  `git fetch origin` ja `git merge-base --is-ancestor HEAD origin/main` haarassa).
+  Koodi valmis, ei deployattu, ei käsin kuuntelutestattu. `bun install --frozen-lockfile`,
+  `bun run test --maxWorkers=4` (930), `bunx tsc --noEmit`, `bun run lint` ja `bun run build` läpi.
+  Sisäisessä selaimessa kartta → järven ranta → kartta säilytti tasot ja mykistyksen, 60 FPS, ei konsolivirheitä.
+  `ui/audioControls.ts` on molempien Esc-valikkojen yhteinen paneeli. `audioSettings.ts` tallentaa
+  selaimeen erillään kampanjasta. `audio.ts` reitittää tulevat repliikit kanavavalinnalla `speech`.
+  Jos selain estää tallennuksen, säädöt säilyvät vain sivun vaihtoon asti.
+
+- **Louhen rumpu ja noitasäe** (`?scene=cairnfield`). Omistajan pelitesti tekemättä.
   - Keho `clipVillager.ts` (`VillagerDef.clips`; `folk.ts`:n haut toimivat, `clipVillager(id)` → `drive`, `takeEvents`).
   - Rytmi `louhiEncounter.ts` (pelin aika `tick.gameNow`, `drumInterval`, suolaulun jäähy 20 s), ohjaus ja osumat
     `engine/louhi.ts` (`LOUHI_MOVE`), säe `witchVerseLogic.ts` (puhdas) + `engine/witchVerse.ts`, kirous
@@ -30,6 +36,7 @@ Päivitetty 2026-12-14 (Claude, pohja `origin/main` `d5956fb`).
   - `HAS_WATER` = järvikohtaus tai laaja maasto. Hiekka ja pohjan karike ovat maaston `tint`-attribuutti.
   - Savutesti: `?scene=ambush&site=ambush-1-n-shore-r` (myös `-isthmus-l`, `-bog`), `__game.placePlayer(x, z)`.
 - **Apajat** (`hunt/spawns.ts`, `hunt/boar.ts`). Koko jahtia ei pelattu.
+  Metsä-GLB:n muuttuessa tarkista `birds.ts`:n runkopisteet (`__world.birds.list`).
 - **Nuotiot**. Taistelua nuotion ääressä ei pelattu (törmäys 0,75–0,9 m, vahinkoalue 0,35 m sen ulkopuolella).
 - **Tehtäväloki** (`world/questJournal.ts`, `docs/QUEST_JOURNAL.md`). Juoniketjut odottavat pelitestiä.
   3D:n kohdepainike käyttää tavallista lähtösääntöä. Se voi tappaa parantamatta jätetyn jousineidon.
@@ -37,8 +44,6 @@ Päivitetty 2026-12-14 (Claude, pohja `origin/main` `d5956fb`).
 - **Naissankarin selkäviini:** `char_jousineito_viini` näkyy vain, kun kilpi ei ole selässä (`applyEquipmentCarry`).
 - **Äänet:** Puukilven osumaäänten tasapaino muun taistelun seassa odottaa kuuntelutestiä.
 - **Kypärä** (`ARMOUR.helmetBreak`, `breakPlayerHelmet`). Hajoamista ei pelattu. Debug `__game.breakHelmet()`.
-- **Kilven kuluminen (v09.15.00)** mainissa: `ItemStack.condition`, `offHandCondition`, `hero.ts` `savePlayerShield` /
-  `recoverPlayerShield`, ulkoasu `SHIELD_HOLES`, `SHIELD_GOUGES`, `uWear`. Debug `__game.shieldCondition(c)`, `wearShield(n)`.
 - **Koira ja possu.** `dogLife.ts`: piha `companion`, paja `runner`, ranta ja markkinat `loafer`.
   `pigLife.ts`, `animalMove.ts`. Koiran este ja puhuteltava liikkuvat (`walkerPresence`, `animal: true`).
   Pikkusällin silityspaikka seuraa koiraa (`Station.live`, `petStation`). Debug: `__world.animals()`, `__world.dogGreet()`.
@@ -49,10 +54,6 @@ Päivitetty 2026-12-14 (Claude, pohja `origin/main` `d5956fb`).
 - **Polun kauppias:** `ambush`-maasto `merchant-...`-tunnisteella, väijytysten suojajakso; neidon haavaan lasketaan
   vain vihamieliset. `world/merchantDialogue.ts`, `merchantAdvice.ts`, `merchantTrade.ts` (varasto käyntisiemenestä).
   Savutesti: `?scene=ambush&return=map&site=merchant-42-e-esker`, `__game.merchant`.
-- **Metsälinnut ja hirvet.** Koko jahtia ei pelattu käsin.
-  `birdModels.ts` lataa GLB:n apajoilla. Piirtokutsu per laji. Korpin latvapaikat vähintään 8 m:n puissa.
-  Jos metsä-GLB:n rungot muuttuvat, tarkista `birds.ts`:n runkopisteet. Debug: `__world.birds.list`.
-- **Jousiviholliset:** `enemyRoster.ts` (jousimies, 4 nuolta, varamiekka), `ambushRoster` 25 %, `waves.ts` viimeinen aalto.
 - **Jousitaistelu:** `projectileTrace.ts` (ensimmäinen este-, maa-, riista- tai hahmo-osuma), `arrowCombat.ts`
   (luukohtaiset osuma-alueet, kilven pinta, kiinnitys; pohja heittokeihäälle; vahinko sankariin 18, vihollisiin 27
   ennen panssaria), `arrowDefense.ts` (kilpitorjunta, suojareitit). `__game.hunt` näyttää lennon.
@@ -67,7 +68,6 @@ Päivitetty 2026-12-14 (Claude, pohja `origin/main` `d5956fb`).
   Harjun `hunt-healing` takaa uroksen; uusi sarviretki tietäjältä. Neito: `archer.wounded` kolmannesta
   polkuväijytyksestä, `song.heal.learned` sarvimaksun ja oppitunnin jälkeen. Matkan rytmiä ei pelattu läpi.
 - **Hirvet.** `esker.ts` (harjun maasto ja näkölinja), `hunt/moose.ts` (lauma), `engine/moose.ts` (saalis ja osumat).
-- **Rantamarkkinat `market`** ovat pysyvä karttainstanssi. Esc-oikotie käyttää samaa varastoa.
 - **Vaihtokauppa.** `marketTrade.ts` (arvio ja vaihto `CampaignStore`n kautta), `marketTradeStock.ts` (siemenestä,
   pysyvä varasto; pajan nuolet 30 päivän jaksoissa), tinkimissieto 2 hylkäystä ja porttikielto nollautuvat 45 päivän
   jaksossa. Repliikit `marketTradeLines.ts`. `catalogue` erottaa vanhan valikoiman loppuunmyydystä.
@@ -138,8 +138,6 @@ Päivitetty 2026-12-14 (Claude, pohja `origin/main` `d5956fb`).
 - **Kartta:** `map/generator.ts` ja `map/app.ts` piirtävät 30 × 30 -saarikartan Canvas 2D:llä.
   `?scene=<id>&return=map` lataa `scene3d.ts`:n. `generateMap` välimuistittaa 16 siementä.
 
-- **Aika ja kylläisyys.** Kulku kohderuudun mukaan (niitty 1/6 päivää, kallio 1/2, silta 0,4),
-  kylläisyys −3,6/päivä.
 - **Kampanjatallennus** (`campaign.ts`, `storage.ts`): `campaign.v12` hyväksyy vain
   `kalevala-generated-30-v2`-kartan. Hylätty tallenne kopioidaan `campaign.rejected`-avaimeen.
 - **2D↔3D-sillat.** `transition.ts` vähentää nälkäisessä taistelussa HP- ja staminakattoa 20,
@@ -223,8 +221,8 @@ Päivitetty 2026-12-14 (Claude, pohja `origin/main` `d5956fb`).
 
 ## Seuraava tehtävä
 
-Omistaja pelaa Louhen taistelun v09.27:llä: rummun tahti, säkeen nopeus ja ohjautuvuus, soturien parantuminen,
-kirouksen tuntuma ja Louhen kävely. Säädöt `LOUHI_ENCOUNTER`, `WITCH_VERSE` ja `LOUHI_MOVE`.
+Louhen taistelun pelitesti. Kuuntele samalla rummun ja tuulen tasapaino, kokeile kanavia erikseen ja mykistystä.
+Arvioi rummun tahti, säkeen ohjautuvuus, soturien parantuminen, kirous ja kävely.
 
 ## Ei vielä aloiteta
 
