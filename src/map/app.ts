@@ -122,7 +122,7 @@ function buildUi(root: HTMLElement) {
 
   const layout = h("div", "map-layout");
   const status = h("aside", "map-panel map-status");
-  status.innerHTML = `<h2>${t("map.journey")}</h2><canvas id="journeySky" width="160" height="68" aria-hidden="true"></canvas><div id="mapTime"></div><div id="mapWeather"></div><h3>${t("map.satiety")}</h3><div id="satietyFace" class="satiety-face" role="img"><span class="satiety-eyes" aria-hidden="true"></span><span class="satiety-mouth" aria-hidden="true"></span></div><div id="satietyText" role="status" aria-live="polite"></div><p class="map-help">${t("map.help")}</p>`;
+  status.innerHTML = `<h2>${t("map.journey")}</h2><canvas id="journeySky" width="160" height="68" aria-hidden="true"></canvas><div id="mapDate"></div><div id="mapWeather"></div><h3>${t("map.satiety")}</h3><div id="satietyFace" class="satiety-face" role="img"><span class="satiety-eyes" aria-hidden="true"></span><span class="satiety-mouth" aria-hidden="true"></span></div><div id="satietyText" role="status" aria-live="polite"></div><p class="map-help">${t("map.help")}</p>`;
 
   const mapFrame = h("section", "map-frame");
   const canvas = h("canvas") as HTMLCanvasElement;
@@ -531,12 +531,9 @@ function setMessage(next: string) {
 function renderJourneySky() {
   const air = summerEnvironment(campaign.world);
   const calendar = mapCalendarTime(campaign.world.worldMinutes);
-  const time = Math.round(air.hour * 60) % (24 * 60);
-  const clock = `${String(Math.floor(time / 60)).padStart(2, "0")}:${String(time % 60).padStart(2, "0")}`;
-  const date = calendar.moon === 0
+  document.getElementById("mapDate")!.textContent = calendar.moon === 0
     ? t("map.day", { day: calendar.day })
     : t("map.moonDay", { moon: calendar.moon, day: calendar.day });
-  document.getElementById("mapTime")!.textContent = `${date} · ${clock}`;
   const weather = [t(`map.weather.${air.weather}`)];
   if (air.mist) weather.push(t("map.weather.mist"));
   if (air.wetness > 0 && air.weather !== "rain") weather.push(t("map.weather.afterRain"));

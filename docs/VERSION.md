@@ -2,6 +2,7 @@
 
 | Versio | Päivä | Muutos |
 | --- | --- | --- |
+| v09.30.01 | 2026-12-14 | Kartan pilvillä on selkeät, läpikuultavat muodot ja sadepilvillä viistot sadeviivat. Matkapaneelista poistui numeerinen kellonaika. Vuorokaudenaika näkyy auringon ja kuun liikkeestä. |
 | v09.30.00 | 2026-12-14 | **Sankarilla on nyt oikeat nahkakengät.** Inventaarion nahkakengät näkyvät 3D:ssä nilkkaan ulottuvina kenkinä: varsi menee säärikääreiden alareunan päälle, pohjassa on sauma, kärjen päällä rypytetty sauma ja nilkan ympäri kiertää nahkanauha, jonka solmusta roikkuu kaksi päätä. Aiemmin kengät olivat ohut ruskea kuori paljaan jalan pinnalla, ja varpaat näkyivät läpi. Sama kenkä on mies- ja naissankarilla. Kengät pois riisuttaessa jalat ovat paljaat kuten ennenkin. |
 | v09.29.00 | 2026-12-14 | **Kesäsää ja vuorokaudenaika.** Uusi matka alkaa kuudelta aamulla. Kartta-askeleet vievät puolet entisestä ajasta. Matkapaneelissa aurinko ja kuu liikkuvat, ja kartan yllä kulkee sadepilviä. 3D-kohtaus käyttää saapumishetken valoa ja säätä koko käynnin ajan. Selkeän ja pilvisen sään lisäksi on usvaa, sadetta ja vaalea kesäyö. Pihojen ja polkujen lätäköt heijastavat taivasta, pisarat piirtävät veden pintaan kehiä ja askeleet roiskuttavat myös sateen jälkeen. |
 | v09.28.00 | 2026-12-14 | Kartan ja 3D-tilan Esc-valikoissa on yhteiset äänisäädöt. Yleisvoimakkuus, efektit, puhe ja ympäristöäänet tallentuvat selaimeen. Mykistys säilyttää säädöt. Puhekanava on varattu tuleville repliikeille. |
