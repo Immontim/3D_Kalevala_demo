@@ -48,6 +48,7 @@ import { TRAIL_MASK_SIZE, TRAIL_MASK_SPAN, rasterizeTrails } from "./trailMask";
 import { MARKET_TRAIL_BOULDER, sceneTrails } from "./sceneTrails";
 import kirveetUrl from "../assets/kirveet.glb?url";
 import { animalDebug, animalPose, dogGreetNext, folkBody, folkDebug, folkPath, loadGltf, setFolkNav, spawnAnimal, spawnVillager, updateFolk, vanishVillager, villagerWorkState, type VillagerDef } from "./folk";
+import type { ClipSet } from "./clipVillager";
 import type { DogConfig, DogPlace } from "./dogLife";
 import type { PigPen } from "./pigLife";
 import { wrapAngle } from "./npcTurn";
@@ -3164,14 +3165,20 @@ function populateCairnLife(scene: THREE.Scene, collision: CollisionWorld) {
   if (cairnState.louhiBanished || !cairnState.louhiHere) return Promise.resolve();   // karkotettu tai toinen kalmisto
   const { x, z } = LOUHI_AT;
   const yaw = Math.atan2(CUPSTONE.x - x, CUPSTONE.z - z);
-  collision.add({ id: "folk:louhi", kind: "circle", x, z, radius: 0.4, blocksMovement: true, blocksMelee: false });
-  addTalkable({ id: "louhi", x, z, name: t("folk.louhi") });
-  // Naishahmon käsivarret kuten emännällä: kädet edessä rennosti yhdessä.
+  // Louhi liikkuu taistelussa (engine/louhi.ts), joten este ja puhuteltava seuraavat häntä.
+  const follow = walkerPresence(collision, "louhi", "louhi", x, z, 0.4, t("folk.louhi"));
+  // Louhi soittaa omia Blender-leikkeitään (louhi_clips.py): noitarumpu vasemmassa, vasara oikeassa kädessä.
   return spawnVillager(scene, {
     id: "louhi", url: louhiUrl, character: "louhi", x, y: groundHeight(x, z), z, yaw,
-    armL: { upper: [0.1, -1, 0.1], fore: [-0.25, -0.75, 0.6] }, armR: { upper: [0.1, -1, 0.1], fore: [-0.25, -0.75, 0.6] },
+    clips: LOUHI_CLIPS, ground: groundHeight, follow,
   });
 }
+
+/** Louhen GLB:n leikkeet. Rummun lyöntileikkeen osumahetki lähettää noitasäkeen (engine/louhi.ts). */
+export const LOUHI_CLIPS = {
+  idle: "seisoo", walk: "kavely", walkSpeed: 0.55, sing: "laulu", hit: "osuma", drum: "rumpu",
+  events: { rumpu: ["strike", 0.52] },
+} as const satisfies ClipSet;
 
 /** Savutesteille: tietäjän rutiini (`__world.sage.routine`), jonka vaihetta voi jouduttaa, ja opetuksen tila. */
 export const sageDebug: { routine: Routine | null; rite: (() => object) | null } = { routine: null, rite: null };

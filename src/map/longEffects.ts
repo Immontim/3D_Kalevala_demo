@@ -3,11 +3,11 @@
 // voidaan testata. Aika mitataan kartan maailma-ajassa (`worldMinutes`); 3D-kohtaus ei kuluta aikaa,
 // joten efekti ei lopu kesken käynnin.
 import type { TextKey } from "../i18n";
-import type { StatName } from "../stats";
+import type { Modifier, StatName } from "../stats";
 import type { CampaignState } from "./campaign";
 import { WORLD_MINUTES_PER_DAY } from "./uiState";
 
-export type LongEffectId = "ukko_blessing";
+export type LongEffectId = "ukko_blessing" | "pohja_breath";
 export type LongEffectKind = "blessing" | "curse";
 
 export interface LongEffectDefinition {
@@ -17,8 +17,9 @@ export interface LongEffectDefinition {
   /** Lyhyt kuvaus vaikutuksesta (näkyy paikan vihjeenä). */
   descKey: TextKey;
   durationDays: number;
-  /** Lisäykset sankarin kykyihin. Summautuvat muiden muuntimien (esim. nälän) kanssa. */
-  modifiers: ReadonlyArray<{ stat: StatName; add: number }>;
+  /** Muutokset sankarin kykyihin: lisäys (`add`) tai kerroin (`mul`). Summautuvat ja kertautuvat muiden
+   *  muuntimien (esim. nälän) kanssa. */
+  modifiers: ReadonlyArray<{ stat: StatName; add?: number; mul?: number }>;
 }
 
 /** Paperinuken alla on kolme efektipaikkaa (referenssikuva). Neljäs efekti ei mahdu. */
@@ -28,6 +29,10 @@ export const LONG_EFFECT_SLOTS = 3;
 export const UKKO_BLESSING_STAMINA = 20;
 export const UKKO_BLESSING_DAYS = 15;
 
+/** Louhen noitasäe: Pohjan Heikko Henkäys, −20 % tehdystä vahingosta 20 pelipäiväksi (omistaja 2026-12-14). */
+export const POHJA_BREATH_DAMAGE = 0.8;
+export const POHJA_BREATH_DAYS = 20;
+
 export const LONG_EFFECTS: Record<LongEffectId, LongEffectDefinition> = {
   ukko_blessing: {
     id: "ukko_blessing",
@@ -36,6 +41,14 @@ export const LONG_EFFECTS: Record<LongEffectId, LongEffectDefinition> = {
     descKey: "effect.ukkoBlessing.desc",
     durationDays: UKKO_BLESSING_DAYS,
     modifiers: [{ stat: "maxStamina", add: UKKO_BLESSING_STAMINA }],
+  },
+  pohja_breath: {
+    id: "pohja_breath",
+    kind: "curse",
+    nameKey: "effect.pohjaBreath",
+    descKey: "effect.pohjaBreath.desc",
+    durationDays: POHJA_BREATH_DAYS,
+    modifiers: [{ stat: "damageDealt", mul: POHJA_BREATH_DAMAGE }],
   },
 };
 
@@ -69,6 +82,19 @@ export function tryAddLongEffect(state: CampaignState, id: LongEffectId): Campai
   return { ...state, player: { ...state.player, effects } };
 }
 
+/**
+ * Kirous tarttuu aina: jos kaikki paikat ovat täynnä, väistyy ensin vanhin siunaus, ja jos siunauksia ei ole,
+ * vanhin muu efekti. Siunaus käyttää tavallista `tryAddLongEffect`iä (täysiin paikkoihin ei mahdu).
+ */
+export function addCurse(state: CampaignState, id: LongEffectId): CampaignState {
+  const added = tryAddLongEffect(state, id);
+  if (added) return added;
+  const live = activeLongEffects(state);
+  const victim = live.find((effect) => LONG_EFFECTS[effect.id].kind === "blessing") ?? live[0];
+  const trimmed = { ...state, player: { ...state.player, effects: live.filter((effect) => effect !== victim) } };
+  return tryAddLongEffect(trimmed, id) ?? state;
+}
+
 /** Jäljellä olevat pelipäivät ylöspäin pyöristettynä (näytetään paikan vihjeessä). */
 export function longEffectDaysLeft(effect: ActiveLongEffect, worldMinutes: number): number {
   return Math.max(0, Math.ceil((effect.until - worldMinutes) / WORLD_MINUTES_PER_DAY - 1e-9));
@@ -78,9 +104,9 @@ export function longEffectDaysLeft(effect: ActiveLongEffect, worldMinutes: numbe
 export const LONG_EFFECT_MOD_PREFIX = "long-effect:";
 
 /** Voimassa olevien efektien muuntimet sankarille. */
-export function longEffectModifiers(state: Pick<CampaignState, "player" | "world">): Array<{ id: string; stat: StatName; add: number }> {
+export function longEffectModifiers(state: Pick<CampaignState, "player" | "world">): Modifier[] {
   return activeLongEffects(state).flatMap((effect) =>
-    LONG_EFFECTS[effect.id].modifiers.map((mod) => ({ id: `${LONG_EFFECT_MOD_PREFIX}${effect.id}:${mod.stat}`, stat: mod.stat, add: mod.add })));
+    LONG_EFFECTS[effect.id].modifiers.map((mod) => ({ id: `${LONG_EFFECT_MOD_PREFIX}${effect.id}:${mod.stat}`, ...mod })));
 }
 
 /**

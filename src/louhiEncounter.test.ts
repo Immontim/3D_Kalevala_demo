@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   LOUHI_ENCOUNTER,
   createLouhiEncounterState,
+  drumInterval,
   stepLouhiEncounter,
   type LouhiEncounterState,
 } from "./louhiEncounter";
@@ -82,7 +83,7 @@ describe("Louhen kalmistokohtaamisen tilakone", () => {
     const casting = stepLouhiEncounter(active, { type: "tick", now: 6, playerDistance: 4, playerRooted: false }).state;
     const hit = stepLouhiEncounter(casting, { type: "louhi-hit", now: 9 });
     expect(hit.state.action).toEqual({ kind: "idle" });
-    expect(hit.state.nextAbilityAt).toBe(21);
+    expect(hit.state.nextAbilityAt).toBe(29);
     expect(hit.effects).toEqual([{ kind: "louhi-cast-interrupted", ability: "bog-song", reason: "hit" }]);
   });
 
@@ -93,7 +94,7 @@ describe("Louhen kalmistokohtaamisen tilakone", () => {
     expect(before.effects).toEqual([]);
     const done = stepLouhiEncounter(casting, { type: "tick", now: 24, playerDistance: 4, playerRooted: false });
     expect(done.effects).toEqual([{ kind: "bog-player", seconds: 4, damagePerSecond: 5, meleeDamageMultiplier: 1 }]);
-    expect(done.state).toMatchObject({ action: { kind: "idle" }, nextAbilityAt: 36 });
+    expect(done.state).toMatchObject({ action: { kind: "idle" }, nextAbilityAt: 44 });
   });
 
   it("Louhen poistuminen katkaisee laulun mutta ei poista elossa olevia vartijoita", () => {
@@ -115,5 +116,55 @@ describe("Louhen kalmistokohtaamisen tilakone", () => {
       { kind: "louhi-cast-interrupted", ability: "bog-song", reason: "battle-cleared" },
       { kind: "battle-cleared" },
     ]);
+  });
+
+  it("rumpu lyö ensin viiden sekunnin päästä ja tihenee 20 sekunnista 10 sekuntiin kahdessa minuutissa", () => {
+    expect(drumInterval(0)).toBe(20);
+    expect(drumInterval(60)).toBe(15);
+    expect(drumInterval(120)).toBe(10);
+    expect(drumInterval(500)).toBe(10);
+
+    let state = challenge(createLouhiEncounterState(), 0).state;
+    const tick = (gameNow: number, distance = 20) => {
+      const out = stepLouhiEncounter(state, { type: "tick", now: gameNow, gameNow, playerDistance: distance, playerRooted: false });
+      state = out.state;
+      return out.effects;
+    };
+    expect(tick(100)).toEqual([]);                       // rytmi alkaa ensimmäisestä tikistä (pelin aika)
+    expect(state.nextDrumAt).toBe(105);
+    expect(tick(104.9)).toEqual([]);
+    expect(tick(105)).toEqual([{ kind: "drum-strike" }]);
+    expect(state.nextDrumAt).toBeCloseTo(105 + drumInterval(5));
+    expect(tick(state.nextDrumAt)).toEqual([{ kind: "drum-strike" }]);
+  });
+
+  it("rumpu käy pelin ajassa: reaaliaika ei laukaise lyöntiä laulun hidastuksessa", () => {
+    let state = challenge(createLouhiEncounterState(), 0).state;
+    state = stepLouhiEncounter(state, { type: "tick", now: 1, gameNow: 1, playerDistance: 20, playerRooted: false }).state;
+    const slow = stepLouhiEncounter(state, { type: "tick", now: 30, gameNow: 2, playerDistance: 20, playerRooted: false });
+    expect(slow.effects).toEqual([]);
+  });
+
+  it("suolaulu ei ala lyöntiliikkeen aikana ja valmis suolaulu lykkää seuraavaa lyöntiä", () => {
+    let state = challenge(createLouhiEncounterState(), 0).state;
+    state = stepLouhiEncounter(state, { type: "tick", now: 0, gameNow: 0, playerDistance: 20, playerRooted: false }).state;
+    const struck = stepLouhiEncounter(state, { type: "tick", now: 5, gameNow: 5, playerDistance: 20, playerRooted: false });
+    expect(struck.effects).toEqual([{ kind: "drum-strike" }]);
+    const busy = stepLouhiEncounter(struck.state, { type: "tick", now: 6, gameNow: 6, playerDistance: 4, playerRooted: false });
+    expect(busy.effects).toEqual([]);
+    const cast = stepLouhiEncounter(struck.state, { type: "tick", now: 6.6, gameNow: 6.6, playerDistance: 4, playerRooted: false });
+    expect(cast.effects).toEqual([{ kind: "louhi-cast-started", ability: "bog-song", completesAt: 24.6 }]);
+    // Lyönti erääntyy laulun aikana (25 s), mutta laulu loppuu ensin ja lyönti siirtyy kolme sekuntia sen jälkeen.
+    const done = stepLouhiEncounter(cast.state, { type: "tick", now: 24.6, gameNow: 24.6, playerDistance: 4, playerRooted: false });
+    expect(done.effects[0]).toMatchObject({ kind: "bog-player" });
+    expect(done.state.nextDrumAt).toBeCloseTo(27.6);
+  });
+
+  it("rumpu vaikenee, kun vartijat ovat kaatuneet tai Louhi on karkotettu", () => {
+    const active = challenge(createLouhiEncounterState(), 0).state;
+    const cleared = stepLouhiEncounter({ ...active, guardsAlive: 1 }, { type: "guard-down", now: 1 });
+    expect(cleared.state.nextDrumAt).toBe(Infinity);
+    const gone = stepLouhiEncounter(active, { type: "louhi-removed", now: 1 });
+    expect(stepLouhiEncounter(gone.state, { type: "tick", now: 99, gameNow: 99, playerDistance: 3, playerRooted: false }).effects).toEqual([]);
   });
 });

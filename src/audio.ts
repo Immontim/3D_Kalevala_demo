@@ -573,6 +573,54 @@ export class Sfx {
     o.stop(ctx.currentTime + 0.06);
   }
 
+  /** Louhen noitarumpu: matala kalvon jysähdys (taajuus putoaa) ja nahan läimäys. volume 0..1 etäisyyden mukaan. */
+  drum(volume = 1) {
+    if (!this.ctx || volume <= 0.01) return;
+    const ctx = this.ctx, now = ctx.currentTime;
+    const o = ctx.createOscillator();
+    o.type = "sine";
+    o.frequency.setValueAtTime(118, now);
+    o.frequency.exponentialRampToValueAtTime(52, now + 0.32);
+    const g = ctx.createGain();
+    this.env(g, 0.85 * volume, 0.004, 0.55);
+    o.connect(g).connect(this.master);
+    o.start(now);
+    o.stop(now + 0.62);
+    const n = this.noise(0.12);
+    const f = ctx.createBiquadFilter();
+    f.type = "bandpass";
+    f.frequency.value = 900;
+    f.Q.value = 0.9;
+    const gn = ctx.createGain();
+    this.env(gn, 0.32 * volume, 0.002, 0.09);
+    n.connect(f).connect(gn).connect(this.master);
+    n.start(now);
+  }
+
+  /** Noitasäe osuu: kuiskaava suhahdus ja matala sointi. */
+  verseHit(heal = false) {
+    if (!this.ctx) return;
+    const ctx = this.ctx, now = ctx.currentTime;
+    const n = this.noise(0.9);
+    const f = ctx.createBiquadFilter();
+    f.type = "bandpass";
+    f.frequency.setValueAtTime(heal ? 700 : 1400, now);
+    f.frequency.exponentialRampToValueAtTime(heal ? 1500 : 380, now + 0.8);
+    f.Q.value = 2.2;
+    const g = ctx.createGain();
+    this.env(g, 0.45, 0.03, 0.8);
+    n.connect(f).connect(g).connect(this.master);
+    n.start(now);
+    const o = ctx.createOscillator();
+    o.type = "triangle";
+    o.frequency.setValueAtTime(heal ? 220 : 147, now);
+    const go = ctx.createGain();
+    this.env(go, 0.16, 0.05, 0.9);
+    o.connect(go).connect(this.master);
+    o.start(now);
+    o.stop(now + 1.0);
+  }
+
   swamp() {
     if (!this.ctx) return;
     const ctx = this.ctx;

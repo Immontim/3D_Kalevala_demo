@@ -6,7 +6,17 @@ Kanoninen Blender-mallien ja asset-putkien nykytila. Työtavat ovat `docs/BLENDE
 
 ## Nykytila
 
-Päivitetty 2026-12-14 (Claude, pohja `origin/main` `9af6d94`; iso kontti alla Codexin).
+Päivitetty 2026-12-14 (Claude, pohja `origin/main` `d5956fb`; Louhen rumpu ja leikkeet).
+
+- **Louhen noitarumpu ja leikkeet** (`claude/louhi-drum`, tarkista merge-tila; pelissä v09.27.00:sta).
+  `louhi_drum.py` (tyhjästä, alle 5 s): `noitarumpu` (soikea 0,50 × 0,42 m, origo kahvassa, kahva +Y, nahka +Z) ja
+  `rumpuvasara` (origo otteessa, varsi +Y), 2 750 kolmiota, materiaali `D_Rumpu` (1024² maalattu nahka × verteksiväri).
+  `louhi_clips.py` (`characters.blend`in kopiolla, noin 15 s) lisää `RIG_F`:ään helmaluut `skirt_F/B/L/R` ja painottaa
+  helman ja esiliinan niihin, liittää rummun `hand_L`:n ja vasaran `hand_R`:n otekanavaan ja leipoo leikkeet `seisoo` 6 s,
+  `kavely` 1,2 s (0,55 m/s), `rumpu` 1,3 s (osuma 0,52 s), `laulu` 4 s ja `osuma` 0,5 s → `louhi.glb` (2,1 Mt, 30 300
+  kolmiota, 27 luuta). CHECK: ote 0 mm, käsivarsia vartalon sisällä ≤ 1 verteksi, seistessä kenkä ei puhkaise helmaa.
+  Kantaiskussa mittari näyttää kengän sivulla enintään 3,5 cm helman reunan yllä; kuvissa varvas näkyy helman alta.
+  Kasvoja ja nyrkkejä ei hiottu (nyrkki on möhkälemäinen lähikuvassa).
 
 - **Taisteluhansikkaat** (`gloves.glb`, 702 kt; `gloves.py`, taustalla alle minuutti). Lukee valmiit hahmo-GLB:t muuttamatta niitä.
   Solmut `hanskat_hero|pohja|f|tanakka|hoikka` (vanha `char_pohja` = pohja), noin 3 200 kolmiota/vartalo, luurangot `RIG_*`
@@ -18,14 +28,8 @@ Päivitetty 2026-12-14 (Claude, pohja `origin/main` `9af6d94`; iso kontti alla C
   päähän otekanavasta (pienin väli 5,0 mm). Pelissä aseet istuvat kättä syvemmällä kuin kanava: miesten läpän kärki on
   4–8 mm kahvan tai väistimen sisällä (piilossa, kuten käsikin). Riski: taivutuksessa läpän reuna painuu ihoon.
 
-- **Iso tuohikontti** (`codex/trader-large-pack`, tarkista merge-tila). Malli valmis, ei deployattu.
-  `blender --background --factory-startup --python-exit-code 1 --python assets-src/blender/large_pack.py`
-  lukee `kulkukauppias.glb`:n `char_kulkukauppias_kontti`n ilman olkahihnoja, vie ja tarkistaa
-  `assets/large_pack.glb`:n (323 kt, 5 492 kolmiota). Staattinen `iso_tuohikontti` ilman luita ja leikkeitä,
-  XYZ 0,453 × 0,657 × 0,389 m, pohja y=0, keskitetty, läppä ja pata +Z. Kuusi materiaalia
-  `T_Tuohi/T_Puu/T_Nahka/T_Kangas/T_Metalli/V_Turkis`. Käsin tarkistettu neljä Blender-kuvaa
-  (`KALEVALA_PREVIEW=<kansio>`), GLTFLoaderilla mitat. Pelitesti AGENT_HANDOFFissa.
-  Padalle ja turkiksille tehdyt sovitukset on mitoitettu nykyiselle lähteelle.
+- **Iso tuohikontti** (`large_pack.glb`, `large_pack.py`, taustalla): staattinen `iso_tuohikontti` kulkukauppiaan kontista,
+  XYZ 0,453 × 0,657 × 0,389 m, pohja y=0, läppä +Z. Sovitukset on mitoitettu nykyiselle lähteelle.
 - **Rantapolku** (`shore.glb`, `shore.py`, v09.24). `rantamanty_a/b` ja `rantakoivu_a` kallistuvat
   veden puolelle (−Y), juuret olettavat törmän reunan 0,4 m eteen. `rantatorma_a/b` (3,0 / 2,5 m)
   ovat avoimia levyjä z=0…−1,8 m, limitys 0,25–0,4 m. Katsottu vain kaukaa.
@@ -39,12 +43,9 @@ Päivitetty 2026-12-14 (Claude, pohja `origin/main` `9af6d94`; iso kontti alla C
 - **Koiran ja possun leikkeet** (`animal_clips.py`; pelissä v09.13:sta): koira `kavely` 0,72 m/s, `ravi` 1,78, `istuu`, `tassu`;
   possu `kavely`, `seisoo`, `tonkii`. Ei laukkaa, kääntymistä, haistelua eikä possun makuuta.
 
-- **Matkaväki** (`kulkukauppias.glb` 4,4 Mt, `matkamies.glb` 3,3 Mt, `matkanainen.glb` 4,0 Mt, `matkavaki.json`; `char_travel.py` +
-  `travel_*.py`, taustalla `characters.blend`in kopiolla noin minuutti/hahmo; omat lähteet `assets-src/matkavaki_*.blend`, ei Gitissä).
-  Toteutusohje pelikoodille, solmut, värit, leikkeet, mittaukset ja puutteet: `docs/TRAVELLERS_INTEGRATION.md`. Hahmo koostuu
-  irrotettavista osista (kantamus, pussit, puukko, lakki, kengät), tukka- ja partavaihtoehdoista ja värjättävistä
-  `V_`-materiaaleista. Kävelyssä helma on kangassimulaatiosta, varusteet heiluvat omissa luissaan. Uusi hahmo = rivi
-  `PEOPLE`-tauluun ja oma `build_<nimi>`; uusi asu = rivi `OUTFITS`iin (`travel_export.py`).
+- **Matkaväki** (`kulkukauppias.glb`, `matkamies.glb`, `matkanainen.glb`, `matkavaki.json`; `char_travel.py` + `travel_*.py`,
+  `characters.blend`in kopiolla). Kaikki tiedot: `docs/TRAVELLERS_INTEGRATION.md`. Uusi hahmo = rivi `PEOPLE`-tauluun ja
+  oma `build_<nimi>`; uusi asu = rivi `OUTFITS`iin (`travel_export.py`).
 
 - **Tietäjän koti** (`assets/sagehome.glb`, 0,9 Mt; `sagehome.py`, taustalla alle minuutti; pelissä v09.06:sta): `koju`
   (3 700 kolmiota, seinät 2,5 × 2,3 m, harja 2,5 m, ovi −Y), `poyta_matala` (levy 0,62 m), `penkki_matala` (istuinpinta
@@ -126,10 +127,10 @@ Päivitetty 2026-12-14 (Claude, pohja `origin/main` `9af6d94`; iso kontti alla C
 - **Taloesineet** (`household.glb`, `household.py`). Pöytä 2,12 × 0,94 m, pinta 0,76 m. Vuode `BED_TOP` 0,50 m.
 - **Tietäjä** (`villagers.glb`, `char_folk.py` → `run_folk()`): `char_tietaja` (29 700 kolmiota, sama `RIG`) ja `sauva`
   (ote origossa, linnunpää -Y, nokka +Z). Viitta ja kotelo painotettu vartaloon; vasen käsi viitan alla.
-- **Louhi** (`assets/louhi.glb`, 1,7 Mt; `char_louhi.py` → `run_louhi()`, lukee ensin `char_folk.py`:n; ajetaan
-  avoimessa `characters.blend`issa, kokoelma LOUHI): `char_louhi` (27 500 kolmiota, sama `RIG`, naisvartalo ja
-  lepoasento kuin emännällä): musta mekko, sininen esiliina, kultaiset solet ja ketjut, helmikaulakoru, puukko,
-  peuran kallo sarvineen päässä (osa hahmoa, ei irrotettava), ei viittaa, paljaat jalat. Pelissä seisoo emännän käsiasennolla; kävelyä ei kokeiltu.
+- **Louhi** (`char_louhi.py` → `run_louhi()` rakentaa hahmon `characters.blend`iin, kokoelma LOUHI; GLB:n vie nykyään
+  `louhi_clips.py`, ks. yllä): `char_louhi` (27 500 kolmiota, naisvartalo ja lepoasento kuin emännällä): musta mekko,
+  sininen esiliina, kultaiset solet ja ketjut, helmikaulakoru, puukko, peuran kallo sarvineen päässä (osa hahmoa),
+  ei viittaa. Jos `run_louhi` ajetaan uudelleen, aja sen jälkeen `louhi_clips.py`, muuten helmaluut ja leikkeet puuttuvat.
 - **Naishahmot** (`assets/villagers_f.glb`, noin 3,2 Mt):
   `char_jousineito` (noin 27 900 kolmiota), `jousi` (ote origossa, lavat
   Z-suunnassa, jänne +Y) ja `char_emanta` (noin 26 600 kolmiota).

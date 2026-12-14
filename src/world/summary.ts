@@ -81,7 +81,9 @@ export function describeEffect(effect: Effect, data: WorldData, text: TextLookup
     case "revealRaiderCamp": return `hahmon ${effect.npcId} neuvoma vainolaisleiri paljastuu kartalle`;
     case "addLongEffect": {
       const def = LONG_EFFECTS[effect.effectId];
-      const mods = def.modifiers.map((m) => `${m.stat} ${m.add > 0 ? "+" : ""}${m.add}`).join(", ");
+      const mods = def.modifiers.map((m) => m.mul !== undefined
+        ? `${m.stat} ×${m.mul}`
+        : `${m.stat} ${(m.add ?? 0) > 0 ? "+" : ""}${m.add ?? 0}`).join(", ");
       return `pelaaja saa pitkäkestoisen efektin "${text(def.nameKey)}" (${mods}) ${def.durationDays} päiväksi`;
     }
   }

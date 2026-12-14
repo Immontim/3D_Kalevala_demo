@@ -6,17 +6,20 @@ Säännöt: `AGENTS.md`, kohta "Handoff: kontekstiin mahtuva, ei hautausmaa".
 
 ## Nykytila
 
-Päivitetty 2026-12-14 (Codex, pohja `origin/main` `7e8d45f`).
+Päivitetty 2026-12-14 (Claude, pohja `origin/main` `d5956fb`).
 
-- **Tehtäväkameran paluu v09.26.01**, `codex/quest-camera-return` (tarkista merge-tila). Koodi valmis, ei deployattu.
-  @Browser ja `bun run preview`: uhrikalmistossa vielä 2,8 s kohdalla, paluuliikkeessä 3,3 s kohdalla, sankarin luona 4,3 s kohdalla.
-  Paluu noin 60 FPS ja hehku jatkui. `bun install --frozen-lockfile`, `bun run test --maxWorkers=4` (913),
-  `bun run lint` ja `bun run build` läpi. Kohdistus ja raahaus käyttävät samaa paluuliikettä (`map/mapPan.ts`).
-- **Taisteluhansikkaat v09.26.00** mainissa. Mustat hukkuvat mustaa nuttua vasten. Kauppa todettiin suoraan
-  avatusta paneelista. Luurankosidonta `fighter.ts` `attachGloves`, Pohjan soturit `enemyRoster.withPohjaGloves`.
-
-- **Kauppa v09.25.00** mainissa. Iso kontti korvaa pienen samassa reppupaikassa ilman hyvitystä. Kontti ei näy
-  sankarin selässä. Kulkukauppiaan hyväksymät maksut on katsottu kaupassa. Polun kohtaamista ei pelattu.
+- **Louhen rumpu ja noitasäe v09.27.00**, `claude/louhi-drum` (tarkista merge-tila). Koodi valmis, ei deployattu, ei
+  käsin pelattu. Clauden selaimessa (`?scene=cairnfield`): Louhi kävelee, lyö 5 s kohdalla, säe osuu sankariin (−20 HP,
+  ei horjahdusta, kirous, pohjavahinko 20 → 16) tai soturiin (+20 HP), suolaulu vuorottelee rummun kanssa.
+  `bun run test --maxWorkers=4` (925), `bun run lint`, `bun run build` läpi.
+  - Keho `clipVillager.ts` (`VillagerDef.clips`; `folk.ts`:n haut toimivat, `clipVillager(id)` → `drive`, `takeEvents`).
+  - Rytmi `louhiEncounter.ts` (pelin aika `tick.gameNow`, `drumInterval`, suolaulun jäähy 20 s), ohjaus ja osumat
+    `engine/louhi.ts` (`LOUHI_MOVE`), säe `witchVerseLogic.ts` (puhdas) + `engine/witchVerse.ts`, kirous
+    `longEffects.ts` `pohja_breath` / `addCurse`, uusi `Stats.damageDealt` (lähitaistelu ja nuolet, ei metsästys).
+  - Savutesti `__game.louhi` (`state`, `body`, `verses`, `provoke()`, `drum()`), kamera `__game.view(x,y,z,tx,ty,tz)`;
+    taustapaneelissa `__game.autoPause(false)` ja `__game.tick(n)`.
+- **Hansikkaat** (`fighter.ts` `attachGloves`, `enemyRoster.withPohjaGloves`): mustat hukkuvat mustaa nuttua vasten.
+  Iso kontti korvaa pienen ilman hyvitystä eikä näy selässä.
 - **Ranta ja kannas.** Koko taistelua ja kauppiasta uusilla maastoilla ei pelattu.
   - `ambushWide.ts` (puhdas): maasto, polku, kuljettava alue (noin 116 m pitkä), kohtaamispiste ja väijyjien paikat
     perusasennossa vesi +x, sivu `l` peilaa. `ambushLandscape.ts`: `ambushLayout(variant)` ja suon `AMBUSH_BOG_POOLS`.
@@ -58,15 +61,11 @@ Päivitetty 2026-12-14 (Codex, pohja `origin/main` `7e8d45f`).
 - **Ohjaus 3D:ssä:** `hero.ts` ja `weaponQuickDraw.ts` pitävät kädessä olevan aseen erillään kampanjasta.
   1–5 kytkevät aseen esiin/pois, X toimii kuten 5. Jousella voi ampua apajoilla ja taistelussa.
   Hiipiminen C (vaihdettava), nopeus 0,5×. `hunt/senses.ts`: ensihavainto 0,7×, lähireaktiot ja osumaääni säilyvät.
-- **Vainolaisvihjeet (v09.01):** `map/storySites.ts`, `engine/raiderCamp.ts`, `content.ts`. `raider-first/second`
-  käyttävät `clearing`-maastoa omalla kahden soturin Encounterilla; eivät laukaise kampanjavoittoa. `raiders.*`
-  tallentaa antajan, arvan, tyhjän käynnin ja voiton. Kartan lataus (`removeFinishedRaiderCamps`) poistaa käydyn
-  tyhjän leirin sekä voitetun leirin, jonka noitakalu on otettu. 3D tunnistaa leirin lipuista, ei instanssista.
-  Harjun tehtävä-ID `hunt-healing` säilyy URL:ssa apajan kuluttamisen jälkeen ja takaa uroksen. Uusi sarviretki
-  onnistuu pyytämällä tietäjältä uudelleen. Harjut eivät kuulu jänisapajien neljän paikan kiintiöön.
-  Neito: `archer.wounded` kolmannesta polkuväijytyksestä (`world/progress.ts`, `map/app.ts`),
-  `song.heal.learned` vasta sarvimaksun ja onnistuneen oppitunnin jälkeen.
-  Tasapainoa ja koko matkan rytmiä ei ole pelattu käsin läpi.
+- **Vainolaisvihjeet (v09.01):** `map/storySites.ts`, `engine/raiderCamp.ts`; `raider-first/second` = `clearing` +
+  kahden soturin Encounter, ei kampanjavoittoa. `raiders.*` tallentaa antajan, arvan, tyhjän käynnin ja voiton;
+  `removeFinishedRaiderCamps` poistaa käydyn tyhjän ja ryöstetyn voitetun leirin. 3D tunnistaa leirin lipuista.
+  Harjun `hunt-healing` takaa uroksen; uusi sarviretki tietäjältä. Neito: `archer.wounded` kolmannesta
+  polkuväijytyksestä, `song.heal.learned` sarvimaksun ja oppitunnin jälkeen. Matkan rytmiä ei pelattu läpi.
 - **Hirvet.** `esker.ts` (harjun maasto ja näkölinja), `hunt/moose.ts` (lauma), `engine/moose.ts` (saalis ja osumat).
 - **Rantamarkkinat `market`** ovat pysyvä karttainstanssi. Esc-oikotie käyttää samaa varastoa.
 - **Vaihtokauppa.** `marketTrade.ts` (arvio ja vaihto `CampaignStore`n kautta), `marketTradeStock.ts` (siemenestä,
@@ -109,9 +108,9 @@ Päivitetty 2026-12-14 (Codex, pohja `origin/main` `7e8d45f`).
   säärisuojat ja hanskat kumpikin × 0,95. Vain ylälyönti irrottaa kypärän (koko isku torjutaan). Arvot `combat.ts`:n `ARMOUR`issa.
 - **Leirin arvonta.** `camp` sijoitetaan reunakaistalle vähintään kahdeksan ruudun päähän alusta ja lukitaan
   lipulla `louhi.banished`. `archer`-pihan jousineito antaa oman GLB-mallin `sky_iron_sword`in (vahinko 1,3).
-- **Louhen yhteenotto ja karkotus (v08.05).** Puhdas `louhiEncounter.ts` + `engine/louhi.ts`: haaste tai Pohjolan
-  unen 2.–3. riimu kutsuu kerran kaksi soturia; Louhi on paikallaan ja vahingoittumaton, suolaulu 8 m:n sisältä.
-  Pohjolan uni taistelussa ≤ 6 m → `song.performed` → `louhi.banished`. Toiminnat `idle|sing|hit` (`folk.ts`).
+- **Louhen yhteenotto ja karkotus (v08.05).** Haaste tai Pohjolan unen 2.–3. riimu kutsuu kerran kaksi soturia; Louhi on
+  vahingoittumaton, suolaulu 8 m:n sisältä. Pohjolan uni taistelussa ≤ 6 m → `song.performed` → `louhi.banished`.
+  Toiminnat `idle|sing|hit|drum`.
 - **Maailmamoottori v0 (V2), `src/world/`**, Three.js- ja DOM-vapaa: `registry.ts` (liput, laskurit;
   **uusi lippu lisätään tänne**), `conditions.ts`, `effects.ts` (atominen, ei koske `worldMinutes`iä;
   UI-toimet `OutAction`eina), `engine.ts` (`postEvent`; ei ajastimia eikä ketjureaktioita), `content.ts`
@@ -126,10 +125,8 @@ Päivitetty 2026-12-14 (Codex, pohja `origin/main` `7e8d45f`).
 - **Rauhan kävely ja eleet** (`fighter.ts`, `interact.ts`, `engine/{hero,melee,animate}.ts`): rauhassa
   (`heroAtPeace`) iskunappi = `talk`, torjuntanappi = `use`; eleet ovat `gesturePose()`-avainkehyksiä ja
   vaikutus ratkeaa `gestureEffect`issä (`TALK_ZONE` 2,3 m / ±60°). Puhuteltava väki `world.ts`:n `solid()`ista.
-- **Naissankari 3D:ssä.** `PLAYER_LOOK.female` kampanjasta; `Fighter.build` ottaa vartalon, huotran ja
-  hihnan `villagers_f.glb`:stä (`char_jousineito`) ja varusteet `characters.glb`:stä (`attachFemaleGear`).
-  **Avoin:** omistajan näkemä leijuva musta kypärä aloitusvalikossa (Chrome/Edge) ei toistunut;
-  v03.05.01:n korjaus vahvistamatta. Keihästä ja kilvetöntä asetta naisella ei ole katsottu.
+- **Naissankari 3D:ssä.** `PLAYER_LOOK.female`; vartalo `villagers_f.glb`:stä, varusteet `attachFemaleGear`.
+  Leijuva musta kypärä aloitusvalikossa (v03.05.01) ei toistunut. Keihästä ja kilvetöntä asetta naisella ei katsottu.
 - **Järven rannat.** `lakeside` on rauhallinen mökki-, tuli-, laituri-, vene- ja tietäjäkohtaus;
   `lakeruin` on saman maaston tuhoutunut versio. Syvä vesi estää kulun. Tietäjän paikka arvotaan padalle,
   ovensuuhun tai laiturille ja koira yleensä hänen lähelleen (`__world.lake`). Repliikit eivät saa olettaa
@@ -193,6 +190,9 @@ Päivitetty 2026-12-14 (Codex, pohja `origin/main` `7e8d45f`).
   järjestyspohjaista vuoroa: omistaja haluaa tilannepohjaisen katon.
 - Louhen kilpisoturit ovat tarkoituksella vaarallisia; laulun keskeytys ja tasapaino odottavat omistajan
   testiä. Lumihiutalekarkotus puuttuu suunnitellusti.
+- Noitasäe (v09.27): vartijat kulkevat usein Louhen ja sankarin välissä, joten moni säe parantaa soturia eikä osu
+  sankariin; taistelu on siksi pidempi. Louhi ei kierrä esteitä reitinhaulla (askel liukuu tai pysähtyy) ja kääntyy
+  paikallaan ilman askelleikettä. Louhen paikka on kuljettavan alueen reunan takana; askel sallitaan alueelle päin.
 - Lähitaistelutorjunta ratkeaa tilan (`block`) eikä asennon mukaan: hetken vielä nouseva asento torjuu. Keihäsmiehen
   hitaampi torjunta-animaatio (tulossa) tehdään suurentamalla `BLOCK_RAISE.spear`ia, joka hidastaa myös
   keihästä kantavaa sankaria; jos vain vihollisen pitää hidastua, erota arvot silloin.
@@ -223,12 +223,13 @@ Päivitetty 2026-12-14 (Codex, pohja `origin/main` `7e8d45f`).
 
 ## Seuraava tehtävä
 
-Pelitestaa, ehtiikö tavallisella matkalla kerätä kaksi ehjää pronssirengasta ennen Louhen kohtaamista.
+Omistaja pelaa Louhen taistelun v09.27:llä: rummun tahti, säkeen nopeus ja ohjautuvuus, soturien parantuminen,
+kirouksen tuntuma ja Louhen kävely. Säädöt `LOUHI_ENCOUNTER`, `WITCH_VERSE` ja `LOUHI_MOVE`.
 
 ## Ei vielä aloiteta
 
 - Vihollisleireihin hiipiminen ennen metsästyksen säätöä ja erillistä vartijoiden havaintosuunnitelmaa.
-- Louhen lumihiutalekarkotus, liikkuminen tai uudet kyvyt ennen v08.05:n omistajatestiä.
+- Louhen lumihiutalekarkotus ja muut uudet kyvyt ennen v09.27:n omistajatestiä.
 - Täysi karttaeditori ja sivujuonigeneraattori.
 - Pelaajan kirves.
 - 3D-palkintojen tai ruokien lisääminen paluukuormasta inventaarioon.
@@ -330,3 +331,6 @@ Pelitestaa, ehtiikö tavallisella matkalla kerätä kaksi ehjää pronssirengast
   75 %:n kunnossa, ellei se hajonnut taistelussa, 2026-12-12); jo otettu instanssi ei monistu reloadilla.
   Ehjä kirves on esine, jota ei voi ottaa käteen, kunnes pelaajan kirves tehdään.
 - Kirves (2026-11-26): miekkaa lyhyempi, hitaampi ja raskaampi, ei pistoa, kuluttaa kilpeä enemmän.
+- Louhi (2026-12-14): liikkuu taistelussa ja lyö noitarumpua 20–10 s välein; noitasäe −20 HP sankariin (ei horjutusta
+  eikä iskun keskeytystä) ja kirous Pohjan Heikko Henkäys −20 % vahinkoa 20 pelipäivää, soturiin +20 HP. Säe kulkee,
+  kunnes seuraava lyönti tai osuma haihduttaa sen. Kirous tarttuu aina (syrjäyttää tarvittaessa siunauksen).
