@@ -6,6 +6,7 @@ import villagersFUrl from "../assets/villagers_f.glb?url";
 import pohjaTanakkaUrl from "../assets/pohja_tanakka.glb?url";
 import pohjaHoikkaUrl from "../assets/pohja_hoikka.glb?url";
 import kirveetUrl from "../assets/kirveet.glb?url";
+import glovesUrl from "../assets/gloves.glb?url";
 import { FINGER_OPEN, loadGltf } from "./folk";
 import type { Loadout } from "./combat";
 import { SIDESTEP, sidestepPose } from "./sidestep";
@@ -335,7 +336,18 @@ export interface FighterLook {
   ringMail?: boolean;
   greaves?: boolean;
   shoes?: boolean;
+  /** Nahkaiset taisteluhansikkaat (assets/gloves.glb) ja niiden väri. Vähentää vahinkoa kuten pelaajalla. */
+  gloves?: GloveColour | null;
 }
+
+export type GloveColour = "brown" | "black";
+/**
+ * Hansikkaan nahan sävy (baseColorFactor nahkatekstuurin päälle). Ruskea on tiedoston oma sävy; musta on sama
+ * luku kuin assets-src/blender/gloves.py:n BLACK, jolla esikatselukuvat tehtiin.
+ */
+export const GLOVE_TINT: Record<GloveColour, number> = { brown: 0xffffff, black: 0x211f1f };
+const GLOVE_LEATHER = "G_Nahka";
+const blackGloveMaterials = new WeakMap<THREE.Material, THREE.MeshStandardMaterial>();
 
 // ---------- Blender-hahmot (assets/characters.glb) ----------
 // Tiedostossa on yksi luuranko (RIG, 17 luuta), kolme hahmoa (char_hero, char_urho,
@@ -363,6 +375,63 @@ export function setCharacterEnv(tex: THREE.Texture) {
   envMap = tex;
   for (const m of envTargets) { m.envMap = tex; m.needsUpdate = true; }
 }
+
+/**
+ * Liittää hansikkaat (gloves.glb: `hanskat_<key>`) taistelijan vartaloon. Kappale sidotaan vartalon omaan
+ * luurankoon luiden nimien mukaan ja vartalon omilla käänteisillä sitomismatriiseilla, joten se seuraa käsiä
+ * kuten vartalon pinta. Vartaloa ei muuteta: sormet, kämmen ja ote pysyvät ennallaan, eikä hansikkaalla ole
+ * sormiluiden painoja (gloves.py tarkistaa). key: hero, pohja (vanha char_pohja), f, tanakka tai hoikka.
+ */
+function attachGloves(clone: THREE.Object3D, source: THREE.Object3D, key: string, bodyName: string, colour: GloveColour) {
+  const template = source.getObjectByName(`hanskat_${key}`);
+  let body: THREE.SkinnedMesh | null = null;
+  clone.getObjectByName(bodyName)?.traverse((o) => {
+    if (!body && (o as THREE.SkinnedMesh).isSkinnedMesh) body = o as THREE.SkinnedMesh;
+  });
+  const bodyMesh = body as THREE.SkinnedMesh | null;
+  if (!template || !bodyMesh?.parent) {
+    console.warn(`Hansikkaita ei voitu liittää (${key}, ${bodyName})`);
+    return;
+  }
+  const skeleton = bodyMesh.skeleton;
+  // gloves.glb:ssä on useita luurankoja, joten GLTFLoader yksilöi luiden nimet; alkuperäinen nimi on userData.name:ssa.
+  const boneName = (b: THREE.Object3D) => (b.userData.name as string | undefined) ?? b.name;
+  const index = new Map(skeleton.bones.map((b, i) => [boneName(b), i]));
+  const toBody = new THREE.Matrix4();
+  template.traverse((o) => {
+    const src = o as THREE.SkinnedMesh;
+    if (!src.isSkinnedMesh) return;
+    const bones: THREE.Bone[] = [];
+    const inverses: THREE.Matrix4[] = [];
+    for (const b of src.skeleton.bones) {
+      const i = index.get(boneName(b));
+      if (i === undefined) { console.warn(`Hansikkaan luu ${boneName(b)} puuttuu vartalosta ${bodyName}`); return; }
+      bones.push(skeleton.bones[i]);
+      inverses.push(skeleton.boneInverses[i].clone());
+    }
+    // Molemmat tiedostot on viety samassa mallikoordinaatistossa; jos sitomismatriisit eroavat, siirretään verkko.
+    toBody.copy(bodyMesh.bindMatrixInverse).multiply(src.bindMatrix);
+    const geometry = toBody.equals(IDENTITY) ? src.geometry : src.geometry.clone().applyMatrix4(toBody);
+    let material = src.material as THREE.MeshStandardMaterial;
+    if (colour === "black" && material.name === GLOVE_LEATHER) {
+      let black = blackGloveMaterials.get(material);
+      if (!black) {
+        black = material.clone();
+        black.color.setHex(GLOVE_TINT.black);
+        blackGloveMaterials.set(material, black);
+      }
+      material = black;
+    }
+    const mesh = new THREE.SkinnedMesh(geometry, material);
+    mesh.name = src.name;
+    mesh.position.copy(bodyMesh.position);
+    mesh.quaternion.copy(bodyMesh.quaternion);
+    mesh.scale.copy(bodyMesh.scale);
+    bodyMesh.parent!.add(mesh);
+    mesh.bind(new THREE.Skeleton(bones, inverses), bodyMesh.bindMatrix);
+  });
+}
+const IDENTITY = new THREE.Matrix4();
 
 const DOWN = new THREE.Vector3(0, -1, 0);
 
@@ -544,8 +613,12 @@ export class Fighter {
     // Vartalo voi tulla omasta tiedostostaan (naissankari, Pohjan tanakka ja hoikka); aseet ja kilvet
     // tulevat aina characters.glb:stä ja kirveet kirveet.glb:stä.
     const bodyUrl = look.female ? villagersFUrl : look.character === "pohja" && look.build ? POHJA_URLS[look.build] : null;
-    Promise.all([characterAssets, bodyUrl ? loadGltf(bodyUrl) : null, axe ? loadGltf(kirveetUrl) : null])
-      .then(([male, body, axes]) => { if (!this.disposed) this.build(male.scene, body?.scene, axes?.scene); })
+    Promise.all([characterAssets, bodyUrl ? loadGltf(bodyUrl) : null, axe ? loadGltf(kirveetUrl) : null,
+      look.gloves ? loadGltf(glovesUrl) : null])
+      .then(([male, body, axes, gloves]) => {
+        if (this.disposed) return;
+        this.build(male.scene, body?.scene, axes?.scene, gloves?.scene);
+      })
       .catch((e) => console.error("Hahmomallin lataus epäonnistui", e));
     if (spear) debugSpearFighters.add(this);
   }
@@ -564,7 +637,7 @@ export class Fighter {
     });
   }
 
-  private build(source: THREE.Object3D, bodySource?: THREE.Object3D, axeSource?: THREE.Object3D) {
+  private build(source: THREE.Object3D, bodySource?: THREE.Object3D, axeSource?: THREE.Object3D, glovesSource?: THREE.Object3D) {
     // Naissankarilla ja Pohjan tanakalla/hoikalla vartalo tulee omasta tiedostostaan, varusteet
     // (aseet, kilvet) miehen tiedostosta. Naisen kypärä tulee miehen tiedostosta, Pohjan vartaloiden omastaan.
     const female = !!(this.look.female && bodySource);
@@ -615,6 +688,11 @@ export class Fighter {
     // kloonit ovat origossa, siirtymä lasketaan puhtaasti mallin koordinaateissa (ei riipu hahmon paikasta),
     // ja kypärä saa saman varjo- ja ympäristökarttakäsittelyn kuin miehen kypärä.
     if (female) this.attachFemaleGear(clone, gear, gearHelmet);
+    if (glovesSource && this.look.gloves) {
+      // Vanha char_pohja on samassa luurangossa kuin sankari, mutta sen hihat ovat pitkät: oma kappale.
+      const key = female ? "f" : build ?? (this.look.character === "pohja" ? "pohja" : "hero");
+      attachGloves(clone, glovesSource, key, bodyName, this.look.gloves);
+    }
     clone.traverse((o) => {
       const m = o as THREE.Mesh;
       if (!m.isMesh) return;

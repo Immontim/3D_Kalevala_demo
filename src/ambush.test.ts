@@ -1,4 +1,7 @@
 import { describe, expect, it } from "vitest";
+import { damageAfterArmour } from "./combat";
+import { POHJA_GLOVE_CHANCE, withPohjaGloves } from "./enemyRoster";
+import type { FighterLook } from "./fighter";
 import { counterValue, createEngineState, parseEngineState } from "./world/state";
 import {
   AMBUSH_COOLDOWN_COUNTER,
@@ -208,6 +211,20 @@ describe("väijyjien joukko", () => {
     for (const size of [2, 3]) {
       expect(withArcher[size] / groups[size]).toBeCloseTo(AMBUSH_ARCHER_CHANCE, 1);
     }
+  });
+  it("noin kolmanneksella sotureista on hansikkaat, molempia värejä; ne vähentävät vahinkoa 5 %", () => {
+    const all = seeds.flatMap((s) => ambushRoster(s));
+    const gloved = all.filter((l) => l.gloves);
+    expect(all.every((l) => l.gloves === null || l.gloves === "brown" || l.gloves === "black")).toBe(true);
+    expect(gloved.length / all.length).toBeCloseTo(POHJA_GLOVE_CHANCE, 1);
+    for (const colour of ["brown", "black"]) expect(gloved.some((l) => l.gloves === colour)).toBe(true);
+    expect(gloved.some((l) => l.bowArrows)).toBe(true);
+    expect(damageAfterArmour(100, { ringMail: false, greaves: false, gloves: !!gloved[0].gloves })).toBeCloseTo(95);
+    // Jo päätettyä ei arvota uudelleen, eikä arvonta koske muita kuin Pohjan sotureita.
+    expect(withPohjaGloves({ character: "pohja", loadout: "sword", gloves: null }, () => 0).gloves).toBeNull();
+    expect(withPohjaGloves({ character: "urho", loadout: "spear" } as FighterLook, () => 0).gloves).toBeUndefined();
+    expect(withPohjaGloves({ character: "pohja", loadout: "sword" } as FighterLook, () => 0).gloves).toBe("brown");
+    expect(withPohjaGloves({ character: "pohja", loadout: "sword" } as FighterLook, () => 0.9).gloves).toBeNull();
   });
   it("sama siemen antaa saman joukon", () => {
     expect(ambushRoster(123456)).toEqual(ambushRoster(123456));

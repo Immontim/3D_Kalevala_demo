@@ -12,7 +12,7 @@ export function campaignArmour(equipment: Equipment): Armour {
   return {
     ringMail: equipment.torso === "ring_mail",
     greaves: equipment.legs === "iron_greaves",
-    gloves: equipment.hands === "leather_gloves",
+    gloves: equipment.hands !== null,
   };
 }
 

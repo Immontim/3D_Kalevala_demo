@@ -10,7 +10,7 @@ type Situation = Parameters<typeof marketTradeLineKeys>[1];
 type Status = Situation | "ready" | "empty" | "full" | "pack-owned" | "missing" | "save-failed";
 
 const PRODUCT_LINES: Partial<Record<ItemId, Situation>> = {
-  ring_mail: "mail", iron_greaves: "greaves", leather_gloves: "gloves", salt_pouch: "salt",
+  ring_mail: "mail", iron_greaves: "greaves", leather_gloves: "gloves", leather_gloves_black: "glovesBlack", salt_pouch: "salt",
   round_shield: "shield", arrow: "arrows", dried_fish: "fish",
   barley_flatbread: "flatbread", birch_bark_pack: "backpack", large_birch_bark_pack: "largeBackpack",
 };

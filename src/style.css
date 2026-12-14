@@ -436,6 +436,7 @@ body.mode-scene > #mapRoot { display: none !important; }
 .inventory-item-icon.item-iron_helmet { background-position: -144px -48px; }
 .inventory-item-icon.item-ring_mail { background-position: 0 -96px; }
 .inventory-item-icon.item-leather_gloves { background-position: -48px -96px; }
+.inventory-item-icon.item-leather_gloves_black { background-position: -48px -96px; filter: brightness(0.42) saturate(0.35); }
 .inventory-item-icon.item-iron_greaves { background-position: -96px -96px; }
 .inventory-item-icon.item-leather_shoes { background-position: -144px -96px; }
 .inventory-item-icon.item-bow, .inventory-item-icon.item-arrows, .inventory-item-icon.item-arrow { background-image: var(--quick-weapon-atlas); background-size: 96px 48px; image-rendering: pixelated; }

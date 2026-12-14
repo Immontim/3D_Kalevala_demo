@@ -8,7 +8,7 @@ import { t } from "../i18n";
 import { ITEMS, tryTakeSceneItem, type ItemId, type SceneItemDefinition, type TakeSceneItemResult } from "../map/campaign";
 import { sceneLoadout } from "../world";
 import { mountInventoryView, type InventoryView } from "../ui/inventoryView";
-import { combatLoadout, isSkyIron } from "../map/campaign";
+import { combatLoadout, gloveColour, isSkyIron } from "../map/campaign";
 import { setState } from "./actor";
 import { $ } from "./dom";
 import { heroAtPeace, PLAYER_LOOK, refreshHeroLook } from "./hero";
@@ -63,6 +63,7 @@ function syncHeroLook() {
   PLAYER_LOOK.ringMail = state.player.equipment.torso === "ring_mail";
   PLAYER_LOOK.greaves = state.player.equipment.legs === "iron_greaves";
   PLAYER_LOOK.shoes = state.player.equipment.feet === "leather_shoes";
+  PLAYER_LOOK.gloves = gloveColour(state.player.equipment);
   refreshHeroLook();
 }
 

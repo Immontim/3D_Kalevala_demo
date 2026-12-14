@@ -7,6 +7,7 @@ import { Actor, makeActor, removeActor } from "./actor";
 import { newAi } from "./ai";
 import { Encounter } from "./encounter";
 import { giveEnemyBow } from "./enemyBow";
+import { withPohjaGloves } from "../enemyRoster";
 import { aim, g } from "./state";
 
 export interface EnemyDef {
@@ -23,7 +24,8 @@ export interface EnemyDef {
 
 /** Tuo vastustajan kentälle annettuun paikkaan. */
 export function addEnemy(def: EnemyDef, pos: THREE.Vector3): Actor {
-  const a = makeActor(def.look, pos, def.level, 0xff6a3a);
+  // Väijytys arpoo hansikkaat siemenestä; muut kohtaamiset (aallot, leirit, Louhen kutsumat) tässä.
+  const a = makeActor(withPohjaGloves(def.look, Math.random), pos, def.level, 0xff6a3a);
   a.name = def.name;
   // Saapuu rintama valmiiksi pelaajaa kohti: hidas kääntyjä ei ehtisi kääntyä ennen kohtaamista.
   a.yaw = Math.atan2(g.player.pos.x - pos.x, g.player.pos.z - pos.z);

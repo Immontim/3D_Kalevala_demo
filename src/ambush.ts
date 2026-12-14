@@ -1,6 +1,6 @@
 // Väijytys polulla: kartan kohtaamisrytmi sekä Pohjan soturien joukko, tulopaikat ja saalis.
 import type { FighterLook, PohjaBuild, AxeModel } from "./fighter";
-import { POHJA_ARCHER, type EnemyRosterMember } from "./enemyRoster";
+import { POHJA_ARCHER, withPohjaGloves, type EnemyRosterMember } from "./enemyRoster";
 import type { TextKey } from "./i18n";
 import type { SalvageItemId, TreasureItemId } from "./map/campaign";
 import type { MapDir } from "./sceneLayout";
@@ -209,7 +209,9 @@ export function ambushRoster(seed: number): EnemyRosterMember[] {
       ...POHJA_ARCHER, build: last.build ?? POHJA_ARCHER.build, tunic: last.tunic ?? "tumma", helmet: last.helmet,
     };
   }
-  return out;
+  // Hansikkaat omasta virrastaan, jotta aiempi aseiden ja varusteiden arvonta pysyy samana kuin ennen.
+  const gloveRoll = seededRandom(seed ^ 0x51ab7e3d);
+  return out.map((look) => withPohjaGloves(look, gloveRoll));
 }
 
 /** Soturin nimi aseen ja kilven mukaan. */

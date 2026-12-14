@@ -326,3 +326,10 @@ Rantapolun kallistuneet männyt ja koivu, rantatörmän reunapalat sekä ruoko j
 (skripti `assets-src/blender/shore.py`, lukee `trees.py`:n ja `lakeside.py`:n). Kaarna `pine_bark` (Poly Haven, CC0) ja
 oma koivunkaarna, oksakorttiatlas (`assets-src/cards`, oma), törmän maapinta `forest_ground_04` ja sammal kuten
 `ground/`-kansiossa (Poly Haven, CC0). Ei uusia ulkopuolisia lähteitä.
+
+## `gloves.glb`
+
+Nahkaiset taisteluhansikkaat viidelle vartalolle. Geometria, painot ja värit itse tehty Blenderissä (skripti
+`assets-src/blender/gloves.py`), mitattu valmiiden hahmotiedostojen käsistä. Nahan rakenne `brown_leather` kuten tiedostossa
+`characters.glb` (Poly Haven, CC0). Omistajan viitekuvat (nahkaiset kyynärvarsisuojat ja sormettomat hansikkaat) olivat
+vain tyyliviite; niitä ei ole jäljennetty eikä käytetty tekstuurina. Ei uusia ulkopuolisia lähteitä.

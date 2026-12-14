@@ -17,7 +17,7 @@ import { ARENA, ARENA_PEACEFUL, cairnState, raiderCampState, sceneLoadout, setMa
 import { g } from "./engine/state";
 import { initStartMenu } from "./ui/startMenu";
 import { initDebug } from "./debug";
-import { combatLoadout, isSkyIron, type CampaignState } from "./map/campaign";
+import { combatLoadout, gloveColour, isSkyIron, type CampaignState } from "./map/campaign";
 import { CAMPAIGN_STORE, loadCampaign, saveCampaign } from "./map/storage";
 import { sceneKind } from "./app/route";
 import {
@@ -64,6 +64,7 @@ export function initScene3d(route: Extract<AppRoute, { mode: "scene" }>) {
   PLAYER_LOOK.ringMail = campaign.player.equipment.torso === "ring_mail";
   PLAYER_LOOK.greaves = campaign.player.equipment.legs === "iron_greaves";
   PLAYER_LOOK.shoes = campaign.player.equipment.feet === "leather_shoes";
+  PLAYER_LOOK.gloves = gloveColour(campaign.player.equipment);
   loadSavedTuning(); // ennen kuin yhtään hahmoa luodaan
   // Pihakohtaus saa instanssinsa parametrit (esinetunnisteet, jousineito) kampanjasta ennen rakentamista.
   if (route.scene === "yard") {

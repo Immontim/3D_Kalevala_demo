@@ -12,7 +12,7 @@ import {
 
 const MARKET_PACK_PRICE = 20;
 const ASK_VALUES: Record<StockItem, number> = {
-  ring_mail: 200, iron_greaves: 100, leather_gloves: 40, salt_pouch: 50,
+  ring_mail: 200, iron_greaves: 100, leather_gloves: 40, leather_gloves_black: 50, salt_pouch: 50,
   round_shield: 75, arrow: 3, birch_bark_pack: MARKET_PACK_PRICE, large_birch_bark_pack: 2 * MARKET_PACK_PRICE,
   dried_fish: 8, barley_flatbread: 5,
   broken_bronze_ring_quarter: 25, broken_bronze_ring_half: 50,
