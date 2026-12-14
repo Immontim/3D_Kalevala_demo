@@ -22,6 +22,7 @@ export function bindMapPan(
   let view: MapPosition | null = null;
   let drag: { id: number; x: number; y: number } | null = null;
   let returning: { from: MapPosition; start: number; duration: number } | null = null;
+  let focusTimer: number | undefined;
   let frame: number | null = null;
 
   function drawFrame(now: number) {
@@ -47,9 +48,8 @@ export function bindMapPan(
     if (canvas.hasPointerCapture(id)) canvas.releasePointerCapture(id);
   }
 
-  function release() {
-    if (!drag || !view) return;
-    releaseCapture();
+  function returnToCenter() {
+    if (!view) return;
     const target = centered();
     const distance = Math.hypot(view.x - target.x, view.y - target.y);
     if (!distance || window.matchMedia("(prefers-reduced-motion: reduce)").matches) view = null;
@@ -57,10 +57,17 @@ export function bindMapPan(
     queueFrame();
   }
 
+  function release() {
+    if (!drag) return;
+    releaseCapture();
+    returnToCenter();
+  }
+
   canvas.addEventListener("pointerdown", (event) => {
     if (event.pointerType !== "mouse" || event.button !== 0 || drag) return;
     event.preventDefault();
     canvas.focus({ preventScroll: true });
+    window.clearTimeout(focusTimer);
     returning = null;
     view ??= centered();
     drag = { id: event.pointerId, x: event.clientX, y: event.clientY };
@@ -87,6 +94,7 @@ export function bindMapPan(
   window.addEventListener("blur", release);
 
   function reset() {
+    window.clearTimeout(focusTimer);
     releaseCapture();
     returning = view = null;
     if (frame !== null) cancelAnimationFrame(frame);
@@ -100,13 +108,10 @@ export function bindMapPan(
     },
     release,
     reset,
-    focus(origin: MapPosition) {
+    focus(origin: MapPosition, holdMs: number) {
       reset();
-      const focused = clampMapOrigin(origin, limit());
-      view = focused;
-      return () => {
-        if (view === focused && !drag && !returning) reset();
-      };
+      view = clampMapOrigin(origin, limit());
+      focusTimer = window.setTimeout(returnToCenter, holdMs);
     },
   };
 }

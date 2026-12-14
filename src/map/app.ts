@@ -767,7 +767,7 @@ function drawAntlers(ctx: CanvasRenderingContext2D, x: number, y: number) {
   ctx.restore();
 }
 
-function showSiteHints(ids: readonly string[], kind: SiteHintKind = "discovery", onFinish?: () => void) {
+function showSiteHints(ids: readonly string[], kind: SiteHintKind = "discovery") {
   const hint = siteHints[kind];
   const layer = document.getElementById(hint.layerId) as HTMLCanvasElement;
   hint.fade?.cancel();
@@ -779,10 +779,7 @@ function showSiteHints(ids: readonly string[], kind: SiteHintKind = "discovery",
   hint.fade = layer.animate([
     { opacity: 1 }, { opacity: 1, offset: 0.7 }, { opacity: 0 },
   ], { duration: SITE_HINT_DURATION_MS, fill: "forwards" });
-  hint.fade.onfinish = () => {
-    showSiteHints([], kind);
-    onFinish?.();
-  };
+  hint.fade.onfinish = () => showSiteHints([], kind);
 }
 
 function renderSiteHints(origin: MapPosition, kind: SiteHintKind) {
@@ -805,9 +802,9 @@ function focusQuestSite(id: string) {
   if (!site || !siteUnlocked(site, campaign.engine.flags) || !campaign.world.knownSiteIds.includes(id)) return;
   // Kelluva loki voisi peittää juuri sen ruudun, jota pelaaja haluaa katsoa.
   if (journalExpanded && matchMedia("(width < 1600px)").matches) setJournalExpanded(false);
-  const releaseFocus = mapPan.focus(mapOriginAt(site.position));
+  mapPan.focus(mapOriginAt(site.position), 3000);
   renderMap();
-  showSiteHints([id], "quest", () => { releaseFocus(); renderMap(); });
+  showSiteHints([id], "quest");
   const canvas = document.getElementById("mapCanvas");
   canvas?.focus({ preventScroll: true });
   canvas?.scrollIntoView({ block: "nearest", inline: "nearest" });
