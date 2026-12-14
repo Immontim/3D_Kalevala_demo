@@ -15,7 +15,7 @@ Tiedostossa on vain luuranko ja leikkeet, ei verkkoa. Luiden lepoasento on **bit
 tiedostoissa (tarkistettu GLB:istä), joten leike soitetaan suoraan hahmon omaan luurankoon luiden nimillä. Jokaisessa
 leikkeessä on 23 luun kierto ja `hips`-luun paikka (painonsiirto ja istuminen). Juuri pysyy paikallaan.
 
-**Ei sellaisenaan:** runolaulaja, Pohjan soturit ja matkaväki on muotoiltu omiin mittoihinsa, ja Louhella on 17 luuta.
+**Ei sellaisenaan:** runolaulaja, Pohjan soturit ja matkaväki on muotoiltu omiin mittoihinsa, ja Louhella on omat leikkeensä ja helmaluut (`louhi_clips.py`).
 Niille leike pitää ensin tarkistaa. Lapsella (`smithfolk_child.glb`) on oma luuranko.
 
 ## Leikkeet

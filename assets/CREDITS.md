@@ -104,6 +104,10 @@ Vartalo, pää, kädet ja silmät sekä kankaat ja nahka kuten `villagers_f.glb`
 Blenderissä (`char_louhi.py`): mekko, esiliina ja kirjontanauha, soljet,
 ketjut, helmet, vyö, silmämaalit sekä kallo, sarvet ja sulat. Ulkoista
 mallia ei ole käytetty; omistajan antama kuva oli vain väri- ja tyyliviite.
+Noitarumpu, sen maalattu nahka ja poronsarvivasara (`louhi_drum.py`) sekä leikkeet
+ja helmaluut (`louhi_clips.py`) ovat itse tehtyjä; rummun kuviot on piirretty koodissa,
+omistajan saamelaisrumpujen kuvat olivat vain tyyliviitteitä. Kirouskuvake
+`map/effect-pohja-breath.png` on itse piirretty (`tools/effect-pohja-breath.py`).
 
 ## `animals/` (CC-BY 4.0)
 

@@ -24,6 +24,12 @@ export interface LouhiEncounterState {
   action: LouhiAction;
   /** Reaaliaika, jonka jälkeen Louhi saa aloittaa seuraavan kyvyn. */
   nextAbilityAt: number;
+  /** Pelin aika, jolloin rummutus alkoi (ensimmäinen taistelun tikki); null ennen sitä. */
+  battleStartedAt: number | null;
+  /** Pelin aika seuraavalle rummun lyönnille; Infinity, kun rumpua ei lyödä. */
+  nextDrumAt: number;
+  /** Pelin aika viimeisimmälle lyönnille (suolaulu ei ala kesken lyöntiliikkeen). */
+  lastDrumAt: number;
 }
 export interface LouhiEncounterConfig {
   guardCount: number;
@@ -36,24 +42,48 @@ export interface LouhiEncounterConfig {
   bogDamagePerSecond: number;
   /** Louhen suossa vartijoiden asevahinko säilyy normaalina. */
   bogMeleeDamageMultiplier: number;
+  /** Ensimmäinen rummun lyönti taistelun alusta (pelin aikaa, s). */
+  firstDrumDelay: number;
+  /** Lyöntiväli taistelun alussa ja lopussa sekä aika, jossa väli on tihentynyt lopulliseksi (s). */
+  drumIntervalStart: number;
+  drumIntervalEnd: number;
+  drumRampSeconds: number;
+  /** Lyöntiliikkeen kesto: suolaulu ei ala tämän aikana. */
+  drumBusySeconds: number;
+  /** Valmiin suolaulun jälkeen ensimmäinen lyönti aikaisintaan tämän päästä (juuttunut + säe olisi varma osuma). */
+  drumAfterBogSeconds: number;
 }
 export const LOUHI_ENCOUNTER: Readonly<LouhiEncounterConfig> = {
   guardCount: 2,
   initialAbilityDelay: 6,
-  abilityCooldown: 12,
+  // Louhi seuraa nyt sankaria eikä tämä pääse pois kantamalta: suolaulun väli pidempi kuin paikallaan seisovalla.
+  abilityCooldown: 20,
   castRange: 8,
   bogCastSeconds: 18,
   bogSeconds: 4,
   bogDamagePerSecond: 5,
   bogMeleeDamageMultiplier: 1,
+  firstDrumDelay: 5,
+  drumIntervalStart: 20,
+  drumIntervalEnd: 10,
+  drumRampSeconds: 120,
+  drumBusySeconds: 1.5,
+  drumAfterBogSeconds: 3,
 };
+
+/** Rummun lyöntiväli taistelun kestettyä `elapsed` sekuntia: 20 s → 10 s tasaisesti `drumRampSeconds`issa. */
+export function drumInterval(elapsed: number, config: Readonly<LouhiEncounterConfig> = LOUHI_ENCOUNTER): number {
+  const k = Math.min(1, Math.max(0, elapsed / config.drumRampSeconds));
+  return config.drumIntervalStart + (config.drumIntervalEnd - config.drumIntervalStart) * k;
+}
 
 export type LouhiEncounterEvent =
   | { type: "challenge"; now: number }
   | { type: "player-sleep-started"; now: number; nearLouhi: boolean }
   | { type: "player-song-beat"; songId: string; beat: number; now: number }
   | { type: "guard-down"; now: number }
-  | { type: "tick"; now: number; playerDistance: number; playerRooted: boolean }
+  /** `gameNow` = pelin aika (hidastuu laulussa, pysähtyy dialogissa); oletus `now`. Rumpu käy pelin ajassa. */
+  | { type: "tick"; now: number; gameNow?: number; playerDistance: number; playerRooted: boolean }
   | { type: "louhi-hit"; now: number }
   | { type: "louhi-removed"; now: number };
 
@@ -68,7 +98,9 @@ export type LouhiEncounterEffect =
       damagePerSecond: number;
       meleeDamageMultiplier: number;
     }
-  | { kind: "battle-cleared" };
+  | { kind: "battle-cleared" }
+  /** Louhi lyö rumpua: engine soittaa lyöntiliikkeen ja lähettää noitasäkeen osumahetkellä. */
+  | { kind: "drum-strike" };
 
 export interface LouhiEncounterStep {
   state: LouhiEncounterState;
@@ -84,6 +116,9 @@ export function createLouhiEncounterState(presence: LouhiPresence = "present"): 
     guardsCalled: false,
     action: { kind: "idle" },
     nextAbilityAt: Infinity,
+    battleStartedAt: null,
+    nextDrumAt: Infinity,
+    lastDrumAt: -Infinity,
   };
 }
 
@@ -162,16 +197,22 @@ export function stepLouhiEncounter(
       if (guardsAlive > 0) return { state: { ...state, guardsAlive }, effects: [] };
       const cancelled = cancelCast({ ...state, guardsAlive: 0 }, "battle-cleared", event.now, config);
       return {
-        state: { ...cancelled.state, battle: "cleared", nextAbilityAt: Infinity },
+        state: { ...cancelled.state, battle: "cleared", nextAbilityAt: Infinity, nextDrumAt: Infinity },
         effects: [...cancelled.effects, { kind: "battle-cleared" }],
       };
     }
 
     case "tick": {
+      const gameNow = event.gameNow ?? event.now;
       if (state.action.kind === "casting") {
         if (event.now < state.action.completesAt) return { state, effects: [] };
         return {
-          state: { ...state, action: { kind: "idle" }, nextAbilityAt: event.now + config.abilityCooldown },
+          state: {
+            ...state,
+            action: { kind: "idle" },
+            nextAbilityAt: event.now + config.abilityCooldown,
+            nextDrumAt: Math.max(state.nextDrumAt, gameNow + config.drumAfterBogSeconds),
+          },
           effects: [{
             kind: "bog-player",
             seconds: config.bogSeconds,
@@ -180,9 +221,21 @@ export function stepLouhiEncounter(
           }],
         };
       }
+      if (state.battle !== "active" || state.presence !== "present") return { state, effects: [] };
+      // Rumpu: ensimmäinen tikki aloittaa rytmin; lyönti ja suolaulun aloitus eivät osu samaan hetkeen.
+      if (state.battleStartedAt === null) {
+        state = { ...state, battleStartedAt: gameNow, nextDrumAt: gameNow + config.firstDrumDelay };
+      }
+      if (gameNow >= state.nextDrumAt) {
+        const elapsed = gameNow - (state.battleStartedAt ?? gameNow);
+        return {
+          state: { ...state, lastDrumAt: gameNow, nextDrumAt: gameNow + drumInterval(elapsed, config) },
+          effects: [{ kind: "drum-strike" }],
+        };
+      }
       if (
-        state.battle !== "active" || state.presence !== "present" || event.playerRooted
-        || event.playerDistance > config.castRange || event.now < state.nextAbilityAt
+        event.playerRooted || event.playerDistance > config.castRange || event.now < state.nextAbilityAt
+        || gameNow < state.lastDrumAt + config.drumBusySeconds
       ) return { state, effects: [] };
       const completesAt = event.now + config.bogCastSeconds;
       return {
@@ -203,6 +256,7 @@ export function stepLouhiEncounter(
           presence: "banished",
           pendingSleepInterruptBeat: null,
           nextAbilityAt: Infinity,
+          nextDrumAt: Infinity,
         },
         effects: cancelled.effects,
       };

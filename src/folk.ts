@@ -17,6 +17,7 @@ import { aimBone, solveTwoBone } from "./boneIk";
 import { SeatPose, type SeatDef } from "./folkSeat";
 import { DogBrain, type DogConfig, type DogPlace, type DogSenses, type Walker } from "./dogLife";
 import { PigBrain, type PigPen } from "./pigLife";
+import { ClipVillager, type ClipSet } from "./clipVillager";
 
 const loader = new GLTFLoader();
 const cache = new Map<string, Promise<GLTF>>();
@@ -79,6 +80,8 @@ export interface VillagerDef {
   follow?: { x: number; z: number }[];
   /** Rutiinin tapahtumat (esim. "takeAxe", "strike", "drop") kohtauksen esineille. */
   onEvent?: (name: string, villager: VillagerHandle) => void;
+  /** Hahmo soittaa GLB:n omia leikkeitä (`clipVillager.ts`) koodin asentojen sijaan; kohtaaminen ohjaa liikkeen. */
+  clips?: ClipSet;
 }
 
 /** Kohtauksen esinelogiikalle annettava rajattu kahva kyläläiseen. */
@@ -202,6 +205,11 @@ function alignPair(a: THREE.Vector3, b: THREE.Vector3, a2: THREE.Vector3, b2: TH
 }
 const living: Living[] = [];
 const villagers = new Map<string, Villager>();
+/** Leikkeillä liikkuvat tunnisteelliset hahmot (Louhi). Samat haku- ja toimintafunktiot kuin `villagers`illa. */
+const clipVillagers = new Map<string, ClipVillager>();
+
+/** Leikkeillä liikkuva hahmo kohtaamisen ohjattavaksi (`drive`, `takeEvents`), tai null. */
+export function clipVillager(id: string): ClipVillager | null { return clipVillagers.get(id) ?? null; }
 /** Kesto, jonka kuluessa poistuva hahmo pienenee ja vaipuu maahan (s). */
 const VANISH_SECONDS = 2.2;
 
@@ -211,7 +219,7 @@ const VANISH_SECONDS = 2.2;
  * kykyjä voidaan myöhemmin lisätä tähän rajapintaan ilman Fighter/Actor-kytkentää.
  */
 export type VillagerAction = "idle" | "sing" | "hit" | "hammer" | "bellows" | "quench" | "chop" | "present" | "pet" | "bend"
-  | "singHips" | "lay" | "bless" | "play" | "listen";
+  | "singHips" | "lay" | "bless" | "play" | "listen" | "drum";
 
 /** Toiminnat, joissa kädet ratkaistaan käänteiskinematiikalla kohteeseen (`folkRoutine.ts`). */
 function isReachAction(action: VillagerAction): action is "chop" | "present" | "pet" | "bend" | "singHips" | "lay" | "bless" {
@@ -230,6 +238,12 @@ function isWorkAction(action: VillagerAction): action is "hammer" | "bellows" | 
 
 /** Vaihtaa tunnisteellisen kyläläisen toiminnan. `hit` on lyhyt säpsähdys, joka palaa edelliseen toimintaan. */
 export function setVillagerAction(id: string, action: VillagerAction): boolean {
+  const clip = clipVillagers.get(id);
+  if (clip) {
+    if (clip.vanishing) return false;
+    clip.setAction(action);
+    return true;
+  }
   const villager = villagers.get(id);
   if (!villager || villager.vanishing) return false;
   villager.setAction(action);
@@ -238,7 +252,7 @@ export function setVillagerAction(id: string, action: VillagerAction): boolean {
 
 /** Nykyinen toiminta kohtaamisen tarkistuksia ja debuggausta varten. */
 export function villagerAction(id: string): VillagerAction | null {
-  return villagers.get(id)?.currentAction ?? null;
+  return villagers.get(id)?.currentAction ?? clipVillagers.get(id)?.currentAction ?? null;
 }
 
 /** Työliikkeen yksi, hahmon omasta kellosta luettu tilanne. Tätä käyttää sekä pajamalli että savutesti. */
@@ -249,13 +263,13 @@ export function villagerWorkState(id: string) {
 
 /** Hahmon juuren sijainti maailmassa. Palautettu vektori on kopio eikä sillä voi siirtää hahmoa. */
 export function villagerPosition(id: string, out = new THREE.Vector3()): THREE.Vector3 | null {
-  const villager = villagers.get(id);
+  const villager = villagers.get(id) ?? clipVillagers.get(id);
   return villager ? villager.root.getWorldPosition(out) : null;
 }
 
 /** Hahmo vaipuu näkyvistä hitaasti ja poistuu sitten kokonaan. Palauttaa false, jos tunnistetta ei ole. */
 export function vanishVillager(id: string, instant = false): boolean {
-  const v = villagers.get(id);
+  const v = villagers.get(id) ?? clipVillagers.get(id);
   if (!v || v.vanishing) return false;
   if (instant) { v.onGone?.(); return true; }      // heti pois (esim. maassa makaava hahmo vaihtuu seisovaan)
   v.startVanish();
@@ -269,6 +283,8 @@ export function vanishVillager(id: string, instant = false): boolean {
  * jos käännös alkoi.
  */
 export function turnVillagerToward(id: string, x: number, z: number): boolean {
+  const clip = clipVillagers.get(id);
+  if (clip) return clip.turnToward(x, z);
   const villager = villagers.get(id);
   if (!villager) animals.get(id)?.attend(x, z);
   return villager ? villager.turnToward(x, z) : false;
@@ -282,7 +298,7 @@ export function villagerTurnState(id: string): Readonly<TurnState> | null {
 
 /** Kävelevien kyläläisten tila savutestiä ja debuggausta varten (`__world.folk()`). */
 export function folkDebug() {
-  return [...villagers.entries()].map(([id, v]) => v.debug(id));
+  return [...villagers.entries(), ...clipVillagers.entries()].map(([id, v]) => v.debug(id));
 }
 
 /** Savutesteille: kyläläisen kävely- ja toimintarajapinta (`__world.folkBody(id).goTo(x, z)`). */
@@ -1460,6 +1476,21 @@ class Villager implements Living, FolkBody, VillagerHandle {
 /** Tuo kyläläisen näkymään, kun malli on ladattu. */
 export function spawnVillager(scene: THREE.Scene, def: VillagerDef): Promise<void> {
   return load(def.url).then((gltf) => {
+    if (def.clips) {
+      const c = new ClipVillager({ ...def, clips: def.clips }, gltf.scene, gltf.animations);
+      scene.add(c.root);
+      living.push(c);
+      if (def.id) {
+        clipVillagers.set(def.id, c);
+        c.onGone = () => {
+          c.root.removeFromParent();
+          const i = living.indexOf(c);
+          if (i >= 0) living.splice(i, 1);
+          clipVillagers.delete(def.id!);
+        };
+      }
+      return;
+    }
     const v = new Villager(def, gltf.scene, gltf.animations);
     scene.add(v.root);
     living.push(v);

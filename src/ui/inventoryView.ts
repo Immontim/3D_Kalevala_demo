@@ -5,6 +5,7 @@ import bronzeLootAtlasUrl from "../../assets/map/bronze-loot-atlas.png?url";
 import weaponLootAtlasUrl from "../../assets/map/weapon-loot-atlas.png?url";
 import quickWeaponAtlasUrl from "../../assets/map/quick-weapon-atlas.png?url";
 import ukkoBlessingUrl from "../../assets/map/effect-ukko-blessing.png?url";
+import pohjaBreathUrl from "../../assets/map/effect-pohja-breath.png?url";
 import { getLanguage, t, type TextKey } from "../i18n";
 import { damageAfterArmour, WEAPONS } from "../combat";
 import { baseStats, effectiveStats } from "../stats";
@@ -35,7 +36,7 @@ import {
 } from "../map/campaign";
 import { LONG_EFFECTS, LONG_EFFECT_SLOTS, activeLongEffects, longEffectDaysLeft, type LongEffectId } from "../map/longEffects";
 
-const EFFECT_ICONS: Record<LongEffectId, string> = { ukko_blessing: ukkoBlessingUrl };
+const EFFECT_ICONS: Record<LongEffectId, string> = { ukko_blessing: ukkoBlessingUrl, pohja_breath: pohjaBreathUrl };
 
 const EQUIPMENT_SLOTS: readonly EquipmentSlot[] = [
   "head", "torso", "hands", "legs", "feet", "mainHand", "offHand",
@@ -93,7 +94,7 @@ export function inventoryViewModel(state: CampaignState): InventoryViewModel {
     baseStacks: Array.from({ length: BASE_INVENTORY_CAPACITY }, (_, index) => stackAt(index)),
     extraStacks: Array.from({ length: extraLength }, (_, index) => stackAt(BASE_INVENTORY_CAPACITY + index)),
     extraCapacity,
-    baseDamage: stats.power * (weapon?.damage ?? 0),
+    baseDamage: stats.power * stats.damageDealt * (weapon?.damage ?? 0),
     damageReduction: 1 - damageAfterArmour(stats.damageTaken, campaignArmour(equipment)),
     songs: songSlots(state.engine.flags),
     effects: Array.from({ length: LONG_EFFECT_SLOTS }, (_, index) => {

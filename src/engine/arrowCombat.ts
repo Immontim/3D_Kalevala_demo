@@ -67,7 +67,7 @@ export function resolveActorArrow(shooter: Actor, impact: ActorArrowHit, draw: n
   sfx.arrowImpact("body");
   if (defender.state === "dead") return;
 
-  const damage = damageAfterArmour(arrowDamage(playerTarget, draw) * defender.stats.damageTaken, defender.armour);
+  const damage = damageAfterArmour(arrowDamage(playerTarget, draw) * shooter.stats.damageDealt * defender.stats.damageTaken, defender.armour);
   const hpBefore = defender.hp;
   defender.hp = Math.max(0, defender.hp - damage);
   if (defender.hp < hpBefore) sfx.pain(0.055);

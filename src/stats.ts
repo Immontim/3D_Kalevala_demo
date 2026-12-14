@@ -18,6 +18,8 @@ export interface Stats {
   moveSpeed: number;
   /** Otetun vahingon kerroin (1 = normaali, alle 1 = suojaa). */
   damageTaken: number;
+  /** Tehdyn vahingon kerroin lähitaistelussa ja nuolilla (1 = normaali; Pohjan Heikko Henkäys 0,8). */
+  damageDealt: number;
   /** Suurin kääntymisnopeus, astetta sekunnissa. */
   turnSpeed: number;
   /** Reaktioviive sekunteina (vastustajan tekoäly). */
@@ -48,6 +50,7 @@ export function baseStats(character: string, wave = 0): Stats {
     power: c.power + WAVES.powerPerWave * wave,
     moveSpeed: c.moveSpeed,
     damageTaken: 1,
+    damageDealt: 1,
     turnSpeed: c.turnSpeed,
     reaction: c.reaction,
   };

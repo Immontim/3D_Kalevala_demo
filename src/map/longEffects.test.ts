@@ -3,9 +3,11 @@ import { describe, expect, it } from "vitest";
 import { createCampaign, parseCampaign, serializeCampaign, type CampaignState } from "./campaign";
 import {
   LONG_EFFECT_SLOTS,
+  POHJA_BREATH_DAYS,
   UKKO_BLESSING_DAYS,
   UKKO_BLESSING_STAMINA,
   activeLongEffects,
+  addCurse,
   longEffectDaysLeft,
   longEffectModifiers,
   parseLongEffects,
@@ -46,7 +48,7 @@ describe("pitkäkestoiset efektit", () => {
   it("antaa kestävyyden ylärajaan +20 ja summautuu nälän rangaistukseen", () => {
     const blessed = tryAddLongEffect(at(createCampaign(), 0), "ukko_blessing")!;
     expect(longEffectModifiers(blessed)).toEqual([{ id: "long-effect:ukko_blessing:maxStamina", stat: "maxStamina", add: UKKO_BLESSING_STAMINA }]);
-    const base = { maxHp: 100, maxStamina: 100, staminaRegen: 1, power: 10, moveSpeed: 3, damageTaken: 1, turnSpeed: 360, reaction: 0.3 };
+    const base = { maxHp: 100, maxStamina: 100, staminaRegen: 1, power: 10, moveSpeed: 3, damageTaken: 1, damageDealt: 1, turnSpeed: 360, reaction: 0.3 };
     const actor = { base, mods: [] as Modifier[], stats: effectiveStats(base, [], 0), hp: 100, stamina: 100 };
     applyMapToSceneTransition(actor, createMapToSceneTransition("clearing", "battle", 30));   // nälkä −20
     applyCampaignStatModifiers(actor, blessed);
@@ -68,5 +70,28 @@ describe("pitkäkestoiset efektit", () => {
     expect(parseLongEffects([{ id: "nope", until: 5 }, { id: "ukko_blessing", until: -1 }, "x", { id: "ukko_blessing", until: 9 }, { id: "ukko_blessing", until: 12 }]))
       .toEqual([{ id: "ukko_blessing", until: 9 }]);
     expect(parseLongEffects("roskaa")).toEqual([]);
+  });
+
+  it("Pohjan Heikko Henkäys: −20 % tehdystä vahingosta 20 päiväksi, uusi osuma aloittaa keston alusta", () => {
+    const cursed = addCurse(at(createCampaign(), 0), "pohja_breath");
+    expect(cursed.player.effects).toEqual([{ id: "pohja_breath", until: POHJA_BREATH_DAYS * WORLD_MINUTES_PER_DAY }]);
+    expect(longEffectModifiers(cursed)).toEqual([{ id: "long-effect:pohja_breath:damageDealt", stat: "damageDealt", mul: 0.8 }]);
+    const again = addCurse(at(cursed, 3 * WORLD_MINUTES_PER_DAY), "pohja_breath");
+    expect(again.player.effects).toEqual([{ id: "pohja_breath", until: (3 + POHJA_BREATH_DAYS) * WORLD_MINUTES_PER_DAY }]);
+    const base = { maxHp: 100, maxStamina: 100, staminaRegen: 1, power: 10, moveSpeed: 3, damageTaken: 1, damageDealt: 1, turnSpeed: 360, reaction: 0.3 };
+    const actor = { base, mods: [] as Modifier[], stats: effectiveStats(base, [], 0), hp: 100, stamina: 100 };
+    applyCampaignStatModifiers(actor, cursed);
+    expect(actor.stats.damageDealt).toBeCloseTo(0.8);
+    expect(actor.stats.power).toBe(10);
+  });
+
+  it("kirous tarttuu täysiinkin paikkoihin syrjäyttämällä vanhimman siunauksen", () => {
+    // Tunnettuja siunauksia on vasta yksi, joten täydet paikat tehdään kolmella samalla merkinnällä.
+    const crowded = at({ ...createCampaign(), player: { ...createCampaign().player, effects: [
+      { id: "ukko_blessing" as const, until: 500 }, { id: "ukko_blessing" as const, until: 600 }, { id: "ukko_blessing" as const, until: 700 },
+    ] } }, 0);
+    const out = addCurse(crowded, "pohja_breath");
+    expect(out.player.effects.map((effect) => effect.id)).toContain("pohja_breath");
+    expect(activeLongEffects(out).length).toBeLessThanOrEqual(LONG_EFFECT_SLOTS);
   });
 });

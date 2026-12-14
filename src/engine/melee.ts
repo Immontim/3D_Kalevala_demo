@@ -160,7 +160,7 @@ export function resolveStrike(att: Actor, def: Actor) {
   // Kilpityönnön vahinko on kiinteä (combat.ts BASH): ei vahinkokerrointa eikä panssaria.
   const damage = atk.kind === "bash"
     ? strikeDamage(att.stats.power, atk, res, defState, def.rootedDamageMultiplier)
-    : damageAfterArmour(strikeDamage(att.stats.power, atk, res, defState, def.rootedDamageMultiplier) * def.stats.damageTaken, def.armour);
+    : damageAfterArmour(strikeDamage(att.stats.power, atk, res, defState, def.rootedDamageMultiplier) * att.stats.damageDealt * def.stats.damageTaken, def.armour);
   const helmetSaved = res === "hit" && helmetAbsorbsOverhead(
     atk.kind as StrikeStyle,
     atk.weight,

@@ -84,6 +84,12 @@ Painot reisiin eivät riitä: kangas venyy jalkojen välissä. Toimiva tapa (`tr
 4. Vyöllä riippuvat esineet ja kantolaite omiin luihinsa. Niiden ja käsien ulospäin kallistus ratkaistaan ruuduittain
    mittaamalla (`fit_gear`, `fit_arms`), ei silmämäärin.
 
+### Pitkä helma ilman kangassimulaatiota
+
+Reisiin painotettu helma halkeaa askeleessa lahkeiksi. Halpa korvike (`louhi_clips.py`): lantiosta neljä helmaluuta, helma
+niihin kulman mukaan, ja luu kääntyy ulos sen mukaan, kuinka pitkälle kengän ääripiste ja polvi työntyvät. Esiliina saa
+samat painot. Kangas pysyy kellona, rypyt puuttuvat.
+
 ### Vaihdettavat värit ja osat
 
 - Neutraali tekstuuri ja valkoiset verteksivärit, sävy vain perusväriin (`baseColorFactor`): peli vaihtaa asun värin yhdellä
@@ -137,6 +143,7 @@ Malliesimerkit `trees.py` ja `bushes.py`: oikeat varret, lehvästö oksakorteist
 - Rinnakkaisilla ajoilla pitää olla omat `KALEVALA_TEXDIR`-kansiot, muuten välitekstuurit menevät ristiin.
 - Blender 5.4: `Mesh.set_sharp_from_angle`. Tuodun hahmomateriaalin verteksiväri on attribuutti `Color` (muuten musta).
 
+- Koodissa luodun kuvan väriavaruus (`colorspace_settings`) asetetaan **ennen** pikseleitä: vaihto tyhjentää puskurin.
 - Verteksiväreillä pientä kuviota (pilkut) ei saa pintojen väreistä: tulee ruutuja tai möhkäleitä. Matala pieni
   pyramidi pinnalla antaa terävän pisaran muutamalla kolmiolla (`birds.py`, rastaan rinta).
 

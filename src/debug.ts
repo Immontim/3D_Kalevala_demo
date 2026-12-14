@@ -26,6 +26,11 @@ import { hunt, huntDebug } from "./engine/hunt";
 import { addBoar, boarDebug, bloodDrops, hurtBoarDebug } from "./engine/boars";
 import { ARENA, groundHeight } from "./world";
 import { merchantDebug } from "./engine/merchant";
+import { louhiEncounterState, provokeLouhi } from "./engine/louhi";
+import { verseDebug } from "./engine/witchVerse";
+import { freeCam, startFreeCam, stopFreeCam } from "./engine/freecam";
+import { clipVillager, setVillagerAction } from "./folk";
+import { activeLongEffects } from "./map/longEffects";
 
 export function initDebug() {
   // Kehityskäyttöön ja savutesteihin: tila näkyy konsolista.
@@ -104,6 +109,16 @@ export function initDebug() {
     shieldCondition(c: number) { return setPlayerShieldCondition(c); },
     /** Rikkoo sankarin kypärän kuten 25 %:n osuma; palauttaa kampanjan päähineen. */
     breakHelmet() { breakPlayerHelmet(); refreshHeroLook(); return campaignStore().get().player.equipment.head; },
+    /** Louhen taistelu: tila, keho, lentävät säkeet ja kirous. `__game.louhi.provoke()` aloittaa taistelun, `drum()` lyö heti. */
+    louhi: {
+      get state() { return louhiEncounterState(); },
+      get body() { return clipVillager("louhi")?.debug("louhi") ?? null; },
+      get verses() { return verseDebug(); },
+      get effects() { return activeLongEffects(campaignStore().get()); },
+      provoke() { provokeLouhi(); return louhiEncounterState().battle; },
+      drum() { return setVillagerAction("louhi", "drum"); },
+      act(action: "idle" | "sing" | "hit" | "drum") { return setVillagerAction("louhi", action); },
+    },
     /** Kuluttaa sankarin kilpeä kuin torjuttu isku; palauttaa jäljellä olevat kestopisteet. */
     wearShield(n = 1) { wearShield(g.player, n); return g.player.shieldHp; },
     setHp(p: number) { g.player.hp = Math.min(g.player.stats.maxHp, p); },
@@ -113,6 +128,16 @@ export function initDebug() {
     /** Siirtää pelaajan annettuun kohtaan (savutestit). */
     get feet() { return { player: g.player.fighter.feetDebug(), enemy: d.enemy?.fighter.feetDebug() ?? null }; },
     placePlayer(x: number, z: number) { g.player.pos.set(x, groundHeight(x, z), z); },
+    /** Savutestin kamera: `view(x, y, z, kohdeX, kohdeY, kohdeZ)` vapaa kamera katsomaan kohteeseen (peli jatkuu); `view()` palauttaa. */
+    view(...p: number[]) {
+      if (p.length < 6) { stopFreeCam(); return false; }
+      startFreeCam();
+      const c = freeCam.cam, [x, y, z, tx, ty, tz] = p;
+      c.x = x; c.y = y; c.z = z;
+      c.yaw = Math.atan2(-(tx - x), -(tz - z));
+      c.pitch = Math.atan2(ty - y, Math.hypot(tx - x, tz - z));
+      return true;
+    },
     /** Lennättää vastustajan kypärän päästä (tehosteen kokeiluun). */
     knockHelmet() {
       if (!d.enemy) return false;
