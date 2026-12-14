@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { ambushSiteId, ambushTerrainForSite, parseAmbushSite, rollAmbushTerrain, rollMerchantEncounter } from "./ambushTerrain";
+import { ambushSiteId, ambushTerrainForSite, ambushVariantForSite, ambushWaterSide, parseAmbushSite, rollAmbushTerrain, rollMerchantEncounter, sideWaterAt } from "./ambushTerrain";
 import { parseAppRoute, sceneKind, sceneUrl } from "./app/route";
 
 describe("väijytyksen maasto", () => {
@@ -22,14 +22,14 @@ describe("väijytyksen maasto", () => {
     const site = ambushSiteId(4294967295, "e", terrain);
     const url = sceneUrl("https://kalevala.invalid/", "ambush", true, site);
     expect(parseAppRoute(url)).toEqual({ mode: "scene", scene: "ambush", returnToMap: true, site });
-    expect(parseAmbushSite(site)).toEqual({ seed: 4294967295, travel: "e", terrain });
+    expect(parseAmbushSite(site)).toEqual({ seed: 4294967295, travel: "e", terrain, side: "r" });
     expect(ambushTerrainForSite(site)).toBe(terrain);
   });
 
   it("avaa metsäpolun vanhasta, tuntemattomasta tai puuttuvasta tunnisteesta", () => {
     expect(ambushSiteId(42, "w")).toBe("ambush-42-w");
-    expect(parseAmbushSite("ambush-42-w")).toEqual({ seed: 42, travel: "w", terrain: "forest" });
-    expect(parseAmbushSite("ambush-42-w-unknown")).toEqual({ seed: 42, travel: "w", terrain: "forest" });
+    expect(parseAmbushSite("ambush-42-w")).toEqual({ seed: 42, travel: "w", terrain: "forest", side: "r" });
+    expect(parseAmbushSite("ambush-42-w-unknown")).toEqual({ seed: 42, travel: "w", terrain: "forest", side: "r" });
     expect(ambushTerrainForSite(null)).toBe("forest");
     expect(parseAmbushSite("ambush-4294967296-w-esker")).toBeNull();
     expect(parseAmbushSite("ambush-42-x-bog")).toBeNull();
@@ -40,9 +40,42 @@ describe("väijytyksen maasto", () => {
     const site = ambushSiteId(42, "w", "esker", true);
     expect(rollMerchantEncounter(0.2999)).toBe(true);
     expect(rollMerchantEncounter(0.30)).toBe(false);
-    expect(parseAmbushSite(site)).toEqual({ seed: 42, travel: "w", terrain: "esker" });
+    expect(parseAmbushSite(site)).toEqual({ seed: 42, travel: "w", terrain: "esker", side: "r" });
     expect(sceneKind("ambush", site)).toBe("friendly");
     expect(sceneKind("ambush", ambushSiteId(42, "w", "esker"))).toBe("battle");
     expect(sceneKind("ambush", "merchant-4294967296-w-esker")).toBe("battle");
+  });
+
+  it("arpoo rannan vain, kun vettä on toisella sivulla, ja kannaksen, kun molemmilla", () => {
+    const one = { left: false, right: true }, both = { left: true, right: true };
+    // Painot: harju 1, suo 1, ranta 2,4 → ranta alkaa 2/4,4:stä.
+    expect(rollAmbushTerrain("forest", 2 / 4.4 - 0.001, one)).toBe("bog");
+    expect(rollAmbushTerrain("forest", 2 / 4.4 + 0.001, one)).toBe("shore");
+    expect(rollAmbushTerrain("forest", 0.999, both)).toBe("isthmus");
+    for (let i = 0; i < 50; i++) {
+      const roll = i / 50;
+      expect(["shore", "isthmus"]).not.toContain(rollAmbushTerrain("forest", roll));
+      expect(rollAmbushTerrain("forest", roll, one)).not.toBe("isthmus");
+      expect(rollAmbushTerrain("forest", roll, both)).not.toBe("shore");
+    }
+  });
+
+  it("katsoo vettä kulkusuunnan vasemmalta ja oikealta", () => {
+    // Pohjoiseen kuljettaessa vasen on länsi (x − 1) ja oikea itä (x + 1); y kasvaa etelään.
+    const lake = (x: number, y: number) => (x === 4 && y === 5 ? "water" : x === 6 && y === 5 ? "river" : "forest");
+    expect(sideWaterAt(lake, 5, 5, "n")).toEqual({ left: true, right: false });
+    expect(sideWaterAt(lake, 5, 5, "s")).toEqual({ left: false, right: true });
+    expect(sideWaterAt(lake, 5, 5, "e")).toEqual({ left: false, right: false });
+    expect(ambushWaterSide("shore", { left: true, right: false }, 7)).toBe("l");
+    expect(ambushWaterSide("shore", { left: false, right: true }, 7)).toBe("r");
+  });
+
+  it.each(["shore", "isthmus"] as const)("säilyttää maaston %s ja veden puolen tunnisteessa", (terrain) => {
+    const site = ambushSiteId(77, "s", terrain, false, "l");
+    expect(site).toBe(`ambush-77-s-${terrain}-l`);
+    expect(parseAmbushSite(site)).toEqual({ seed: 77, travel: "s", terrain, side: "l" });
+    expect(ambushVariantForSite(site)).toEqual({ terrain, side: "l" });
+    expect(sceneKind("ambush", ambushSiteId(77, "s", terrain, true, "r"))).toBe("friendly");
+    expect(parseAmbushSite("ambush-77-s-bog-l")).toEqual({ seed: 77, travel: "s", terrain: "forest", side: "r" });
   });
 });

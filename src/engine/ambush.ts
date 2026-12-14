@@ -11,7 +11,8 @@ import {
   ambushWeaponKind,
   warriorNameKey,
 } from "../ambush";
-import { parseAmbushSite } from "../ambushTerrain";
+import { isWideAmbushTerrain, parseAmbushSite, type AmbushVariant } from "../ambushTerrain";
+import { WIDE_LURK_RADIUS, wideLand } from "../ambushWide";
 import { withoutFood } from "../map/campaign";
 import type { MapDir, SceneExit } from "../sceneLayout";
 import { t } from "../i18n";
@@ -30,8 +31,8 @@ import { world } from "./view";
 const DEATH_RETURN_DELAY = 3.5;
 
 /** Tämän käynnin väijytys: siemen ja kartan kulkusuunta väijytyksen paikkatunnisteesta. */
-export const ambushState: { seed: number; travel: MapDir; cleared: boolean } = {
-  seed: 1, travel: "n", cleared: false,
+export const ambushState: { seed: number; travel: MapDir; cleared: boolean; variant: AmbushVariant } = {
+  seed: 1, travel: "n", cleared: false, variant: { terrain: "forest", side: "r" },
 };
 
 /** Asettaa väijytyksen reitin site-parametrista; puuttuva tai tuntematon arpoo siemenen (suora avaus valikosta). */
@@ -39,6 +40,7 @@ export function configureAmbush(site: string | null) {
   const parsed = parseAmbushSite(site);
   ambushState.seed = parsed?.seed ?? Math.floor(Math.random() * 4294967296);
   ambushState.travel = parsed?.travel ?? "n";
+  ambushState.variant = { terrain: parsed?.terrain ?? "forest", side: parsed?.side ?? "r" };
   ambushState.cleared = false;
 }
 
@@ -115,13 +117,17 @@ export function ambushCorpsePickables(): Pickable[] {
 
 function spawnRoster() {
   const roster = ambushRoster(ambushState.seed);
-  const spots = ambushSpawns(roster.length, ambushState.seed);
+  const { terrain, side } = ambushState.variant;
+  const wide = isWideAmbushTerrain(terrain) ? wideLand(terrain, side) : null;
+  const spots = ambushSpawns(roster.length, ambushState.seed, wide?.spots);
   roster.forEach((member, i) => {
     const { bowArrows, ...look } = member;
     const { x, z } = world.collision.depenetrateDisc(spots[i].x, spots[i].z, 0.6);
     // Perusarvot kuten leirin ensimmäisessä aallossa: taso 0, tekoälyn taito 0.
     const actor = addEnemy({ name: t(warriorNameKey(member)), look, level: 0, aiLevel: 0, bowArrows }, new THREE.Vector3(x, groundHeight(x, z), z));
     // Jousimiehen oma saalisase on varamiekka.
+    // Pitkällä polulla väijyjät odottavat kohtaamispisteessä, kunnes sankari tulee lähelle.
+    if (wide && actor.ai) actor.ai.lurk = WIDE_LURK_RADIUS;
     const loot = ambushLoot(ambushState.seed, i, ambushWeaponKind(look), look.loadout === "sword_shield");
     corpses.set(actor, { actor, spawnIndex: i, loot, fallen: false, resolved: false });
   });

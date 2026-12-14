@@ -16,8 +16,8 @@ import { boarArrowHit, boarBodies, boarPickables, boarRoot, initBoars, isBoarBod
 import { initMoose, isMooseBody, mooseArrowHit, mooseArrowHost, mooseBodies, mooseDebug, moosePickables, updateMoose } from "./moose";
 import { ITEMS, addUpTo, itemCount, tryAddItem, tryRemoveItem } from "../map/campaign";
 import { t } from "../i18n";
-import { clampToWalkable, sceneLayout, walkableDepth } from "../sceneLayout";
-import { ARENA, SPAWN, WILDS_ZONES, groundHeight } from "../world";
+import { clampToWalkable, walkableDepth } from "../sceneLayout";
+import { ARENA, SPAWN, WILDS_ZONES, groundHeight, LAYOUT as SCENE_LAYOUT } from "../world";
 import type { Actor } from "./actor";
 import { resolveActorArrow, type ActorArrowHit } from "./arrowCombat";
 import { $ } from "./dom";
@@ -161,7 +161,7 @@ let prevDrawHeld = false;
 /** Jousen jännitys kestävyytenä, tärinänä ja mittarina (engine/tension.ts). */
 const bowTension = new TensionHold(BOW_TENSION);
 let lastShot: { from: Vec3; target: Vec3; speed: number } | null = null;
-const layout = sceneLayout(ARENA);
+const layout = SCENE_LAYOUT;
 const rng = (() => { let s = 1849; return () => { s = (s * 16807) % 2147483647; return s / 2147483647; }; })();
 
 const v1 = new THREE.Vector3(), v2 = new THREE.Vector3(), v3 = new THREE.Vector3();

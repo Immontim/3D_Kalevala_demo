@@ -5,8 +5,8 @@ import { FALLEN, GESTURE_TIME, Gesture } from "../fighter";
 import { t } from "../i18n";
 import { effectiveStats } from "../stats";
 import { TALKABLES, TALK_ZONE, pickTarget } from "../interact";
-import { ARENA, groundHeight } from "../world";
-import { clampToWalkable, sceneLayout, walkableDepth } from "../sceneLayout";
+import { groundHeight, LAYOUT as SCENE_LAYOUT } from "../world";
+import { clampToWalkable, walkableDepth } from "../sceneLayout";
 import { separateDiscBodies } from "../collision";
 import { planFall } from "../corpseFall";
 import { sidestepPose } from "../sidestep";
@@ -429,7 +429,7 @@ function bogDamage(a: Actor, dt: number): boolean {
 }
 
 /** Kohtauksen kuljettava alue (data: sceneLayout.ts). */
-const LAYOUT = sceneLayout(ARENA);
+const LAYOUT = SCENE_LAYOUT;
 
 /** Metsästä saapuva vastustaja kulkee alueen ulkopuolella, kunnes on kokonaan sisällä (tai aika loppuu). */
 function arriving(a: Actor): boolean {

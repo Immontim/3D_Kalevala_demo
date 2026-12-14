@@ -31,7 +31,7 @@ import {
   ambushChance,
   ambushMapStep,
 } from "../ambush";
-import { ambushSiteId, rollAmbushTerrain, rollMerchantEncounter } from "../ambushTerrain";
+import { ambushSiteId, ambushWaterSide, rollAmbushTerrain, rollMerchantEncounter, sideWaterAt } from "../ambushTerrain";
 import { endingSummary, isWon, shouldShowEnding } from "./ending";
 import { counterValue, withFlag } from "../world/state";
 import { recordAmbushEncounter } from "../world/progress";
@@ -362,8 +362,11 @@ function move(direction: MapDirection, returnStep = false) {
     campaign = { ...campaign, engine: step.engine };
     // Vain vihamieliset kohtaamiset vaikuttavat jousineidon juoneen.
     if (!merchant) campaign = recordAmbushEncounter(campaign);
-    const terrain = rollAmbushTerrain(mapCell(journeyMap, result.state.x, result.state.y)?.terrainId, Math.random());
-    if (!openScene("ambush", ambushSiteId(seed, MAP_TO_EXIT_DIR[direction], terrain, merchant))) {
+    // Veden äärellä voi tulla rantapolku (vettä toisella sivulla) tai kannasharju (molemmilla sivuilla).
+    const travel = MAP_TO_EXIT_DIR[direction];
+    const water = sideWaterAt((x, y) => mapCell(journeyMap, x, y)?.terrainId, result.state.x, result.state.y, travel);
+    const terrain = rollAmbushTerrain(mapCell(journeyMap, result.state.x, result.state.y)?.terrainId, Math.random(), water);
+    if (!openScene("ambush", ambushSiteId(seed, travel, terrain, merchant, ambushWaterSide(terrain, water, seed)))) {
       campaign = previous;
       renderMap();
     }

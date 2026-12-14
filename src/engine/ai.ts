@@ -29,13 +29,15 @@ export interface Ai {
   arrowDefense: ReturnType<typeof newArrowDefense>;
   bow: ReturnType<typeof giveEnemyBow> | null;
   archerSupportBroken: boolean;
+  /** Väijyjä odottaa paikallaan, kunnes pelaaja on tätä lähempänä tai joku ryhmästä on havahtunut (0 = ei odota). */
+  lurk: number;
 }
 
 export function newAi(): Ai {
   return {
     // Ensimmäinen päätös arvotaan, ettei yhtä aikaa saapuva ryhmä päätä samassa ruudussa.
     decide: 1.0 + Math.random() * 0.6, strafeDir: Math.random() < 0.5 ? 1 : -1, reactedTo: -1, counter: false, reorient: false, resting: false,
-    arrowDefense: newArrowDefense(), bow: null, archerSupportBroken: false,
+    arrowDefense: newArrowDefense(), bow: null, archerSupportBroken: false, lurk: 0,
     seen: g.player.pos.clone(), arriveUntil: -1, blockAt: -1, advance: false, attackAt: -1, attackQuick: false, waitUntil: -1,
   };
 }
@@ -117,6 +119,15 @@ export function updateAi(e: Actor, dt: number) {
   // Vastustaja kääntyy sinne, missä se näkee pelaajan: hidas reaktio jättää kiertäjän sivulle.
   const r = e.stats.reaction;
   ai.seen.lerp(g.player.pos, r > 0 ? 1 - Math.exp(-dt / r) : 1);
+  if (ai.lurk > 0) {
+    // Väijyjä seisoo ja katsoo polulle. Lähelle tuleva, osuma tai tulitus herättää koko joukon.
+    if (dist > ai.lurk && e.hp >= e.stats.maxHp && e.state === "idle") {
+      e.moveSpeed = 0;
+      e.yaw = turnToward(e.yaw, bearing(e.pos, g.player.pos), e.stats.turnSpeed * DEG * 0.4 * dt);
+      return;
+    }
+    for (const o of g.enemies) if (o.ai) o.ai.lurk = 0;
+  }
   const facing = bearing(e.pos, ai.bow?.target ?? ai.seen);
   if (e.state === "rooted") {
     // Suossa ei käännytä: pelaaja voi kiertää selän taakse.

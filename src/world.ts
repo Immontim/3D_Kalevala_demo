@@ -8,6 +8,7 @@ import homesteadUrl from "../assets/homestead.glb?url";
 import householdUrl from "../assets/household.glb?url";
 import yardUrl from "../assets/yard.glb?url";
 import lakesideUrl from "../assets/lakeside.glb?url";
+import shoreUrl from "../assets/shore.glb?url";
 import firesUrl from "../assets/fires.glb?url";
 import lakeruinUrl from "../assets/lakeruin.glb?url";
 import cairnfieldUrl from "../assets/cairnfield.glb?url";
@@ -37,8 +38,9 @@ import dirtDiffUrl from "../assets/ground/dirt_diff.webp";
 import dirtNorUrl from "../assets/ground/dirt_nor.webp";
 import { buildReliefMap, COLLISION, CollisionWorld, type ReliefMap } from "./collision";
 import { noise2, rand } from "./noise";
-import { ambushTerrainForSite } from "./ambushTerrain";
-import { ambushBogMix, ambushEskerHeight, ambushEskerSourceX } from "./ambushLandscape";
+import { ambushVariantForSite, isWideAmbushTerrain } from "./ambushTerrain";
+import { WIDE_HALF, wideLand } from "./ambushWide";
+import { AMBUSH_BOG_POOLS, ambushBogMix, ambushBogPool, ambushEskerHeight, ambushEskerSourceX, ambushLayout } from "./ambushLandscape";
 import { ESKER_BROWSE, eskerHeight, eskerSlope, kettleMix, ridgeMix, ridgeOffset, ridgeX } from "./esker";
 import { BUSH_RADIUS, pickPlant, planUndergrowth, plantRadius } from "./undergrowth";
 import { TRAIL_MASK_SIZE, TRAIL_MASK_SPAN, rasterizeTrails } from "./trailMask";
@@ -287,13 +289,26 @@ const AMBUSH_SCENERY = {
       { key: "pine_b", x: -8.0, z: 5.3, s: 0.48, yaw: 0.3, clear: 1.0 },
     ],
   },
-} satisfies Record<ReturnType<typeof ambushTerrainForSite>, AmbushScenery>;
+  // Laajat maastot veden äärellä (ambushWide.ts) sijoittelevat kasvillisuutensa itse (placeWideAmbush).
+  shore: { props: [] },
+  isthmus: { props: [] },
+} satisfies Record<ReturnType<typeof ambushVariantForSite>["terrain"], AmbushScenery>;
 
-const AMBUSH_SCENE_SCENERY: AmbushScenery | null = AMBUSH
-  ? AMBUSH_SCENERY[ambushTerrainForSite(arenaRoute.mode === "scene" ? arenaRoute.site : null)]
-  : null;
-/** Onko piste väijytyksen aukion sisällä (pad laajentaa). */
+/** Väijytyksen maasto ja veden puoli kohtauksen tunnisteesta. */
+const AMBUSH_VARIANT = ambushVariantForSite(arenaRoute.mode === "scene" ? arenaRoute.site : null);
+const AMBUSH_SCENE_SCENERY: AmbushScenery | null = AMBUSH ? AMBUSH_SCENERY[AMBUSH_VARIANT.terrain] : null;
+/** Laaja polkukohtaaminen veden äärellä: rantapolku tai kannasharju (oma maasto ja sijoittelu). */
+const WIDE_LAND = AMBUSH && isWideAmbushTerrain(AMBUSH_VARIANT.terrain) ? wideLand(AMBUSH_VARIANT.terrain, AMBUSH_VARIANT.side) : null;
+const WIDE = WIDE_LAND !== null;
+/** Suopolulla on laajennettu länsiraja ja sen suonsilmät. */
+const BOG_POOLS = AMBUSH && AMBUSH_VARIANT.terrain === "bog";
+/** Kohtaukset, joilla on vesipinta vesitasolla (järvi tai laajan polkukohtaamisen vesi). */
+const HAS_WATER = LAKE || WIDE;
+/** Kohtaukset, joiden puut, kivet ja kasvillisuus sijoitetaan omalla funktiolla (ei aukion kehiä). */
+const OWN_PLACEMENT = HUNT_LAND || WIDE;
+/** Onko piste väijytyksen aukion sisällä (pad laajentaa). Suolla ja laajoilla maastoilla muoto on monikulmio. */
 function insideAmbush(x: number, z: number, pad: number) {
+  if (BOG_POOLS || WIDE) return walkableDepth(LAYOUT, x, z) > -pad;
   return ambushShape(x, z, pad) < 1;
 }
 /**
@@ -304,8 +319,8 @@ function insideAmbush(x: number, z: number, pad: number) {
 export function sceneLoadout(loadout: Loadout): Loadout {
   return HUNT_LAND && loadout === "sword_shield" ? "sword" : loadout;
 }
-/** Kohtauksen kuljettava alue ja polunsuut (sceneLayout.ts). */
-const LAYOUT = sceneLayout(ARENA);
+/** Kohtauksen kuljettava alue ja polunsuut (sceneLayout.ts; väijytyksellä maaston mukaan). */
+export const LAYOUT = AMBUSH ? ambushLayout(AMBUSH_VARIANT) : sceneLayout(ARENA);
 
 /** Rakennuksen pohja maassa: suorakaide, jonka etusivu (ovi) osoittaa suuntaan yaw. */
 interface Footprint { x: number; z: number; yaw: number; hx: number; front: number; back: number; }
@@ -416,6 +431,7 @@ function waterlineZ(x: number) {
 
 /** Etäisyys veden reunaan. Viereiset pisteet huomioivat myös vinon rantaviivan. */
 export function shoreSoundDistance({ x, z }: { x: number; z: number }): number {
+  if (WIDE_LAND) return Math.abs(WIDE_LAND.shoreDepth(x, z));
   if (!LAKE) return Infinity;
   return Math.min(
     Math.abs(z - waterlineZ(x)),
@@ -527,7 +543,7 @@ const SITES: Record<ArenaId, Site> = {
   ambush: {
     // Puut pysyvät soikion ulkopuolella lukuun ottamatta maaston käsin sijoitettuja puita ja kiviä.
     fire: { x: -380, z: -380 }, flat0: AMBUSH_RZ + 2, flat1: AMBUSH_RZ + 18, rough: 0.1,
-    treeMin: AMBUSH_RX, shrub0: 3.5, shrub1: AMBUSH_RX + 1, dirtR: 2, camMaxR: Infinity,
+    treeMin: AMBUSH_RX, shrub0: 3.5, shrub1: AMBUSH_RX + 1, dirtR: WIDE ? 0 : 2, camMaxR: Infinity,
     footprints: [],
     circles: AMBUSH_SCENE_SCENERY?.props.map((p) => ({ x: p.x, z: p.z, r: p.clear })) ?? [],
   },
@@ -588,6 +604,10 @@ export const PROP_COLLIDERS: Record<string, PropColliderTemplate> = {
   spruce_b: { kind: "circle", radius: 0.28, blocksMelee: true, blocksCamera: true },
   spruce_young: { kind: "circle", radius: 0.22, blocksMelee: true, blocksCamera: true },
   birch_a: { kind: "circle", radius: 0.22, blocksMelee: true, blocksCamera: true },
+  // Rantapolun kallistuneet puut (shore.glb): runko lähtee penkan reunalta.
+  rantamanty_a: { kind: "circle", radius: 0.3, blocksMelee: true, blocksCamera: true },
+  rantamanty_b: { kind: "circle", radius: 0.28, blocksMelee: true, blocksCamera: true },
+  rantakoivu_a: { kind: "circle", radius: 0.2, blocksMelee: true, blocksCamera: true },
   birch_b: { kind: "circle", radius: 0.24, blocksMelee: true, blocksCamera: true },
   kota: { kind: "circle", radius: 2.25, blocksMelee: true, blocksCamera: true },
   aita: { kind: "box", halfX: 1.02, halfZ: 0.12, blocksMelee: true, height: 1.2 },
@@ -796,7 +816,7 @@ function blocked(x: number, z: number, pad: number) {
 }
 
 // ---------- Polut ja erämaa ----------
-const PATHS = sceneTrails(ARENA, Boolean(AMBUSH_SCENE_SCENERY?.eskerSourceX));
+const PATHS = sceneTrails(ARENA, AMBUSH ? AMBUSH_VARIANT : false);
 
 /** Lyhin etäisyys polun keskiviivaan (m). */
 function pathDist(x: number, z: number): number {
@@ -851,6 +871,7 @@ function wildsHeight(x: number, z: number) {
 function terrainHeight(x: number, z: number): number {
   if (WILDS) return wildsHeight(x, z);
   if (ESKER) return eskerHeight(x, z);
+  if (WIDE_LAND) return WATER_LEVEL + WIDE_LAND.height(x, z);
   const scenery = AMBUSH_SCENE_SCENERY;
   if (scenery?.eskerSourceX) return ambushEskerHeight(x, z);
   const r = Math.hypot(x, z);
@@ -870,7 +891,8 @@ function terrainHeight(x: number, z: number): number {
   if (scenery?.bogMix) {
     // Mättäät ovat matalia ja suo laskee pehmeästi polun länsipuolelle.
     const bottom = -0.75 + noise2(x * 0.38, z * 0.38) * 0.28;
-    return THREE.MathUtils.lerp(h, bottom, scenery.bogMix(x, z));
+    // Suonsilmä on 0,6 m:n painuma; sen vesitaso peittää pohjan (buildBogPools).
+    return THREE.MathUtils.lerp(h, bottom, scenery.bogMix(x, z)) - (BOG_POOLS ? 0.6 * ambushBogPool(x, z) : 0);
   }
   if (!LAKE) return h;
   const m = lakeMix(x, z);
@@ -934,7 +956,8 @@ export function groundHeight(x: number, z: number): number {
 
 /** Onko piste vedessä (maasto alle vesipinnan, laiturin ulkopuolella). */
 function wet(x: number, z: number) {
-  return LAKE && terrainHeight(x, z) < WATER_LEVEL + 0.12;
+  if (BOG_POOLS && ambushBogPool(x, z) > 0.05) return true;
+  return HAS_WATER && terrainHeight(x, z) < WATER_LEVEL + 0.12;
 }
 
 /** Kosteus 0..1: korkea arvo = sammalta, mustikkaa ja kuusia; matala = kuivaa kangasta. */
@@ -996,12 +1019,15 @@ export interface GroundTex { mossDiff: THREE.Texture; mossNor: THREE.Texture; di
 function buildGround(scene: THREE.Scene, maxAniso: number): GroundTex {
   // Järven rannalla maasto ulottuu kauemmas (lahti aukeaa järvenselälle).
   // Erämaassa maasto jatkuu 80 m kuljettavan alueen (±100 m) yli; sen takana on horisonttimetsä.
-  const size = HUNT_LAND ? 380 : LAKE ? 360 : 180, seg = HUNT_LAND ? 256 : LAKE ? 300 : SAGE_HOME ? 320 : 200;   // tietäjän mäellä tiheämpi, jotta jalat osuvat pintaan
+  // Laajalla polkukohtaamisella verkko ulottuu saariin ja salmen vastarannalle (±160 m).
+  const size = HUNT_LAND ? 380 : LAKE ? 360 : WIDE ? 320 : 180, seg = HUNT_LAND ? 256 : LAKE ? 300 : WIDE ? 288 : SAGE_HOME ? 320 : 200;   // tietäjän mäellä tiheämpi, jotta jalat osuvat pintaan
   const geo = new THREE.PlaneGeometry(size, size, seg, seg);
   geo.rotateX(-Math.PI / 2);
   const pos = geo.attributes.position as THREE.BufferAttribute;
   const splat = new Float32Array(pos.count * 3);
   const burnt = new Float32Array(pos.count);
+  // Sävy: x = vaalea hiekka, y = järven pohjan tumma karike.
+  const tint = new Float32Array(pos.count * 2);
   for (let i = 0; i < pos.count; i++) {
     const x = pos.getX(i), z = pos.getZ(i);
     pos.setY(i, terrainHeight(x, z));
@@ -1052,6 +1078,15 @@ function buildGround(scene: THREE.Scene, maxAniso: number): GroundTex {
       const mud = bog * THREE.MathUtils.smoothstep(noise2(x * 0.17 + 2.1, z * 0.17), 0.35, 0.62);
       dirt = Math.max(dirt, mud * 0.76);
       moss = Math.max(moss, bog * (1 - dirt));
+      if (BOG_POOLS && x < -4) {
+        // Rajan rimpikaista: märkää, tummaa mutaa suonsilmien välissä. Silmien reunat ovat vaaleaa rahkaa.
+        const edge = Math.abs(walkableDepth(LAYOUT, x, z)) + (noise2(x * 0.5, z * 0.5) - 0.5) * 1.2;
+        const rimpi = (1 - THREE.MathUtils.smoothstep(edge, 0.4, 2.4)) * bog;
+        dirt = Math.max(dirt, rimpi * 0.8);
+        const pool = ambushBogPool(x, z);
+        moss = Math.max(moss * (1 - rimpi * 0.6), THREE.MathUtils.smoothstep(pool, 0.0, 0.25) * (1 - THREE.MathUtils.smoothstep(pool, 0.6, 0.9)));
+        moss = Math.min(moss, 1 - dirt * 0.5);
+      }
     }
     const sourceX = scenery?.eskerSourceX;
     if (ESKER || sourceX) {
@@ -1065,11 +1100,32 @@ function buildGround(scene: THREE.Scene, maxAniso: number): GroundTex {
       const patch = THREE.MathUtils.smoothstep(noise2(x * 0.11 + 3, z * 0.11 - 2), 0.45, 0.75) * 0.45;
       moss = THREE.MathUtils.clamp(moss * (1 - rm * 0.7) + low * (ridgeOffset(sx, z) < 0 ? 0.35 : 0.2) + rm * patch, 0, 1 - dirt);
     }
+    if (WIDE_LAND) {
+      // Rannat ja harju: hiekka poukamassa, rantakaistalla ja jyrkillä rinteillä; vedenalainen pohja tummuu.
+      const y = pos.getY(i) - WATER_LEVEL;
+      const e = 0.8;
+      const slope = Math.hypot(WIDE_LAND.height(x + e, z) - WIDE_LAND.height(x - e, z), WIDE_LAND.height(x, z + e) - WIDE_LAND.height(x, z - e)) / (2 * e);
+      // Jyrkimmät rinteet: hiekka ja sora pilkistävät laikuittain kasvillisuuden alta.
+      const patch = THREE.MathUtils.smoothstep(noise2(x * 0.14 + 5, z * 0.14), 0.42, 0.68);
+      const steep = THREE.MathUtils.smoothstep(slope, 0.85, 1.2) * patch * (0.7 + noise2(x * 0.4, z * 0.4) * 0.4);
+      const shoreBand = WIDE_LAND.shoreDepth(x, z);
+      // Rantapenkan jyrkkä reuna on multaa ja juurakkoa, harjun rinteet soraa ja hiekkaa.
+      const sandy = WIDE_LAND.terrain === "isthmus" ? Math.max(WIDE_LAND.sand(x, z), steep) : WIDE_LAND.sand(x, z);
+      if (WIDE_LAND.terrain === "shore") dirt = Math.max(dirt, steep * (1 - THREE.MathUtils.smoothstep(Math.abs(shoreBand), 1.5, 3)));
+      const sand = THREE.MathUtils.clamp(sandy * (0.85 + noise2(x * 0.7, z * 0.7) * 0.3), 0, 1);
+      dirt = Math.max(dirt, sand * 0.95);
+      // Harjun kangas: jäkälä-, kanerva- ja puolukkalaikkuja neulasmaan seassa.
+      if (WIDE_LAND.terrain === "isthmus") moss = Math.max(moss * 0.7, 0.5 * THREE.MathUtils.smoothstep(noise2(x * 0.09 + 2, z * 0.09 - 3), 0.35, 0.65));
+      moss = Math.min(moss, 1 - dirt);
+      const litter = THREE.MathUtils.smoothstep(-y, 0.08, 0.9) * (1 - sand * 0.7);
+      tint.set([sand * (y > -0.9 ? 1 : 0.5), litter], i * 2);
+    }
     const needles = Math.max(0.05, 1 - moss - dirt) * (CAIRN ? 0.55 : 1);
     splat.set([needles, moss, dirt], i * 3);
   }
   geo.setAttribute("splat", new THREE.BufferAttribute(splat, 3));
   geo.setAttribute("burnt", new THREE.BufferAttribute(burnt, 1));
+  geo.setAttribute("tint", new THREE.BufferAttribute(tint, 2));
   geo.computeVertexNormals();
 
   const loader = new THREE.TextureLoader();
@@ -1103,8 +1159,8 @@ function buildGround(scene: THREE.Scene, maxAniso: number): GroundTex {
     Object.assign(shader.uniforms, uniforms);
     shader.uniforms.tPath = { value: pathMask };
     shader.vertexShader = shader.vertexShader
-      .replace("#include <common>", "#include <common>\nattribute vec3 splat;\nattribute float burnt;\nvarying vec3 vSplat;\nvarying float vBurnt;\nvarying vec2 vGuv;")
-      .replace("#include <begin_vertex>", "#include <begin_vertex>\nvSplat = splat;\nvBurnt = burnt;\nvGuv = position.xz;");
+      .replace("#include <common>", "#include <common>\nattribute vec3 splat;\nattribute float burnt;\nattribute vec2 tint;\nvarying vec3 vSplat;\nvarying float vBurnt;\nvarying vec2 vTint;\nvarying vec2 vGuv;")
+      .replace("#include <begin_vertex>", "#include <begin_vertex>\nvSplat = splat;\nvBurnt = burnt;\nvTint = tint;\nvGuv = position.xz;");
     shader.fragmentShader = shader.fragmentShader
       .replace(
         "#include <common>",
@@ -1113,6 +1169,7 @@ function buildGround(scene: THREE.Scene, maxAniso: number): GroundTex {
         uniform vec2 uHoleC, uHoleDir, uHoleHalf;
         varying vec3 vSplat;
         varying float vBurnt;
+        varying vec2 vTint;
         varying vec2 vGuv;
         vec3 gW;
         vec2 gUvA, gUvB;`,
@@ -1136,7 +1193,11 @@ function buildGround(scene: THREE.Scene, maxAniso: number): GroundTex {
         gW /= (gW.x + gW.y + gW.z + 1e-5);
         diffuseColor.rgb *= cN * gW.x * 1.05 + cM * vec3(0.92, 1.08, 0.8) * gW.y + cD * vec3(0.72, 0.76, 0.78) * gW.z;
         // Paloaukea: hiiltynyt, harmaanmusta maa (laikuittain, kuvion mukaan).
-        diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * vec3(0.2, 0.19, 0.18), clamp(vBurnt * (1.1 + cD.r), 0.0, 1.0));`,
+        diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * vec3(0.2, 0.19, 0.18), clamp(vBurnt * (1.1 + cD.r), 0.0, 1.0));
+        // Hiekka: maan kuvio vaaleaksi, kellertäväksi hiekaksi. Karike: järven pohja tummanruskeaksi.
+        float sandLum = dot(cD, vec3(0.333));
+        diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.69, 0.65, 0.55) * (0.6 + sandLum * 1.1), clamp(vTint.x, 0.0, 1.0));
+        diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * vec3(0.36, 0.25, 0.15), clamp(vTint.y, 0.0, 1.0));`,
       )
       .replace(
         "#include <normal_fragment_maps>",
@@ -1180,8 +1241,10 @@ function buildWater(scene: THREE.Scene, envMap: THREE.Texture) {
   const geo = new THREE.PlaneGeometry(1800, 1800);
   geo.rotateX(-Math.PI / 2);
   const uTime = { value: 0 };
+  // Polkukohtaamisen järvi on ruskean kirkas: matalassa tumma karikepohja näkyy läpi.
   const mat = new THREE.MeshStandardMaterial({
-    color: 0x2a5560, roughness: 0.07, metalness: 0.1, envMap, envMapIntensity: 1.25, transparent: true, opacity: 0.84,
+    color: WIDE ? 0x1d3534 : 0x2a5560, roughness: 0.07, metalness: 0.1, envMap, envMapIntensity: WIDE ? 1.1 : 1.25,
+    transparent: true, opacity: WIDE ? 0.7 : 0.84,
   });
   mat.onBeforeCompile = (shader) => {
     shader.uniforms.uTime = uTime;
@@ -1205,10 +1268,54 @@ function buildWater(scene: THREE.Scene, envMap: THREE.Texture) {
   return { update(dt: number) { uTime.value += dt; } };
 }
 
+// ---------- Suonsilmät ----------
+/** Suopolun tummavetiset silmät: jokaisella oma pieni vesitaso painuman reunan alapuolella (ambushLandscape.ts). */
+function buildBogPools(scene: THREE.Scene, envMap: THREE.Texture) {
+  const uTime = { value: 0 };
+  const mat = new THREE.MeshStandardMaterial({
+    color: 0x0f110b, roughness: 0.05, metalness: 0.15, envMap, envMapIntensity: 0.9, transparent: true, opacity: 0.95,
+  });
+  mat.onBeforeCompile = (shader) => {
+    shader.uniforms.uTime = uTime;
+    shader.vertexShader = shader.vertexShader
+      .replace("#include <common>", "#include <common>\nvarying vec2 vWp;")
+      .replace("#include <begin_vertex>", "#include <begin_vertex>\nvWp = (modelMatrix * vec4(position, 1.0)).xz;");
+    shader.fragmentShader = shader.fragmentShader
+      .replace("#include <common>", "#include <common>\nuniform float uTime;\nvarying vec2 vWp;")
+      .replace(
+        "#include <normal_fragment_maps>",
+        `float wa = sin(vWp.x * 2.1 + uTime * 0.6) + sin(vWp.y * 2.6 - uTime * 0.45);
+        normal = normalize(normal + (viewMatrix * vec4(wa * 0.008, 0.0, wa * 0.006, 0.0)).xyz);`,
+      );
+  };
+  for (const pool of AMBUSH_BOG_POOLS) {
+    // Vesitaso on reunan matalimman kohdan alapuolella, joten kiekon reuna jää turpeen alle.
+    let rim = Infinity;
+    for (let i = 0; i < 24; i++) {
+      const a = (i / 24) * Math.PI * 2;
+      rim = Math.min(rim, terrainHeight(pool.x + Math.cos(a) * pool.r * 1.02, pool.z + Math.sin(a) * pool.r * 1.02));
+    }
+    const geo = new THREE.CircleGeometry(pool.r * 1.12, 28);
+    geo.rotateX(-Math.PI / 2);
+    const disc = new THREE.Mesh(geo, mat);
+    disc.position.set(pool.x, rim - 0.06, pool.z);
+    disc.renderOrder = 1;
+    scene.add(disc);
+  }
+  return { update(dt: number) { uTime.value += dt; } };
+}
+
+/** Suonsilmään ei voi kävellä: keskiosa on syvää vettä. */
+function addBogPoolColliders(collision: CollisionWorld) {
+  AMBUSH_BOG_POOLS.forEach((pool, i) => collision.add({
+    id: `bogpool:${i}`, kind: "circle", x: pool.x, z: pool.z, radius: pool.r * 0.82, blocksMovement: true, blocksMelee: false,
+  }));
+}
+
 // ---------- Kaukainen vastaranta ----------
 /** Järven vastaranta: kaksi matalaa metsäharjua kaukana horisontissa (z 330–460 m). Ne ovat oma verkkonsa ilman
  *  sumua (sumu peittäisi ne kokonaan) ja väri on valmiiksi sekoitettu sumun väriin, jolloin ne näkyvät vaaleina siluetteina. */
-function buildFarShore(scene: THREE.Scene) {
+function buildFarShore(scene: THREE.Scene, yaw = 0) {
   const fog = new THREE.Color(FOG_COLOR);
   // Kalmistolla vastaranta on lähes sumun peitossa: vaaleita, himmeitä siluetteja.
   const layers = [
@@ -1234,6 +1341,7 @@ function buildFarShore(scene: THREE.Scene) {
     }
     geo.setAttribute("color", new THREE.BufferAttribute(col, 3));
     const mesh = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ vertexColors: true, fog: false }));
+    mesh.rotation.y = yaw;
     mesh.frustumCulled = false;
     scene.add(mesh);
   }
@@ -1625,7 +1733,7 @@ function populate(
     const name = key.split("@")[0];
     // Erämaassa kaukana kuljettavan alueen ulkopuolella oleville ei tarvita törmäystä.
     // solid: false = ei estettä (harjun vesakon taimet: ohuiden vesojen läpi pääsee ja nuoli lentää).
-    if (opts.solid !== false && (!HUNT_LAND || walkableDepth(LAYOUT, x, z) > -4)) addPropCollider(collision, `prop:${name}:${colliderId++}`, name, x, z, scale, yaw, dummy.position.y, reliefFor(name));
+    if (opts.solid !== false && (!OWN_PLACEMENT || walkableDepth(LAYOUT, x, z) > -4)) addPropCollider(collision, `prop:${name}:${colliderId++}`, name, x, z, scale, yaw, dummy.position.y, reliefFor(name));
     if (TREE_TYPES.has(name)) {
       // Puut piirtää Forest (lähellä täysi malli, kaukana kevennetty), ei kiinteä nippu.
       treeSpots.push({ type: name, x, y: dummy.position.y, z, scale, yaw, tiltX: dummy.rotation.x, tiltZ: dummy.rotation.z });
@@ -1715,20 +1823,21 @@ function populate(
   // Erämaa sijoittelee omat puunsa, kivensä ja kelonsa; alla olevat aukion kehät ohitetaan (0 kierrosta).
   if (WILDS) placeWilds(put, protos);
   if (ESKER) placeEsker(put);
+  if (WIDE_LAND) placeWideAmbush(put, WIDE_LAND, protos);
   // Väijytyksessä kehä kiertää soikiota (pidempi kehä, enemmän puita).
-  const ringCount = HUNT_LAND ? 0 : AMBUSH ? 40 : 26;
+  const ringCount = OWN_PLACEMENT ? 0 : AMBUSH ? 40 : 26;
   for (let i = 0; i < ringCount; i++) {
     const a = (i / ringCount) * Math.PI * 2 + r() * 0.2, d = SITE.treeMin + 0.4 + r() * 3.5;
     if (AMBUSH) { const p = ambushRim(a, d / SITE.treeMin); tryTree(p.x, p.z); }
     else tryTree(Math.cos(a) * d, Math.sin(a) * d);
   }
-  for (let i = 0; i < (HUNT_LAND ? 0 : 520); i++) {
+  for (let i = 0; i < (OWN_PLACEMENT ? 0 : 520); i++) {
     const a = r() * Math.PI * 2, d = SITE.treeMin + 1.8 + Math.pow(r(), 0.8) * 62;
     tryTree(Math.cos(a) * d, Math.sin(a) * d);
   }
 
   // Kivet, kelot ja risut.
-  for (let i = 0; i < (HUNT_LAND ? 0 : 46); i++) {
+  for (let i = 0; i < (OWN_PLACEMENT ? 0 : 46); i++) {
     const a = r() * Math.PI * 2;
     const d = SITE.treeMin - 2.2 + (i < 9 ? 0.6 + r() * 2 : 3 + r() * 38);      // treeMin - 2,2 = aukion reuna
     const x = Math.cos(a) * d, z = Math.sin(a) * d;
@@ -1750,14 +1859,14 @@ function populate(
   for (const p of AMBUSH_SCENE_SCENERY?.props ?? []) put(`${p.key}@near`, p.x, p.z, p.s, p.yaw, p.key === "rock_3" ? 0.7 : 0.05);
   if (LAKESIDE) put("istuinhirsi@near", FIRE.x - 1.75, FIRE.z + 0.35, 1, Math.PI / 2 + 0.2, 0.02);     // istuinhirsi keittotulella
   else if (!NO_FIRE) put("log@near", FIRE.x + 1.9, FIRE.z + 1.3, 0.75, 2.2, 0.02);       // istuinpuu nuotiolla
-  for (let i = 0; i < (HUNT_LAND ? 0 : 7); i++) {
+  for (let i = 0; i < (OWN_PLACEMENT ? 0 : 7); i++) {
     const a = r() * 6.28, d = SITE.treeMin + 0.8 + r() * 26;
     const x = Math.cos(a) * d, z = Math.sin(a) * d;
     if (AMBUSH && (insideAmbush(x, z, 0.5) || pathDist(x, z) < 1.5 || (AMBUSH_SCENE_SCENERY?.bogMix?.(x, z) ?? 0) > 0.25)) continue;
     if (SAGE_HOME && walkableDepth(LAYOUT, x, z) > -1.5) continue;
     put("log@near", x, z, 0.7 + r() * 0.5, r() * 6.28, 0.04, 0.1);
   }
-  for (let i = 0; i < (HUNT_LAND ? 0 : 110); i++) {
+  for (let i = 0; i < (OWN_PLACEMENT ? 0 : 110); i++) {
     const a = r() * 6.28, d = 6 + r() * 34;
     const x = Math.cos(a) * d, z = Math.sin(a) * d;
     if (blocked(x, z, 0)) continue;
@@ -1765,7 +1874,7 @@ function populate(
   }
 
   // Varvikko: mustikka kosteassa, puolukka ja kanerva kuivalla kankaalla.
-  for (let i = 0; i < (HUNT_LAND ? 0 : 26000); i++) {
+  for (let i = 0; i < (OWN_PLACEMENT ? 0 : 26000); i++) {
     const a = r() * 6.28, d = SITE.shrub0 + Math.pow(r(), 0.9) * 34;
     const x = Math.cos(a) * d + (r() - 0.5), z = Math.sin(a) * d + (r() - 0.5);
     if (blocked(x, z, -0.6)) continue;
@@ -1785,7 +1894,7 @@ function populate(
     put(key, x, z, 0.8 + r() * 0.6, r() * 6.28, 0.01, 0.15);
   }
   // Heinätupsut aukion laidoilla ja valoisissa kohdissa, saniaisia kosteissa painanteissa.
-  for (let i = 0; i < (HUNT_LAND ? 0 : MARKET ? 6500 : 3200); i++) {
+  for (let i = 0; i < (OWN_PLACEMENT ? 0 : MARKET ? 6500 : 3200); i++) {
     const a = r() * 6.28, d = 3.5 + Math.pow(r(), 0.8) * 26;
     const x = Math.cos(a) * d, z = Math.sin(a) * d;
     if (blocked(x, z, ARENA === "clearing" ? -0.4 : 0.4)) continue;
@@ -1797,7 +1906,7 @@ function populate(
     const grass = MARKET ? `grass_${"abc"[Math.floor(r() * 3)]}` : d < ARENA_RADIUS ? "grass_d" : `grass_${"abcd"[Math.floor(r() * 4)]}`;
     put(grass, x, z, 0.8 + r() * 0.7, r() * 6.28, 0.01);
   }
-  for (let i = 0; i < (HUNT_LAND ? 0 : 140); i++) {
+  for (let i = 0; i < (OWN_PLACEMENT ? 0 : 140); i++) {
     const a = r() * 6.28, d = SITE.treeMin - 1.2 + r() * 28;
     const x = Math.cos(a) * d, z = Math.sin(a) * d;
     if (moisture(x, z) < 0.5 || blocked(x, z, 0)) continue;
@@ -1979,7 +2088,7 @@ function populate(
   // Pensaat ja taimet (undergrowth.ts) viimeisenä: muun kasvillisuuden arvonta ei muutu. Eivät ole esteitä.
   const trunks = treeSpots.slice();
   const scenery = AMBUSH_SCENE_SCENERY;
-  for (const p of planUndergrowth(ARENA, {
+  for (const p of WIDE ? [] : planUndergrowth(ARENA, {
     free: (x, z, radius) => !wet(x, z) && !blocked(x, z, radius) &&
       !trunks.some((t) => Math.abs(t.x - x) < 1.3 && Math.abs(t.z - z) < 1.3),
     depth: (x, z) => walkableDepth(LAYOUT, x, z),
@@ -2014,14 +2123,16 @@ function populate(
   // Erämaassa kaukopuita ei piirretä sumun taakse (yli 135 m: sumu peittää yli 90 %). Pienissä
   // kohtauksissa aukion reunametsä (13–40 m) pysyy täysinä puina, jottei vaihtokaista osu siihen.
   const forest = new Forest(scene, treeSpots, (n) => protos.get(n), (n) => protos.get(n),
-    HUNT_LAND ? { nearR: 38, band: 5, farR: 135 } : { nearR: 48, band: 6 });
+    HUNT_LAND ? { nearR: 38, band: 5, farR: 135 } : WIDE ? { nearR: 44, band: 6, farR: 190 } : { nearR: 48, band: 6 });
   const props = propSpots.length ? new Forest(scene, propSpots, (n) => protos.get(n), () => undefined, { farR: 60, farBand: 10 }) : null;
   // Horisonttimetsä sumun taakse: erämaassa neliönä alueen ympärillä, aukioilla kehänä metsän takana
   // (rannoilla vain maan puolella).
-  const wallPts = HUNT_LAND ? squareWall(178) : ringWall(LAKE ? 92 : 84).filter((p) => !LAKE || p.z < shoreZ(p.x) - 8);
+  const wallPts = HUNT_LAND ? squareWall(178)
+    : WIDE ? ringWall(150).filter((p) => p.y > WATER_LEVEL + 0.4)
+    : ringWall(LAKE ? 92 : 84).filter((p) => !LAKE || p.z < shoreZ(p.x) - 8);
   const walls = placeForestWall(scene, protos.get("metsaseina") ?? [], wallPts);
-  const scatter = HUNT_LAND
-    ? new ScatterField(scene, (n) => protos.get(n), ESKER ? eskerCover : wildsCover, { tile: 12, radius: 34, band: 6, step: 0.8 })
+  const scatter = HUNT_LAND || WIDE_LAND
+    ? new ScatterField(scene, (n) => protos.get(n), WIDE_LAND ? wideCover : ESKER ? eskerCover : wildsCover, { tile: 12, radius: 34, band: 6, step: 0.8 })
     : null;
   return {
     stats: { trees: treeSpots.length, tris: Math.round(tris + dynamicTris), sceneItems: sceneItems.size, walls },
@@ -2177,6 +2288,183 @@ function wildsCover(tx: number, tz: number, size: number): ScatterItem[] {
     } else if (k < 0.74 && m > 0.5) add(s < 0.5 ? "fern_a" : "fern_b", x, z, 0.9 + s * 0.8, 0);
     else if (k < 0.77) add(grass(s), x, z, 0.7 + s * 0.6, 0);
     else if (k < 0.785) add(`twig_${"abc"[Math.floor(s * 3)]}`, x, z, 0.6 + s * 0.8, 0.2);
+  }
+  return out;
+}
+
+/**
+ * Laajan polkukohtaamisen metsä (ambushWide.ts). Rantapolulla mänty ja koivu kasvavat penkan reunalle asti ja osa
+ * kallistuu veden ylle; penkan reunassa on törmäpaloja juurineen. Poukama jää avoimeksi hiekaksi, ja maan puolella
+ * moreenirinteen tiheä kuusikko kätkee kuljettavan alueen rajan. Kannasharjulla laki ja rinteet ovat harvaa, pitkää
+ * männikköä ja vesirajassa kasvaa koivuja. Saarilla ja salmen vastarannalla on metsää näkymäksi.
+ */
+function placeWideAmbush(put: PutFn, land: NonNullable<typeof WIDE_LAND>, protos: Map<string, Proto>) {
+  const r = rand(land.terrain === "shore" ? 6203 : 6217);
+  const pick = (a: readonly string[]) => a[Math.floor(r() * a.length)];
+  const PINE = ["pine_a", "pine_c", "pine_a", "pine_b"], TALL_PINE = ["pine_c", "pine_a", "pine_c"];
+  const SPRUCE = ["spruce_a", "spruce_b", "spruce_a", "spruce_young"], BIRCH = ["birch_a", "birch_b"];
+  const shore = land.terrain === "shore";
+  const towardWater = land.waterDir * Math.PI / 2;
+  const has = (key: string) => (protos.get(key)?.length ?? 0) > 0;
+  const cell = 4.0, ext = 150;
+  for (let gx = -ext; gx < ext; gx += cell) {
+    for (let gz = -ext; gz < ext; gz += cell) {
+      const x = gx + cell / 2 + (r() - 0.5) * cell * 0.75, z = gz + cell / 2 + (r() - 0.5) * cell * 0.75;
+      const k = r(), k2 = r(), yaw = r() * Math.PI * 2, sc = r();
+      const h = land.height(x, z);
+      if (h < 0.35 || pathDist(x, z) < 3.2) continue;
+      const depth = walkableDepth(LAYOUT, x, z), sd = land.shoreDepth(x, z);
+      // Maan puoleinen raja ja polunsuiden päät: tiheää nuorta kuusikkoa (ei vesirajassa).
+      const edge = depth < 3 && depth > -7 && sd > 8;
+      const n = noise2(x * 0.035 + 3, z * 0.035);
+      let p: number, type: string;
+      if (edge) {
+        p = 0.95;
+        type = k2 < 0.55 ? "spruce_young" : k2 < 0.85 ? pick(SPRUCE) : pick(PINE);
+      } else if (shore) {
+        if (land.sand(x, z) > 0.35) continue;                       // poukaman hiekka pysyy avoimena
+        if (sd < 7) { p = 0.55; type = k2 < 0.6 ? pick(PINE) : pick(BIRCH); }   // penkan reuna kuten esikuvassa
+        else { p = 0.3 + n * 0.3; type = k2 < 0.5 ? pick(PINE) : k2 < 0.8 ? pick(SPRUCE) : pick(BIRCH); }
+      } else {
+        // Kannas: laella ja rinteillä harvaa pitkää männikköä, vesirajassa koivuja; vastaranta ja saaret tiheämpiä.
+        if (sd < -2) { p = 0.5; type = k2 < 0.5 ? pick(SPRUCE) : k2 < 0.85 ? pick(PINE) : pick(BIRCH); }
+        else if (sd < 4 && h < 2.5) { p = 0.32; type = k2 < 0.55 ? pick(BIRCH) : pick(PINE); }
+        else { p = 0.22 + n * 0.12; type = k2 < 0.9 ? pick(TALL_PINE) : pick(BIRCH); }
+      }
+      if (k > p) continue;
+      put(type, x, z, (edge ? 0.7 : 0.88) + sc * 0.4, yaw, 0.05, 0.05);
+    }
+  }
+  if (shore) {
+    // Penkan reuna: törmäpalat vierekkäin, ja joka toisen–kolmannen kohdalla kallistunut puu veden yllä.
+    const leaners = ["rantamanty_a", "rantakoivu_a", "rantamanty_b"].filter(has);
+    let lastLeaner = -9;
+    land.bankEdge.forEach((p, i, edge) => {
+      if (Math.abs(p.z) > WIDE_HALF + 12) return;
+      // Törmäpala kohtisuoraan rantaviivaa vasten: normaali naapuripisteistä veden puolelle.
+      const a = edge[Math.max(0, i - 1)], b = edge[Math.min(edge.length - 1, i + 1)];
+      let nx = b.z - a.z, nz = -(b.x - a.x);
+      if (Math.sign(nx) !== land.waterDir) { nx = -nx; nz = -nz; }
+      const nl = Math.hypot(nx, nz) || 1;
+      nx /= nl; nz /= nl;
+      const face = Math.atan2(nx, nz);
+      // Pala vesirajan kohdalle laen korkeudelle: sen pinta peittää maaston jyrkän penkan.
+      const px = p.x + nx * 0.15, pz = p.z + nz * 0.15;
+      const top = groundHeight(p.x - nx * 0.5, p.z - nz * 0.5);
+      if (has("rantatorma_a")) {
+        put(i % 3 === 1 ? "rantatorma_b@near" : "rantatorma_a@near", px, pz, 1, face + (r() - 0.5) * 0.12, 0, 0, { y: top, wetOk: true, solid: false });
+      }
+      // Kallistuneita puita harvakseltaan, ei kahta peräkkäin.
+      if (pathDist(p.x, p.z) < 2.5 || r() > 0.3 || i === lastLeaner + 1) return;
+      lastLeaner = i;
+      // Puun juuret on mallinnettu 0,4 m penkan reunan taakse.
+      const tx = px - nx * 0.4, tz = pz - nz * 0.4;
+      if (leaners.length) put(`${leaners[i % leaners.length]}@near`, tx, tz, 0.9 + r() * 0.2, face + (r() - 0.5) * 0.6, 0, 0, { y: top - 0.02 });
+      else put(i % 2 ? "pine_b" : "birch_b", tx, tz, 0.85, face, 0.05, 0);
+    });
+    // Poukama: kivi tai kaksi vesirajassa, veteen kaatunut puu ja ruovikko poukaman suojaisassa päässä.
+    const coveX = (z: number) => { let x = land.meet.x; for (let i = 0; i < 40 && land.shoreDepth(x, z) > 0; i++) x += land.waterDir * 0.5; return x; };
+    for (const [dz, dw, s] of [[-7, 1.2, 1.1], [6, -0.5, 0.7], [-15, 2.2, 0.55]] as const) {
+      const z = land.meet.z + dz, x = coveX(z) + land.waterDir * dw;
+      put(`rock_${1 + Math.floor(r() * 6)}@near`, x, z, s, r() * 6.28, 0.25, 0.3, { wetOk: true });
+    }
+    {
+      const z = land.meet.z + 13, x = coveX(z);
+      put("log@near", x + land.waterDir * 1.6, z, 1.25, towardWater + 0.35, 0.18, 0, { wetOk: true });
+    }
+    if (has("ruoko_a")) {
+      for (let i = 0; i < 26; i++) {
+        const z = land.meet.z - 14 - r() * 9, x = coveX(z) + land.waterDir * (0.3 + r() * 3);
+        if (land.height(x, z) < -0.55) continue;
+        const kk = r();
+        put(kk < 0.45 ? "ruoko_a@near" : kk < 0.75 ? "ruoko_b@near" : "kaisla@near", x, z, 0.8 + r() * 0.5, r() * 6.28, 0.02, 0.1, { wetOk: true, solid: false });
+      }
+    }
+    // Penkan juurella vedessä pieniä kiviä.
+    for (const p of land.bankEdge) {
+      if (r() > 0.25) continue;
+      const x = p.x + land.waterDir * (1.2 + r() * 1.5);
+      put(`rock_${1 + Math.floor(r() * 6)}@near`, x, p.z + (r() - 0.5) * 2, 0.3 + r() * 0.4, r() * 6.28, 0.15, 0.3, { wetOk: true });
+    }
+  }
+  // Kivet: rajalla isoja siirtolohkareita, muualla harvakseltaan (harjun rinteillä enemmän).
+  for (let i = 0; i < 520; i++) {
+    const x = (r() - 0.5) * 200, z = (r() - 0.5) * 150, s = r(), kind = 1 + Math.floor(r() * 6), yaw = r() * 6.28, k = r();
+    const depth = walkableDepth(LAYOUT, x, z);
+    if (pathDist(x, z) < 1.8 || depth < -10 || land.height(x, z) < 0.3) continue;
+    const edge = depth < 3 && land.shoreDepth(x, z) > 8;
+    if (!edge && k > (shore ? 0.12 : 0.2)) continue;
+    put(`rock_${kind}@near`, x, z, edge ? 0.8 + s * 1.0 : 0.25 + s * 0.7, yaw, 0.12, 0.35);
+  }
+  // Kaatuneet puut ja juurakot: maan puoleisella rajalla ja metsässä.
+  for (let i = 0; i < 150; i++) {
+    const x = (r() - 0.5) * 200, z = (r() - 0.5) * 150, s = r(), yaw = r() * 6.28, k = r();
+    const depth = walkableDepth(LAYOUT, x, z);
+    if (pathDist(x, z) < 2.6 || depth < -8 || land.height(x, z) < 0.6 || land.sand(x, z) > 0.3) continue;
+    const edge = depth < 3 && land.shoreDepth(x, z) > 8;
+    if (!edge && k < 0.88) continue;
+    put(k < 0.45 || edge ? "juurakko@near" : "log@near", x, z, 0.85 + s * 0.35, yaw, 0.06, 0.06);
+  }
+  // Katajia harvakseltaan laella ja rinteillä (kannas) tai metsässä (ranta).
+  const br = rand(7419);
+  for (let i = 0; i < 160; i++) {
+    const x = (r() - 0.5) * 140, z = (r() - 0.5) * 130, yaw = r() * 6.28;
+    if (pathDist(x, z) < 2.4 || walkableDepth(LAYOUT, x, z) < -6 || land.height(x, z) < 0.8 || land.sand(x, z) > 0.3) continue;
+    if (br() > (shore ? 0.35 : 0.6)) continue;
+    const bush = pickPlant("juniper", br);
+    put(bush.type, x, z, bush.scale * 0.85, yaw, bushSink(bush.type, x, z, bush.scale), 0.12, { solid: false });
+  }
+}
+
+/** Laajan polkukohtaamisen varvikko ja heinät pelaajan ympärille (ScatterField). */
+function wideCover(tx: number, tz: number, size: number): ScatterItem[] {
+  const land = WIDE_LAND!;
+  const r = rand(((Math.imul(tx + 3000, 73856093) ^ Math.imul(tz + 3000, 19349663)) >>> 0) % 2147483646 + 1);
+  const out: ScatterItem[] = [];
+  const obj = new THREE.Object3D();
+  const add = (key: string, x: number, z: number, scale: number, tilt: number) => {
+    obj.position.set(x, groundHeight(x, z) - 0.01, z);
+    obj.rotation.set(tilt * (r() - 0.5), r() * 6.28, tilt * (r() - 0.5));
+    obj.scale.setScalar(scale);
+    obj.updateMatrix();
+    out.push({ key, matrix: obj.matrix.clone() });
+  };
+  const grass = (s: number) => `grass_${"abcd"[Math.floor(s * 4)]}`;
+  const shore = land.terrain === "shore";
+  const x0 = tx * size, z0 = tz * size, tries = Math.round(size * size * 2.1);
+  for (let i = 0; i < tries; i++) {
+    const x = x0 + r() * size, z = z0 + r() * size, k = r(), s = r(), q = r();
+    const pd = pathDist(x, z);
+    if (pd < 0.6 || walkableDepth(LAYOUT, x, z) < -30) continue;
+    const h = land.height(x, z);
+    if (h < 0.12) continue;
+    const sand = land.sand(x, z);
+    if (sand > 0.45) {
+      // Hiekalla vain harvaa heinää.
+      if (k < 0.05) add(grass(s), x, z, 0.7 + s * 0.5, 0);
+      continue;
+    }
+    if (pd < 2.0) {
+      if (k < 0.3) add(grass(s), x, z, 0.8 + s * 0.6, 0);
+      else if (k < 0.45) add("lingon_patch", x, z, 0.8 + s * 0.5, 0.15);
+      continue;
+    }
+    if (shore) {
+      // Rantametsä: mustikkaa reunalle asti, puolukkaa ja kanervaa kuivemmissa kohdissa.
+      const m = moisture(x, z) + (q - 0.5) * 0.2;
+      if (m > 0.42) { if (k < 0.55) add(k < 0.3 ? "bilberry_patch" : "bilberry_patch2", x, z, 0.85 + s * 0.6, 0.15); else if (k < 0.62) add("lingon_patch", x, z, 0.8 + s * 0.5, 0.15); }
+      else if (k < 0.3) add("lingon_patch", x, z, 0.8 + s * 0.5, 0.15);
+      else if (k < 0.42) add(k < 0.36 ? "heather_patch" : "bilberry_patch2", x, z, 0.8 + s * 0.6, 0.15);
+      else if (k < 0.47) add(grass(s), x, z, 0.8 + s * 0.6, 0);
+    } else {
+      // Harjun kangas: kanervaa ja puolukkaa laikuittain; jyrkimmillä rinteillä hiekka näkyy.
+      const e = 0.8;
+      const slope = Math.hypot(land.height(x + e, z) - land.height(x - e, z), land.height(x, z + e) - land.height(x, z - e)) / (2 * e);
+      const pDense = slope > 0.95 ? 0.55 : 1;
+      if (k < 0.24 * pDense) add("heather_patch", x, z, 0.8 + s * 0.6, 0.15);
+      else if (k < 0.46 * pDense) add("lingon_patch", x, z, 0.8 + s * 0.5, 0.15);
+      else if (k < 0.5 * pDense) add(grass(s), x, z, 0.7 + s * 0.5, 0);
+    }
   }
   return out;
 }
@@ -3021,8 +3309,12 @@ function addLakeColliders(collision: CollisionWorld) {
   const cell = 0.9;
   const deep = (x: number, z: number) => terrainHeight(x, z) < WATER_LEVEL - 0.1;
   let id = 0;
-  for (let x = -44; x <= 44; x += cell) {
-    for (let z = -2; z <= 62; z += cell) {
+  // Järvellä rantakaista on kiinteällä alueella, laajalla polkukohtaamisella koko kuljettavan alueen laatikossa.
+  const box = LAKE ? { x0: -44, x1: 44, z0: -2, z1: 62 } : LAYOUT.bounds.reduce((b, p) => ({
+    x0: Math.min(b.x0, p.x - 2), x1: Math.max(b.x1, p.x + 2), z0: Math.min(b.z0, p.z - 6), z1: Math.max(b.z1, p.z + 6),
+  }), { x0: Infinity, x1: -Infinity, z0: Infinity, z1: -Infinity });
+  for (let x = box.x0; x <= box.x1; x += cell) {
+    for (let z = box.z0; z <= box.z1; z += cell) {
       if (!deep(x, z)) continue;
       let edge = false;
       for (const ox of [-cell, 0, cell]) for (const oz of [-cell, 0, cell]) if ((ox || oz) && !deep(x + ox, z + oz)) edge = true;
@@ -3401,8 +3693,11 @@ export function buildWorld(scene: THREE.Scene, renderer: THREE.WebGLRenderer): W
   const smithyPlan = SMITHY_SITE ? planSmithyLife() : null;
 
   const groundTex = buildGround(scene, maxAniso);
-  const water = LAKE ? buildWater(scene, envMap) : null;
+  const water = HAS_WATER ? buildWater(scene, envMap) : null;
   if (LAKE) buildFarShore(scene);
+  // Laajalla polkukohtaamisella vastaranta on avaran veden puolella (+x tai −x).
+  if (WIDE_LAND) buildFarShore(scene, WIDE_LAND.waterDir * Math.PI / 2);
+  const pools = BOG_POOLS ? buildBogPools(scene, envMap) : null;
   const loon = CAIRN ? buildLoon(scene) : null;
   if (CAIRN) buildDarkSoil(scene);
   const protos = new Map<string, Proto>();
@@ -3440,7 +3735,8 @@ export function buildWorld(scene: THREE.Scene, renderer: THREE.WebGLRenderer): W
   const buildingFootprints = SMITHY_SITE ? [SMITH_HOUSE, SMITH_STOREHOUSE] : SITE.footprints;
   buildingFootprints.forEach((f, i) => addFootprintCollider(collision, `building:${i}`, f));
   if (SMITHY_SITE) addSmithyColliders(collision);
-  if (LAKE) addLakeColliders(collision);
+  if (HAS_WATER) addLakeColliders(collision);
+  if (BOG_POOLS) addBogPoolColliders(collision);
   if (MARKET) addMarketColliders(collision);
 
   // Talon savu nousee päädyn savuaukosta (pihapiiri) tai mökin kattoluukusta (ranta).
@@ -3468,7 +3764,8 @@ export function buildWorld(scene: THREE.Scene, renderer: THREE.WebGLRenderer): W
     : SAGE_HOME ? [forestUrl, sagehomeUrl]
     : MARKET ? [forestUrl, homesteadUrl, householdUrl, marketUrl, marketGoodsUrl, marketBoatUrl, charactersUrl, kirveetUrl]
     : LAKESIDE ? [forestUrl, homesteadUrl, householdUrl, lakesideUrl, ...(RUIN ? [lakeruinUrl] : [])]
-      : HAS_YARD ? [forestUrl, homesteadUrl] : [forestUrl]), ...(FIRE_PIT ? [firesUrl] : [])];
+      : HAS_YARD ? [forestUrl, homesteadUrl]
+      : WIDE_LAND?.terrain === "shore" ? [forestUrl, shoreUrl] : [forestUrl]), ...(FIRE_PIT ? [firesUrl] : [])];
   const ready = Promise.all(files.map((u) => loader.loadAsync(u))).then((gltfs) => {
     for (const gltf of gltfs) {
       for (const child of gltf.scene.children) {
@@ -3546,7 +3843,7 @@ export function buildWorld(scene: THREE.Scene, renderer: THREE.WebGLRenderer): W
     update(_t, dt, camera, focus) {
       // Järven kaukainen vastaranta on yli 300 m päässä: kameran kantama pidennetään.
       const persp = camera as THREE.PerspectiveCamera;
-      if (LAKE && persp.far < 700) { persp.far = 700; persp.updateProjectionMatrix(); }
+      if (HAS_WATER && persp.far < 700) { persp.far = 700; persp.updateProjectionMatrix(); }
       // Taivaspallo kulkee kameran mukana: laajassa kohtauksessa sen kaukainen laita jäisi muuten
       // kameran kantaman (300 m) taakse ja taustaväri näkyisi puiden välistä.
       sky.position.copy(camera.position);
@@ -3559,6 +3856,7 @@ export function buildWorld(scene: THREE.Scene, renderer: THREE.WebGLRenderer): W
       smithyVisuals?.update(dt);
       houseSmoke?.(dt);
       water?.update(dt);
+      pools?.update(dt);
       loon?.(dt);
       if (focus) {
         followShadow(focus);

@@ -6,14 +6,21 @@ Säännöt: `AGENTS.md`, kohta "Handoff: kontekstiin mahtuva, ei hautausmaa".
 
 ## Nykytila
 
-Päivitetty 2026-12-13 (Codex, pohja `origin/main` `5ef6f02`).
+Päivitetty 2026-12-13 (Claude, pohja `origin/main` `9865614`).
 
-- **Rantamarkkinat v09.23.00** haarassa `codex/market-smith` (tarkista merge-tila). Koodi valmis, ei deployattu.
-  Käsin testattu liikkuminen, markkinasepän puhe ja valikoima, molempien telineet, noin 60 FPS, ei konsolivirheitä.
-  Erillisellä testivarastolla kauppapaneelissa lihatarjouksen hylkäys, rengaspaidan, suolan ja hanskojen ostot.
-  Pajan dialogi testattu automaattisesti. Hintatasapainoa ja hanskoja taistelussa ei pelitestattu.
-  `bun install --frozen-lockfile`, `bun run test --maxWorkers=4` (879), `bunx tsc --noEmit`,
-  `bun run lint` ja `bun run build` läpi.
+- **Polkukohtaamiset veden äärellä v09.24.00** haarassa `claude/shore-isthmus` (tarkista merge-tila). Koodi valmis,
+  ei deployattu. Maastot `shore` ja `isthmus`, suon laajennus ja suonsilmät katsottu selaimessa (myös peilattu ranta),
+  ei konsolivirheitä. `renderBench` 1024 × 768: ranta 146 FPS / 1,4 milj. kolmiota, kannas 135–177 / 0,9 milj.
+  (vanha harjupolku 130 / 2,0 milj.). **Koko taistelua ja kauppiasta uusilla maastoilla ei pelattu.**
+  `bun run test --maxWorkers=4` (899), `bunx tsc --noEmit`, `bun run lint` ja `bun run build` läpi.
+  - `ambushWide.ts` (puhdas): maasto, polku, kuljettava alue (noin 116 m pitkä), kohtaamispiste ja väijyjien paikat
+    perusasennossa vesi +x, sivu `l` peilaa. `ambushLandscape.ts`: `ambushLayout(variant)` ja suon `AMBUSH_BOG_POOLS`.
+  - Aktiivinen muoto on `world.ts`:n `LAYOUT`; moottorin moduulit lukevat sen (ei enää `sceneLayout(ARENA)`).
+  - Tunniste `...-shore-l|r` / `-isthmus-l|r`. `sideWaterAt` katsoo kohderuudun vasemman ja oikean naapurin
+    (`water`, ei joki): toisella → ranta, molemmilla → kannas mahdollinen (paino 2,4).
+  - Laajoilla maastoilla väijyjät odottavat (`Ai.lurk`, 24 m), kunnes sankari tulee lähelle, osuu tai ampuu.
+  - `HAS_WATER` = järvikohtaus tai laaja maasto. Hiekka ja pohjan karike ovat maaston `tint`-attribuutti.
+  - Savutesti: `?scene=ambush&site=ambush-1-n-shore-r` (myös `-isthmus-l`, `-bog`), `__game.placePlayer(x, z)`.
 - **Apajat** (`hunt/spawns.ts`, `hunt/boar.ts`). Koko jahtia ei pelattu.
 - **Nuotiot**. Taistelua nuotion ääressä ei pelattu (törmäys 0,75–0,9 m, vahinkoalue 0,35 m sen ulkopuolella).
 - **Tehtäväloki v09.20.00** mainissa; juoniketjut odottavat kokonaista pelitestiä (`docs/QUEST_JOURNAL.md`).
@@ -33,11 +40,8 @@ Päivitetty 2026-12-13 (Codex, pohja `origin/main` `5ef6f02`).
 - **Kypärän hajoaminen ja kaatuneen kilpi saaliina (v09.16.00)** mainissa. Kypärän hajottavaa ylälyöntiä ei pelattu.
   Koodi: `ARMOUR.helmetBreak`, `hero.ts` `breakPlayerHelmet`; `ambushLootFromRolls(…, shield)`, `lootAfterFall`;
   `SceneItemDefinition.condition` kulkee ottoon. Debug `__game.breakHelmet()`.
-- **Kilven pysyvä kuluminen (v09.15.00)** mainissa. Kampanja: `ItemStack.condition`, `CampaignPlayer.offHandCondition`
-  (0–1, puuttuva = ehjä, salliva luku), `ITEMS.*.wears`, `tryEquipItem(…, stackIndex)`. 3D: `hero.ts`
-  `savePlayerShield` joka osumasta, `recoverPlayerShield` kun `g.enemies` tyhjä eikä `g.danger` sekä
-  `returnToMap`issa; harjoituskilpi uusiutuu aalloittain. Ulkoasu `SHIELD_HOLES` (myös nuolten osumatesti),
-  `SHIELD_GOUGES`, `uWear` 0–4. Kauppa `sellWorn`. Debug `__game.shieldCondition(c)`, `wearShield(n)`.
+- **Kilven kuluminen (v09.15.00)** mainissa: `ItemStack.condition`, `offHandCondition`, `hero.ts` `savePlayerShield` /
+  `recoverPlayerShield`, ulkoasu `SHIELD_HOLES`, `SHIELD_GOUGES`, `uWear`. Debug `__game.shieldCondition(c)`, `wearShield(n)`.
 - **Koira ja possu.** `dogLife.ts`: piha `companion`, paja `runner`, ranta ja markkinat `loafer`.
   `pigLife.ts`, `animalMove.ts`. Koiran este ja puhuteltava liikkuvat (`walkerPresence`, `animal: true`).
   Pikkusällin silityspaikka seuraa koiraa (`Station.live`, `petStation`). Debug: `__world.animals()`, `__world.dogGreet()`.
@@ -200,7 +204,9 @@ Päivitetty 2026-12-13 (Codex, pohja `origin/main` `5ef6f02`).
   keihästä kantavaa sankaria; jos vain vihollisen pitää hidastua, erota arvot silloin.
 - Rauhallisen pihan väki ei reagoi taisteluun. Eläinten ja kyläläisten
   mallikohtaiset avoimet asiat ovat `docs/BLENDER_HANDOFF.md`:ssä.
-- Järven vesi on yksinkertainen (ei vaahtoa, syvyysväriä tai aaltoja).
+- Järven vesi on yksinkertainen (ei vaahtoa, syvyysväriä tai aaltoja). Rantapolun matala pohja näkyy vain ylhäältä;
+  sankarin kulmasta pinta heijastaa taivasta. Vihollisten kulkua syvän veden reunalla ja kannaksen jyrkillä rinteillä
+  ei ole pelattu; rinteillä ei ole kulkurajaa.
 - **FPS:** vanhalta peliläppäriltä ei ole tarkkaa mittausta. Laatuasetusta ei ole. Instanssinippuja ei rajata
   näkökentän mukaan. Aukioiden varvut ja heinät ovat kiinteitä kehiä origon ympärillä.
 - Polunsuun käytävä ei katso kohtauksen omia esteitä (esim. pihan aita portin vieressä); polku on
@@ -229,7 +235,7 @@ Pelitestaa, ehtiikö tavallisella matkalla kerätä kaksi ehjää pronssirengast
 
 - Vihollisleireihin hiipiminen ennen metsästyksen säätöä ja erillistä vartijoiden havaintosuunnitelmaa.
 - Louhen lumihiutalekarkotus, liikkuminen tai uudet kyvyt ennen v08.05:n omistajatestiä.
-- Täysi karttaeditori ja sivujuonigeneraattori. Väijytyksen rantaversio vasta metsäpolun pelitestin jälkeen.
+- Täysi karttaeditori ja sivujuonigeneraattori.
 - Pelaajan kirves.
 - 3D-palkintojen tai ruokien lisääminen paluukuormasta inventaarioon.
 - Yleinen quest-editori, laaja dialogipuu, ajastimet ja `unless`. Rannan tietäjän, jousineidon ja uusien
@@ -319,7 +325,8 @@ Pelitestaa, ehtiikö tavallisella matkalla kerätä kaksi ehjää pronssirengast
   pelaa ja kehittää tehokkaammalla koneella (2026-11-21).
 - Väijytys: 1 %, +0,5 prosenttiyksikköä rauhallisesta omasta siirrosta suojajakson ulkopuolella. 3D-paikan
   ruudussa ei arvota. Kohtaaminen palauttaa mahdollisuuden 1 prosenttiin ja suojaa neljä omaa siirtoa.
-  Harju ja suo arvotaan tasan, kallio painottaa harjua ja suo suopolkua kertoimella 1,2.
+  Harju ja suo arvotaan tasan, kallio painottaa harjua ja suo suopolkua kertoimella 1,2. Veden äärellä myös ranta tai
+  kannas (2,4; omistaja 2026-12-13).
   Kohtaamisessa on 1–3 Pohjan soturia (45/35/20 %), enintään yksi kilpi, keihäs ja jousi.
   Pako kumpaa tahansa polkua: eteenpäin jää kohderuutuun, taaksepäin palaa lähtöruutuun (aika kuluu, ei
   uutta arvontaa); väijytykseen ei voi palata. Kuolema palauttaa kartalle ja vie kaikki ruoat (lihat, kalat,

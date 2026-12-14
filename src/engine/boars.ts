@@ -15,8 +15,8 @@ import {
 import { eskerSpruceSide } from "../hunt/spawns";
 import { t } from "../i18n";
 import { ITEMS, type ItemStack } from "../map/campaign";
-import { clampToWalkable, sceneLayout, walkableDepth } from "../sceneLayout";
-import { ARENA, SPAWN, groundHeight } from "../world";
+import { clampToWalkable, walkableDepth } from "../sceneLayout";
+import { ARENA, SPAWN, groundHeight, LAYOUT as SCENE_LAYOUT } from "../world";
 import { type Actor, setState } from "./actor";
 import { emitBlood } from "./effects";
 import { flash, showMsg } from "./hud";
@@ -59,7 +59,7 @@ interface BoarView {
 }
 
 const views: BoarView[] = [];
-const layout = sceneLayout(ARENA);
+const layout = SCENE_LAYOUT;
 let threatHintShown = false;
 let blood: THREE.InstancedMesh | null = null;
 let bloodNext = 0;

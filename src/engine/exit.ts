@@ -3,8 +3,8 @@
 // Häivytys kulkee oikeassa ajassa (realDt), joten laulun hidastus ei venytä sitä.
 import { parseAppRoute } from "../app/route";
 import { t } from "../i18n";
-import { exitCrossed, nearestExit, sceneLayout, type MapDir, type SceneExit } from "../sceneLayout";
-import { ARENA } from "../world";
+import { exitCrossed, nearestExit, type MapDir, type SceneExit } from "../sceneLayout";
+import { LAYOUT as SCENE_LAYOUT } from "../world";
 import { showMsg } from "./hud";
 import { postLeftBehind, returnToMap } from "./leave";
 import { g } from "./state";
@@ -13,7 +13,7 @@ export const EXIT_FADE_SECONDS = 1.0;
 const HINT_NEAR = 6;
 const HINT_RESET = 10;
 
-const LAYOUT = sceneLayout(ARENA);
+const LAYOUT = SCENE_LAYOUT;
 /** Polunsuun karttasuunta. Oletuksena layoutin `mapDir`; väijytys ratkaisee sen kulkusuunnasta (scene3d.ts). */
 let resolveMapDir: (exit: SceneExit) => MapDir | null = (exit) => exit.mapDir;
 export function setExitMapDir(fn: (exit: SceneExit) => MapDir | null) { resolveMapDir = fn; }

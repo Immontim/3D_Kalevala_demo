@@ -3,7 +3,8 @@ import { clone } from "three/examples/jsm/utils/SkeletonUtils.js";
 import type { GLTF } from "three/examples/jsm/loaders/GLTFLoader.js";
 import merchantUrl from "../../assets/kulkukauppias.glb?url";
 import travellers from "../../assets/matkavaki.json";
-import { parseAmbushSite } from "../ambushTerrain";
+import { isWideAmbushTerrain, parseAmbushSite } from "../ambushTerrain";
+import { WIDE_HALF, wideLand } from "../ambushWide";
 import { aimBone } from "../boneIk";
 import type { CircleCollider } from "../collision";
 import { loadGltf } from "../folk";
@@ -21,7 +22,9 @@ import { scene, world } from "./view";
 export const MERCHANT_NPC_ID = "kulkukauppias";
 const MODEL = travellers.hahmot.kulkukauppias;
 const RADIUS = 0.30;
-const END_Z = AMBUSH_RZ + 3;
+/** Polun pää, jonka yli kauppias poistuu, ja kohta, josta hän lähtee kävelemään sankaria vastaan. */
+let END_Z = AMBUSH_RZ + 3;
+let START_Z = -END_Z;
 const WAVE_DURATION = 1.65;
 const TURN_RATE = 3.8;
 const MAP_ROTATION: Record<MapDir, number> = { n: 0, e: Math.PI / 2, s: Math.PI, w: -Math.PI / 2 };
@@ -54,7 +57,12 @@ export function configureMerchant(site: string | null) {
   const parsed = parseAmbushSite(site);
   seed = parsed?.seed ?? 0;
   travel = parsed?.travel ?? "n";
-  path = sceneTrails("ambush", parsed?.terrain === "esker")[0].slice().reverse();
+  const variant = { terrain: parsed?.terrain ?? "forest", side: parsed?.side ?? "r" } as const;
+  path = sceneTrails("ambush", variant)[0].slice().reverse();
+  // Pitkällä polulla kauppias tulee vastaan kohtaamispisteen takaa, ei polun toisesta päästä.
+  const wide = isWideAmbushTerrain(variant.terrain) ? wideLand(variant.terrain, variant.side) : null;
+  END_Z = wide ? WIDE_HALF + 3 : AMBUSH_RZ + 3;
+  START_Z = wide ? wide.meet.z - 14 : -END_Z;
   pendingModel = loadGltf(merchantUrl).catch((error: unknown) => {
     console.warn("Kulkukauppiaan mallia ei voitu ladata", error);
     return null;
@@ -132,7 +140,7 @@ function spawnMerchant(model: GLTF): Merchant {
   const clip = (name: string) => mixer.clipAction(model.animations.find((item) => item.name === name + (staff ? "" : "_vapaa"))!);
   const walk = clip("kavely"), idle = clip("seisoo");
   const arm = ["upper_arm_L", "forearm_L", "hand_L"].map((name) => root.getObjectByName(name)!) as Merchant["arm"];
-  const spawn = world.collision.depenetrateDisc(pathX(-END_Z), -END_Z, RADIUS);
+  const spawn = world.collision.depenetrateDisc(pathX(START_Z), START_Z, RADIUS);
   root.position.set(spawn.x, groundHeight(spawn.x, spawn.z), spawn.z);
   walk.play();
   mixer.update(0);

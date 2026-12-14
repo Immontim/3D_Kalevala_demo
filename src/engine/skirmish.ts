@@ -5,8 +5,8 @@ import { WAVES } from "../combat";
 import { FighterLook } from "../fighter";
 import { t } from "../i18n";
 import { FINAL_WAVE, aiLevelForWave, waveEnemies } from "../waves";
-import { ARENA, groundHeight } from "../world";
-import { approachSpawns, clampToWalkable, sceneLayout, walkableDepth } from "../sceneLayout";
+import { groundHeight, LAYOUT as SCENE_LAYOUT } from "../world";
+import { approachSpawns, clampToWalkable, walkableDepth } from "../sceneLayout";
 import { $ } from "./dom";
 import { addEnemy, clearEnemies } from "./enemies";
 import { Encounter } from "./encounter";
@@ -39,7 +39,7 @@ let nextWaveAt = -1;
 let victoryAt = -1;
 const VICTORY_DELAY = 3.2;
 
-const LAYOUT = sceneLayout(ARENA);
+const LAYOUT = SCENE_LAYOUT;
 /** Metsästä tulevan on päästävä aukiolle tässä ajassa; muuten hänet siirretään reunalle. */
 const ARRIVE_TIMEOUT = 12;
 

@@ -6,9 +6,15 @@ Kanoninen Blender-mallien ja asset-putkien nykytila. Työtavat ovat `docs/BLENDE
 
 ## Nykytila
 
-Päivitetty: 2026-12-13 (Claude, kotikone; pohja `origin/main` `85f7d09`). Uudet nuotiot `fires.glb`.
+Päivitetty: 2026-12-13 (Claude, kotikone; pohja `origin/main` `9865614`). Uusi `shore.glb` haarassa `claude/shore-isthmus`.
 Kyläläisten yhteiset leikkeet ovat valmiina, **peli ei vielä käytä niitä**.
 
+- **Rantapolku** (`shore.glb` 1,5 Mt; `shore.py`, taustalla noin 10 s, `KALEVALA_PREVIEW=<kansio>` esikatselee): `rantamanty_a/b`
+  ja `rantakoivu_a` (2 300–3 200 kolmiota) kallistuvat −Y:hen eli veden puolelle ja kaartuvat ylös, ja 3–5 juurta roikkuu
+  törmän yli. Juuret olettavat törmän reunan 0,4 m puun eteen. `rantatorma_a/b` (3,0 / 2,5 m, ~1 000) ovat penkan
+  reunapaloja: sammalhuuli z = 0, maakerrosten pinta z = −1,8:aan, juuria ja kiviä. Pinta on avoin levy, rivitetään
+  0,25–0,4 m limittäin, ja pinnan pitää olla maaston penkan edessä. Ruoko ja kaisla kuten `lakeside.glb`:ssä. Oma
+  rajattu lehvästöatlas ja puolikokoinen kaarna. Pelissä v09.24:stä. Katsottu pelissä kaukaa, ei lähikuvassa.
 - **Nuotiot** (`fires.glb` 1,3 Mt; `fires.py`, taustalla alle minuutti): `nuotio_keko`, `nuotio_ristikko`, `nuotio_tahti`
   ja `keittotuli` (pata tulikivillä, suu 0,48 m), 2 500–4 400 kolmiota. Mitat skriptin alussa, liekki on koodia.
   `forest.glb`:n vanha `campfire` jäi käyttämättä.
@@ -19,9 +25,8 @@ Kyläläisten yhteiset leikkeet ovat valmiina, **peli ei vielä käytä niitä**
   `nousee`. Lepoasento on bitilleen sama kuin villagers-, smithfolk- ja marketfolk-tiedostoissa. Kädet ratkaistaan IK:lla
   kohteistaan joka avainruudussa; istuinkorkeus sovitetaan mittaamalla pakarat penkkiin (0,44 m). Toteutusohje, pöydän ja
   penkin mitat ja rajoitukset: `docs/FOLK_CLIPS_INTEGRATION.md`. Katsottu three.js:ssä kuudella miehellä ja neljällä naisella.
-- **Koiran ja possun leikkeet** (`animal_clips.py`, osa `animals.py`:tä; pelissä v09.13:sta): koira `kavely` 0,72 m/s, `ravi`
-  1,78 m/s, `istuu` staattinen, `tassu` 6,5 s istuen; possu `kavely` noin 0,2 m/s, `seisoo`, `tonkii`. Ei laukkaa, kääntymistä
-  eikä haistelua; possu ei mene makuulle.
+- **Koiran ja possun leikkeet** (`animal_clips.py`; pelissä v09.13:sta): koira `kavely` 0,72 m/s, `ravi` 1,78, `istuu`, `tassu`;
+  possu `kavely`, `seisoo`, `tonkii`. Ei laukkaa, kääntymistä, haistelua eikä possun makuuta.
 
 - **Matkaväki** (`kulkukauppias.glb` 4,4 Mt, `matkamies.glb` 3,3 Mt, `matkanainen.glb` 4,0 Mt, `matkavaki.json`; `char_travel.py` +
   `travel_*.py`, taustalla `characters.blend`in kopiolla noin minuutti/hahmo; omat lähteet `assets-src/matkavaki_*.blend`, ei Gitissä).
@@ -79,10 +84,8 @@ Kyläläisten yhteiset leikkeet ovat valmiina, **peli ei vielä käytä niitä**
 - **Otekanavat** (lepoasento, Blenderin koordinaatit; peliin x, z, -y): tietäjän koverrettu nyrkki käy `GRIP_P`/`GRIP_D`lla
   (`char_build.py`, pelissä `GRIP_CHANNEL`). Jousineidon nyrkkiä ei ole koverrettu (`carve=False`); vasen kanava on arvio:
   piste (0,385; -0,058; 0,769), suunta (-0,283; -0,795; -0,537), oikea peilikuva x:n suhteen. Kahva uppoaa nyrkkiin.
-- **Sormiluut** (`char_rig.py`: `finger_setup`, `add_fingers`, `FINGER_*`): `finger1..3_L/R` kummallakin luurangolla
-  (`RIG`, `RIG_F`), vanhempana `hand_*`. Lepoasento on edelleen nyrkki (verkko ei muuttunut); luun paikallinen Z on
-  koukistusakseli ja sormet aukeavat kiertämällä luita +1,25/+1,5/+0,9 rad. Sormiverteksit jaetaan `hand_*`n painosta
-  koukistuksen nivelkohdilla (`finger_ks`), peukalo jää `hand_*`lle. Neljä sormea liikkuu yhtenä levynä.
+- **Sormiluut** (`char_rig.py`: `finger_setup`, `add_fingers`): `finger1..3_L/R` molemmilla luurangoilla, lepo nyrkki,
+  luun paikallinen Z koukistaa (avautuu +1,25/+1,5/+0,9 rad). Neljä sormea liikkuu levynä, peukalo jää `hand_*`lle.
 - **Naissankarin varusteet** (`char_folk.py`: `build_hero_f_gear`, vakiot `HERO_F_*`; 12-12): `char_jousineito_huotra`
   (lantioon, `SHEATH_TOP_F`), `_hihna` (`strap_parts(off=0,07)`), `_viini` (selkäviini omana solmunaan, 202 kolmiota;
   peli piilottaa sen kilven ollessa selässä, koodi AGENT_HANDOFF) sekä tyhjät `mount_huotra_f` (lantioluu) ja
