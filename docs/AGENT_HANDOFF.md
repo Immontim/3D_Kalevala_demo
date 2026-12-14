@@ -6,21 +6,17 @@ Säännöt: `AGENTS.md`, kohta "Handoff: kontekstiin mahtuva, ei hautausmaa".
 
 ## Nykytila
 
-Päivitetty 2026-12-14 (Claude, pohja `origin/main` `9af6d94`).
+Päivitetty 2026-12-14 (Codex, pohja `origin/main` `7e8d45f`).
 
-- **Taisteluhansikkaat v09.26.00**, `claude/combat-gloves` (tarkista merge-tila). Koodi valmis, ei deployattu. Käsin: mustien
-  osto (UI avattu moduulista, ei NPC:n kautta), pukeminen inventaariosta, suoja 5 %, piirtoaika sama. `leather_gloves_black` (50),
-  `campaign.gloveColour`, `MARKET_CATALOGUE` 4. `fighter.ts` `attachGloves` sitoo `gloves.glb`:n vartalon luurankoon luun nimellä.
-  Pohja: `enemyRoster.withPohjaGloves` (1/3, `null` = ilman; väijytys siemenestä, muut `addEnemy`ssä). `__game.gloves(bool)`.
-  Tarkastusagentti: sormet, kämmen ja ote ennallaan kaikilla aseilla ja vartaloilla (sauva vain mitattu). Mustat häviävät mustaa nuttua vasten.
+- **Tehtäväkameran paluu v09.26.01**, `codex/quest-camera-return` (tarkista merge-tila). Koodi valmis, ei deployattu.
+  @Browser ja `bun run preview`: uhrikalmistossa vielä 2,8 s kohdalla, paluuliikkeessä 3,3 s kohdalla, sankarin luona 4,3 s kohdalla.
+  Paluu noin 60 FPS ja hehku jatkui. `bun install --frozen-lockfile`, `bun run test --maxWorkers=4` (913),
+  `bun run lint` ja `bun run build` läpi. Kohdistus ja raahaus käyttävät samaa paluuliikettä (`map/mapPan.ts`).
+- **Taisteluhansikkaat v09.26.00** mainissa. Mustat hukkuvat mustaa nuttua vasten. Kauppa todettiin suoraan
+  avatusta paneelista. Luurankosidonta `fighter.ts` `attachGloves`, Pohjan soturit `enemyRoster.withPohjaGloves`.
 
-- **Kauppa v09.25.00**, `codex/trader-large-pack` (tarkista merge-tila). Koodi valmis, ei deployattu.
-  Käsin testattu testikampanjalla rannalla ison kontin osto pienen tilalle, viltin päivitys ja 18 paikkaa,
-  58–60 FPS, ei konsolivirheitä. Kulkukauppiaan paneelissa rengas, hirvennahka ja iso torahammas kävivät.
-  Polun kohtaamista ei pelattu. `bun install --frozen-lockfile`, `bun run test --maxWorkers=4` (909),
-  `bunx tsc --noEmit`, `bun run lint` ja `bun run build` läpi.
-  `catalogue` 3 lisää ison kontin kerran. `large_pack.glb` vain markkinoilla (BLENDER_HANDOFF).
-  Yksi reppupaikka, isompi korvaa pienemmän ilman hyvitystä. Kontti ei näy sankarin selässä.
+- **Kauppa v09.25.00** mainissa. Iso kontti korvaa pienen samassa reppupaikassa ilman hyvitystä. Kontti ei näy
+  sankarin selässä. Kulkukauppiaan hyväksymät maksut on katsottu kaupassa. Polun kohtaamista ei pelattu.
 - **Ranta ja kannas.** Koko taistelua ja kauppiasta uusilla maastoilla ei pelattu.
   - `ambushWide.ts` (puhdas): maasto, polku, kuljettava alue (noin 116 m pitkä), kohtaamispiste ja väijyjien paikat
     perusasennossa vesi +x, sivu `l` peilaa. `ambushLandscape.ts`: `ambushLayout(variant)` ja suon `AMBUSH_BOG_POOLS`.
