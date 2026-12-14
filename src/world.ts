@@ -82,6 +82,9 @@ import {
   SAGE_TABLE, SAGE_TABLE_BENCH, SAGE_TREES, sageHillMix,
 } from "./sageHomeLayout";
 import { SageRite, riteStations } from "./sageRite";
+import { buildSummerSky, summerLighting } from "./summerLighting";
+import { buildSummerRain, planSummerPuddles, puddleDepression, type SummerPuddle } from "./summerRain";
+import type { SummerEnvironment } from "./world/summer";
 
 // Taistelualueet kangasmetsässä: maasto, männyt, kuuset, koivut, varvut ja kivet
 // sekä alueen oma keskus (nuotioaukion kota tai pihapiirin rakennukset). Mallit
@@ -869,8 +872,14 @@ function wildsHeight(x: number, z: number) {
   return base * (1 - bog) + (BOG_LEVEL + noise2(x * 0.4, z * 0.4) * 0.25) * bog;
 }
 
-/** Maaston pinta ilman rakennelmia (maastoverkko, rantakaistan laskenta). */
+let rainPuddles: readonly SummerPuddle[] = [];
+
 function terrainHeight(x: number, z: number): number {
+  return baseTerrainHeight(x, z) - puddleDepression(rainPuddles, x, z);
+}
+
+/** Maaston pinta ilman rakennelmia (maastoverkko, rantakaistan laskenta). */
+function baseTerrainHeight(x: number, z: number): number {
   if (WILDS) return wildsHeight(x, z);
   if (ESKER) return eskerHeight(x, z);
   if (WIDE_LAND) return WATER_LEVEL + WIDE_LAND.height(x, z);
@@ -969,6 +978,8 @@ function moisture(x: number, z: number) {
 
 export interface World {
   campfireLight: THREE.PointLight;
+  environment: SummerEnvironment;
+  puddles: readonly SummerPuddle[];
   /** Taivaasta laskettu ympäristökartta hahmojen metallipinnoille. */
   envMap: THREE.Texture;
   /** Valmistuu, kun Blender-mallit on ladattu ja sijoiteltu. */
@@ -1018,7 +1029,10 @@ export interface RuntimeSceneItem {
 export interface GroundTex { mossDiff: THREE.Texture; mossNor: THREE.Texture; dirtDiff: THREE.Texture; dirtNor: THREE.Texture; }
 
 // ---------- Maasto: kolmen skannatun pinnan sekoitus ----------
-function buildGround(scene: THREE.Scene, maxAniso: number): GroundTex {
+function buildGround(
+  scene: THREE.Scene, maxAniso: number, applyWetGround: (material: THREE.MeshStandardMaterial) => void,
+  environment: SummerEnvironment,
+): GroundTex {
   // Järven rannalla maasto ulottuu kauemmas (lahti aukeaa järvenselälle).
   // Erämaassa maasto jatkuu 80 m kuljettavan alueen (±100 m) yli; sen takana on horisonttimetsä.
   // Laajalla polkukohtaamisella verkko ulottuu saariin ja salmen vastarannalle (±160 m).
@@ -1157,6 +1171,7 @@ function buildGround(scene: THREE.Scene, maxAniso: number): GroundTex {
   pathMask.anisotropy = maxAniso;
   pathMask.needsUpdate = true;
   const mat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.96, metalness: 0 });
+  const cloudSeed = (environment.seed >>> 0) % 256;
   mat.onBeforeCompile = (shader) => {
     Object.assign(shader.uniforms, uniforms);
     shader.uniforms.tPath = { value: pathMask };
@@ -1173,6 +1188,7 @@ function buildGround(scene: THREE.Scene, maxAniso: number): GroundTex {
         varying float vBurnt;
         varying vec2 vTint;
         varying vec2 vGuv;
+        uniform float uCloudSeed, uCloudShadow;
         vec3 gW;
         vec2 gUvA, gUvB;`,
       )
@@ -1205,36 +1221,28 @@ function buildGround(scene: THREE.Scene, maxAniso: number): GroundTex {
         "#include <normal_fragment_maps>",
         `vec3 gn = (texture2D(nN, gUvA).xyz * gW.x + texture2D(nM, gUvA).xyz * gW.y + texture2D(nD, gUvA).xyz * gW.z) * 2.0 - 1.0;
         normal = normalize(normal + (viewMatrix * vec4(gn.x, 0.0, -gn.y, 0.0)).xyz * 1.3);`,
+      )
+      .replace(
+        "#include <lights_fragment_end>",
+        `#include <lights_fragment_end>
+        if (uCloudShadow > 0.0) {
+          float cloudPatch = sin(dot(vGuv, vec2(0.083, 0.058)) + uCloudSeed)
+            + 0.48 * sin(dot(vGuv, vec2(-0.15, 0.094)) + 0.71 * uCloudSeed);
+          float sunlight = 1.0 - uCloudShadow * smoothstep(0.20, 0.86, cloudPatch);
+          reflectedLight.directDiffuse *= sunlight;
+          reflectedLight.directSpecular *= sunlight;
+        }`,
       );
+    shader.uniforms.uCloudSeed = { value: cloudSeed };
+    shader.uniforms.uCloudShadow = {
+      value: environment.weather === "partlyCloudy" ? 0.22 * (1 - 0.6 * environment.cloudShade) : 0,
+    };
   };
   const ground = new THREE.Mesh(geo, mat);
+  applyWetGround(mat);
   ground.receiveShadow = true;
   scene.add(ground);
   return { mossDiff: uniforms.tM.value, mossNor: uniforms.nM.value, dirtDiff: uniforms.tD.value, dirtNor: uniforms.nD.value };
-}
-
-// ---------- Taivas ----------
-function buildSky(scene: THREE.Scene, sunDir: THREE.Vector3) {
-  const sky = new THREE.Mesh(
-    new THREE.SphereGeometry(260, 24, 12),
-    new THREE.ShaderMaterial({
-      side: THREE.BackSide, depthWrite: false, fog: false,
-      uniforms: { sunDir: { value: sunDir } },
-      vertexShader: "varying vec3 vDir; void main(){ vDir = normalize(position); gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }",
-      fragmentShader: `varying vec3 vDir; uniform vec3 sunDir;
-        void main(){
-          float h = clamp(vDir.y, 0.0, 1.0);
-          vec3 zen = vec3(0.24, 0.42, 0.70), hor = vec3(0.60, 0.69, 0.74);
-          vec3 c = mix(hor, zen, pow(h, 0.55));
-          float s = max(dot(normalize(vDir), sunDir), 0.0);
-          c += vec3(1.0, 0.75, 0.45) * (pow(s, 5.0) * 0.32 + pow(s, 120.0) * 2.5);
-          gl_FragColor = vec4(c, 1.0);
-        }`,
-    }),
-  );
-  sky.renderOrder = -10;
-  scene.add(sky);
-  return sky;
 }
 
 // ---------- Järven vesi ----------
@@ -1317,8 +1325,7 @@ function addBogPoolColliders(collision: CollisionWorld) {
 // ---------- Kaukainen vastaranta ----------
 /** Järven vastaranta: kaksi matalaa metsäharjua kaukana horisontissa (z 330–460 m). Ne ovat oma verkkonsa ilman
  *  sumua (sumu peittäisi ne kokonaan) ja väri on valmiiksi sekoitettu sumun väriin, jolloin ne näkyvät vaaleina siluetteina. */
-function buildFarShore(scene: THREE.Scene, yaw = 0) {
-  const fog = new THREE.Color(FOG_COLOR);
+function buildFarShore(scene: THREE.Scene, fog: THREE.Color, yaw = 0) {
   // Kalmistolla vastaranta on lähes sumun peitossa: vaaleita, himmeitä siluetteja.
   const layers = [
     { z0: 330, depth: 60, h: 11, fogMix: CAIRN ? 0.78 : 0.55, tint: 0x35504a, seed: 3.0 },
@@ -3278,8 +3285,8 @@ function buildDarkSoil(scene: THREE.Scene) {
 
 /** Kaukainen tumma vesilintu (kuikka) järvellä: uiskentelee hitaasti, kaulaa kallistaen, ja sukeltaa välillä. Vain siluetti,
  *  piirretään ilman sumua (muuten se katoaisi) ja väri on sekoitettu sumuun. */
-function buildLoon(scene: THREE.Scene) {
-  const col = new THREE.Color(0x232c30).lerp(new THREE.Color(FOG_COLOR), 0.3);
+function buildLoon(scene: THREE.Scene, fog: THREE.Color) {
+  const col = new THREE.Color(0x232c30).lerp(fog, 0.3);
   const mat = new THREE.MeshBasicMaterial({ color: col, fog: false });
   const bird = new THREE.Group();
   const body = new THREE.Mesh(new THREE.SphereGeometry(0.5, 10, 6), mat);
@@ -3657,24 +3664,23 @@ function installMarketVisuals(
   } else console.warn("Maavaatteen villakangas puuttuu");
 }
 
-export function buildWorld(scene: THREE.Scene, renderer: THREE.WebGLRenderer): World {
+export function buildWorld(scene: THREE.Scene, renderer: THREE.WebGLRenderer, environment: SummerEnvironment): World {
   const maxAniso = Math.min(8, renderer.capabilities.getMaxAnisotropy());
 
-  // Loppukesän ilta-aurinko: lämmin sivuvalo, viileä taivaanvalo, utu metsän syvyydessä.
-  const sunPos = new THREE.Vector3(-22, 24, -15);
-  scene.background = new THREE.Color(0xc8cfc9);
-  scene.fog = new THREE.FogExp2(FOG_COLOR, RUIN ? 0.0125 : CAIRN || HUNT_LAND ? 0.0115 : 0.0105);     // tuhon jälkeen ja kalmistolla utuisempaa
-  const sky = buildSky(scene, sunPos.clone().normalize());
+  const light = summerLighting(environment, FOG_COLOR, RUIN ? 0.0125 : CAIRN || HUNT_LAND ? 0.0115 : 0.0105, RUIN);
+  scene.background = light.horizon;
+  scene.fog = new THREE.FogExp2(light.hazeColor, light.density);
+  const sky = buildSummerSky(scene, light);
   const envScene = new THREE.Scene();
   envScene.add(sky.clone());
   const pmrem = new THREE.PMREMGenerator(renderer);
   const envMap = pmrem.fromScene(envScene, 0, 1, 400).texture;
   pmrem.dispose();
 
-  scene.add(new THREE.HemisphereLight(0xc6d2e2, 0x6e6a52, RUIN ? 1.8 : 2.0));
-  const sun = new THREE.DirectionalLight(RUIN ? 0xe8d2b4 : 0xffcf9a, RUIN ? 2.7 : 3.6);
-  sun.position.copy(sunPos);
-  sun.castShadow = true;
+  scene.add(new THREE.HemisphereLight(light.ambientColor, light.groundColor, light.indirect));
+  const sun = new THREE.DirectionalLight(light.sunColor, light.direct);
+  sun.position.copy(light.sunPosition);
+  sun.castShadow = environment.weather !== "overcast" && environment.weather !== "rain" && environment.phase !== "night";
   sun.shadow.mapSize.set(4096, 4096);
   const sc = sun.shadow.camera;
   sc.left = -34; sc.right = 34; sc.top = 34; sc.bottom = -34; sc.near = 1; sc.far = 110;
@@ -3683,7 +3689,7 @@ export function buildWorld(scene: THREE.Scene, renderer: THREE.WebGLRenderer): W
   scene.add(sun);
   // Varjokamera seuraa pelaajaa (update), joten kohteen pitää olla kohtauksessa.
   scene.add(sun.target);
-  const sunOffset = sunPos.clone();
+  const sunOffset = light.sunPosition;
   const texel = (sc.right - sc.left) / sun.shadow.mapSize.x;
   const lightF = sunOffset.clone().normalize().negate();
   const lightR = new THREE.Vector3().crossVectors(lightF, new THREE.Vector3(0, 1, 0)).normalize();
@@ -3701,13 +3707,34 @@ export function buildWorld(scene: THREE.Scene, renderer: THREE.WebGLRenderer): W
   let smithyVisuals: SmithyVisuals | null = null;
   const smithyPlan = SMITHY_SITE ? planSmithyLife() : null;
 
-  const groundTex = buildGround(scene, maxAniso);
+  const roofs = SITE.footprints.filter((building) => building !== RACK && building !== STY).map((building) => ({
+    building,
+    top: baseTerrainHeight(building.x, building.z)
+      + (building === HOUSE || building === SMITH_HOUSE ? 5 : building === SMITHY || building === SHED ? 3 : 3.5),
+  }));
+  const sheltered = (x: number, z: number, y = -Infinity) => roofs.some(({ building, top }) => {
+    if (y > top) return false;
+    const [side, forward] = toLocal(building, x, z);
+    return Math.abs(side) <= building.hx && forward <= building.front && forward >= -building.back;
+  });
+  rainPuddles = planSummerPuddles({
+    paths: PATHS,
+    yard: HAS_YARD || SMITHY_SITE,
+    height: baseTerrainHeight,
+    allowed: (x, z) => walkableDepth(LAYOUT, x, z) > 0 && !sheltered(x, z)
+      && !SITE.circles.some((spot) => Math.hypot(x - spot.x, z - spot.z) < spot.r + 0.6)
+      && (!HAS_WATER || baseTerrainHeight(x, z) > WATER_LEVEL + 0.25)
+      && (!BOG_POOLS || ambushBogPool(x, z) < 0.01),
+  });
+  const wetPuddles = environment.wetness > 0 ? rainPuddles : [];
+  const rain = buildSummerRain(scene, environment, envMap, wetPuddles, sheltered, terrainHeight);
+  const groundTex = buildGround(scene, maxAniso, rain.applyWetGround, environment);
   const water = HAS_WATER ? buildWater(scene, envMap) : null;
-  if (LAKE) buildFarShore(scene);
+  if (LAKE && !environment.mist) buildFarShore(scene, light.hazeColor);
   // Laajalla polkukohtaamisella vastaranta on avaran veden puolella (+x tai −x).
-  if (WIDE_LAND) buildFarShore(scene, WIDE_LAND.waterDir * Math.PI / 2);
+  if (WIDE_LAND && !environment.mist) buildFarShore(scene, light.hazeColor, WIDE_LAND.waterDir * Math.PI / 2);
   const pools = BOG_POOLS ? buildBogPools(scene, envMap) : null;
-  const loon = CAIRN ? buildLoon(scene) : null;
+  const loon = CAIRN && !environment.mist ? buildLoon(scene, light.hazeColor) : null;
   if (CAIRN) buildDarkSoil(scene);
   const protos = new Map<string, Proto>();
   const runtimeSceneItems = new Map<string, RuntimeSceneItem>();
@@ -3833,6 +3860,8 @@ export function buildWorld(scene: THREE.Scene, renderer: THREE.WebGLRenderer): W
 
   return {
     campfireLight: fire.light,
+    environment,
+    puddles: wetPuddles,
     envMap,
     ready,
     groundTex,
@@ -3860,6 +3889,7 @@ export function buildWorld(scene: THREE.Scene, renderer: THREE.WebGLRenderer): W
       cookfire?.update(dt, camera);
       // Työväki päivitetään ensin: palkeet ja kipinät lukevat saman ruudun hahmokelloa.
       updateFolk(dt, focus ?? null);
+      rain.update(dt, camera);
       for (const chore of chores) chore.update(dt);
       rite?.update(dt);
       smithyVisuals?.update(dt);
@@ -3868,7 +3898,7 @@ export function buildWorld(scene: THREE.Scene, renderer: THREE.WebGLRenderer): W
       pools?.update(dt);
       loon?.(dt);
       if (focus) {
-        followShadow(focus);
+        if (sun.castShadow) followShadow(focus);
         forest?.update(focus);
         props?.update(focus);
         scatter?.update(focus);

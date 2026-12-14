@@ -6,16 +6,21 @@ Säännöt: `AGENTS.md`, kohta "Handoff: kontekstiin mahtuva, ei hautausmaa".
 
 ## Nykytila
 
-Päivitetty 2026-12-14 (Codex, pohja `origin/main` `d3e420b`).
+Päivitetty 2026-12-14 (Codex, pohja `origin/main` `52f3d50`).
 
-- **Äänet v09.28.00**, `codex/audio-settings` (tämän tiedoston päivityscommit, tarkista merge-tila
+- **Kesäsää v09.29.00**, `codex/summer-weather` (tämän handoffin commit, tarkista merge-tila
   `git fetch origin` ja `git merge-base --is-ancestor HEAD origin/main` haarassa).
-  Koodi valmis, ei deployattu, ei käsin kuuntelutestattu. `bun install --frozen-lockfile`,
-  `bun run test --maxWorkers=4` (930), `bunx tsc --noEmit`, `bun run lint` ja `bun run build` läpi.
-  Sisäisessä selaimessa kartta → järven ranta → kartta säilytti tasot ja mykistyksen, 60 FPS, ei konsolivirheitä.
-  `ui/audioControls.ts` on molempien Esc-valikkojen yhteinen paneeli. `audioSettings.ts` tallentaa
-  selaimeen erillään kampanjasta. `audio.ts` reitittää tulevat repliikit kanavavalinnalla `speech`.
-  Jos selain estää tallennuksen, säädöt säilyvät vain sivun vaihtoon asti.
+  Koodi valmis, julkaisematta. `bun install --frozen-lockfile`, `bun run test --maxWorkers=4` (932),
+  `bunx tsc --noEmit`, `bun run lint`, `bun run build` läpi. In-app-selaimessa kokeiltu
+  06→08 niityllä, kartta–3D–kartta samalla kellolla, sade ja märkä piha askelroiskeineen sekä usvaväijytys.
+  Erillinen testaaja arvioi sääkuvat ja tarkisti järvenrannan korjatut aamu-, ilta- ja yösävyt.
+  Kuivan/sateisen pihan ja polun HUD näytti paikalliskokeessa noin 60 FPS kummassakin, ei konsolivirheitä.
+  Kuuntelutesti ja pitkä matka pelaajan koneella avoinna.
+  `world/summer.ts` johtaa sään, märkyyden ja kellon kampanjasta, `summerLighting.ts` ja `summerRain.ts` piirtävät 3D:n.
+  Testiosoite `?scene=yard&weather=rain&hour=14`, lisävalinnat `mist=1`, `wet=1`, `shade=0..1`.
+  `__game.weather` ja `__game.puddles`. Sateen kohina käyttää ympäristöäänikanavaa.
+- **Äänet.** `ui/audioControls.ts` on molempien Esc-valikkojen paneeli. Säädöt tallentuvat selaimeen
+  kampanjasta erillään. Jos selain estää tallennuksen, ne säilyvät vain sivun vaihtoon asti.
 
 - **Louhen rumpu ja noitasäe** (`?scene=cairnfield`). Omistajan pelitesti tekemättä.
   - Keho `clipVillager.ts` (`VillagerDef.clips`; `folk.ts`:n haut toimivat, `clipVillager(id)` → `drive`, `takeEvents`).
@@ -116,12 +121,9 @@ Päivitetty 2026-12-14 (Codex, pohja `origin/main` `d3e420b`).
   UI-toimet `OutAction`eina), `engine.ts` (`postEvent`; ei ajastimia eikä ketjureaktioita), `content.ts`
   (**pelin oikea data**). Jokaisella säännöllä ja dialogilla pakollinen `intent`. Konsoli `__world`:
   `flags`, `counters`, `post`, `explain`, `describe()`, `items`. Dialogi 3D:ssä `engine/dialogue.ts`.
-- **Rauhallisten 3D-kohtausten esineet.** `sceneInteraction.ts` valitsee katseakselilta enintään 2,8 m:n
-  päässä olevan esineen (tai `Pickable`n). Käytä-ele lukitsee kohteen; tallennus ennen 3D-juuren poistoa,
-  epäonnistunut tallennus jättää esineen paikalleen.
-- **Esinedomain ja pysyvyys.** `CampaignWorld.sceneItems`: otetut instanssit, `allowed|theft`-poikkeamat,
-  varkaustietueet ja varaus pudotetuille esineille (UI:ta tai malleja ei vielä ole). `setSceneItemTakeMode`
-  on kytketty tietäjän dialogiin. Uusi matka alkaa kolmella ohrarieskalla.
+- **3D-esineet.** `sceneInteraction.ts`: Käytä-ele lukitsee katseakselin kohteen (≤ 2,8 m).
+  Pysyvän oton tallennus edeltää 3D-poistoa. `CampaignWorld.sceneItems` säilyttää otot, varkaudet ja
+  `allowed|theft`-poikkeamat. Pudotetuille esineille on datavaraus.
 - **Rauhan kävely ja eleet** (`fighter.ts`, `interact.ts`, `engine/{hero,melee,animate}.ts`): rauhassa
   (`heroAtPeace`) iskunappi = `talk`, torjuntanappi = `use`; eleet ovat `gesturePose()`-avainkehyksiä ja
   vaikutus ratkeaa `gestureEffect`issä (`TALK_ZONE` 2,3 m / ±60°). Puhuteltava väki `world.ts`:n `solid()`ista.
@@ -132,11 +134,9 @@ Päivitetty 2026-12-14 (Codex, pohja `origin/main` `d3e420b`).
   ovensuuhun tai laiturille ja koira yleensä hänen lähelleen (`__world.lake`). Repliikit eivät saa olettaa
   tulta. Mallit: `BLENDER_HANDOFF.md`.
 - **Savutesti:** 3D alkaa painikkeesta `#startBtn`. Piilotetun paneelin mittaus `__game.renderBench(n)`.
-  Jos automaattilataus häiritsee, käytä puhdasta dev-palvelinta tai koottua peliä.
 - **Laulun tahmaus heikolla koneella:** shaderisiirto (v05.00.01) vahvistamatta; jos tahmaa, poista ensin
   säekaarten `verseGlow` (CSS `drop-shadow`). Opetuksen kaaripolku on tarkistettu vain koodina.
-- **Kartta:** `map/generator.ts` ja `map/app.ts` piirtävät 30 × 30 -saarikartan Canvas 2D:llä.
-  `?scene=<id>&return=map` lataa `scene3d.ts`:n. `generateMap` välimuistittaa 16 siementä.
+- **Kartta:** `generateMap` välimuistittaa 16 siementä. `?scene=<id>&return=map` lataa `scene3d.ts`:n.
 
 - **Kampanjatallennus** (`campaign.ts`, `storage.ts`): `campaign.v12` hyväksyy vain
   `kalevala-generated-30-v2`-kartan. Hylätty tallenne kopioidaan `campaign.rejected`-avaimeen.
@@ -221,11 +221,12 @@ Päivitetty 2026-12-14 (Codex, pohja `origin/main` `d3e420b`).
 
 ## Seuraava tehtävä
 
-Louhen taistelun pelitesti. Kuuntele samalla rummun ja tuulen tasapaino, kokeile kanavia erikseen ja mykistystä.
-Arvioi rummun tahti, säkeen ohjautuvuus, soturien parantuminen, kirous ja kävely.
+Pelaa omalla koneella pidempi karttareitti. Arvioi sään ja kellon vaihteluväli, sateen ääni sekä
+puolittuneen matkustusajan vaikutus ravinnon kulutukseen ja päiväkohtaiseen uusiutumiseen.
 
 ## Ei vielä aloiteta
 
+- Vuodenajat, oikea pimeys ja säästä riippuvat havainto- tai liikkumissäännöt.
 - Vihollisleireihin hiipiminen ennen metsästyksen säätöä ja erillistä vartijoiden havaintosuunnitelmaa.
 - Louhen lumihiutalekarkotus ja muut uudet kyvyt ennen v09.27:n omistajatestiä.
 - Täysi karttaeditori ja sivujuonigeneraattori.
@@ -252,17 +253,15 @@ Arvioi rummun tahti, säkeen ohjautuvuus, soturien parantuminen, kirous ja käve
   pysyvästi. Vihollisten kypärät eivät hajoa.
 - Uusi matka generoi siemenestä 30 × 30 -saarikartan; aloitus on etelässä, markkinat suuren meren rannalla,
   ja sijoittelu sekä validaattori varaavat tilaa myös tuleville 3D-paikoille. Vanhoja tallennuksia ei migroida.
-- 2D-kartta käyttää Canvas 2D:tä ja 48 × 48 px:n tiiliä. Terrain on
-  yksinkertainen, merkityspaikat kalliomaalaushenkisiä ja UI:n identiteetti
-  tulee karjalaisesta kirjonta-/käspaikkageometriasta.
+- Kartalla on 48 px:n Canvas-ruudut, kalliomaalaushenkiset ikonit ja karjalainen kirjontageometria.
 - Karttaliike on nelisuuntainen. Paljastus on pysyvä 3 × 3 alue myös viistoon.
 - Vain sankarin nykyinen 3 × 3 on aktiivisesti näkyvä. Löydetty maasto jää
   muistiksi sumun alle. Löydetty kiinteä paikka näkyy sumussa himmeänä;
   tuntematon paikka ja liikkuva kohtaaminen eivät näy sumun läpi.
 - Kartalla ei ole erillistä liikevoimaa. Maaston aika vähentää kylläisyyttä;
   kylläisyys ei tapa. Kampanjatila on eri asia kuin 3D:n `Actor` ja aika.
-- Karttakalenterissa yksi kuunkierto on 180 tausta-aikayksikköä ja 28 päivää.
-  Tausta-aikaa tai yksittäisen siirron kustannusta ei näytetä pelaajalle.
+- Kuunkierrossa on 180 tausta-aikayksikköä ja 28 pelipäivää. Matkapäivä alkaa klo 06.00,
+  ja vain karttaliike kuluttaa kampanja-aikaa. Ikuinen kesä ja vaalea kesäyö.
 - Nälkäisen taistelurangaistus muuttaa HP:n ja staminan kattoa, ei vain
   hetkellistä nykyarvoa; ystävällisissä kohtauksissa katot säilyvät. Lähitaisteluvoima pienenee
   kaikissa kohtauksissa 20 % kylläisyydellä alle 50 ja 40 % kylläisyydellä 0.

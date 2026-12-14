@@ -37,6 +37,8 @@ import { endingSummary, isWon, shouldShowEnding } from "./ending";
 import { counterValue, withFlag } from "../world/state";
 import { recordAmbushEncounter } from "../world/progress";
 import { mapCalendarTime, mapCellVisibility, satietyBand } from "./uiState";
+import { summerEnvironment, summerHours } from "../world/summer";
+import { drawJourneySky, drawMapClouds } from "./summerArt";
 import { mountInventoryView, type InventoryView } from "../ui/inventoryView";
 import { INVENTORY_KEY, QUEST_JOURNAL_KEY } from "../bindings";
 import { loadSavedTuning } from "../tuning";
@@ -120,7 +122,7 @@ function buildUi(root: HTMLElement) {
 
   const layout = h("div", "map-layout");
   const status = h("aside", "map-panel map-status");
-  status.innerHTML = `<h2>${t("map.journey")}</h2><canvas id="moonCanvas" width="72" height="72" aria-label="${t("map.moon")}"></canvas><div id="mapTime"></div><h3>${t("map.satiety")}</h3><div id="satietyFace" class="satiety-face" role="img"><span class="satiety-eyes" aria-hidden="true"></span><span class="satiety-mouth" aria-hidden="true"></span></div><div id="satietyText" role="status" aria-live="polite"></div><p class="map-help">${t("map.help")}</p>`;
+  status.innerHTML = `<h2>${t("map.journey")}</h2><canvas id="journeySky" width="160" height="68" aria-hidden="true"></canvas><div id="mapTime"></div><div id="mapWeather"></div><h3>${t("map.satiety")}</h3><div id="satietyFace" class="satiety-face" role="img"><span class="satiety-eyes" aria-hidden="true"></span><span class="satiety-mouth" aria-hidden="true"></span></div><div id="satietyText" role="status" aria-live="polite"></div><p class="map-help">${t("map.help")}</p>`;
 
   const mapFrame = h("section", "map-frame");
   const canvas = h("canvas") as HTMLCanvasElement;
@@ -526,24 +528,20 @@ function setMessage(next: string) {
   if (el) el.textContent = next;
 }
 
-function drawMoon() {
-  const canvas = document.getElementById("moonCanvas") as HTMLCanvasElement;
-  const ctx = canvas.getContext("2d")!;
-  const phase = mapCalendarTime(campaign.world.worldMinutes).phase;
-  const waxing = phase <= 4;
-  const light = phase <= 4 ? phase / 4 : (8 - phase) / 4;
-  ctx.clearRect(0, 0, 72, 72);
-  ctx.fillStyle = "#1b2230";
-  ctx.beginPath(); ctx.arc(36, 36, 29, 0, Math.PI * 2); ctx.fill();
-  ctx.save(); ctx.beginPath(); ctx.arc(36, 36, 27, 0, Math.PI * 2); ctx.clip();
-  ctx.fillStyle = "#d7c58c";
-  ctx.fillRect(9, 9, 54, 54);
-  ctx.fillStyle = "#27251f";
-  const shadowWidth = 54 * (1 - light);
-  ctx.fillRect(waxing ? 9 : 63 - shadowWidth, 9, shadowWidth, 54);
-  ctx.restore();
-  ctx.strokeStyle = "#b24725"; ctx.lineWidth = 2;
-  ctx.beginPath(); ctx.arc(36, 36, 29, 0, Math.PI * 2); ctx.stroke();
+function renderJourneySky() {
+  const air = summerEnvironment(campaign.world);
+  const calendar = mapCalendarTime(campaign.world.worldMinutes);
+  const time = Math.round(air.hour * 60) % (24 * 60);
+  const clock = `${String(Math.floor(time / 60)).padStart(2, "0")}:${String(time % 60).padStart(2, "0")}`;
+  const date = calendar.moon === 0
+    ? t("map.day", { day: calendar.day })
+    : t("map.moonDay", { moon: calendar.moon, day: calendar.day });
+  document.getElementById("mapTime")!.textContent = `${date} · ${clock}`;
+  const weather = [t(`map.weather.${air.weather}`)];
+  if (air.mist) weather.push(t("map.weather.mist"));
+  if (air.wetness > 0 && air.weather !== "rain") weather.push(t("map.weather.afterRain"));
+  document.getElementById("mapWeather")!.textContent = weather.join(" · ");
+  drawJourneySky(document.getElementById("journeySky") as HTMLCanvasElement, air, calendar.phase);
 }
 
 function renderUi() {
@@ -562,11 +560,7 @@ function renderUi() {
   face.className = `satiety-face satiety-${band}`;
   face.setAttribute("aria-label", satietyLabel);
   document.getElementById("satietyText")!.textContent = satietyLabel;
-  const calendar = mapCalendarTime(campaign.world.worldMinutes);
-  document.getElementById("mapTime")!.textContent = calendar.moon === 0
-    ? t("map.day", { day: calendar.day })
-    : t("map.moonDay", { moon: calendar.moon, day: calendar.day });
-  drawMoon();
+  renderJourneySky();
 
   inventoryView?.render();
   renderQuestJournal();
@@ -877,6 +871,7 @@ function renderMap() {
       }
     }
   }
+  drawMapClouds(ctx, origin, TILE, campaign.world.worldSeed, summerHours(campaign.world.worldMinutes));
   drawHero(ctx, campaign.world.x * TILE - origin.x, campaign.world.y * TILE - origin.y);
   renderSiteHints(origin, "discovery");
   renderSiteHints(origin, "quest");

@@ -22,22 +22,22 @@ const dayFraction = (movesPerDay: number): number => WORLD_MINUTES_PER_DAY / mov
 
 /** Matkavauhti kohderuudun mukaan: helpolla maalla ehtii useampaan ruutuun saman päivän aikana. */
 export const TERRAINS: Record<TerrainId, TerrainDefinition> = {
-  meadow: { id: "meadow", passable: true, minuteCost: dayFraction(6) },
-  forest: { id: "forest", passable: true, minuteCost: dayFraction(4) },
-  deepForest: { id: "deepForest", passable: true, minuteCost: dayFraction(3) },
-  bog: { id: "bog", passable: true, minuteCost: WORLD_MINUTES_PER_DAY * 0.7 },
-  rock: { id: "rock", passable: true, minuteCost: dayFraction(2) },
+  meadow: { id: "meadow", passable: true, minuteCost: dayFraction(12) },
+  forest: { id: "forest", passable: true, minuteCost: dayFraction(8) },
+  deepForest: { id: "deepForest", passable: true, minuteCost: dayFraction(6) },
+  bog: { id: "bog", passable: true, minuteCost: WORLD_MINUTES_PER_DAY * 0.35 },
+  rock: { id: "rock", passable: true, minuteCost: dayFraction(4) },
   water: { id: "water", passable: false, minuteCost: 0 },
   river: { id: "river", passable: false, minuteCost: 0 },
 };
 
 /** Joen tai muun esteen paikallinen ylitystapa ilman uutta maastolajia. */
 export const CROSSINGS: Record<CrossingId, Pick<TerrainDefinition, "passable" | "minuteCost">> = {
-  bridge: { passable: true, minuteCost: WORLD_MINUTES_PER_DAY * 0.4 },
+  bridge: { passable: true, minuteCost: WORLD_MINUTES_PER_DAY * 0.2 },
 };
 
 export const MAP_RULES = {
-  /** 3,6 pistettä päivässä: niittyliike vie 0,6 pistettä (ennen 0,5). */
+  /** 3,6 pistettä päivässä: niittyliike vie 0,3 pistettä. */
   satietyLossPerMinute: 3.6 / WORLD_MINUTES_PER_DAY,
   revealRadius: 1,
 } as const;

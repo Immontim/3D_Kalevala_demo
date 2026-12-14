@@ -3,7 +3,7 @@ import { LOUHI_CAIRN_ID } from "./map/sites";
 import type { AppRoute } from "./app/route";
 import { VERSION } from "./version";
 import { $ } from "./engine/dom";
-import { initView } from "./engine/view";
+import { arrivalCampaign, initView } from "./engine/view";
 import { initEffects } from "./engine/effects";
 import { PLAYER_LOOK, refreshCampaignStats, spawnHero } from "./engine/hero";
 import { initInput } from "./engine/input";
@@ -18,7 +18,7 @@ import { g } from "./engine/state";
 import { initStartMenu } from "./ui/startMenu";
 import { initDebug } from "./debug";
 import { combatLoadout, gloveColour, isSkyIron, type CampaignState } from "./map/campaign";
-import { CAMPAIGN_STORE, loadCampaign, saveCampaign } from "./map/storage";
+import { CAMPAIGN_STORE, saveCampaign } from "./map/storage";
 import { sceneKind } from "./app/route";
 import {
   campaignSatiety,
@@ -43,7 +43,7 @@ export function initScene3d(route: Extract<AppRoute, { mode: "scene" }>) {
   document.body.classList.add("mode-scene");
   document.body.classList.toggle("from-map", route.returnToMap);
   $("ver").textContent = VERSION;
-  const campaign = loadCampaign();
+  const campaign = arrivalCampaign;
   if (route.scene === "market" && !route.returnToMap) {
     // Suorakin markkina-URL tarvitsee saman siemenen uudelleenlatauksen jälkeen.
     try { if (localStorage.getItem(CAMPAIGN_STORE) === null) saveCampaign(campaign); } catch { /* esikatselu toimii myös ilman tallennusta */ }

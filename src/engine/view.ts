@@ -7,6 +7,9 @@ import { ShaderPass } from "three/examples/jsm/postprocessing/ShaderPass.js";
 import { UnrealBloomPass } from "three/examples/jsm/postprocessing/UnrealBloomPass.js";
 import { setCharacterEnv } from "../fighter";
 import { buildWorld } from "../world";
+import { loadCampaign } from "../map/storage";
+import { summerPreview } from "../summerLighting";
+import { summerEnvironment } from "../world/summer";
 
 export const canvas = document.getElementById("c") as HTMLCanvasElement;
 export const renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
@@ -18,7 +21,9 @@ renderer.toneMappingExposure = 1.05;
 
 export const scene = new THREE.Scene();
 export const camera = new THREE.PerspectiveCamera(55, 1, 0.1, 300);
-export const world = buildWorld(scene, renderer);
+export const arrivalCampaign = loadCampaign();
+const environment = summerPreview(summerEnvironment(arrivalCampaign.world), new URLSearchParams(location.search));
+export const world = buildWorld(scene, renderer, environment);
 
 
 // Jälkikäsittely: hehku (nuotio, vastavalo), sävytys ja vinjetti. MSAA säilyy renderöintikohteessa.
