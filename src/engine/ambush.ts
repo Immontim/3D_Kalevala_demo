@@ -24,6 +24,7 @@ import type { Encounter } from "./encounter";
 import { showMsg } from "./hud";
 import type { Pickable } from "./sceneItems";
 import { g } from "./state";
+import { configureCouple, coupleActive, coupleWarriorSpots, setCoupleWarriorWake, startCouple, updateCouple } from "./couple";
 import { campaignStore } from "./store";
 import { world } from "./view";
 
@@ -42,7 +43,15 @@ export function configureAmbush(site: string | null) {
   ambushState.travel = parsed?.travel ?? "n";
   ambushState.variant = { terrain: parsed?.terrain ?? "forest", side: parsed?.side ?? "r" };
   ambushState.cleared = false;
+  configureCouple(site);
 }
+
+/** Matkalaisparin soturit odottavat polun etupäässä, kunnes pari huomaa sankarin (couple.ts herättää). */
+const COUPLE_HOLD = 1000;
+
+setCoupleWarriorWake(() => {
+  for (const enemy of g.enemies) if (enemy.ai) enemy.ai.lurk = 0;
+});
 
 /** Polunsuun karttasuunta: taaksepäin palaa lähtöruutuun, eteenpäin jää kohderuutuun. */
 export function ambushExitMapDir(exit: SceneExit): MapDir | null {
@@ -119,7 +128,9 @@ function spawnRoster() {
   const roster = ambushRoster(ambushState.seed);
   const { terrain, side } = ambushState.variant;
   const wide = isWideAmbushTerrain(terrain) ? wideLand(terrain, side) : null;
-  const spots = ambushSpawns(roster.length, ambushState.seed, wide?.spots);
+  const couple = coupleActive();
+  // Matkalaisparin kohtauksessa soturit tulevat polun etupäästä, parin takaa.
+  const spots = ambushSpawns(roster.length, ambushState.seed, couple ? coupleWarriorSpots() : wide?.spots);
   roster.forEach((member, i) => {
     const { bowArrows, ...look } = member;
     const { x, z } = world.collision.depenetrateDisc(spots[i].x, spots[i].z, 0.6);
@@ -127,7 +138,8 @@ function spawnRoster() {
     const actor = addEnemy({ name: t(warriorNameKey(member)), look, level: 0, aiLevel: 0, bowArrows }, new THREE.Vector3(x, groundHeight(x, z), z));
     // Jousimiehen oma saalisase on varamiekka.
     // Pitkällä polulla väijyjät odottavat kohtaamispisteessä, kunnes sankari tulee lähelle.
-    if (wide && actor.ai) actor.ai.lurk = WIDE_LURK_RADIUS;
+    if (couple && actor.ai) actor.ai.lurk = COUPLE_HOLD;
+    else if (wide && actor.ai) actor.ai.lurk = WIDE_LURK_RADIUS;
     const loot = ambushLoot(ambushState.seed, i, ambushWeaponKind(look), look.loadout === "sword_shield");
     corpses.set(actor, { actor, spawnIndex: i, loot, fallen: false, resolved: false });
   });
@@ -144,9 +156,11 @@ export const ambush: Encounter = {
     corpses = new Map();
     $("wave").textContent = "";
     const count = spawnRoster();
+    startCouple();
     showMsg(t("ambush.title"), count === 1 ? t("ambush.subOne") : t("ambush.subMany", { count }), 2.6);
   },
-  update() {
+  update(dt) {
+    updateCouple(dt);
     if (deathReturn && g.realTime >= deathReturn.at) {
       const go = deathReturn.go;
       deathReturn = null;

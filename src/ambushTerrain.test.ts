@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { ambushSiteId, ambushTerrainForSite, ambushVariantForSite, ambushWaterSide, parseAmbushSite, rollAmbushTerrain, rollMerchantEncounter, sideWaterAt } from "./ambushTerrain";
+import { ambushSiteId, ambushTerrainForSite, ambushVariantForSite, ambushWaterSide, isCoupleSite, isMerchantSite, parseAmbushSite, rollAmbushTerrain, rollCoupleAmbush, rollMerchantEncounter, sideWaterAt } from "./ambushTerrain";
 import { parseAppRoute, sceneKind, sceneUrl } from "./app/route";
 
 describe("väijytyksen maasto", () => {
@@ -44,6 +44,21 @@ describe("väijytyksen maasto", () => {
     expect(sceneKind("ambush", site)).toBe("friendly");
     expect(sceneKind("ambush", ambushSiteId(42, "w", "esker"))).toBe("battle");
     expect(sceneKind("ambush", "merchant-4294967296-w-esker")).toBe("battle");
+  });
+
+  it("arpoo 35 % vihamielisistä matkalaisparin ahdisteluksi ja pitää sen taisteluna", () => {
+    expect(rollCoupleAmbush(0.3499)).toBe(true);
+    expect(rollCoupleAmbush(0.35)).toBe(false);
+    const site = ambushSiteId(42, "w", "shore", "couple", "l");
+    expect(site).toBe("couple-42-w-shore-l");
+    expect(parseAmbushSite(site)).toEqual({ seed: 42, travel: "w", terrain: "shore", side: "l" });
+    expect(isCoupleSite(site)).toBe(true);
+    expect(isMerchantSite(site)).toBe(false);
+    expect(isCoupleSite(ambushSiteId(42, "w", "esker"))).toBe(false);
+    expect(isCoupleSite("couple-4294967296-w")).toBe(false);
+    expect(sceneKind("ambush", site)).toBe("battle");
+    expect(ambushSiteId(42, "w", "esker", "merchant")).toBe(ambushSiteId(42, "w", "esker", true));
+    expect(ambushSiteId(42, "w", "esker", "ambush")).toBe(ambushSiteId(42, "w", "esker", false));
   });
 
   it("arpoo rannan vain, kun vettä on toisella sivulla, ja kannaksen, kun molemmilla", () => {

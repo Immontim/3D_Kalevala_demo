@@ -6,8 +6,14 @@ Säännöt: `AGENTS.md`, kohta "Handoff: kontekstiin mahtuva, ei hautausmaa".
 
 ## Nykytila
 
-Päivitetty 2026-12-14 (Codex, pohja `origin/main` `fcc4d3f`).
+Päivitetty 2026-12-15 (Claude, pohja `origin/main` `cd87873`).
 
+- **Matkalaispari v09.31.00**, `claude/couple-ambush` (tarkista merge-tila). Koodi valmis, **ei pelattu eikä
+  buildattu** (pilvessä ei pakettiasennuksia). `bun test` ilman paketteja: 900 läpi, 4 kaatuu kuten mainissa.
+  - `couple-...`-tunniste, `rollCoupleAmbush` 35 % vihamielisistä. `engine/couple.ts`: pari polun keskellä, soturit
+    etupäässä `lurk` 1000; sankarin tultua 20 m (laaja 34 m) päähän soturit heräävät ja pari perääntyy 0,6 m/s.
+  - Ei vielä: puhe, soturien iskut pariin. Riskit: suon lammikot lähtöpaikoilla, FPS. Savutesti
+    `?scene=ambush&site=couple-7-n` (`-shore-r`, `-bog`), `__game.couple`.
 - **Karttapilvet v09.30.01**, `codex/map-cloud-art` (tämän handoffin commit, tarkista merge-tila
   `git fetch origin` ja `git merge-base --is-ancestor HEAD origin/main` haarassa).
   Koodi valmis, julkaisematta. `bun install --frozen-lockfile`, `bun run test --maxWorkers=4` (932),
@@ -229,8 +235,8 @@ puolittuneen matkustusajan vaikutus ravinnon kulutukseen ja päiväkohtaiseen uu
 - Täysi karttaeditori ja sivujuonigeneraattori.
 - Pelaajan kirves.
 - 3D-palkintojen tai ruokien lisääminen paluukuormasta inventaarioon.
-- Yleinen quest-editori, laaja dialogipuu, ajastimet ja `unless`. Rannan tietäjän, jousineidon ja uusien
-  matkalaisten kävely vasta näiden rauhallisten kohtaamisten pelitestin jälkeen.
+- Yleinen quest-editori, laaja dialogipuu, ajastimet ja `unless`. Rannan tietäjän ja jousineidon kävely vasta
+  rauhallisten kohtaamisten pelitestin jälkeen. Matkalaisparin perääntyminen on omistajan päätös 2026-12-15.
 - Sepän pajan uudet kauppatuotteet ennen v08.06:n omistajatestiä.
 - Inventaarion pudotus-UI ja pudotettujen esineiden 3D-instanssit.
 - 3D-kohtausten mount/dispose ilman sivun uudelleenlatausta.
