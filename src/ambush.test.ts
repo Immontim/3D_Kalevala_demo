@@ -12,6 +12,7 @@ import {
   ambushExitDir,
   AMBUSH_ARCHER_CHANCE,
   ambushRoster,
+  RESCUE_WARRIORS,
   ambushSize,
   ambushSpawns,
   ambushWeaponKind,
@@ -188,6 +189,15 @@ describe("väijyjien joukko", () => {
         if (l.build) expect(l.tunic).toBeDefined();
         else expect(l.ringMail && l.greaves && l.helmet).toBe(true);
       }
+    }
+  });
+  it("pelastuskohtauksessa on aina kaksi Pohjan soturia eikä koskaan nuorta urhoa", () => {
+    for (const seed of seeds) {
+      const couple = ambushRoster(seed, { size: RESCUE_WARRIORS });
+      const trader = ambushRoster(seed, { size: RESCUE_WARRIORS, archers: false });
+      expect(couple.map((l) => l.character)).toEqual(["pohja", "pohja"]);
+      expect(trader.map((l) => l.character)).toEqual(["pohja", "pohja"]);
+      expect(trader.some((l) => l.bowArrows)).toBe(false);
     }
   });
   it("vain kahden ja kolmen joukossa voi olla yksi panssaripaidaton jousimies tukena", () => {

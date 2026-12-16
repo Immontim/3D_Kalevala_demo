@@ -307,7 +307,13 @@ function mirrorArms(p: Pose): Pose {
   return o;
 }
 
-export type CharacterId = "hero" | "urho" | "pohja";
+export type CharacterId = "hero" | "urho" | "pohja" | "kulkukauppias";
+/** Matkaväen hahmo (docs/TRAVELLERS_INTEGRATION.md) taistelijana: oma malli, jonka osat ja värit valitsee `dress`. */
+export interface TravellerBody {
+  url: string;
+  /** Piilottaa pois jäävät osat ja värjää asun. Kutsutaan kerran mallin kloonille. */
+  dress(root: THREE.Object3D): { dispose(): void };
+}
 export type { Loadout };
 /** Pohjan soturin vartalo omasta tiedostostaan (docs/POHJA_WARRIORS.md): tanakka 1,58 m, hoikka 1,86 m. */
 export type PohjaBuild = "tanakka" | "hoikka";
@@ -329,6 +335,8 @@ export interface FighterLook {
   tunic?: PohjaTunic;
   /** Yhden käden ase on kirves miekan sijaan (varustus "sword" tai "sword_shield"); keihään kanssa ei vaikuta. */
   axe?: AxeModel;
+  /** Matkalainen, joka taistelee kävelysauvalla keihään ottein (varustus "spear"). */
+  traveller?: TravellerBody;
   /** Naissankari: vartalo on jousineito (assets/villagers_f.glb) ilman jousta; aseet ja kypärä tulevat characters.glb:stä. */
   female?: boolean;
   /** Miekka on taivaanrautamiekka: oma Blender-malli, vanhoilla asseteilla värjätty varamalli. */
@@ -533,6 +541,8 @@ export class Fighter {
   private helmetVisible = true;
   private helmetLost = false;
   private weaponModel: THREE.Object3D | null = null;
+  /** Kävelysauvan liuku otteessa; null muilla aseilla. */
+  private staffHolder: THREE.Group | null = null;
   /** Kirveen ranteenkierto varren ympäri (rad) ja sen ryhmä; null muilla aseilla. */
   private axeRoll: THREE.Group | null = null;
   private axeRollAngle = 0;
@@ -598,6 +608,7 @@ export class Fighter {
   /** Oma kello ja vaihe, jotta kaksi hahmoa ei huoju samassa tahdissa. */
   private idleT = Math.random() * 100;
   private disposed = false;
+  private travellerDress: { dispose(): void } | null = null;
   /** Metsästysjousi vasemmassa kädessä (koodimalli, hunt/models.ts) ja onko jousi käytössä. */
   private bowObj: THREE.Object3D | null = null;
   private bowHolder: THREE.Group | null = null;
@@ -620,12 +631,12 @@ export class Fighter {
     const spear = look.loadout === "spear";
     const axe = !spear && !!look.axe;
     // Iskun vana: miekalla koko terä, kirveellä vain pää (0,6 m otteesta), keihäällä kärki.
-    this.bladeBase.position.z = spear ? 1.22 + SPEAR_SLIDE : axe ? 0.45 : 0.12;
-    this.bladeTip.position.z = spear ? 1.52 + SPEAR_SLIDE : axe ? 0.69 : 0.8;
+    this.bladeBase.position.z = look.traveller ? 0.85 : spear ? 1.22 + SPEAR_SLIDE : axe ? 0.45 : 0.12;
+    this.bladeTip.position.z = look.traveller ? STAFF_TIP : spear ? 1.52 + SPEAR_SLIDE : axe ? 0.69 : 0.8;
     this.weapon.add(this.bladeBase, this.bladeTip);
     // Vartalo voi tulla omasta tiedostostaan (naissankari, Pohjan tanakka ja hoikka); aseet ja kilvet
     // tulevat aina characters.glb:stä ja kirveet kirveet.glb:stä.
-    const bodyUrl = look.female ? villagersFUrl : look.character === "pohja" && look.build ? POHJA_URLS[look.build] : null;
+    const bodyUrl = look.traveller?.url ?? (look.female ? villagersFUrl : look.character === "pohja" && look.build ? POHJA_URLS[look.build] : null);
     // Sankarin nahkakengät tulevat omasta tiedostostaan (shoes.glb: kengat_hero / kengat_f).
     const shoes = look.character === "hero" && look.shoes !== false;
     Promise.all([characterAssets, bodyUrl ? loadGltf(bodyUrl) : null, axe ? loadGltf(kirveetUrl) : null,
@@ -645,6 +656,7 @@ export class Fighter {
     for (const m of [...this.bladeMats, ...this.shieldMats]) { envTargets.delete(m); m.dispose(); }
     this.bladeMats = [];
     this.shieldMats = [];
+    this.travellerDress?.dispose();
     this.glint?.material.dispose();
     this.body.traverse((o) => {
       const sk = o as THREE.SkinnedMesh;
@@ -658,8 +670,10 @@ export class Fighter {
     // (aseet, kilvet) miehen tiedostosta. Naisen kypärä tulee miehen tiedostosta, Pohjan vartaloiden omastaan.
     const female = !!(this.look.female && bodySource);
     const build = !female && this.look.character === "pohja" && this.look.build && bodySource ? this.look.build : null;
-    const separate = female || build !== null;
+    const traveller = bodySource ? this.look.traveller : undefined;
+    const separate = female || build !== null || !!traveller;
     const clone = SkeletonUtils.clone(separate ? bodySource! : source);
+    if (traveller) this.travellerDress = traveller.dress(clone);
     const gear = separate ? SkeletonUtils.clone(source) : clone;
     const rig = clone.getObjectByName("RIG") ?? clone;
     // Kantohihna (char_<hahmo>_hihna) on oma kappaleensa samassa luurangossa; näkyy vain rauhan varustuksessa.
@@ -700,7 +714,7 @@ export class Fighter {
         if (/^(sword|spear|shield_|helmet_|char_)/.test(n)) child.removeFromParent();
         continue;
       }
-      if (n.startsWith("char_") && !keep.has(n)) child.removeFromParent();
+      if (n.startsWith("char_") && (traveller ? !child.visible : !keep.has(n))) child.removeFromParent();
       if (/^(sword|spear|shield_)/.test(n)) { equip[n] = child; child.removeFromParent(); }
       if (n.startsWith("helmet_") && n !== helmetName) child.removeFromParent();
     }
@@ -791,10 +805,11 @@ export class Fighter {
       axeModel.add(axeHead);
       this.axeRoll = axeModel;
     }
-    const weaponModel = axeModel ?? equip[weaponName] ?? equip[this.look.loadout === "spear" ? "spear" : "sword"];
+    const staffModel = traveller ? this.prepareStaff(clone) : undefined;
+    const weaponModel = axeModel ?? staffModel ?? equip[weaponName] ?? equip[this.look.loadout === "spear" ? "spear" : "sword"];
     const skyIronFallback = this.look.skyIron && weaponName !== weaponModel?.name;
     if (weaponModel) {
-      weaponModel.position.set(0, 0, this.look.loadout === "spear" ? SPEAR_SLIDE : 0);
+      if (!staffModel) weaponModel.position.set(0, 0, this.look.loadout === "spear" ? SPEAR_SLIDE : 0);
       weaponModel.traverse((o) => {
         const m = o as THREE.Mesh;
         if (!m.isMesh) return;
@@ -1177,7 +1192,7 @@ export class Fighter {
     for (const side of ["R", "L"] as const) {
       const s = side === "R" ? 1 : -1;
       const b = this.bones.get(`hand_${side}`)!;
-      const ch = this.look.female ? GRIP_CHANNEL_F : build ? GRIP_CHANNEL_POHJA[build] : GRIP_CHANNEL;
+      const ch = this.look.traveller && clone.getObjectByName("mount_kavelysauva") ? staffChannel(clone) : this.look.female ? GRIP_CHANNEL_F : build ? GRIP_CHANNEL_POHJA[build] : GRIP_CHANNEL;
       const pW = clone.localToWorld(ch.p.clone().setX(ch.p.x * s));
       const dW = ch.d.clone().setX(ch.d.x * s).transformDirection(clone.matrixWorld);
       const rest = b.bone.getWorldQuaternion(new THREE.Quaternion()).premultiply(bodyInv);
@@ -1196,6 +1211,24 @@ export class Fighter {
         this.weapon.quaternion.setFromUnitVectors(new THREE.Vector3(0, 0, 1), dLoc);
       }
     }
+  }
+
+  /**
+   * Kävelysauva keihään kehykseen: varsi +z ja origo takakäden otteessa. Sauva liukuu otteessa: taistelussa
+   * tyveä jää käden taakse vähän, rauhassa sauva on pystyssä ja sen kärki maassa.
+   */
+  private prepareStaff(clone: THREE.Object3D): THREE.Object3D | undefined {
+    const staff = clone.getObjectByName("kavelysauva");
+    if (!staff) return undefined;
+    const holder = new THREE.Group();
+    staff.removeFromParent();
+    staff.visible = true;
+    staff.position.set(0, 0, 0);
+    staff.quaternion.setFromAxisAngle(vTmp.set(1, 0, 0), Math.PI / 2);
+    holder.add(staff);
+    holder.position.z = STAFF_SLIDE;
+    this.staffHolder = holder;
+    return holder;
   }
 
   /** Kahden luun käänteiskinematiikka: kyynärpää tasossa, jonka napa määrää; palauttaa olkavarren ja kyynärvarren kehykset. */
@@ -1696,9 +1729,10 @@ export class Fighter {
     }
     if (dt > 1e-6) this.strideVel += ((this.pose.stride - strideWas) / dt - this.strideVel) * (1 - Math.exp(-30 * dt));
     if (this.look.loadout === "spear") {
-      const st = SPEAR_HOLD.get(spearTarget);
+      const st = (this.look.traveller && STAFF_HOLD.get(spearTarget)) || SPEAR_HOLD.get(spearTarget);
       this.spearW += ((st && spearHeld ? 1 : 0) - this.spearW) * k;
       this.spearLeftW += ((spearTarget === POSES.restSpear || this.bowMode ? 0 : 1) - this.spearLeftW) * k;
+      if (this.staffHolder) this.staffHolder.position.z = STAFF_SLIDE * this.spearLeftW;
       if (st) {
         const h = spearHold(st);
         this.hold.grip.lerp(h.grip, k);
@@ -1861,6 +1895,18 @@ export const SPEAR_HOLD = new Map<Pose, SpearHoldDef>([
   [POSES.stagger, { grip: [-0.22, 1.05, -0.08], yaw: 0.15, pitch: 0.55, front: 0.5, poleR: [-0.3, -1, -0.6], poleL: [0.6, -1, -0.2] }],
   [POSES.rooted, { grip: [-0.2, 1.15, 0.05], yaw: 0.2, pitch: 0.45, front: 0.55, poleR: [-0.3, -1, -0.6], poleL: [0.6, -1, -0.2] }],
 ]);
+/**
+ * Kävelysauvan omat otteet. Torjunta: sauva poikittain vartalon edessä rinnan korkeudella, kädet sen päiden
+ * puolella. Rauha: sauva pystyssä oikealla kyljellä kuin kävelykeppi.
+ */
+const STAFF_BLOCK: SpearHoldDef = { grip: [-0.27, 1.12, 0.36], yaw: 1.5, pitch: 0.22, front: 0.52, poleR: [-0.7, -1, -0.3], poleL: [0.7, -1, -0.3] };
+export const STAFF_HOLD = new Map<Pose, SpearHoldDef>([
+  [POSES.guard, { grip: [-0.2, 0.94, 0.08], yaw: 0.25, pitch: 0.5, front: 0.45, poleR: [-0.3, -1, -0.6], poleL: [-0.1, -1, 0] }],
+  [POSES.restSpear, { grip: [-0.34, 0.95, 0.2], yaw: 0, pitch: 1.5, front: 0.45, poleR: [-0.3, -1, -0.6], poleL: [-0.3, -1, 0] }],
+  [POSES.thrustWindup, { grip: [-0.3, 0.98, -0.08], yaw: 0.12, pitch: 0.12, front: 0.42, poleR: [-0.5, -0.6, -1], poleL: [-0.3, -1, 0] }],
+  [POSES.thrustStrike, { grip: [-0.12, 1.1, 0.3], yaw: 0.05, pitch: 0.12, front: 0.4, poleR: [-0.8, -0.5, -0.6], poleL: [-0.3, -1, 0] }],
+  [POSES.block, STAFF_BLOCK], [POSES.blockSide, STAFF_BLOCK], [POSES.blockThrust, STAFF_BLOCK],
+]);
 function spearHold(d: SpearHoldDef) {
   return {
     grip: new THREE.Vector3(...d.grip),
@@ -1879,6 +1925,17 @@ const FOREARM_TWIST = 0.85;
 // sormet on muotoiltu varren ympärille. d osoittaa peukalon puolelle eli keihään kärkeen päin.
 /** Kuinka paljon keihästä on työnnetty otteessa eteenpäin (m): takakäden taakse jää noin 0,3 m vartta. */
 const SPEAR_SLIDE = 0.3;
+/** Kävelysauvan liuku taistelussa (m): malli ulottuu otteesta 0,97 m alas ja 0,51 m ylös. */
+const STAFF_SLIDE = 0.57;
+const STAFF_TIP = 0.51 + STAFF_SLIDE;
+/** Matkaväen nyrkin otekanava mallin omasta kiinnityspisteestä (sauva kulkee pisteen +y-akselilla). */
+function staffChannel(clone: THREE.Object3D) {
+  const mount = clone.getObjectByName("mount_kavelysauva")!;
+  const p = clone.worldToLocal(mount.getWorldPosition(new THREE.Vector3()));
+  const d = new THREE.Vector3(0, 1, 0).applyQuaternion(mount.getWorldQuaternion(new THREE.Quaternion()))
+    .applyQuaternion(clone.getWorldQuaternion(new THREE.Quaternion()).invert()).normalize();
+  return { p, d };
+}
 /** Naisen otekanava (oikea käsi): arvio, ks. BLENDER_HANDOFF "Otekanavat"; nyrkkiä ei ole koverrettu. */
 const GRIP_CHANNEL_F = { p: new THREE.Vector3(-0.385, 0.769, 0.058), d: new THREE.Vector3(0.283, -0.537, 0.795).normalize() };
 const GRIP_CHANNEL = { p: new THREE.Vector3(-0.383, 0.795, 0.112), d: new THREE.Vector3(0.31, -0.06, 0.95).normalize() };

@@ -41,6 +41,7 @@ export function describeCondition(cond: Condition, data: WorldData): string {
     case "urhoSwordAvailable": return "pelaajalla on tavallinen miekka lahjaksi ja toinen lähitaisteluase jää omaan käyttöön";
     case "hasItem": return `pelaajalla on mukana vähintään ${cond.quantity} × ${cond.itemId}`;
     case "hasTagged": return `pelaajalla on mukana vähintään ${cond.quantity} × ${TAG_TEXT[cond.tag]} (mitä tahansa lajia)`;
+    case "hasBackpack": return "pelaajalla on kontti";
     case "hasBronzeRing": return "pelaajalla on pronssia täyden rannerenkaan verran (ehyenä tai paloina)";
     case "moonChance": return `tämän kuunkierron arpa "${cond.salt}" osuu (${Math.round(cond.chance * 100)} %)`;
     case "unknownHuntGround": return "kartalla on metsästysapaja, jota pelaaja ei vielä tunne";

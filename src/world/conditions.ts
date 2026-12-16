@@ -147,6 +147,10 @@ export function evaluate(cond: Condition, state: CampaignState, data: WorldData)
         reason: `pelaajalla on ${have} × tyyppiä ${cond.tag}; vaadittiin vähintään ${cond.quantity}${pass ? "" : " (ei täyty)"}`,
       };
     }
+    case "hasBackpack": {
+      const pass = state.player.inventory.backpack !== null;
+      return { pass, reason: pass ? "pelaajalla on kontti" : "pelaajalla ei ole konttia" };
+    }
     case "hasBronzeRing": {
       const pieces = bronzeRingPieces(state.player.inventory);
       return { pass: pieces !== null, reason: pieces ? `pronssia on renkaan verran (${pieces.join(", ")})` : "pronssia ei ole täyden renkaan verran (ei täyty)" };

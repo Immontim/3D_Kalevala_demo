@@ -5,6 +5,7 @@ import { Actor } from "./actor";
 import { focusEnemy, lockTarget } from "./enemies";
 import { paused } from "./loop";
 import { $ } from "./dom";
+import { foeOf } from "./foe";
 import { aim, g } from "./state";
 import { updateTensionMeter } from "./tension";
 import { camera } from "./view";
@@ -71,7 +72,9 @@ function pulseOnDot(el: HTMLElement, a: Actor | null) {
 const foeBars: HTMLElement[] = [];
 function updateFoeBars(locked: Actor | null) {
   const box = $("foeBars");
-  while (foeBars.length < g.enemies.length) {
+  // Liittolaisen palkki vain taistelun ajan, viimeisenä.
+  const shown = g.ally && g.enemies.length > 0 ? [...g.enemies, g.ally] : g.enemies;
+  while (foeBars.length < shown.length) {
     const el = document.createElement("div");
     el.className = "foe";
     el.appendChild(document.createElement("i"));
@@ -79,7 +82,7 @@ function updateFoeBars(locked: Actor | null) {
     foeBars.push(el);
   }
   foeBars.forEach((el, i) => {
-    const e = g.enemies[i];
+    const e = shown[i];
     const p = e ? e.pos.clone().setY(e.pos.y + 1.92).project(camera) : null;
     const show = !!e && !!p && p.z < 1 && Math.abs(p.x) < 1.1;
     el.style.display = show ? "" : "none";
@@ -87,8 +90,9 @@ function updateFoeBars(locked: Actor | null) {
     el.style.left = `${((p.x + 1) / 2) * innerWidth}px`;
     el.style.top = `${((1 - p.y) / 2) * innerHeight}px`;
     (el.firstChild as HTMLElement).style.width = `${(Math.max(0, e.hp) / e.stats.maxHp) * 100}%`;
+    el.classList.toggle("ally", e === g.ally);
     el.classList.toggle("locked", e === locked);
-    el.classList.toggle("striking", e.state === "windup" || e.state === "release");
+    el.classList.toggle("striking", e !== g.ally && (e.state === "windup" || e.state === "release"));
     pulseOnDot(el, e);
   });
 }
@@ -100,7 +104,7 @@ function updateFoeBars(locked: Actor | null) {
 function updateRearWarn() {
   const el = $("rearWarn");
   const p = g.player;
-  const e = p.state === "dead" ? null : g.enemies.find((x) => x.state === "windup" || x.state === "release");
+  const e = p.state === "dead" ? null : g.enemies.find((x) => foeOf(x) === p && (x.state === "windup" || x.state === "release"));
   // Varoitetaan vain lyöjästä, jota ei näy ruudulla (kamera on sankarin takana ja näkee sivuillekin).
   const ndc = e ? e.pos.clone().setY(e.pos.y + 1.2).project(camera) : null;
   const show = !!e && !!ndc && (ndc.z > 1 || Math.abs(ndc.x) > 0.96);

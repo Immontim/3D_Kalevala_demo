@@ -1,7 +1,7 @@
 // Taistelija pelitilanteessa: sankari tai vastustaja.
 import * as THREE from "three";
 import type { Ai } from "./ai";
-import { ActionState, Armour, AttackDef, AttackTiming, COMBAT, Loadout, SHIELDS, ShieldDef, StrikeChain, StrikeStyle, WeaponDef, makeAttack, styleFor, weaponOf } from "../combat";
+import { ActionState, Armour, AttackDef, AttackTiming, COMBAT, Loadout, SHIELDS, STAFF_GUARD, ShieldDef, StrikeChain, StrikeStyle, WEAPONS, WeaponDef, makeAttack, styleFor, weaponOf } from "../combat";
 import { CharacterId, Fighter, FighterLook, SwordTrail } from "../fighter";
 import { Modifier, Stats, baseStats, effectiveStats } from "../stats";
 import { COLLISION } from "../collision";
@@ -20,6 +20,8 @@ export interface Actor {
   timing: AttackTiming;
   /** Käynnissä oleva tai viimeisin isku. */
   attack: AttackDef;
+  /** Kasvaa jokaisesta aloitetusta iskusta: torjuja reagoi kuhunkin iskuun kerran. */
+  attackId: number;
   character: CharacterId;
   loadout: Loadout;
   weapon: WeaponDef;
@@ -90,8 +92,9 @@ export function makeActor(look: FighterLook, pos: THREE.Vector3, level: number, 
   const fighter = new Fighter(look);
   const trail = new SwordTrail(trailColor);
   scene.add(fighter.root, trail.mesh);
-  const weapon = weaponOf(look.loadout, !!look.skyIron, !!look.axe);
-  const shield = look.loadout === "sword_shield" ? SHIELDS.round : null;
+  const weapon = look.traveller ? WEAPONS.staff : weaponOf(look.loadout, !!look.skyIron, !!look.axe);
+  // Matkalaisen poikittain nostettu sauva torjuu kuin kilpi.
+  const shield = look.traveller ? STAFF_GUARD : look.loadout === "sword_shield" ? SHIELDS.round : null;
   const base = baseStats(look.character, level);
   const stats = effectiveStats(base, [], 0);
   return {
@@ -99,7 +102,7 @@ export function makeActor(look: FighterLook, pos: THREE.Vector3, level: number, 
     weapon, shield, shieldHp: shield ? shield.durability : 0,
     armour: { ringMail: !!look.ringMail, greaves: !!look.greaves, gloves: !!look.gloves }, stance: "slash", charging: false,
     fighter, trail, pos: pos.clone(), radius: COLLISION.actorRadius, yaw: 0, state: "idle", stateTime: 0, timing: { windup: 0.3, release: 0.1, recovery: 0.3 },
-    attack: makeAttack(weapon, styleFor(weapon, "slash"), "light"), character: look.character, loadout: look.loadout, struck: false, hp: stats.maxHp,
+    attack: makeAttack(weapon, styleFor(weapon, "slash"), "light"), attackId: 0, character: look.character, loadout: look.loadout, struck: false, hp: stats.maxHp,
     blockStart: -99, rootTime: 0, rootedDamageMultiplier: COMBAT.rootedDamage, bogDot: null, dotPulse: 0, dodgeDir: new THREE.Vector3(), dodgeCd: 0,
     bashPushDir: new THREE.Vector3(), bashPushLeft: 0, moveSpeed: 0, extraRecovery: 0,
     lunged: 0, stepFrom: pos.clone(), graceUntil: -1, graceFrom: null, graceDir: 0, staggerFreeUntil: -1, name: "", level, ai: null,

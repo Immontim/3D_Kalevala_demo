@@ -13,6 +13,8 @@ export const AMBUSH_SIZE_WEIGHTS: readonly number[] = [0.45, 0.35, 0.2];
 export const AMBUSH_SHIELD_CHANCE = 0.4;
 /** Vain kahden tai kolmen soturin ryhmä voi saada jousimiehen. */
 export const AMBUSH_ARCHER_CHANCE = 0.25;
+/** Matkalaisparin ja kulkukauppiaan ahdistajia on aina kaksi (omistaja 2026-12-16). */
+export const RESCUE_WARRIORS = 2;
 
 export const AMBUSH_COOLDOWN_COUNTER = "ambush.cooldown";
 const AMBUSH_CHANCE_STEPS_COUNTER = "ambush.chanceSteps";
@@ -168,10 +170,12 @@ type Weapon = "sword" | AxeModel | "spear";
  * (miekka, parrakas kirves, karjalainen kirves, keihäs). Ryhmässä on enintään yksi kilpi ja enintään yksi
  * keihäs, eikä keihäsmiehellä ole kilpeä. Monen soturin joukossa viimeinen voi olla panssaripaidaton jousimies.
  * Vanhan soturin asu on kiinteä (rengaspaita, säärisuojat, kypärä).
+ * `size` pakottaa joukon koon (pelastuskohtaukset), ja `archers` = false jättää jousimiehen pois.
  */
-export function ambushRoster(seed: number): EnemyRosterMember[] {
+export function ambushRoster(seed: number, options: { size?: number; archers?: boolean } = {}): EnemyRosterMember[] {
   const rnd = seededRandom(seed);
-  const size = ambushSize(rnd());
+  const rolledSize = ambushSize(rnd());
+  const size = options.size ?? rolledSize;
   const out: EnemyRosterMember[] = [];
   let spearTaken = false, shieldTaken = false;
   for (let i = 0; i < size; i++) {
@@ -202,7 +206,7 @@ export function ambushRoster(seed: number): EnemyRosterMember[] {
     }
     out.push(look);
   }
-  if (size > 1 && rnd() < AMBUSH_ARCHER_CHANCE) {
+  if (size > 1 && rnd() < AMBUSH_ARCHER_CHANCE && options.archers !== false) {
     // Ensimmäinen soturi jää polulle ottamaan pelaajan vastaan. Säilytä muun joukon arvonta.
     const last = out[size - 1];
     out[size - 1] = {

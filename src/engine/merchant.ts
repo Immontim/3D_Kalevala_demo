@@ -10,12 +10,12 @@ import type { CircleCollider } from "../collision";
 import { loadGltf } from "../folk";
 import { t } from "../i18n";
 import { addTalkable, removeTalkable, TALK_ZONE, type Talkable } from "../interact";
-import { rngStream } from "../map/placement";
 import { wrapAngle } from "../npcTurn";
 import { AMBUSH_RZ, type MapDir } from "../sceneLayout";
 import { sceneTrails } from "../sceneTrails";
 import { groundHeight } from "../world";
 import { peace, type Encounter } from "./encounter";
+import { dressMerchant } from "./merchantLook";
 import { g } from "./state";
 import { scene, world } from "./view";
 
@@ -80,61 +80,14 @@ function pathX(z: number) {
 function spawnMerchant(model: GLTF): Merchant {
   const root = clone(model.scene);
   root.name = MERCHANT_NPC_ID;
-  const random = rngStream(seed, "merchant-appearance");
-  const choose = <T>(options: readonly T[]) => options[Math.floor(random() * options.length)];
-  const outfit = choose(MODEL.asut);
-  const pack = choose(MODEL.vaihtoehdot.kantamus);
-  const staff = random() < 0.6;
-  const pouches = random() < 0.75;
-  const show = (name: string, value: boolean) => { root.getObjectByName(name)!.visible = value; };
-  for (const name of MODEL.piilossa_oletuksena) show(name, false);
-  for (const variants of [MODEL.vaihtoehdot.tukka, MODEL.vaihtoehdot.parta, MODEL.vaihtoehdot.kantamus]) {
-    const selected = variants === MODEL.vaihtoehdot.kantamus ? pack : choose(variants);
-    for (const name of variants) show(name, name === selected);
-  }
-  const part = (name: string) => `char_${MERCHANT_NPC_ID}_${name}`;
-  show(part("lakki"), outfit.osat.lakki !== null);
-  show(part("pussit"), pouches);
+  const dress = dressMerchant(root, seed);
+  const { pack, staff, pouches } = dress;
+  root.addEventListener("removed", () => dress.dispose());
   const stick = root.getObjectByName("kavelysauva")!;
   stick.visible = staff;
   root.getObjectByName("mount_kavelysauva")!.add(stick);
   stick.position.set(0, 0, 0);
   stick.quaternion.identity();
-
-  const colors: Record<string, string> = { ...MODEL.oletusvarit, ...outfit.varit };
-  const materials = new Map<THREE.MeshStandardMaterial, THREE.MeshStandardMaterial>();
-  root.traverseVisible((object) => {
-    if (!(object instanceof THREE.Mesh)) return;
-    object.castShadow = object.receiveShadow = true;
-    object.frustumCulled = false;
-    const recolor = (source: THREE.MeshStandardMaterial) => {
-      const color = colors[source.name];
-      if (!color && (source.name !== "T_Nauha" || outfit.nauha === 0)) return source;
-      const existing = materials.get(source);
-      if (existing) return existing;
-      const material = source.clone();
-      if (color) material.color.set(color);
-      else {
-        material.map = source.map?.clone() ?? null;
-        material.normalMap = source.normalMap?.clone() ?? null;
-        for (const texture of [material.map, material.normalMap]) {
-          if (texture) texture.offset.y = outfit.nauha / 4;
-        }
-      }
-      materials.set(source, material);
-      return material;
-    };
-    object.material = Array.isArray(object.material) ? object.material.map(recolor) : recolor(object.material);
-  });
-  root.addEventListener("removed", () => {
-    for (const material of materials.values()) {
-      if (material.name === "T_Nauha") {
-        material.map?.dispose();
-        material.normalMap?.dispose();
-      }
-      material.dispose();
-    }
-  });
 
   const mixer = new THREE.AnimationMixer(root);
   const clip = (name: string) => mixer.clipAction(model.animations.find((item) => item.name === name + (staff ? "" : "_vapaa"))!);

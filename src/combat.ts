@@ -161,6 +161,9 @@ export const CHARACTERS: Record<string, CharacterDef> = {
   hero: { hp: 100, stamina: 100, staminaRegen: 1, power: 20, moveSpeed: 3.4, turnSpeed: 600, reaction: 0 },
   urho: { hp: 70, stamina: 60, staminaRegen: 1, power: 14, moveSpeed: 2.4, turnSpeed: 95, reaction: 0.5 },
   pohja: { hp: 80, stamina: 80, staminaRegen: 1, power: 14, moveSpeed: 2.4, turnSpeed: 140, reaction: 0.3 },
+  // Väijytetty kauppias on nuoren urhon tasoa (omistaja 2026-12-16), mutta kääntyy ja hengähtää ripeämmin:
+  // yksin hän kestää kahta soturia vastaan tavallisesti noin 40 sekuntia.
+  kulkukauppias: { hp: 70, stamina: 60, staminaRegen: 1.5, power: 14, moveSpeed: 2.0, turnSpeed: 260, reaction: 0 },
 };
 
 /** Aaltojen vaikeutuminen ja pelaajan lepo aaltojen välissä. */
@@ -281,7 +284,7 @@ export const ENEMY_AI = {
 };
 
 export type Loadout = "sword" | "sword_shield" | "spear";
-export type WeaponId = "sword" | "spear" | "sky_iron_sword" | "axe";
+export type WeaponId = "sword" | "spear" | "sky_iron_sword" | "axe" | "staff";
 /** Iskun suunta: ylälyönti, sivallus sivulta tai pisto suoraan eteen. */
 export type StrikeStyle = "overhead" | "slash" | "thrust";
 export type StrikeWeight = "light" | "heavy";
@@ -370,6 +373,11 @@ export const WEAPONS: Record<WeaponId, WeaponDef> = {
     id: "axe", name: t("weapon.axe"), damage: 1.2, reach: -0.15, lunge: 0, minRange: 0, slowness: 1.15,
     styles: { overhead: 1.1, slash: 1 }, blockArc: Math.PI / 4, shieldWear: 1.5,
   },
+  // Kulkukauppiaan kävelysauva: keihään pisto tylpällä ja lyhyemmällä varrella.
+  staff: {
+    id: "staff", name: t("weapon.staff"), damage: 0.6, reach: 0.5, lunge: 0.15, minRange: 0.9, slowness: 1.3,
+    styles: { thrust: 1 }, blockArc: Math.PI / 4, shieldWear: 1,
+  },
 };
 
 export interface ShieldDef {
@@ -383,6 +391,9 @@ export interface ShieldDef {
 export const SHIELDS: Record<"round", ShieldDef> = {
   round: { durability: 10, blockArc: Math.PI / 3 },
 };
+
+/** Poikittain nostettu sauva torjuu kilven tavoin kaikki iskusuunnat eikä katkea (omistaja 2026-12-16). */
+export const STAFF_GUARD: ShieldDef = { durability: Infinity, blockArc: Math.PI / 3 };
 
 /**
  * Kilven näkyvät kulumisvaiheet: kunnon (kestosta jäljellä oleva osuus) raja, jonka alapuolella

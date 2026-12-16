@@ -4,6 +4,7 @@ import { BLOCK_RAISE, ENEMY_AI, STYLES, StrikeStyle, StrikeWeight, advancesInWin
 import { Actor, setState } from "./actor";
 import { bearing } from "./camera";
 import { moveActor, startAttack } from "./melee";
+import { foeOf, updateFoe } from "./foe";
 import { DEG, g } from "./state";
 import { approachUnderBow, moveArrowGuard, newArrowDefense } from "./arrowDefense";
 import { giveEnemyBow, holdForArcher, supportingArcher, updateEnemyBow } from "./enemyBow";
@@ -13,7 +14,11 @@ export interface Ai {
   decide: number; strafeDir: number; reactedTo: number; counter: boolean;
   /** Suosta päässyt kääntyy vielä pelaajaa kohti. */ reorient: boolean;
   /** Uupunut: vetäytyy keräämään voimia. */ resting: boolean;
-  /** Pelaajan paikka sellaisena kuin vastustaja sen hahmottaa: seuraa oikeaa paikkaa reaktioviiveen verran jäljessä. */
+  /** Käy liittolaisen (g.ally) eikä sankarin kimppuun (foe.ts). */
+  onAlly: boolean;
+  /** Sankarin viimeisin isku tai nuoli tähän vastustajaan (pelin aika). */
+  playerHitAt: number;
+  /** Kohteen paikka sellaisena kuin vastustaja sen hahmottaa: seuraa oikeaa paikkaa reaktioviiveen verran jäljessä. */
   seen: THREE.Vector3;
   /** Metsästä saapuva saa olla kuljettavan alueen ulkopuolella tähän pelin aikaan asti (−1 = ei saavu). */
   arriveUntil: number;
@@ -38,6 +43,7 @@ export function newAi(): Ai {
     // Ensimmäinen päätös arvotaan, ettei yhtä aikaa saapuva ryhmä päätä samassa ruudussa.
     decide: 1.0 + Math.random() * 0.6, strafeDir: Math.random() < 0.5 ? 1 : -1, reactedTo: -1, counter: false, reorient: false, resting: false,
     arrowDefense: newArrowDefense(), bow: null, archerSupportBroken: false, lurk: 0,
+    onAlly: false, playerHitAt: -99,
     seen: g.player.pos.clone(), arriveUntil: -1, blockAt: -1, advance: false, attackAt: -1, attackQuick: false, waitUntil: -1,
   };
 }
@@ -57,10 +63,11 @@ export function playerTurtles() { return g.player.state === "block" && g.gameTim
 
 /** Minkä iskun vihollinen tältä etäisyydeltä aloittaisi, tai null jos mikään ei ylety. */
 export function pickEnemyAttack(e: Actor, dist: number, quick = false): { kind: StrikeStyle | "bash"; weight: StrikeWeight } | null {
+  const foe = foeOf(e), turtles = foe === g.player && playerTurtles();
   // Vain Pohjan kilpisoturi käyttää kilpityöntöä: varmasti pitkään torjuvaa vastaan,
   // muuten pienellä satunnaisella mahdollisuudella lähietäisyydellä.
-  const off = Math.abs(angleBetween(e.yaw, bearing(e.pos, g.player.pos)));
-  if (shouldShieldBash(e.character === "pohja", !!e.shield, dist, off, playerTurtles(), quick, Math.random())) {
+  const off = Math.abs(angleBetween(e.yaw, bearing(e.pos, foe.pos)));
+  if (shouldShieldBash(e.character === "pohja", !!e.shield, dist, off, turtles, quick, Math.random())) {
     return { kind: "bash", weight: "light" };
   }
   // Arvotaan aseen omista iskuista: kirveellä ei ole pistoa, joten puuttuva suunta ei saa
@@ -70,7 +77,7 @@ export function pickEnemyAttack(e: Actor, dist: number, quick = false): { kind: 
   // Pelkällä miekalla taisteleva lyö usein raskaasti, kilpimies harvoin.
   // Kilven takana seisovaa pelaajaa vastaan kaikki lyövät raskaasti: kilpi kuluu nopeammin.
   let heavy = e.loadout === "sword" ? ENEMY_AI.heavySword : e.loadout === "spear" ? ENEMY_AI.heavySpear : ENEMY_AI.heavyShield;
-  if (playerTurtles() && g.player.shield) heavy = ENEMY_AI.heavyVsTurtle;
+  if (turtles && g.player.shield) heavy = ENEMY_AI.heavyVsTurtle;
   const weight: StrikeWeight = !quick && canStrikeHeavy(e.stamina) && Math.random() < heavy ? "heavy" : "light";
   const a = makeAttack(e.weapon, kind, weight);
   // Ei lyödä, jos pelaaja on kiertänyt iskun kaaren ulkopuolelle: isku menisi ohi.
@@ -114,14 +121,18 @@ function moveMeleeShield(e: Actor, toward: THREE.Vector3, dist: number, dt: numb
 export function updateAi(e: Actor, dt: number) {
   const ai = e.ai;
   if (!ai || dt <= 0) return;
+  if (e.state === "idle" || e.state === "block") updateFoe(e);
+  const foe = foeOf(e);
   const toPlayer = g.player.pos.clone().sub(e.pos);
-  const dist = toPlayer.length();
-  // Vastustaja kääntyy sinne, missä se näkee pelaajan: hidas reaktio jättää kiertäjän sivulle.
+  const playerDist = toPlayer.length();
+  const toFoe = foe.pos.clone().sub(e.pos);
+  const dist = toFoe.length();
+  // Vastustaja kääntyy sinne, missä se näkee kohteensa: hidas reaktio jättää kiertäjän sivulle.
   const r = e.stats.reaction;
-  ai.seen.lerp(g.player.pos, r > 0 ? 1 - Math.exp(-dt / r) : 1);
+  ai.seen.lerp(foe.pos, r > 0 ? 1 - Math.exp(-dt / r) : 1);
   if (ai.lurk > 0) {
     // Väijyjä seisoo ja katsoo polulle. Lähelle tuleva, osuma tai tulitus herättää koko joukon.
-    if (dist > ai.lurk && e.hp >= e.stats.maxHp && e.state === "idle") {
+    if (playerDist > ai.lurk && e.hp >= e.stats.maxHp && e.state === "idle") {
       e.moveSpeed = 0;
       e.yaw = turnToward(e.yaw, bearing(e.pos, g.player.pos), e.stats.turnSpeed * DEG * 0.4 * dt);
       return;
@@ -146,11 +157,11 @@ export function updateAi(e: Actor, dt: number) {
   // Odottava torjunta tai isku raukeaa, jos vastustaja ehti sillä välin lyödä, horjahtaa tai juuttua suohon.
   if (e.state !== "idle") { ai.blockAt = -1; ai.attackAt = -1; }
 
-  if (updateEnemyBow(e, dist, toPlayer, attackSlotFree(e) && startSpacingLeft(e) === 0, dt)) return;
+  if (updateEnemyBow(e, playerDist, toPlayer, attackSlotFree(e) && startSpacingLeft(e) === 0, dt)) return;
   // Lähestyvä sankari voi pakottaa ryhmän lähitaisteluun ennen yhteislaukauksia.
-  if (dist <= ARCHER_SUPPORT.chargeDistance) ai.archerSupportBroken = true;
-  const archer = ai.archerSupportBroken || ai.arriveUntil >= 0 ? undefined : supportingArcher(e, dist);
-  if (moveArrowGuard(e, dist, toPlayer, dt, !!archer)) return;
+  if (playerDist <= ARCHER_SUPPORT.chargeDistance) ai.archerSupportBroken = true;
+  const archer = ai.archerSupportBroken || ai.arriveUntil >= 0 ? undefined : supportingArcher(e, playerDist);
+  if (moveArrowGuard(e, playerDist, toPlayer, dt, !!archer)) return;
   if (archer && e.state === "idle" && !ai.reorient) {
     holdForArcher(e, archer, dt);
     return;
@@ -162,25 +173,25 @@ export function updateAi(e: Actor, dt: number) {
     // Reagoi pelaajan nostoon: torju joskus. Vain iskun edessä oleva harkitsee torjuntaa, ja jokainen
     // arpoo oman reaktioviiveensä, jotta ryhmän kilvet eivät nouse samassa ruudussa. Sivussa oleva
     // jatkaa liikettä ja voi aloittaa oman iskunsa; jos pelaaja kääntyy häntä kohti, hän reagoi silloin.
-    const threatened = threatenedBy(angleBetween(g.player.yaw, bearing(g.player.pos, e.pos)), g.player.attack.arc);
-    if (g.player.state === "windup" && ai.reactedTo !== g.playerAttackId && dist < 3.2 && threatened) {
-      ai.reactedTo = g.playerAttackId;
+    const threatened = threatenedBy(angleBetween(foe.yaw, bearing(foe.pos, e.pos)), foe.attack.arc);
+    if (foe.state === "windup" && ai.reactedTo !== foe.attackId && dist < 3.2 && threatened) {
+      ai.reactedTo = foe.attackId;
       const delay = !exhausted(e.stamina) && Math.random() < blockChance(e)
-        ? blockReactionDelay(timeToImpact(g.player.stateTime, g.player.timing), BLOCK_RAISE[e.loadout], Math.random())
+        ? blockReactionDelay(timeToImpact(foe.stateTime, foe.timing), BLOCK_RAISE[e.loadout], Math.random())
         : null;
       if (delay !== null) ai.blockAt = g.gameTime + delay;
     }
     if (ai.blockAt >= 0 && g.gameTime >= ai.blockAt) {
       ai.blockAt = -1;
-      const playerBusy = g.player.state === "windup" || g.player.state === "release";
-      if (playerBusy && !exhausted(e.stamina)) {
+      const foeBusy = foe.state === "windup" || foe.state === "release";
+      if (foeBusy && !exhausted(e.stamina)) {
         setState(e, "block");
         // Aseella torjuva arvaa iskun suunnan: myöhemmillä aalloilla useammin oikein.
-        const real = g.player.attack.kind === "bash" ? "slash" : g.player.attack.kind;
+        const real = foe.attack.kind === "bash" ? "slash" : foe.attack.kind;
         const wrong = STYLES.filter((st) => st !== real);
         e.stance = Math.random() < readChance(e) ? real : wrong[Math.floor(Math.random() * wrong.length)];
         e.blockStart = -99; // vihollinen ei tee täydellisiä torjuntoja
-        moveMeleeShield(e, toPlayer, dist, dt);
+        moveMeleeShield(e, toFoe, dist, dt);
         return;
       }
     }
@@ -193,13 +204,13 @@ export function updateAi(e: Actor, dt: number) {
     const slotFree = attackSlotFree(e);
     if (!slotFree) ai.waitUntil = g.gameTime + ENEMY_AI.waitHold;
     const waiting = g.gameTime < ai.waitUntil;
-    const wantsBashRange = e.character === "pohja" && !!e.shield && playerTurtles();
+    const wantsBashRange = e.character === "pohja" && !!e.shield && foe === g.player && playerTurtles();
     const want = (waiting ? ENEMY_AI.waitBack : 0) +(ai.resting ? ENEMY_AI.restDistance : spear ? ENEMY_AI.distSpear : wantsBashRange ? ENEMY_AI.distBash : ENEMY_AI.distSword);
-    const dir = toPlayer.clone().normalize();
+    const dir = toFoe.clone().normalize();
     if (g.enemies.length > 1) {
-      // Ryhmässä ei kierretä sankarin selän taakse: sieltä palataan kylkeä kohti.
+      // Ryhmässä ei kierretä kohteen selän taakse: sieltä palataan kylkeä kohti.
       const sideways = new THREE.Vector3(dir.z, 0, -dir.x);
-      const off = (s: number) => Math.abs(angleBetween(g.player.yaw, bearing(g.player.pos, e.pos.clone().addScaledVector(sideways, s * 0.3))));
+      const off = (s: number) => Math.abs(angleBetween(foe.yaw, bearing(foe.pos, e.pos.clone().addScaledVector(sideways, s * 0.3))));
       if (off(0) > ENEMY_AI.flankMax * DEG) ai.strafeDir = off(1) < off(-1) ? 1 : -1;
     }
     const side = new THREE.Vector3(dir.z, 0, -dir.x).multiplyScalar(ai.strafeDir);
@@ -208,7 +219,7 @@ export function updateAi(e: Actor, dt: number) {
     else if (dist < want - 0.4) move.sub(dir);
     // Kaukaa tullaan suoraan kohti; kiertely alkaa vasta lähellä, ettei ryhmä saavu vinossa kaaressa.
     if (dist < ENEMY_AI.strafeRange) move.addScaledVector(side, 0.45);
-    approachUnderBow(e, dist, dir, move);
+    if (foe === g.player) approachUnderBow(e, dist, dir, move);
     // Väli toisiin vastustajiin: ryhmä levittäytyy eikä seiso jonossa.
     for (const o of g.enemies) {
       if (o === e) continue;
@@ -224,7 +235,7 @@ export function updateAi(e: Actor, dt: number) {
     // Lepäävä vastustaja ei hyökkää, ellei pelaaja tule iholle.
     // Torjuntaa odottava ei aloita samalla omaa iskuaan. Hyökkäyskatto tarkistetaan sekä päätöksessä
     // että iskun alkaessa: jos kaksi ehti sillä välin aloittaa, kolmas jää odottamaan.
-    const mayAttack = slotFree && ai.blockAt < 0 && (!ai.resting || dist < ENEMY_AI.restCornered) && g.player.state !== "dead";
+    const mayAttack = slotFree && ai.blockAt < 0 && (!ai.resting || dist < ENEMY_AI.restCornered) && foe.state !== "dead";
     if (ai.attackAt >= 0) {
       // Jos joku toinen aloitti noston juuri äsken, oma isku siirtyy hieman, ettei kaksi nouse lähes samassa ruudussa.
       const wait = startSpacingLeft(e);
@@ -248,7 +259,7 @@ export function updateAi(e: Actor, dt: number) {
         ai.attackQuick = false;
       }
     }
-  } else if (e.state === "windup" && advancesInWindup(ai.advance, dist, e.attack.range, angleBetween(e.yaw, bearing(e.pos, g.player.pos)))) {
+  } else if (e.state === "windup" && advancesInWindup(ai.advance, dist, e.attack.range, angleBetween(e.yaw, bearing(e.pos, foe.pos)))) {
     // Etenevä nosto: perääntyvän pelaajan perään astutaan katseen suuntaan hitaammin kuin pelaaja kävelee.
     // Sivulle kiertäminen pysäyttää etenemisen (advanceArc), ja kantaman sisällä seistään paikallaan.
     moveActor(e, new THREE.Vector3(Math.sin(e.yaw), 0, Math.cos(e.yaw)), e.stats.moveSpeed * ENEMY_AI.advanceScale, dt);
@@ -257,10 +268,10 @@ export function updateAi(e: Actor, dt: number) {
   }
 
   if (e.state === "block") {
-    const playerBusy = g.player.state === "windup" || g.player.state === "release";
-    if ((!playerBusy && e.stateTime > 0.25) || exhausted(e.stamina)) {
+    const foeBusy = foe.state === "windup" || foe.state === "release";
+    if ((!foeBusy && e.stateTime > 0.25) || exhausted(e.stamina)) {
       setState(e, "idle");
       ai.counter = Math.random() < ENEMY_AI.counterChance;
-    } else moveMeleeShield(e, toPlayer, dist, dt);
+    } else moveMeleeShield(e, toFoe, dist, dt);
   }
 }

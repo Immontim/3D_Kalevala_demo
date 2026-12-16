@@ -60,13 +60,13 @@ export function ambushWaterSide(terrain: AmbushTerrain, water: SideWater, seed: 
   return (seed >>> 0) % 2 === 0 ? "r" : "l";
 }
 
-const SITE_RE = /^(?:ambush|merchant|couple)-(\d{1,10})-([nesw])(?:-([a-z][a-z0-9-]*))?$/;
+const SITE_RE = /^(?:ambush|merchant|couple|trader)-(\d{1,10})-([nesw])(?:-([a-z][a-z0-9-]*))?$/;
 const MERCHANT_CHANCE = 0.30;
-/** Osuus vihamielisistä polkukohtaamisista, joissa Pohjan soturit ahdistavat nuorta matkalaisparia. */
-const COUPLE_CHANCE = 0.35;
+/** Osuus vihamielisistä polkukohtaamisista, joissa Pohjan soturit ahdistavat matkalaista. */
+const RESCUE_CHANCE = 0.35;
 
-/** Polkukohtaamisen laji: tavallinen väijytys, kulkukauppias tai ahdistettu matkalaispari. */
-export type PathEncounterKind = "ambush" | "merchant" | "couple";
+/** Polkukohtaamisen laji: tavallinen väijytys, rauhallinen kulkukauppias, ahdistettu matkalaispari tai ahdistettu kauppias. */
+export type PathEncounterKind = "ambush" | "merchant" | "couple" | "trader";
 
 /** `kind` hyväksyy myös vanhan totuusarvon: true = kauppias. */
 export function ambushSiteId(seed: number, travel: MapDir, terrain: AmbushTerrain = DEFAULT_TERRAIN, kind: PathEncounterKind | boolean = false, side: WaterSide = "r"): string {
@@ -84,14 +84,19 @@ export function isMerchantSite(site: string | null | undefined): boolean {
   return !!site?.startsWith("merchant-") && parseAmbushSite(site) !== null;
 }
 
-/** Vihamielisen kohtaamisen arpa: osa väijytyksistä on matkalaisparin ahdistelua. */
-export function rollCoupleAmbush(roll: number): boolean {
-  return roll < COUPLE_CHANCE;
+/** Vihamielisen kohtaamisen arpa: osassa pelastetaan matkalainen, puolet pariskunnalle ja puolet kauppiaalle. */
+export function rollHostileEncounter(roll: number): "couple" | "trader" | "ambush" {
+  return roll < RESCUE_CHANCE / 2 ? "couple" : roll < RESCUE_CHANCE ? "trader" : "ambush";
 }
 
 /** Matkalaispari on vihamielinen kohtaaminen: sotureita on kentällä kuten tavallisessa väijytyksessä. */
 export function isCoupleSite(site: string | null | undefined): boolean {
   return !!site?.startsWith("couple-") && parseAmbushSite(site) !== null;
+}
+
+/** Kulkukauppias puolustautuu sauvallaan kahta Pohjan soturia vastaan. */
+export function isTraderSite(site: string | null | undefined): boolean {
+  return !!site?.startsWith("trader-") && parseAmbushSite(site) !== null;
 }
 
 export function parseAmbushSite(site: string | null | undefined): { seed: number; travel: MapDir; terrain: AmbushTerrain; side: WaterSide } | null {
