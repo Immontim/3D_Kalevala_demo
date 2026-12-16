@@ -236,6 +236,7 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: #1a1714; col
 #lockMark.hidden { display: none; }
 #foeBars .foe { position: fixed; width: 58px; height: 7px; transform: translate(-50%, 9px); background: rgba(0, 0, 0, 0.6); border: 1px solid rgba(0, 0, 0, 0.85); border-radius: 2px; pointer-events: none; }
 #foeBars .foe i { display: block; height: 100%; background: #b33a2e; }
+#foeBars .foe.ally i { background: #6f9a4a; }
 #foeBars .foe.locked { border-color: var(--bronze); }
 #foeBars .foe.striking { box-shadow: 0 0 6px 1px #e8b04a; }
 /* Suon vahinkotikki: elämämittari välähtää kuin osumasta (hud.ts pulseOnDot). */

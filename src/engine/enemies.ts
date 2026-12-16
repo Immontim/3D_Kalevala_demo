@@ -54,8 +54,17 @@ export function enemyDown(e: Actor) {
   g.encounter.onEnemyDown(e);
 }
 
-/** Poistaa elossa olevat vastustajat kentältä jälkiä jättämättä. */
+/** Liittolainen kaatui: hän jää maahan kuten muutkin, mutta häntä ei voi ryöstää. */
+export function allyDown(a: Actor) {
+  g.ally = null;
+  g.corpses.push({ actor: a, removeAt: Infinity });
+  g.encounter.onAllyDown?.(a);
+}
+
+/** Poistaa elossa olevat vastustajat ja liittolaisen kentältä jälkiä jättämättä. */
 export function clearEnemies() {
+  if (g.ally) removeActor(g.ally);
+  g.ally = null;
   for (const e of g.enemies) removeActor(e);
   g.enemies.length = 0;
   aim.target = null;

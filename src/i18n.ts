@@ -4,6 +4,7 @@
 import { MARKET_TRADE_EN, MARKET_TRADE_FI } from "./marketTradeLines";
 import { MERCHANT_EN, MERCHANT_FI } from "./merchantText";
 import { COUPLE_EN, COUPLE_FI } from "./coupleText";
+import { TRADER_EN, TRADER_FI } from "./traderText";
 import { HEALING_EN, HEALING_FI } from "./healingText";
 import { URHO_EN, URHO_FI } from "./urhoText";
 
@@ -14,6 +15,7 @@ const FI = {
   ...MARKET_TRADE_FI,
   ...MERCHANT_FI,
   ...COUPLE_FI,
+  ...TRADER_FI,
   ...HEALING_FI,
   ...URHO_FI,
   "map.item.pohjaCharm": "Pohjan noitakalu",
@@ -661,6 +663,7 @@ const FI = {
   "loadout.spear.desc": "Pitkä ulottuma ja vain pisto. Ei osu aivan lähelle.",
   "weapon.sword": "Miekka",
   "weapon.spear": "Keihäs",
+  "weapon.staff": "Kävelysauva",
 
   "pause.title": "Tauko",
   "pause.subtitle": "Peli on pysähdyksissä. Näppäimet voi vaihtaa tästä. Ikkunan voi raahata sivuun; Esc jatkaa peliä.",
@@ -1033,6 +1036,7 @@ const EN = {
   ...MARKET_TRADE_EN,
   ...MERCHANT_EN,
   ...COUPLE_EN,
+  ...TRADER_EN,
   ...HEALING_EN,
   ...URHO_EN,
   "map.item.pohjaCharm": "Pohjola charm",
@@ -1680,6 +1684,7 @@ const EN = {
   "loadout.spear.desc": "Long reach and thrusts only. Cannot hit at very close range.",
   "weapon.sword": "Sword",
   "weapon.spear": "Spear",
+  "weapon.staff": "Walking staff",
 
   "pause.title": "Paused",
   "pause.subtitle": "The game is paused. Controls can be changed here. Drag this window aside; Esc resumes the game.",

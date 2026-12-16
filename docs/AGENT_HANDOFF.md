@@ -6,9 +6,9 @@ Säännöt: `AGENTS.md`, kohta "Handoff: kontekstiin mahtuva, ei hautausmaa".
 
 ## Nykytila
 
-Päivitetty 2026-12-16 (Codex, pohja `origin/main` `04957b4`).
+Päivitetty 2026-12-16 (Claude, pohja `origin/main` `b7fa7b4`).
 
-- **Tietäjät ja urhon miekkalahja v09.33.00**, `codex/healers-and-urho` (tarkista merge-tila).
+- **Tietäjät ja urhon miekkalahja v09.33.00** (mergetty).
   Koodi valmis, ei deployattu eikä omistajan käsin testaama. Ensimmäinen `scene.entered` rannalla tai metsän
   tietäjällä lukitsee `healing.assigned` / `healing.lakesideSalt`: toinen pyytää sarvet, toinen `salt_pouch`in.
   Vanha sovittu sarvikauppa säilyy. Maksut `sage.healPaid` / `sagehome.healPaid` ovat opettajakohtaiset;
@@ -17,26 +17,25 @@ Päivitetty 2026-12-16 (Codex, pohja `origin/main` `04957b4`).
   `urho.swordGiven`: kerran ylimääräinen tavallinen miekka, toinen lähitaisteluase jää sankarille (omistaja 2026-12-16).
   Yksi tuntematon vihje: sagehome → market → smithy. Varustetun lahjamiekan tilalle otetaan mukana oleva
   taivaanrautamiekka tai keihäs. 3D ja pikavalinnat päivittyvät heti. Urhon miekka ja koodihuotra `folk.ts`:ssä.
-  `bun install --frozen-lockfile`, lint ja build läpi. Koko testiajo `--maxWorkers=2 --testTimeout=15000`: 958/961;
-  kolme vanhaa raskasta testiä aikakatkaisi. Samat tiedostot (huntGrounds, yardMeadows, birds)
-  `--maxWorkers=1 --testTimeout=60000`: 29/29 läpi. Lopuksi 113 kohdennettua testiä läpi.
-  Sisäisessä selaimessa metsän yleiskysymys/suolamaksu, urhon lahja/paluupuhe, varustevaihto ja huotramiekka
-  paluussa sekä hakkuuliikkeessä; ei konsolivirheitä. HUD pihalla 22–110 FPS kuormasta riippuen, ei benchmark.
+  Raskaat testit (huntGrounds, yardMeadows, birds) voivat aikakatkaista koko ajossa: aja ne `--maxWorkers=1 --testTimeout=60000`.
   Rytmiharjoitusta tai koko juonta ei pelattu käsin. Juonikaavio: `docs/QUEST_JOURNAL.md`.
-- **Matkalaispari v09.32.00.** `engine/couple.ts`, `world/coupleDialogue.ts`, `coupleText.ts`.
-  `couple-...` = 35 % vihamielisistä. Pari huomaa sankarin 20 m:stä (laaja 34 m), aikaisintaan 2,2 s:n
-  kuluttua; soturit heräävät ja pari perääntyy 0,6 m/s. Naisen puhe soturien kaaduttua: solki tai
-  `travellers.goodwill` (+5 %-yksikköä markkinatinkimiseen, ei kasaudu). `couple.thanked` nollautuu seuraavan
-  ambush-kohtauksen alussa. Ei vielä miehen puhetta eikä iskuja pariin (pari selviää aina).
-  Tavallisen väijytyksen otsikko jää poistumisvihjeen alle (`exit.ts`). Debug `__game.couple`,
-  `?scene=ambush&site=couple-7-n` (myös `-shore-r`, `-bog`). Taistelua ei pelattu käsin.
+- **Pelastuskohtaamiset v09.34.00** (`claude/merchant-ambush`). 35 % vihamielisistä (`rollHostileEncounter`): puolet
+  `couple-...`, puolet `trader-...`. Yhteinen sommittelu `engine/rescueScene.ts`, aina `RESCUE_WARRIORS` = 2 (omistaja).
+  Ahdistettu huomaa sankarin 20 m:stä (laaja 34 m), aikaisintaan 2,2 s:n kuluttua; soturit heräävät.
+  - Pari: `engine/couple.ts`, perääntyy 0,6 m/s eikä siihen voi osua. Dialogi `world/coupleDialogue.ts`: solki tai maine.
+  - Kauppias: `engine/trader.ts` on `g.ally`, `Fighter` (`FighterLook.traveller`, `STAFF_HOLD`, `WEAPONS.staff`, `STAFF_GUARD`
+    ei kulu). Luvut `allyCombat.ts`, asu `merchantLook.ts`, puhe `world/traderDialogue.ts` (`trader.thanked`).
+    Soturin kohde `engine/foe.ts` (`foeOf`); lähitaistelun tekoäly ei enää oleta kohteeksi sankaria. Jousen tekoäly
+    (`enemyBow`, `arrowDefense`) tuntee vain sankarin, joten kauppiaan kohtauksessa ei ole jousimiestä.
+    Sankarin iskut ja nuolet eivät osu kauppiaaseen.
+  - `travellers.goodwill` (+5 %-yksikköä tinkimiseen) ei kasaudu. Debug `__game.couple`, `__game.trader`,
+    `?scene=ambush&site=trader-7-n` (myös `-shore-r`, `-bog`). Taistelua ei pelattu käsin, vain simuloitu.
 - **Sankarin kengät.** `fighter.ts` `attachPart` käyttää `shoes.glb`:n mies- ja naismalleja sekä vanhaa
   jalkinemeshiä varalla. Naissankarin kengät liikkeessä odottavat pelitestiä.
 - **Kesäsää.** `world/summer.ts` johtaa sään, märkyyden ja kellon kampanjasta. `summerLighting.ts` ja
   `summerRain.ts` piirtävät 3D:n. Sateen kuuntelutesti ja pitkä matka pelaajan koneella avoinna.
   Testiosoite `?scene=yard&weather=rain&hour=14`, lisävalinnat `mist=1`, `wet=1`, `shade=0..1`.
   `__game.weather` ja `__game.puddles`. Sateen kohina käyttää ympäristöäänikanavaa.
-
 
 - **Louhen rumpu ja noitasäe** (`?scene=cairnfield`). Omistajan pelitesti tekemättä.
   - Keho `clipVillager.ts` (`VillagerDef.clips`; `folk.ts`:n haut toimivat, `clipVillager(id)` → `drive`, `takeEvents`).

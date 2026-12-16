@@ -14,6 +14,8 @@ export interface Encounter {
   update(dt: number, realDt?: number): void;
   /** Vastustaja kaatui. Se on jo poistettu elävien listalta (g.enemies). */
   onEnemyDown(e: Actor): void;
+  /** Liittolainen (g.ally) kaatui. */
+  onAllyDown?(a: Actor): void;
   /** Laulun elinkaarikoukut paikallisille kohtaamisreaktioille. */
   onPlayerSongStart?(songId: SongId, listenerId: string | null): void;
   /** True tarkoittaa, että kohtaaminen katkaisi laulun tämän riimun jälkeen. */

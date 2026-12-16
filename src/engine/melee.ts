@@ -15,7 +15,8 @@ import { Actor, setState } from "./actor";
 import { emitBlood, emitSparks } from "./effects";
 import { STYLE_NAME, flash, showMsg } from "./hud";
 import { onPlayerDeath } from "./loop";
-import { enemyDown, lockTarget } from "./enemies";
+import { foeOf } from "./foe";
+import { allyDown, enemyDown, lockTarget } from "./enemies";
 import { interruptSong, songState } from "./song";
 import { fx, g, sfx } from "./state";
 import { scene, world } from "./view";
@@ -29,7 +30,7 @@ export function startAttack(a: Actor, kind: StrikeStyle | "bash", weight: Strike
   a.timing = { ...(a === g.player ? a.attack.timing : enemyAttackTiming(a.attack, a.level)) };
   a.charging = charging;
   a.extraRecovery = 0;
-  if (a === g.player) g.playerAttackId++;
+  a.attackId++;
 }
 
 /** Rauhan ele alkaa: puhe (vilkutus) tai käyttö (tartunta). Vaikutus ratkeaa eleen keskellä (gestureEffect). */
@@ -71,7 +72,8 @@ export function breakShield(a: Actor) {
 
 /** Samat kestävyyden rajat lähitaistelulle ja nuolten torjunnalle. */
 export function wearShield(a: Actor, wear: number) {
-  if (wear <= 0 || !a.shield) return false;
+  // Matkalaisen sauva ei kulu eikä katkea.
+  if (wear <= 0 || !a.shield || a.shield.durability === Infinity) return false;
   a.shieldHp -= wear;
   const broken = a.shieldHp <= 0;
   if (broken) breakShield(a);
@@ -116,16 +118,20 @@ function resolveEnvironmentStrike(att: Actor, def: Actor | null) {
   const obstruction = world.collision.firstMeleeHit(att.pos.x, att.pos.z, x1, z1);
   if (!obstruction) return false;
   const contact = new THREE.Vector3(obstruction.x, groundHeight(obstruction.x, obstruction.z) + 1.05, obstruction.z);
-  const isPlayer = att === g.player;
-  g.events.push(`${isPlayer ? "pelaaja" : "vihollinen"}:${atk.kind}/${atk.weight}:environment:${obstruction.collider.id}`);
+  g.events.push(`${actorTag(att)}:${atk.kind}/${atk.weight}:environment:${obstruction.collider.id}`);
   if (g.events.length > 30) g.events.shift();
   emitSparks(contact, atk.weight === "heavy" ? 30 : 20, 3.5, "environment");
   sfx.hit();
+  if (foeOf(att) !== g.player || att === g.ally) return true;
   fx.hitstop = Math.max(fx.hitstop, 0.05);
   fx.shake = Math.max(fx.shake, 0.05);
   return true;
 }
 
+/** Taistelijan nimi tapahtumalokissa (savutestit). */
+function actorTag(a: Actor) { return a === g.player ? "pelaaja" : a === g.ally ? "kauppias" : "vihollinen"; }
+
+/** Kauppiaan ja soturin välinen isku näkyy ja kuuluu, mutta ei pysäytä ruutua eikä puhu sankarille. */
 export function resolveStrike(att: Actor, def: Actor) {
   const toDef = def.pos.clone().sub(att.pos);
   // Kantama lasketaan paikasta, josta tukiaskel lähti: askel ei pidennä ulottumaa.
@@ -150,10 +156,16 @@ export function resolveStrike(att: Actor, def: Actor) {
     && graceCovers(g.gameTime, def.graceUntil, def.graceFrom === att, angleToAttacker, arc, angleBetween(def.graceDir, fromDef));
   if (graced) res = "blocked";
   else if (graceAfter(res) > 0) { def.graceUntil = g.gameTime + graceAfter(res); def.graceFrom = att; def.graceDir = fromDef; }
-  const isPlayer = att === g.player;
+  const isPlayer = att === g.player, hitsPlayer = def === g.player;
+  const juice = (hitstop: number, shake: number) => {
+    if (!isPlayer && !hitsPlayer) return;
+    if (hitstop > 0) fx.hitstop = hitstop;
+    fx.shake = shake;
+  };
+  if (isPlayer && def.ai && res !== "miss" && res !== "dodged") def.ai.playerHitAt = g.gameTime;
   const heavy = atk.weight === "heavy";
   const lightAgainstUnshielded = isPlayer && !def.shield && !def.ai?.bow?.active && atk.kind !== "bash" && !heavy;
-  const staggerFreeUntil = def === g.player || lightAgainstUnshielded ? def.staggerFreeUntil : -1;
+  const staggerFreeUntil = hitsPlayer || def === g.ally || lightAgainstUnshielded ? def.staggerFreeUntil : -1;
   // Suojan aikana ja kesken horjahduksen jatko-osuma tekee vain vahingon.
   const staggers = hitStaggers(atk.kind, res, defState, g.gameTime, staggerFreeUntil);
   const contact = att.pos.clone().lerp(def.pos, 0.55).setY(groundHeight(def.pos.x, def.pos.z) + 1.3);
@@ -182,7 +194,7 @@ export function resolveStrike(att: Actor, def: Actor) {
     def.hp -= damage;
     if (def.hp < hpBefore) sfx.pain();
   }
-  g.events.push(`${isPlayer ? "pelaaja" : "vihollinen"}:${atk.kind}/${atk.weight}:${res}${graced ? "+suoja" : ""}${helmetSaved ? "+kypärä" : ""}`);
+  g.events.push(`${actorTag(att)}${def === g.ally ? ">kauppias" : ""}:${atk.kind}/${atk.weight}:${res}${graced ? "+suoja" : ""}${helmetSaved ? "+kypärä" : ""}`);
   if (g.events.length > 30) g.events.shift();
   // Kilpi kuluu torjutuista iskuista: puolivälissä siihen tulee lovi, lopussa se hajoaa.
   const shieldBroke = wearShield(def, shieldWear(atk, res, defender));
@@ -205,18 +217,16 @@ export function resolveStrike(att: Actor, def: Actor) {
     if (helmetSaved) {
       sfx.clang(false);
       emitSparks(contact, 42, 5);
-      fx.hitstop = heavy ? 0.12 : 0.08;
-      fx.shake = 0.16;
-      if (!isPlayer) flash("#d9a441", 0.18);
+      juice(heavy ? 0.12 : 0.08, 0.16);
+      if (hitsPlayer) flash("#d9a441", 0.18);
     } else {
       sfx.hit();
-      fx.hitstop = heavy ? 0.11 : 0.07;
-      fx.shake = (isPlayer ? 0.12 : 0.22) * (heavy ? 1.5 : atk.kind === "bash" ? 0.7 : 1);
+      juice(heavy ? 0.11 : 0.07, (isPlayer ? 0.12 : 0.22) * (heavy ? 1.5 : atk.kind === "bash" ? 0.7 : 1));
       emitBlood(contact, heavy ? 32 : 20, 2.8);
       if (isPlayer) g.songPower = Math.min(COMBAT.songMax, g.songPower + COMBAT.songGainHit);
-      else flash("#b33a2e", heavy ? 0.45 : atk.kind === "bash" ? 0.15 : 0.35);
+      else if (hitsPlayer) flash("#b33a2e", heavy ? 0.45 : atk.kind === "bash" ? 0.15 : 0.35);
     }
-    if (!helmetSaved && !isPlayer && defState === "block" && !died) showMsg(t("combat.wrongBlock"), t("combat.strikePassed", { strike: STYLE_NAME[atk.kind] }), 0.9);
+    if (!helmetSaved && hitsPlayer && defState === "block" && !died) showMsg(t("combat.wrongBlock"), t("combat.strikePassed", { strike: STYLE_NAME[atk.kind] }), 0.9);
     // Lyhyt horjahdus keskeyttää noston; kilpityöntö pysäyttää myös jo alkaneen iskun.
     if (!died && staggers) {
       setState(def, "stagger");
@@ -227,8 +237,7 @@ export function resolveStrike(att: Actor, def: Actor) {
     if (!defender.shield) sfx.clang(false);
     sfx.hit();
     emitSparks(contact, 36, 5);
-    fx.hitstop = 0.08;
-    fx.shake = 0.18;
+    juice(0.08, 0.18);
     if (!died && staggers) {
       setState(def, "stagger");
       def.stateTime = COMBAT.staggerTime - COMBAT.guardbreakStagger;
@@ -237,26 +246,25 @@ export function resolveStrike(att: Actor, def: Actor) {
     att.extraRecovery = -COMBAT.guardbreakAdvantage;
     if (att.ai) att.ai.counter = true;
     if (isPlayer) showMsg(t("combat.guardBroke"), t("combat.strikeNow"), 0.9);
-    else { showMsg(t("combat.yourGuardBroke"), "", 0.8); flash("#b33a2e", 0.2); }
+    else if (hitsPlayer) { showMsg(t("combat.yourGuardBroke"), "", 0.8); flash("#b33a2e", 0.2); }
   } else if (res === "blocked") {
     if (!defender.shield) sfx.clang(false, swordWeaponBlock);
     emitSparks(contact, 32, 4);
     att.extraRecovery = COMBAT.blockRecoil;
-    fx.shake = 0.08;
+    juice(0, 0.08);
     if (isPlayer) showMsg(t("combat.blocked"), "", 0.6);
-    else if (graced) showMsg(t("combat.guardHeld"), "", 0.6);
+    else if (graced && hitsPlayer) showMsg(t("combat.guardHeld"), "", 0.6);
   } else if (res === "parried") {
     if (!defender.shield) sfx.clang(true, swordWeaponBlock);
     emitSparks(contact, 56, 6);
-    fx.hitstop = 0.14;
-    fx.shake = 0.18;
+    juice(0.14, 0.18);
     setState(att, "stagger");
-    if (!isPlayer) {
+    if (hitsPlayer) {
       g.songPower = Math.min(COMBAT.songMax, g.songPower + COMBAT.songGainParry);
       showMsg(t("combat.parried"), t("combat.enemyStaggers"), 1);
       flash("#f0c766", 0.25);
     }
-  } else if (res === "dodged" && !isPlayer) {
+  } else if (res === "dodged" && hitsPlayer) {
     showMsg(t("combat.dodged"), "", 0.5);
   }
 }
@@ -299,6 +307,7 @@ export function killActor(a: Actor, fromBehind = false) {
   setState(a, "dead");
   fallDown(a, fromBehind);
   if (a === g.player) onPlayerDeath();
+  else if (a === g.ally) allyDown(a);
   else enemyDown(a);
 }
 
@@ -309,14 +318,21 @@ export function killActor(a: Actor, fromBehind = false) {
 let creatureStrike: ((att: Actor) => boolean) | null = null;
 export function setCreatureStrike(fn: ((att: Actor) => boolean) | null) { creatureStrike = fn; }
 
-/** Kehen isku kohdistuu: vastustajan isku sankariin, sankarin isku lukittuun tai lähimpään ulottuvilla olevaan. */
+/**
+ * Kehen isku kohdistuu: vastustajan isku kohteeseensa (tai toiseen, jos vain hän on ulottuvilla),
+ * sankarin isku lukittuun tai lähimpään ulottuvilla olevaan ja kauppiaan isku lähimpään.
+ */
 function strikeTarget(att: Actor): Actor | null {
-  if (att !== g.player) return g.player.state === "dead" ? null : g.player;
   const inZone = (e: Actor) => {
     const to = e.pos.clone().sub(att.pos);
     return inStrikeZone({ distance: e.pos.distanceTo(att.stepFrom), angleToDefender: angleBetween(att.yaw, Math.atan2(to.x, to.z)) }, att.attack);
   };
-  const locked = lockTarget();
+  if (att !== g.player && att !== g.ally) {
+    const foe = foeOf(att), other = foe === g.player ? g.ally : g.player;
+    if (other && other.state !== "dead" && !inZone(foe) && inZone(other)) return other;
+    return foe.state === "dead" ? null : foe;
+  }
+  const locked = att === g.player ? lockTarget() : null;
   if (locked && inZone(locked)) return locked;
   const near = [...g.enemies].sort((a, b) => a.pos.distanceToSquared(att.pos) - b.pos.distanceToSquared(att.pos));
   return near.find(inZone) ?? locked ?? near[0] ?? null;
@@ -389,7 +405,7 @@ export function updateCombatant(a: Actor, dt: number) {
   } else if (a.state === "stagger") {
     if (a.stateTime >= COMBAT.staggerTime) {
       // Usea lyöjä ei saa pitää sankaria horjahdusketjussa: hetken rauha ennen seuraavaa horjahdusta.
-      if (a === g.player) a.staggerFreeUntil = g.gameTime + COMBAT.staggerImmunity;
+      if (a === g.player || a === g.ally) a.staggerFreeUntil = g.gameTime + COMBAT.staggerImmunity;
       else if (a.staggeredByLight) a.staggerFreeUntil = g.gameTime + COMBAT.lightStaggerImmunity;
       setState(a, "idle");
     }

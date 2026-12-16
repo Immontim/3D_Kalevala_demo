@@ -9,6 +9,7 @@ import {
   ambushRoster,
   ambushSpawns,
   ambushWeaponKind,
+  RESCUE_WARRIORS,
   warriorNameKey,
 } from "../ambush";
 import { isWideAmbushTerrain, parseAmbushSite, type AmbushVariant } from "../ambushTerrain";
@@ -24,8 +25,10 @@ import type { Encounter } from "./encounter";
 import { showMsg } from "./hud";
 import type { Pickable } from "./sceneItems";
 import { g } from "./state";
-import { configureCouple, coupleActive, coupleCanThank, coupleWarriorSpots, setCoupleWarriorWake, startCouple, updateCouple } from "./couple";
+import { configureCouple, coupleActive, coupleCanThank, setCoupleWarriorWake, startCouple, updateCouple } from "./couple";
+import { rescueSceneFor, rescueWarriorSpots } from "./rescueScene";
 import { campaignStore } from "./store";
+import { configureTrader, setTraderWarriorWake, spawnTrader, traderCanThank, updateTraderScene } from "./trader";
 import { world } from "./view";
 
 /** Kuoleman jälkeinen viive ennen paluuta kartalle (reaaliaikaa, s); sama kuin metsästyksessä. */
@@ -43,18 +46,23 @@ export function configureAmbush(site: string | null) {
   ambushState.travel = parsed?.travel ?? "n";
   ambushState.variant = { terrain: parsed?.terrain ?? "forest", side: parsed?.side ?? "r" };
   ambushState.cleared = false;
-  configureCouple(site);
+  rescue = configureCouple(site) || configureTrader(site) ? rescueSceneFor(site) : null;
 }
 
+/** Pelastuskohtauksen (matkalaispari tai kauppias) sommittelu, tai null tavallisessa väijytyksessä. */
+let rescue: ReturnType<typeof rescueSceneFor> | null = null;
+
 /**
- * Matkalaisparin soturit odottavat polun etupäässä, kunnes pari huomaa sankarin (couple.ts herättää).
+ * Pelastuskohtauksen soturit odottavat polun etupäässä, kunnes ahdistettu huomaa sankarin (couple.ts tai trader.ts herättää).
  * `lurk` on heräämissäde: lähes nolla pitää soturit paikoillaan, mutta osuma herättää heidät silti.
  */
-const COUPLE_HOLD = 0.01;
+const RESCUE_HOLD = 0.01;
 
-setCoupleWarriorWake(() => {
+const wakeWarriors = () => {
   for (const enemy of g.enemies) if (enemy.ai) enemy.ai.lurk = 0;
-});
+};
+setCoupleWarriorWake(wakeWarriors);
+setTraderWarriorWake(wakeWarriors);
 
 /** Polunsuun karttasuunta: taaksepäin palaa lähtöruutuun, eteenpäin jää kohderuutuun. */
 export function ambushExitMapDir(exit: SceneExit): MapDir | null {
@@ -128,12 +136,12 @@ export function ambushCorpsePickables(): Pickable[] {
 }
 
 function spawnRoster() {
-  const roster = ambushRoster(ambushState.seed);
+  // Ahdistajia on aina kaksi. Kauppiaan kohtauksessa ei ole jousimiestä: jousen tekoäly tuntee vain sankarin.
+  const roster = ambushRoster(ambushState.seed, rescue ? { size: RESCUE_WARRIORS, archers: coupleActive() } : {});
   const { terrain, side } = ambushState.variant;
   const wide = isWideAmbushTerrain(terrain) ? wideLand(terrain, side) : null;
-  const couple = coupleActive();
-  // Matkalaisparin kohtauksessa soturit tulevat polun etupäästä, parin takaa.
-  const spots = ambushSpawns(roster.length, ambushState.seed, couple ? coupleWarriorSpots() : wide?.spots);
+  // Pelastuskohtauksessa soturit tulevat polun etupäästä, ahdistetun takaa.
+  const spots = ambushSpawns(roster.length, ambushState.seed, rescue ? rescueWarriorSpots(rescue) : wide?.spots);
   roster.forEach((member, i) => {
     const { bowArrows, ...look } = member;
     const { x, z } = world.collision.depenetrateDisc(spots[i].x, spots[i].z, 0.6);
@@ -141,7 +149,7 @@ function spawnRoster() {
     const actor = addEnemy({ name: t(warriorNameKey(member)), look, level: 0, aiLevel: 0, bowArrows }, new THREE.Vector3(x, groundHeight(x, z), z));
     // Jousimiehen oma saalisase on varamiekka.
     // Pitkällä polulla väijyjät odottavat kohtaamispisteessä, kunnes sankari tulee lähelle.
-    if (couple && actor.ai) actor.ai.lurk = COUPLE_HOLD;
+    if (rescue && actor.ai) actor.ai.lurk = RESCUE_HOLD;
     else if (wide && actor.ai) actor.ai.lurk = WIDE_LURK_RADIUS;
     const loot = ambushLoot(ambushState.seed, i, ambushWeaponKind(look), look.loadout === "sword_shield");
     corpses.set(actor, { actor, spawnIndex: i, loot, fallen: false, resolved: false });
@@ -160,10 +168,12 @@ export const ambush: Encounter = {
     $("wave").textContent = "";
     const count = spawnRoster();
     startCouple();
+    spawnTrader();
     showMsg(t("ambush.title"), count === 1 ? t("ambush.subOne") : t("ambush.subMany", { count }), 2.6);
   },
   update(dt) {
     updateCouple(dt);
+    updateTraderScene(dt);
     if (deathReturn && g.realTime >= deathReturn.at) {
       const go = deathReturn.go;
       deathReturn = null;
@@ -181,7 +191,10 @@ export const ambush: Encounter = {
       return;
     }
     ambushState.cleared = true;
-    showMsg(t("ambush.cleared"), t(coupleCanThank() ? "couple.clearedSub" : "ambush.clearedSub"), 3.2);
+    showMsg(t("ambush.cleared"), t(coupleCanThank() ? "couple.clearedSub" : traderCanThank() ? "trader.clearedSub" : "ambush.clearedSub"), 3.2);
+  },
+  onAllyDown() {
+    showMsg(t("trader.downTitle"), t("trader.downSub"), 3);
   },
   onPlayerDeath(goToMap) {
     // Väijyjät vievät kaikki ruoat (omistaja 2026-11-26). Epäonnistunut tallennus jättää ruoat; paluu tapahtuu silti.

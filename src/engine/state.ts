@@ -15,6 +15,8 @@ export const sfx = new Sfx();
 export const g = {
   /** Sankari. Luodaan käynnistyksessä (spawnHero) ennen kuin mikään muu käyttää tilaa. */
   player: null as unknown as Actor,
+  /** Kohtauksen liittolainen, joka taistelee itse (väijytetty kulkukauppias), tai null. Kaatunut siirtyy listaan corpses. */
+  ally: null as Actor | null,
   /** Elossa olevat vastustajat. Kaatunut siirtyy heti listaan corpses. */
   enemies: [] as Actor[],
   /** Käynnissä oleva kohtaus: se päättää, keitä kentälle tuodaan ja milloin. Oletus on tyhjä kohtaus. */
@@ -35,7 +37,6 @@ export const g = {
   events: [] as string[],
   /** Maassa lojuvat irtokappaleet: kypärät, kilven palat, pudonneet aseet. */
   debris: [] as Debris[],
-  playerAttackId: 0,
   /** Laulun valinta vapauttaa hiiren itse, eikä se saa laukaista automaattista taukoa. */
   choiceUnlock: false,
   /** Savutesteissä automaattisen tauon voi kytkeä pois. */

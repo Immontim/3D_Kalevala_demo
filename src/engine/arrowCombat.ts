@@ -56,6 +56,7 @@ export function resolveActorArrow(shooter: Actor, impact: ActorArrowHit, draw: n
   const at = new THREE.Vector3(impact.x, impact.y, impact.z);
   g.events.push(`${fromPlayer ? "pelaaja" : "vihollinen"}:nuoli:${impact.kind === "shield" ? "kilpi" : "vartalo"}:${defender.character}`);
   if (g.events.length > 30) g.events.shift();
+  if (fromPlayer && defender.ai) defender.ai.playerHitAt = g.gameTime;
 
   if (impact.kind === "shield") {
     spendOnBlock(defender);

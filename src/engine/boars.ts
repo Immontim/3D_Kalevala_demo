@@ -4,7 +4,7 @@
 import * as THREE from "three";
 import * as SkeletonUtils from "three/examples/jsm/utils/SkeletonUtils.js";
 import boarUrl from "../../assets/animals/villisika.glb?url";
-import { angleBetween, damageAfterArmour, hitStaggers, inStrikeZone } from "../combat";
+import { angleBetween, damageAfterArmour, hitStaggers, inStrikeZone, type WeaponId } from "../combat";
 import { loadGltf } from "../folk";
 import type { ArrowBody, Vec3 } from "../hunt/archery";
 import { bloodSplat } from "../hunt/blood";
@@ -231,7 +231,7 @@ function heroStrikesBoar(att: Actor): boolean {
   }
   if (!best) return false;
   const heavy = att.attack.weight === "heavy";
-  const dmg = meleeBoarDamage(att.weapon.id, heavy, att.attack.kind === "bash");
+  const dmg = meleeBoarDamage(att.weapon.id as Exclude<WeaponId, "staff">, heavy, att.attack.kind === "bash");
   const result = damageBoar(best.v.boar, dmg, { x: att.pos.x, z: att.pos.z });
   emitBlood(best.point, heavy ? 28 : 18, 2.6);
   dropBlood(best.v.boar.x, best.v.boar.z, 1.5);

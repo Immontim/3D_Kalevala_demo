@@ -8,17 +8,16 @@ import type { GLTF } from "three/examples/jsm/loaders/GLTFLoader.js";
 import manUrl from "../../assets/matkamies.glb?url";
 import womanUrl from "../../assets/matkanainen.glb?url";
 import travellers from "../../assets/matkavaki.json";
-import { isCoupleSite, isWideAmbushTerrain, parseAmbushSite } from "../ambushTerrain";
-import { wideLand } from "../ambushWide";
+import { isCoupleSite } from "../ambushTerrain";
 import type { CircleCollider } from "../collision";
 import { loadGltf } from "../folk";
 import { t } from "../i18n";
 import { addTalkable, removeTalkable } from "../interact";
 import { rngStream } from "../map/placement";
 import { wrapAngle } from "../npcTurn";
-import { sceneTrails } from "../sceneTrails";
 import { groundHeight } from "../world";
 import { showMsg } from "./hud";
+import { rescueNoticed, rescuePathX, rescueSceneFor } from "./rescueScene";
 import { g } from "./state";
 import { scene, world } from "./view";
 
@@ -36,21 +35,11 @@ const RADIUS = 0.30;
 const TURN_RATE = 3.0;
 /** Perääntymisen vauhti (m/s). Kävelyleike soi takaperin tällä nopeudella, jotta jalat eivät liu'u. */
 const BACK_SPEED = 0.6;
-/** Pari huomaa sankarin aikaisintaan näin pitkän ajan päästä (s), jotta polunsuun vihje ei peitä avunhuutoa. */
-const NOTICE_DELAY = 2.2;
 /** Pari pysähtyy näin lähelle sankaria ja jää hänen eteensä. */
 const STOP_DISTANCE = 4.5;
 const STOP_AHEAD = 3.2;
 /** Miehen ja naisen sivuetäisyys polun keskiviivasta (m): soturit mahtuvat kulkemaan välistä. */
 const SIDE_OFFSET = 1.1;
-
-/** Kohtauksen sommittelu: parin paikka keskellä, soturien tulopaikka polun etupäässä. */
-export interface CoupleLayout {
-  coupleZ: number;
-  warriorZ: number;
-  /** Etäisyys parista, jolla sankari "näkyy" ja perääntyminen alkaa (m). */
-  noticeRange: number;
-}
 
 interface Person {
   id: PersonId;
@@ -68,9 +57,7 @@ interface Person {
 type Phase = "waiting" | "backing" | "safe";
 
 let active = false;
-let seed = 0;
-let layout: CoupleLayout = { coupleZ: -1, warriorZ: -13, noticeRange: 20 };
-let path = sceneTrails("ambush")[0].slice().reverse();
+let layout = rescueSceneFor(null);
 let pendingModels: Promise<[GLTF | null, GLTF | null]> | null = null;
 let people: Person[] = [];
 let colliders = new Map<PersonId, CircleCollider>();
@@ -78,20 +65,6 @@ let phase: Phase = "waiting";
 let waited = 0;
 let visit = 0;
 let wakeWarriors: () => void = () => {};
-
-/** Pienillä polkumaastoilla (metsä, harju, suo) sankari tulee +z-päästä noin z = 15:ssä. */
-function smallLayout(): CoupleLayout {
-  return { coupleZ: -1, warriorZ: -13, noticeRange: 20 };
-}
-
-export function coupleLayoutFor(site: string | null): CoupleLayout {
-  const parsed = parseAmbushSite(site);
-  const terrain = parsed?.terrain ?? "forest";
-  if (!isWideAmbushTerrain(terrain)) return smallLayout();
-  const land = wideLand(terrain, parsed?.side ?? "r");
-  // Laajalla maastolla pari seisoo kohtaamispisteessä ja soturit tulevat sen takaa.
-  return { coupleZ: land.meet.z, warriorZ: land.meet.z - 15, noticeRange: 34 };
-}
 
 export function coupleActive() {
   return active;
@@ -102,40 +75,25 @@ export function coupleCanThank() {
   return active && people.some((person) => person.id === "matkanainen");
 }
 
-/** Soturien lähtöpaikat polun etupäässä: kärki polulla, muut sen sivuilla ja takana. */
-export function coupleWarriorSpots(): { x: number; z: number }[] {
-  const z = layout.warriorZ;
-  const at = (dz: number, dx: number) => ({ x: pathX(z + dz) + dx, z: z + dz });
-  return [at(0, 0), at(-1.4, -1.4), at(-1.2, 1.4), at(-3, 0.4)];
-}
-
 /** Väijytys kertoo, miten soturit herätetään, kun pari huomaa sankarin. */
 export function setCoupleWarriorWake(wake: () => void) {
   wakeWarriors = wake;
 }
 
-export function configureCouple(site: string | null) {
+/** Palauttaa true, jos paikalla on matkalaispari. */
+export function configureCouple(site: string | null): boolean {
   active = isCoupleSite(site);
-  if (!active) return;
-  const parsed = parseAmbushSite(site);
-  seed = parsed?.seed ?? 0;
-  const variant = { terrain: parsed?.terrain ?? "forest", side: parsed?.side ?? "r" } as const;
-  path = sceneTrails("ambush", variant)[0].slice().sort((a, b) => a.z - b.z);
-  layout = coupleLayoutFor(site);
+  if (!active) return false;
+  layout = rescueSceneFor(site);
   const load = (url: string, who: string) => loadGltf(url).catch((error: unknown) => {
     console.warn(`Matkalaisen (${who}) mallia ei voitu ladata`, error);
     return null;
   });
   pendingModels = Promise.all([load(manUrl, "matkamies"), load(womanUrl, "matkanainen")]);
+  return true;
 }
 
-function pathX(z: number) {
-  const right = path.findIndex((point) => point.z > z);
-  if (right < 0) return path[path.length - 1].x;
-  if (right === 0) return path[0].x;
-  const a = path[right - 1], b = path[right];
-  return THREE.MathUtils.lerp(a.x, b.x, (z - a.z) / (b.z - a.z));
-}
+const pathX = (z: number) => rescuePathX(layout, z);
 
 /** Pukee hahmon siemenestä arvotulla asulla (samat säännöt kuin `TRAVELLERS_INTEGRATION.md`:ssä). */
 function dress(root: THREE.Object3D, id: PersonId, random: () => number): { staff: boolean; dispose(): void } {
@@ -209,7 +167,7 @@ function dress(root: THREE.Object3D, id: PersonId, random: () => number): { staf
 function spawnPerson(model: GLTF, id: PersonId, side: number): Person | null {
   const root = clone(model.scene);
   root.name = id;
-  const look = dress(root, id, rngStream(seed, `couple-${id}`));
+  const look = dress(root, id, rngStream(layout.seed, `couple-${id}`));
   root.addEventListener("removed", () => look.dispose());
   const mixer = new THREE.AnimationMixer(root);
   // Sauvaton mies käyttää `_vapaa`-leikkeitä; naisella on vain perusleikkeet.
@@ -221,7 +179,7 @@ function spawnPerson(model: GLTF, id: PersonId, side: number): Person | null {
     return null;
   }
   const walk = mixer.clipAction(walkClip), idle = mixer.clipAction(idleClip);
-  const z0 = layout.coupleZ;
+  const z0 = layout.meetZ;
   const spawn = world.collision.depenetrateDisc(pathX(z0) + side, z0, RADIUS);
   root.position.set(spawn.x, groundHeight(spawn.x, spawn.z), spawn.z);
   // Kasvot sotureihin päin (−z); yaw = atan2(dx, dz).
@@ -322,12 +280,8 @@ function backAway(person: Person, dt: number): boolean {
 export function updateCouple(dt: number) {
   if (!active || people.length === 0 || dt <= 0) return;
   if (phase === "waiting") {
-    const at = center();
     waited += dt;
-    const near = Math.hypot(g.player.pos.x - at.x, g.player.pos.z - at.z) <= layout.noticeRange;
-    const noticed = (near && waited >= NOTICE_DELAY)
-      || g.enemies.some((enemy) => enemy.ai?.lurk === 0);
-    if (noticed) {
+    if (rescueNoticed(layout, center(), waited)) {
       phase = "backing";
       wakeWarriors();
       showMsg(t("couple.helpTitle"), t("couple.helpSub"), 3);
@@ -368,6 +322,6 @@ export function coupleDebug() {
   return active ? {
     phase,
     people: people.map((person) => ({ id: person.id, x: person.x, z: person.z, yaw: person.root.rotation.y, walking: person.action === person.walk })),
-    layout,
+    layout: { meetZ: layout.meetZ, warriorZ: layout.warriorZ, noticeRange: layout.noticeRange },
   } : null;
 }

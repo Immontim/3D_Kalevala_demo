@@ -32,7 +32,7 @@ import {
   ambushChance,
   ambushMapStep,
 } from "../ambush";
-import { ambushSiteId, ambushWaterSide, rollAmbushTerrain, rollCoupleAmbush, rollMerchantEncounter, sideWaterAt } from "../ambushTerrain";
+import { ambushSiteId, ambushWaterSide, rollAmbushTerrain, rollHostileEncounter, rollMerchantEncounter, sideWaterAt } from "../ambushTerrain";
 import { endingSummary, isWon, shouldShowEnding } from "./ending";
 import { counterValue, withFlag } from "../world/state";
 import { recordAmbushEncounter } from "../world/progress";
@@ -362,8 +362,8 @@ function move(direction: MapDirection, returnStep = false) {
   if (step.encounter) {
     const seed = Math.floor(Math.random() * 4294967296);
     const merchant = rollMerchantEncounter(Math.random());
-    // Vihamielisistä osa on matkalaisparin ahdistelua; se lasketaan väijytykseksi kuten muutkin.
-    const kind = merchant ? "merchant" : rollCoupleAmbush(Math.random()) ? "couple" : "ambush";
+    // Vihamielisistä osa on matkalaisten ahdistelua; se lasketaan väijytykseksi kuten muutkin.
+    const kind = merchant ? "merchant" : rollHostileEncounter(Math.random());
     const previous = campaign;
     campaign = { ...campaign, engine: step.engine };
     // Vain vihamieliset kohtaamiset vaikuttavat jousineidon juoneen.

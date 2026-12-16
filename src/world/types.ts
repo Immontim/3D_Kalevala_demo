@@ -31,6 +31,8 @@ export type Condition =
   | { kind: "hasItem"; itemId: ItemId; quantity: number }
   /** Pelaajalla on vähintään `quantity` kappaletta tämän tyypin esineitä yhteensä (esim. mitä tahansa lihaa). */
   | { kind: "hasTagged"; tag: ItemTag; quantity: number }
+  /** Pelaajalla on kontti selässä. */
+  | { kind: "hasBackpack" }
   /** Pelaajalla on pronssia täyden rannerenkaan verran, ehyenä tai paloina (`bronzeRing.ts`). */
   | { kind: "hasBronzeRing" }
   /**
