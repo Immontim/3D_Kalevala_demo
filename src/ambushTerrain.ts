@@ -60,11 +60,18 @@ export function ambushWaterSide(terrain: AmbushTerrain, water: SideWater, seed: 
   return (seed >>> 0) % 2 === 0 ? "r" : "l";
 }
 
-const SITE_RE = /^(?:ambush|merchant)-(\d{1,10})-([nesw])(?:-([a-z][a-z0-9-]*))?$/;
+const SITE_RE = /^(?:ambush|merchant|couple)-(\d{1,10})-([nesw])(?:-([a-z][a-z0-9-]*))?$/;
 const MERCHANT_CHANCE = 0.30;
+/** Osuus vihamielisistä polkukohtaamisista, joissa Pohjan soturit ahdistavat nuorta matkalaisparia. */
+const COUPLE_CHANCE = 0.35;
 
-export function ambushSiteId(seed: number, travel: MapDir, terrain: AmbushTerrain = DEFAULT_TERRAIN, merchant = false, side: WaterSide = "r"): string {
-  const site = `${merchant ? "merchant" : "ambush"}-${seed >>> 0}-${travel}`;
+/** Polkukohtaamisen laji: tavallinen väijytys, kulkukauppias tai ahdistettu matkalaispari. */
+export type PathEncounterKind = "ambush" | "merchant" | "couple";
+
+/** `kind` hyväksyy myös vanhan totuusarvon: true = kauppias. */
+export function ambushSiteId(seed: number, travel: MapDir, terrain: AmbushTerrain = DEFAULT_TERRAIN, kind: PathEncounterKind | boolean = false, side: WaterSide = "r"): string {
+  const prefix: PathEncounterKind = kind === true ? "merchant" : kind === false ? "ambush" : kind;
+  const site = `${prefix}-${seed >>> 0}-${travel}`;
   if (terrain === DEFAULT_TERRAIN) return site;
   return isWideAmbushTerrain(terrain) ? `${site}-${terrain}-${side}` : `${site}-${terrain}`;
 }
@@ -75,6 +82,16 @@ export function rollMerchantEncounter(roll: number): boolean {
 
 export function isMerchantSite(site: string | null | undefined): boolean {
   return !!site?.startsWith("merchant-") && parseAmbushSite(site) !== null;
+}
+
+/** Vihamielisen kohtaamisen arpa: osa väijytyksistä on matkalaisparin ahdistelua. */
+export function rollCoupleAmbush(roll: number): boolean {
+  return roll < COUPLE_CHANCE;
+}
+
+/** Matkalaispari on vihamielinen kohtaaminen: sotureita on kentällä kuten tavallisessa väijytyksessä. */
+export function isCoupleSite(site: string | null | undefined): boolean {
+  return !!site?.startsWith("couple-") && parseAmbushSite(site) !== null;
 }
 
 export function parseAmbushSite(site: string | null | undefined): { seed: number; travel: MapDir; terrain: AmbushTerrain; side: WaterSide } | null {

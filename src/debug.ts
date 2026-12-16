@@ -25,6 +25,7 @@ import { meterOff } from "./ui/pauseMenu";
 import { hunt, huntDebug } from "./engine/hunt";
 import { addBoar, boarDebug, bloodDrops, hurtBoarDebug } from "./engine/boars";
 import { ARENA, groundHeight } from "./world";
+import { coupleDebug } from "./engine/couple";
 import { merchantDebug } from "./engine/merchant";
 import { louhiEncounterState, provokeLouhi } from "./engine/louhi";
 import { verseDebug } from "./engine/witchVerse";
@@ -63,6 +64,7 @@ export function initDebug() {
     /** Metsästys: jousi, viini, saalis, nuolet ja eläinten tilat. */
     get hunt() { return huntDebug(); },
     get merchant() { return merchantDebug(); },
+    get couple() { return coupleDebug(); },
     /** Villisiat (tila, elämä, paikka, leike), verijäljen tippojen määrä ja sian lisäys savutestiin. */
     get boars() { return { boars: boarDebug(), blood: bloodDrops(), danger: g.danger }; },
     spawnBoar(x: number, z: number, yaw = 0) { return addBoar(x, z, yaw).id; },

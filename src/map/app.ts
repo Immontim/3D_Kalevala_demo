@@ -32,7 +32,7 @@ import {
   ambushChance,
   ambushMapStep,
 } from "../ambush";
-import { ambushSiteId, ambushWaterSide, rollAmbushTerrain, rollMerchantEncounter, sideWaterAt } from "../ambushTerrain";
+import { ambushSiteId, ambushWaterSide, rollAmbushTerrain, rollCoupleAmbush, rollMerchantEncounter, sideWaterAt } from "../ambushTerrain";
 import { endingSummary, isWon, shouldShowEnding } from "./ending";
 import { counterValue, withFlag } from "../world/state";
 import { recordAmbushEncounter } from "../world/progress";
@@ -362,6 +362,8 @@ function move(direction: MapDirection, returnStep = false) {
   if (step.encounter) {
     const seed = Math.floor(Math.random() * 4294967296);
     const merchant = rollMerchantEncounter(Math.random());
+    // Vihamielisistä osa on matkalaisparin ahdistelua; se lasketaan väijytykseksi kuten muutkin.
+    const kind = merchant ? "merchant" : rollCoupleAmbush(Math.random()) ? "couple" : "ambush";
     const previous = campaign;
     campaign = { ...campaign, engine: step.engine };
     // Vain vihamieliset kohtaamiset vaikuttavat jousineidon juoneen.
@@ -370,7 +372,7 @@ function move(direction: MapDirection, returnStep = false) {
     const travel = MAP_TO_EXIT_DIR[direction];
     const water = sideWaterAt((x, y) => mapCell(journeyMap, x, y)?.terrainId, result.state.x, result.state.y, travel);
     const terrain = rollAmbushTerrain(mapCell(journeyMap, result.state.x, result.state.y)?.terrainId, Math.random(), water);
-    if (!openScene("ambush", ambushSiteId(seed, travel, terrain, merchant, ambushWaterSide(terrain, water, seed)))) {
+    if (!openScene("ambush", ambushSiteId(seed, travel, terrain, kind, ambushWaterSide(terrain, water, seed)))) {
       campaign = previous;
       renderMap();
     }
