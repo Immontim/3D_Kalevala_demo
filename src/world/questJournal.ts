@@ -25,6 +25,45 @@ interface QuestContext {
   taken: (instance: string) => boolean;
 }
 
+/** Molempien tietäjien lupaukset pidetään erillisinä: maksu kuuluu sen saaneelle opettajalle. */
+function healingLessonStep({ state, has, knows }: QuestContext, forest: boolean): QuestStep | undefined {
+  if (has("song.heal.learned")) return;
+  const prefix = forest ? "sagehome" : "sage";
+  const teacher = forest ? "Käräjäkivien tietäjä" : "Rannan tietäjä";
+  const teacherEn = forest ? "The sage at the gathering stones" : "The lakeside sage";
+  const siteId = forest ? "sagehome" : SAGE_SITE_ID;
+  if (has(prefix + ".healPaid")) return {
+    fi: teacher + " sai pyytämänsä vastikkeen. Opettele häneltä verenseisautuslaulu.",
+    en: teacherEn + " received the requested payment. Learn the blood-staunching song from them.",
+    siteId,
+  };
+  if (!has(prefix + ".healAsked")) return;
+  const salt = forest ? !has("healing.lakesideSalt") : has("healing.lakesideSalt");
+  if (salt) return itemCount(state.player.inventory, "salt_pouch") ? {
+    fi: teacher + " pyysi nassakan suolaa verenseisautuslaulusta. Vie suola hänelle.",
+    en: teacherEn + " asked for a pouch of salt for the blood-staunching song. Bring it to them.",
+    siteId,
+  } : {
+    fi: teacher + " pyysi nassakan suolaa. Hanki se rantamarkkinoiden vierasmaalaiselta kauppiaalta.",
+    en: teacherEn + " asked for a pouch of salt. Buy it from the foreign trader at the shore market.",
+    siteId: "market",
+  };
+  if (itemCount(state.player.inventory, "moose_antlers")) return {
+    fi: teacher + " pyysi hirvaansarvet verenseisautuslaulusta. Vie sarvet hänelle.",
+    en: teacherEn + " asked for moose antlers for the blood-staunching song. Bring them the antlers.",
+    siteId,
+  };
+  return knows(HEALING_ESKER_ID) ? {
+    fi: teacher + " pyysi hirvaansarvet ja neuvoi urosapajalle harjulle. Hanki sarvet sieltä.",
+    en: teacherEn + " asked for moose antlers and pointed out a bull’s hunting ground on the esker. Get the antlers there.",
+    siteId: HEALING_ESKER_ID,
+  } : {
+    fi: teacher + " pyysi hirvaansarvet. Kysy häneltä, mistä löydät uuden urosapajan.",
+    en: teacherEn + " asked for moose antlers. Ask them where to find another bull.",
+    siteId,
+  };
+}
+
 /** Ensimmäinen voimassa oleva vaihe per tehtävä. Tila kuuluu dialogeille ja säännöille. */
 const QUESTS: Readonly<Record<string, (context: QuestContext) => QuestStep | undefined>> = {
   "raider-trail": ({ state, has, knows }) => {
@@ -120,41 +159,20 @@ const QUESTS: Readonly<Record<string, (context: QuestContext) => QuestStep | und
       siteId: has("raiders.firstFromArcher") ? "@archerYard" : "@otherYard",
     };
   },
-  "archer-wound": ({ state, has, knows }) => {
+  "archer-wound": ({ has }) => {
     if (has("archer.dead") || has("archer.gaveSword")) return;
     if (has("archer.healed")) return {
       fi: "Jousineito on parantunut ja haluaa kiittää. Puhu hänelle kotipihassa.",
       en: "The archer maiden has recovered and wants to thank me. Speak to her at her farm.",
       siteId: "@archerYard",
     };
-    if (!has("archer.wounded")) return;
+    if (!has("archer.wounded") || (!has("archer.helpHeard") && !has("emanta.healerDirected"))) return;
     if (has("song.heal.learned")) return {
       fi: "Laula verenseisautuslaulu jousineidon vuoteen lähellä. Hän kuolee, jos lähdet pihasta parantamatta häntä.",
       en: "Sing the blood-staunching song near the archer maiden’s bed. She will die if you leave the farm without healing her.",
       siteId: "@archerYard",
     };
-    if (has("sage.healPaid")) return {
-      fi: "Rannan tietäjä sai hirvensarvet. Opettele häneltä verenseisautuslaulu.",
-      en: "The lakeside sage has the antlers. Learn the blood-staunching song from them.",
-      siteId: SAGE_SITE_ID,
-    };
-    if (has("sage.healAsked")) {
-      if (itemCount(state.player.inventory, "moose_antlers")) return {
-        fi: "Rannan tietäjä pyysi hirvensarvet verenseisautuslaulusta. Vie sarvet hänelle.",
-        en: "The lakeside sage asked for moose antlers in exchange for the blood-staunching song. Bring them the antlers.",
-        siteId: SAGE_SITE_ID,
-      };
-      if (knows(HEALING_ESKER_ID)) return {
-        fi: "Rannan tietäjä pyysi hirvensarvet ja neuvoi urosapajalle harjulle. Hanki sarvet sieltä.",
-        en: "The lakeside sage asked for moose antlers and pointed out a bull’s hunting ground on the esker. Get the antlers there.",
-        siteId: HEALING_ESKER_ID,
-      };
-      return {
-        fi: "Rannan tietäjä pyysi hirvensarvet. Kysy häneltä, mistä löydät uuden urosapajan.",
-        en: "The lakeside sage asked for moose antlers. Ask them where to find another bull.",
-        siteId: SAGE_SITE_ID,
-      };
-    }
+    if (has("sage.healAsked") || has("sagehome.healAsked")) return;
     if (has("emanta.healerDirected")) return {
       fi: "Jousineidon talon emäntä neuvoi kysymään rannan tietäjältä verenseisautuslaulua.",
       en: "The housewife at the archer maiden’s farm told me to ask the lakeside sage for a blood-staunching song.",
@@ -166,6 +184,8 @@ const QUESTS: Readonly<Record<string, (context: QuestContext) => QuestStep | und
       siteId: "@archerYard",
     };
   },
+  "healing-lakeside": (context) => healingLessonStep(context, false),
+  "healing-stones": (context) => healingLessonStep(context, true),
   "archers-word": ({ has }) => {
     if (has("archer.wordSent") && !has("archer.wordDelivered")) return {
       fi: "Jousineito pyysi kertomaan pajalla kisällille, että hän on kotona haavoittuneena.",

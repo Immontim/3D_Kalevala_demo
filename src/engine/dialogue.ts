@@ -3,7 +3,9 @@
 // Dialogin aikana maailma on pysäytetty (ei taistelua, ei aikaa), ja hiiren lukitus vapautetaan.
 import { turnVillagerToward } from "../folk";
 import { t, type TextKey } from "../i18n";
-import { ARENA, dialoguePlace, sageRite } from "../world";
+import { combatLoadout, isSkyIron } from "../map/campaign";
+import { PLAYER_LOOK, refreshHeroLook } from "./hero";
+import { ARENA, dialoguePlace, sageRite, sceneLoadout } from "../world";
 import type { ActiveDialogue, WorldRuntime } from "../world/runtime";
 import { setState } from "./actor";
 import { $ } from "./dom";
@@ -171,6 +173,11 @@ function choose(index: number) {
   if (!outcome.saved) {
     showMsg(t(failureText(outcome.reason)), "", 1.6);
     return;
+  }
+  if (outcome.actions.some((action) => action.kind === "npcState" && action.npcId === "urho" && action.state === "armed")) {
+    const equipment = campaignStore().get().player.equipment;
+    const loadout = combatLoadout(equipment);
+    if (loadout) { PLAYER_LOOK.loadout = sceneLoadout(loadout); PLAYER_LOOK.skyIron = isSkyIron(equipment); refreshHeroLook(); }
   }
   showWorldMessages(outcome.messages);
   const lesson = outcome.actions.find((a) => a.kind === "songLesson");

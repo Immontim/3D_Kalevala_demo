@@ -1,0 +1,41 @@
+export const HEALING_FI = {
+  "dialogue.sage.readyHeal": "Olen valmis kuulemaan veren sanat.",
+  "dialogue.sage.readyHeal.2": "Laula säe, niin vastaan.",
+  "dialogue.sage.readyHeal.3": "Opeta nyt, minä kuuntelen.",
+  "dialogue.sage.askSaltMarket": "Mistä saan suolaa?",
+  "dialogue.sage.askSaltMarket.2": "Kuka myy suolaa näillä seuduilla?",
+  "dialogue.sage.askSaltMarket.3": "Neuvo, mistä voisin hankkia suolaa.",
+  "dialogue.sage.askOtherSongs": "Onko muita voimallisia lauluja minun oppia ja taitaa?",
+  "dialogue.sage.askOtherSongs.2": "Osaatko opettaa minulle vielä muita voimallisia lauluja?",
+  "dialogue.sage.askOtherSongs.3": "Mitä muita väkeviä lauluja voisin sinulta oppia?",
+  "dialogue.sage.saltDemand": "»Verenseisautuksen sanat tunnen. Tuo minulle nassakka suolaa, niin opetan ne sinulle.»",
+  "dialogue.sage.saltDemand.2": "»Veren vuodon voi laululla sulkea. Nassakan suolaa pyydän opetuksesta.»",
+  "dialogue.sage.saltDemand.3": "»Osaan laulun, jolla veri seisahtuu. Kun tuot nassakan suolaa, saat oppia sen minulta.»",
+  "dialogue.sage.paySalt": "Anna nassakka suolaa.",
+  "dialogue.sage.paySalt.2": "Tässä on pyytämäsi suola.",
+  "dialogue.sage.paySalt.3": "Ota suola ja opeta verenseisautuksen sanat.",
+  "dialogue.sage.saltMarket": "»Rantamarkkinoiden vierasmaalainen kauppias myy suolaa. Näytän sinulle tien markkinoille.»",
+  "dialogue.sage.saltMarket.2": "»Suolaa saat vieraan maan kauppiaalta rantamarkkinoilta. Sinne kulkevan tien neuvon sinulle.»",
+  "dialogue.sage.saltMarket.3": "»Kysy suolaa rantamarkkinoiden vierasmaalaiselta kauppiaalta. Kerron, missä markkinapaikka on.»"
+} as const;
+
+export const HEALING_EN: Record<keyof typeof HEALING_FI, string> = {
+  "dialogue.sage.readyHeal": "I am ready to hear the words for blood.",
+  "dialogue.sage.readyHeal.2": "Sing a verse and I will answer.",
+  "dialogue.sage.readyHeal.3": "Teach me now. I am listening.",
+  "dialogue.sage.askSaltMarket": "Where can I get salt?",
+  "dialogue.sage.askSaltMarket.2": "Who sells salt around here?",
+  "dialogue.sage.askSaltMarket.3": "Tell me where I could buy salt.",
+  "dialogue.sage.askOtherSongs": "Are there other powerful songs I might learn and master?",
+  "dialogue.sage.askOtherSongs.2": "Can you teach me any other powerful songs?",
+  "dialogue.sage.askOtherSongs.3": "What other mighty songs could I learn from you?",
+  "dialogue.sage.saltDemand": "“I know the words to staunch blood. Bring me a pouch of salt and I will teach you.”",
+  "dialogue.sage.saltDemand.2": "“A song can stop the flow of blood. I ask a pouch of salt for the lesson.”",
+  "dialogue.sage.saltDemand.3": "“I know a song that makes blood stand still. Bring a pouch of salt and you may learn it from me.”",
+  "dialogue.sage.paySalt": "Give a pouch of salt.",
+  "dialogue.sage.paySalt.2": "Here is the salt you asked for.",
+  "dialogue.sage.paySalt.3": "Take this salt and teach me the blood-staunching words.",
+  "dialogue.sage.saltMarket": "“The foreign trader at the shore market sells salt. I will show you the way there.”",
+  "dialogue.sage.saltMarket.2": "“You can buy salt from the foreign trader at the shore market. I can tell you the road.”",
+  "dialogue.sage.saltMarket.3": "“Ask the foreign trader at the shore market for salt. I will tell you where the market is.”"
+};

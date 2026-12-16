@@ -4,6 +4,8 @@
 import { MARKET_TRADE_EN, MARKET_TRADE_FI } from "./marketTradeLines";
 import { MERCHANT_EN, MERCHANT_FI } from "./merchantText";
 import { COUPLE_EN, COUPLE_FI } from "./coupleText";
+import { HEALING_EN, HEALING_FI } from "./healingText";
+import { URHO_EN, URHO_FI } from "./urhoText";
 
 export const LANGUAGE_STORE = "laulun-miekka.language.v1";
 export type Language = "fi" | "en";
@@ -12,6 +14,8 @@ const FI = {
   ...MARKET_TRADE_FI,
   ...MERCHANT_FI,
   ...COUPLE_FI,
+  ...HEALING_FI,
+  ...URHO_FI,
   "map.item.pohjaCharm": "Pohjan noitakalu",
   "dialogue.sage.giveCharm": "Anna noitakalu tietäjälle.",
   "dialogue.sage.giveCharm.2": "Tässä on vainolaisen noitakalu. Ota se.",
@@ -39,7 +43,7 @@ const FI = {
   "dialogue.sage.bull.3": "»Tuolla harjulla on ukkohirvas. Siellä kannattaa etsiä.»",
   "dialogue.sage.healIntro": "»Kuuntele verensulkulaulua. Minä laulan säkeen, sinä vastaat samassa tahdissa.»",
   "dialogue.sage.healIntro.2": "»Nyt opetan veren sanat. Toista säkeeni ja pidä tahti.»",
-  "dialogue.sage.healIntro.3": "Tietäjä naputtaa sauvalla. »Kuule säe ja laula se perässä. Näin opit laulamaan veren seisomaan.»",
+  "dialogue.sage.healIntro.3": "Tietäjä painottaa säettä. »Kuule sanat ja laula ne perässä. Näin opit laulamaan veren seisomaan.»",
   "dialogue.archer.healthy": "»Terve, kulkija. Metsästä tunnen jokaisen jäljen. Vainolaisiakin osaan lähettää matkoihinsa, jos tulevat tielle.»",
   "dialogue.archer.healthy.2": "Jousineito koettelee jännettä. »Kun harmaaviitta astuu jousen kantamalle, ei pitkään marssi.»",
   "dialogue.archer.healthy.3": "»Terve. Anna Pohjan urhojen tulla yksi kerrallaan, niin nuolia riittää heille kaikille.»",
@@ -98,7 +102,7 @@ const FI = {
   "dialogue.raiders.urhoCamp.2": "»Näin harmaaviitat tuolla ja kuulin heidän puhuvan nuotiolla. Siinä on heidän uusi leirinsä.»",
   "dialogue.raiders.urhoCamp.3": "»Löysin savun takaa kaksi vartijaa. Tuossa on paikka, pysy varuillasi.»",
   "song.lesson.healLearned": "Opit parannuslaulun",
-  "song.lesson.healLearnedSub": "Laulu on laulupaikassasi. Palaa jousineidon luo.",
+  "song.lesson.healLearnedSub": "Laulu on nyt laulupaikassasi. Voit käyttää sitä veren vuodon tyrehdyttämiseen.",
   "folk.leirinuotio": "Nuotiopaikka",
   "dialogue.campfire.fire": "Aukion keskellä on vainolaisten nuotiopaikka.",
   "dialogue.campfire.examine": "Tutki nuotiopaikka",
@@ -1029,6 +1033,8 @@ const EN = {
   ...MARKET_TRADE_EN,
   ...MERCHANT_EN,
   ...COUPLE_EN,
+  ...HEALING_EN,
+  ...URHO_EN,
   "map.item.pohjaCharm": "Pohjola charm",
   "dialogue.sage.giveCharm": "Give the charm to the sage.",
   "dialogue.sage.giveCharm.2": "Here is the raider's charm. Take it.",
@@ -1056,7 +1062,7 @@ const EN = {
   "dialogue.sage.bull.3": "“There is a bull moose on that ridge. Look for it there.”",
   "dialogue.sage.healIntro": "“Listen to the blood-staunching song. I sing a verse, and you answer in time.”",
   "dialogue.sage.healIntro.2": "“Now I will teach you the words for blood. Repeat each verse and keep the beat.”",
-  "dialogue.sage.healIntro.3": "The sage taps their staff. “Listen to each verse and sing it back. This is how you learn to still the blood.”",
+  "dialogue.sage.healIntro.3": "The sage stresses each verse. “Listen to the words and sing them back. This is how you learn to still the blood.”",
   "dialogue.archer.healthy": "“Greetings, traveller. I know every track in these woods. Any raider in my path can learn how well I shoot.”",
   "dialogue.archer.healthy.2": "The maiden tests her bowstring. “A grey cloak who steps into bow range will not march far.”",
   "dialogue.archer.healthy.3": "“Greetings. Let Pohjola's warriors come one at a time and I will have arrows enough for all of them.”",
@@ -1115,7 +1121,7 @@ const EN = {
   "dialogue.raiders.urhoCamp.2": "“I saw the grey cloaks there and heard them talking by the fire. That is their new camp.”",
   "dialogue.raiders.urhoCamp.3": "“I found two guards beyond the smoke. That is the place. Keep your eyes open.”",
   "song.lesson.healLearned": "You learned the healing song",
-  "song.lesson.healLearnedSub": "The song is in your song slots. Return to the archer maiden.",
+  "song.lesson.healLearnedSub": "The song is now in your song slots. Use it to staunch bleeding.",
   "folk.leirinuotio": "Campfire",
   "dialogue.campfire.fire": "The raiders' campfire lies in the middle of the clearing.",
   "dialogue.campfire.examine": "Examine the campfire",

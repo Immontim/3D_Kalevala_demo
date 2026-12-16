@@ -69,15 +69,37 @@ describe("tehtäväloki", () => {
     choose(talk("yard", "emanta"), "ask-healer");
     expect(entry("archer-wound")?.site?.id).toBe("lakeside");
     choose(talk("lakeside", "tietaja"), "ask-heal-find-bull");
-    expect(entry("archer-wound")?.site?.id).toBe(HEALING_ESKER_ID);
+    expect(entry("healing-lakeside")?.site?.id).toBe(HEALING_ESKER_ID);
     store.update((state) => removeHuntGround(state, HEALING_ESKER_ID));
-    expect(entry("archer-wound")?.site?.id).toBe("lakeside");
+    expect(entry("healing-lakeside")?.site?.id).toBe("lakeside");
     give("moose_antlers");
-    choose(choose(talk("lakeside", "tietaja"), "ask-heal-again"), "pay-antlers");
+    choose(choose(talk("lakeside", "tietaja"), "ask-heal"), "pay-antlers");
     world.post({ type: "song.performed", context: "lesson", success: true, hits: 8, sceneId: "lakeside", songId: "heal" });
     expect(entry("archer-wound")?.site?.id).toBe(resolveSiteId(store.get(), "@archerYard"));
     world.post({ type: "npc.leftBehind", sceneId: "yard", npcId: "jousineito" });
     expect(entry("archer-wound")).toBeUndefined();
+  });
+
+  it("näyttää kummankin tietäjän vastikkeen ja kohteen myös ilman haavatietoa ja tallennuksesta", () => {
+    const { store, entry, give, reveal } = journey();
+    reveal("lakeside"); reveal("sagehome"); reveal("market");
+    store.update((state) => ({ ...state, engine: { ...state.engine, flags: { ...state.engine.flags,
+      "healing.assigned": true, "healing.lakesideSalt": true, "sage.healAsked": true, "sagehome.healAsked": true,
+    } } }));
+    expect(entry("archer-wound")).toBeUndefined();
+    expect(entry("healing-lakeside")).toMatchObject({ text: expect.stringContaining("suolaa"), site: { id: "market" } });
+    expect(entry("healing-stones")).toMatchObject({ text: expect.stringContaining("hirvaansarvet"), site: { id: "sagehome" } });
+    give("salt_pouch");
+    expect(entry("healing-lakeside")?.site?.id).toBe("lakeside");
+    store.update((state) => ({ ...state, engine: { ...state.engine, flags: { ...state.engine.flags, "sagehome.healPaid": true } } }));
+    expect(entry("healing-stones")?.text).toContain("Opettele");
+    const loaded = parseCampaign(serializeCampaign(store.get()))!;
+    const entries = questJournalEntries(loaded, "en");
+    expect(entries.find((q) => q.id === "healing-stones")?.text).toContain("gathering stones");
+    store.update((state) => ({ ...state, engine: { ...state.engine, flags: { ...state.engine.flags, "song.heal.learned": true, "archer.wounded": true } } }));
+    expect(entry("archer-wound")).toBeUndefined();
+    expect(entry("healing-lakeside")).toBeUndefined();
+    expect(entry("healing-stones")).toBeUndefined();
   });
 
   it("vaihtaa poistetun tyhjän leirin kohteen ensin emäntään ja sitten naapuritaloon", () => {

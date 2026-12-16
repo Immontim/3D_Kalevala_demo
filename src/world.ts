@@ -47,7 +47,7 @@ import { BUSH_RADIUS, pickPlant, planUndergrowth, plantRadius } from "./undergro
 import { TRAIL_MASK_SIZE, TRAIL_MASK_SPAN, rasterizeTrails } from "./trailMask";
 import { MARKET_TRAIL_BOULDER, sceneTrails } from "./sceneTrails";
 import kirveetUrl from "../assets/kirveet.glb?url";
-import { animalDebug, animalPose, dogGreetNext, folkBody, folkDebug, folkPath, loadGltf, setFolkNav, spawnAnimal, spawnVillager, updateFolk, vanishVillager, villagerWorkState, type VillagerDef } from "./folk";
+import { animalDebug, animalPose, dogGreetNext, folkBody, folkDebug, folkPath, equipVillagerSword, loadGltf, setFolkNav, spawnAnimal, spawnVillager, updateFolk, vanishVillager, villagerWorkState, type VillagerDef } from "./folk";
 import type { ClipSet } from "./clipVillager";
 import type { DogConfig, DogPlace } from "./dogLife";
 import type { PigPen } from "./pigLife";
@@ -154,7 +154,7 @@ export function setSiteInstance(next: { id: string; archer: boolean }) {
  * Pihan pysyvä tila `scene3d.ts`:ltä: terve ja parannettu jousineito seisovat, haavoittunut makaa
  * vuoteella ja kuollutta ei enää ole pihassa. Parannettu/kuollut menevät haavoittumislipun edelle.
  */
-export const yardState = { archerHealed: false, archerDead: false, archerWounded: false };
+export const yardState = { archerHealed: false, archerDead: false, archerWounded: false, urhoSwordGiven: false };
 
 /** Vihjeleiri käyttää nuotioaukiota, mutta sen nuotio sammuu tyhjänä ja voiton jälkeen. */
 export const raiderCampState = { active: false, occupied: false, defeated: false };
@@ -205,6 +205,7 @@ function placeArcherPresence(collision: CollisionWorld, standing: boolean) {
  * "healed" = nousee seisomaan vuoteen viereen; "dead" = jää vuoteelle eikä hänelle voi enää puhua.
  */
 export function setNpcStateInScene(scene: THREE.Scene, collision: CollisionWorld, npcId: string, state: string): boolean {
+  if (npcId === "urho" && state === "armed") { yardState.urhoSwordGiven = true; return equipVillagerSword("urho"); }
   if (npcId === "runolaulaja") return state === "leadToStones" && !!rite?.lead();
   if (npcId !== "jousineito") return false;
   if (state === "dead") return removeTalkable("jousineito");
@@ -2925,7 +2926,7 @@ function populateYardLife(scene: THREE.Scene, collision: CollisionWorld) {
         })
         : stationAt(s.key, s.x, s.z, s.yaw, { weight: s.weight, dwell: [10, 22] }));
       return spawnVillager(scene, {
-        id: "urho", url: charactersUrl, character: "urho", x: ux, y: groundHeight(ux, uz), z: uz, yaw: urho.yaw,
+        id: "urho", url: charactersUrl, character: "urho", sheathedSword: yardState.urhoSwordGiven, x: ux, y: groundHeight(ux, uz), z: uz, yaw: urho.yaw,
         armL: { upper: [0.14, -1, 0.04], fore: [0.1, -0.8, 0.45] }, armR: { upper: [0.14, -1, 0.04], fore: [0.1, -0.8, 0.45] },
         toolGrip: GRIP_MALE_R, routine: new Routine(stations, urho.key), ground: groundHeight, follow: urhoFollow,
         onEvent: (name, v) => chopping?.onEvent(name, v),

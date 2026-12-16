@@ -67,6 +67,8 @@ export interface VillagerDef {
   prop?: { name: string; hand: "L" | "R"; kind: "staff" | "bow" | "tool"; grip: { p: Dir; d: Dir } };
   /** Oikean käden otekanava myöhemmin käteen otettavalle työkalulle (urhon kirves, `holdTool`). */
   toolGrip?: { p: Dir; d: Dir };
+  /** Lahjaksi saatu miekka kulkee huotrassa vasemmalla kupeella. */
+  sheathedSword?: boolean;
   /** Päivärutiini: hahmo kävelee asemalta toiselle (`folkRoutine.ts`). Ilman sitä hahmo seisoo paikallaan. */
   routine?: Routine;
   /** Maan korkeus kävelevälle hahmolle. */
@@ -268,6 +270,9 @@ export function villagerPosition(id: string, out = new THREE.Vector3()): THREE.V
   return villager ? villager.root.getWorldPosition(out) : null;
 }
 
+/** Näyttää juuri lahjoitetun miekan myös saman käynnin aikana. */
+export function equipVillagerSword(id: string): boolean { return villagers.get(id)?.equipSheathedSword() ?? false; }
+
 /** Hahmo vaipuu näkyvistä hitaasti ja poistuu sitten kokonaan. Palauttaa false, jos tunnistetta ei ole. */
 export function vanishVillager(id: string, instant = false): boolean {
   const v = villagers.get(id) ?? clipVillagers.get(id);
@@ -344,6 +349,7 @@ class Villager implements Living, FolkBody, VillagerHandle {
   private returningFromWork = false;
   /** Malli juuren alla: kävellessä sitä lasketaan, kun askel ei muuten yllä maahan. */
   private model: THREE.Object3D | null = null;
+  private swordSource: THREE.Object3D | null = null;
   private legs: Record<"L" | "R", LegChain> | null = null;
   private arms: Record<"L" | "R", ArmChain> | null = null;
   /** Jalan pituus suhteessa aikuiseen mieheen (lapsella pienempi askel). */
@@ -496,6 +502,7 @@ class Villager implements Living, FolkBody, VillagerHandle {
       id, x: +this.x.toFixed(2), z: +this.z.toFixed(2), yaw: +this.turn.yaw.toFixed(2),
       action: this.action, station: r?.key ?? null, phase: r?.phase.kind ?? null,
       moving: this.moving, speed: +this.move.speed.toFixed(2), engaged: this.turn.engaged,
+      ...(this.def.id === "urho" ? { armed: !!this.model?.getObjectByName("urho-gift-sword") } : {}),
       tool: !!this.tool, carrying: !!this.carried, ...(this.seat ? { seat: +this.seat.t.toFixed(2) } : {}),
     };
   }
@@ -537,6 +544,7 @@ class Villager implements Living, FolkBody, VillagerHandle {
   constructor(private def: VillagerDef, source: THREE.Object3D, clips: readonly THREE.AnimationClip[] = []) {
     const clone = SkeletonUtils.clone(source);
     const rig = clone.getObjectByName("RIG") ?? clone;
+    this.swordSource = source.getObjectByName("sword") ?? null;
     let prop: THREE.Object3D | null = null;
     const seatProp = def.seat ? clone.getObjectByName(def.seat.prop.node) ?? null : null;
     for (const child of [...clone.children, ...rig.children]) {
@@ -701,6 +709,7 @@ class Villager implements Living, FolkBody, VillagerHandle {
       this.measureLimbs(rig);
     }
     this.model = clone;
+    if (def.sheathedSword) this.equipSheathedSword();
     this.action = def.action ?? "idle";
     this.actionBeforeHit = this.action;
 
@@ -715,9 +724,31 @@ class Villager implements Living, FolkBody, VillagerHandle {
   }
 
   /**
-   * Mittaa jalkojen ja käsien ketjut lepoasennosta. Juuri on vielä origossa kääntämättä, joten
-   * maailman pisteet ovat juuren paikallisia pisteitä.
+   * Lahjoitettu miekka valmiiseen GLB-kiinnitykseen ja huotra hips-luun mukaan.
    */
+  equipSheathedSword(): boolean {
+    if (!this.model || !this.swordSource) return false;
+    if (this.model.getObjectByName("urho-gift-sword")) return true;
+    const mount = this.model.getObjectByName("mount_huotra"), hips = this.model.getObjectByName("hips");
+    if (!mount || !hips) return false;
+    const sword = this.swordSource.clone(true); sword.name = "urho-gift-sword";
+    sword.position.set(0, 0, 0); sword.quaternion.identity(); sword.scale.setScalar(1); mount.add(sword);
+    // char_build.py: SHEATH_TOP, SHEATH_D ja belt_parts(scabbard=True), Blender Z ylös -> Three Y ylös.
+    const sheath = new THREE.Group(); sheath.name = "urho-gift-sheath";
+    sheath.quaternion.setFromUnitVectors(new THREE.Vector3(0, 0, 1), new THREE.Vector3(0.10, -0.93, -0.35).normalize());
+    sheath.position.set(0.19, 0.985, 0.03);
+    const leather = new THREE.MeshStandardMaterial({ color: 0x503626, roughness: 0.95 });
+    const bronze = new THREE.MeshStandardMaterial({ color: 0x9e6b24, metalness: 0.65, roughness: 0.65 });
+    for (const [width, depth, length, z, material] of [
+      [0.062, 0.02, 0.80, 0.40, leather], [0.066, 0.024, 0.05, 0.795, bronze], [0.068, 0.026, 0.04, 0.02, bronze],
+    ] as const) {
+      const part = new THREE.Mesh(new THREE.BoxGeometry(width, depth, length), material);
+      part.position.z = z; sheath.add(part);
+    }
+    this.model.add(sheath); this.model.updateMatrixWorld(true); hips.attach(sheath);
+    prepareMeshes(sheath); prepareMeshes(sword); return true;
+  }
+
   private measureLimbs(rig: THREE.Object3D) {
     rig.updateMatrixWorld(true);
     const at = (o: THREE.Object3D) => o.getWorldPosition(new THREE.Vector3());
