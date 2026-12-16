@@ -161,7 +161,9 @@ export function mountTrade(seller: TradeSeller | MerchantTrade, host: HTMLElemen
       else if (update.changed) {
         offered.clear();
         requested.clear();
-        render(mode === "proposal" ? "haggleAccepted" : "accepted");
+        // Matkalaisten auttajan maine kuuluu noin joka toisessa tinkimällä syntyneessä kaupassa.
+        const goodwill = store.get().engine.flags["travellers.goodwill"] && Math.random() < 0.5;
+        render(mode !== "proposal" ? "accepted" : goodwill ? "haggleGoodwill" : "haggleAccepted");
       }
     }
     const confirm = button(t("trade.confirm"), () => submit("direct"));

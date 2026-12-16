@@ -3,6 +3,7 @@
 
 import { MARKET_TRADE_EN, MARKET_TRADE_FI } from "./marketTradeLines";
 import { MERCHANT_EN, MERCHANT_FI } from "./merchantText";
+import { COUPLE_EN, COUPLE_FI } from "./coupleText";
 
 export const LANGUAGE_STORE = "laulun-miekka.language.v1";
 export type Language = "fi" | "en";
@@ -10,6 +11,7 @@ export type Language = "fi" | "en";
 const FI = {
   ...MARKET_TRADE_FI,
   ...MERCHANT_FI,
+  ...COUPLE_FI,
   "map.item.pohjaCharm": "Pohjan noitakalu",
   "dialogue.sage.giveCharm": "Anna noitakalu tietäjälle.",
   "dialogue.sage.giveCharm.2": "Tässä on vainolaisen noitakalu. Ota se.",
@@ -503,8 +505,6 @@ const FI = {
   "ambush.clearedSub": "Väijyjät makaavat maassa. Polku vie eteenpäin tai takaisin.",
   "ambush.deathTitle": "Kaaduit polulle",
   "ambush.deathSub": "Väijyjät veivät ruokasi. Palaat kartalle.",
-  "couple.helpTitle": "Apua!",
-  "couple.helpSub": "Nuori pariskunta perääntyy Pohjan sotureiden edeltä sinua kohti.",
   "map.title": "Kalevalan maat",
   "map.journey": "Matka",
   "map.weather.clear": "Selkeä",
@@ -1025,6 +1025,7 @@ export type TextKey = keyof typeof FI;
 const EN = {
   ...MARKET_TRADE_EN,
   ...MERCHANT_EN,
+  ...COUPLE_EN,
   "map.item.pohjaCharm": "Pohjola charm",
   "dialogue.sage.giveCharm": "Give the charm to the sage.",
   "dialogue.sage.giveCharm.2": "Here is the raider's charm. Take it.",
@@ -1514,8 +1515,6 @@ const EN = {
   "ambush.clearedSub": "The ambushers lie on the ground. The path leads on, or back.",
   "ambush.deathTitle": "You fell on the path",
   "ambush.deathSub": "The ambushers took your food. You return to the map.",
-  "couple.helpTitle": "Help!",
-  "couple.helpSub": "A young couple backs away from the Pohjola warriors toward you.",
   "arena.lakeruin.name": "Lakeshore, ruined",
   "arena.lakeruin.desc": "The same shore later: the cabin has burned down, the sage lies dead in a pool of blood, the boat and dog are gone. No opponents.",
   "lakeruin.title": "Ruined Shore",

@@ -120,6 +120,7 @@ export function haggleAcceptanceChance(state: CampaignState, spread: () => numbe
   if (flags["smithy.tradeMade"] || flags["trade.smithMeat"]) chance += 0.05 + 0.05 * spread();
   if (flags["offering.made"]) chance += 0.05 + 0.05 * spread();
   if (buying && flags["merchant.meatGift"]) chance += 0.05;
+  if (flags["travellers.goodwill"]) chance += 0.05;
   return chance;
 }
 

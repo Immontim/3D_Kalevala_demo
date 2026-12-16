@@ -3,6 +3,7 @@
 import type { TextKey } from "../i18n";
 import { marketTradeLineKeys, type MarketTradeSpeaker } from "../marketTradeLines";
 import { COUNTERS, FLAGS } from "./registry";
+import { COUPLE_DIALOGUE, COUPLE_NEW_MEETING } from "./coupleDialogue";
 import { MERCHANT_DIALOGUES } from "./merchantDialogue";
 import type { Condition, Dialogue, DialogueChoice, DialogueEntry, DialogueNode, Rule, WorldData } from "./types";
 
@@ -1213,12 +1214,13 @@ export const MARKET_DIALOGUES: readonly Dialogue[] = [
 export const GAME_WORLD: WorldData = {
   flags: FLAGS,
   counters: COUNTERS,
-  rules: [...RULES, SMITHY_EXCHANGE_OFFERED],
+  rules: [...RULES, SMITHY_EXCHANGE_OFFERED, COUPLE_NEW_MEETING],
   dialogues: [
     SAGE_DIALOGUE, ARCHER_DIALOGUE, HOUSEWIFE_DIALOGUE, HOUSEWIFE_B_DIALOGUE, YOUNG_WARRIOR_DIALOGUE,
     SMITH_DIALOGUE, SMITHY_CHILD_DIALOGUE, SMITHY_CHILD_DOG_DIALOGUE, SMITHY_CHILD_DOG_AWAY_DIALOGUE, SMITHY_APPRENTICE_DIALOGUE,
     LOUHI_DIALOGUE, CUPSTONE_DIALOGUE, OFFERING_STONE_DIALOGUE, COLD_CAMPFIRE_DIALOGUE, SAGE_HOME_DIALOGUE, SAGE_LEADING_DIALOGUE, SAGE_STONES_DIALOGUE,
     ...MARKET_DIALOGUES,
     ...MERCHANT_DIALOGUES,
+    COUPLE_DIALOGUE,
   ],
 };

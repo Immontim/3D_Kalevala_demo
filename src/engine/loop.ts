@@ -28,6 +28,7 @@ import { worldRuntime } from "./store";
 import { updateSceneItemFocus } from "./sceneItems";
 import { closeDialogue, dialogueOpen } from "./dialogue";
 import { updateMerchantDialogue } from "./merchant";
+import { updateCoupleDialogue } from "./couple";
 import { closeLoot, lootOpen } from "./loot";
 import { updateExit } from "./exit";
 import { postLeftBehind, returnToMap } from "./leave";
@@ -126,7 +127,10 @@ export function simulate(realDt: number) {
   if (paused || choosing || talking) dt = 0;
   if (g.running && !paused && choosing) updateChoice();
   else if (g.running && talking) {
-    if (dialogueOpen) updateMerchantDialogue(realDt);
+    if (dialogueOpen) {
+      updateMerchantDialogue(realDt);
+      updateCoupleDialogue(realDt);
+    }
   } else if (advanceWorld) {
     g.gameTime += dt;
     updateSong();

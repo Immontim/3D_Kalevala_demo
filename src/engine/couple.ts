@@ -1,8 +1,7 @@
 // Matkalaispari väijytyksessä: nuori mies ja nainen seisovat polun keskivaiheilla, Pohjan soturit
 // tulevat polun toisesta päästä ja sankari toisesta. Kun sankari näkyy, pari perääntyy hitaasti
-// häntä kohti kasvot sotureihin päin ja soturit lähtevät liikkeelle. Puhetta ei vielä ole
-// (omistaja 2026-12-15: lisätään myöhemmin). Soturien tekoäly ei tunne paria, joten he eivät
-// vielä lyö matkalaisia.
+// häntä kohti kasvot sotureihin päin ja soturit lähtevät liikkeelle. Soturien kaaduttua naiselle voi
+// puhua (`world/coupleDialogue.ts`). Soturien tekoäly ei tunne paria, joten pari selviää aina.
 import * as THREE from "three";
 import { clone } from "three/examples/jsm/utils/SkeletonUtils.js";
 import type { GLTF } from "three/examples/jsm/loaders/GLTFLoader.js";
@@ -14,6 +13,7 @@ import { wideLand } from "../ambushWide";
 import type { CircleCollider } from "../collision";
 import { loadGltf } from "../folk";
 import { t } from "../i18n";
+import { addTalkable, removeTalkable } from "../interact";
 import { rngStream } from "../map/placement";
 import { wrapAngle } from "../npcTurn";
 import { sceneTrails } from "../sceneTrails";
@@ -95,6 +95,11 @@ export function coupleLayoutFor(site: string | null): CoupleLayout {
 
 export function coupleActive() {
   return active;
+}
+
+/** Nainen on paikalla ja voi kiittää sankaria. */
+export function coupleCanThank() {
+  return active && people.some((person) => person.id === "matkanainen");
 }
 
 /** Soturien lähtöpaikat polun etupäässä: kärki polulla, muut sen sivuilla ja takana. */
@@ -237,6 +242,7 @@ function spawnPerson(model: GLTF, id: PersonId, side: number): Person | null {
 }
 
 function removeCouple() {
+  removeTalkable("matkanainen");
   for (const person of people) {
     person.collider.blocksMovement = false;
     person.mixer.stopAllAction();
@@ -327,17 +333,33 @@ export function updateCouple(dt: number) {
       showMsg(t("couple.helpTitle"), t("couple.helpSub"), 3);
     }
   }
-  if (phase === "backing" && g.enemies.length === 0) phase = "safe";
+  if (phase !== "safe" && g.enemies.length === 0) {
+    phase = "safe";
+    const woman = people.find((person) => person.id === "matkanainen");
+    if (woman) addTalkable({ id: woman.id, name: t("couple.womanName"), x: woman.x, z: woman.z });
+  }
   for (const person of people) {
-    if (phase === "safe") {
-      // Vaara on ohi: käännytään sankariin päin ja jäädään odottamaan (kiitos tulee puheen myötä).
-      face(person, Math.atan2(g.player.pos.x - person.x, g.player.pos.z - person.z), dt);
-      play(person, person.idle);
-    } else {
+    if (phase === "safe") attendPlayer(person, dt);
+    else {
       face(person, threatYaw(person), dt);
       const moving = phase === "backing" && backAway(person, dt);
       play(person, moving ? person.walk : person.idle);
     }
+    person.mixer.update(dt);
+  }
+}
+
+/** Vaara on ohi: käännytään sankariin päin ja jäädään odottamaan puhetta. */
+function attendPlayer(person: Person, dt: number) {
+  face(person, Math.atan2(g.player.pos.x - person.x, g.player.pos.z - person.z), dt);
+  play(person, person.idle);
+}
+
+/** Peli pysähtyy keskustelun ajaksi. Pari katsoo sankaria ja hengittää silti. */
+export function updateCoupleDialogue(dt: number) {
+  if (!active || phase !== "safe") return;
+  for (const person of people) {
+    attendPlayer(person, dt);
     person.mixer.update(dt);
   }
 }

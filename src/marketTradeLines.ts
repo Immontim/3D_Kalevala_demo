@@ -69,6 +69,12 @@ const LINES = {
       ["»Vähän häviän. Käyköön.»", "“I lose a little. Agreed.”"],
       ["»Sinä voitit. Kaupat.»", "“You win. A bargain.”"],
     ],
+    haggleGoodwill: [
+      ["»No, sinulle menköön tällä hintaa. Kuulin: sinä pidät matkalaisten puolta poluilla.»", "“Well, for you, this price. I hear you stand up for travellers on the paths.”"],
+      ["»Nuori nainen kertoi sinusta. Ajoit rosvot, et ottanut palkkaa. Ota.»", "“A young woman told of you. You drove off raiders, took no pay. Take it.”"],
+      ["»Hyvä miekka oikealla puolella. Siitä minä annan vähän periksi.»", "“Good sword on the right side. For that I give a little.”"],
+      ["»Minun pojat kulkevat myös teitä. Sinä pidät tiet vapaina. Sovittu.»", "“My sons walk roads too. You keep roads free. Agreed.”"],
+    ],
     mail: [
       ["»Rengaspaita. Kaksi ehjää pronssirengasta. Molemmat jäävät minulle.»", "“Mail shirt. Two whole bronze rings. Both stay with me.”"],
       ["»Tuhat pientä rengasta. Niistä pyydän kaksi isoa. Pronssia, ehjiä.»", "“A thousand little rings. For them I ask two big ones. Bronze, whole.”"],
@@ -205,6 +211,12 @@ const LINES = {
       ["»Vien nuo mielelläni kotiin. Saat mitä pyysit, vaikka hiukan jäimmekin vajaaksi.»", "“I will gladly take those home. You may have what you asked for, though the trade falls a little short.”"],
       ["»Hyvä on, käärin omasi matkaan. Tällä kertaa tuo saa riittää.»", "“Very well, I will wrap your goods for the road. That will do this time.”"],
     ],
+    haggleGoodwill: [
+      ["»No, sinulle menköön tällä hintaa. Olen kuullut, että pidät matkustavaisten puolta poluilla.»", "“Well, you may have it at this price. I've heard you stand up for travellers on the paths.”"],
+      ["»Sinäkö se olit, joka pelasti sen nuoren parin? Siinä tapauksessa en ala vähästä kitsastella.»", "“Was it you who saved that young couple? Then I won't be stingy over so little.”"],
+      ["Emäntä hymyilee. »Palkatta autoit, kuulemma. Nyt on minun vuoroni antaa hiukan.»", "The housewife smiles. “You helped and asked for nothing, they say. Now it's my turn to give a little.”"],
+      ["»Omakin väkeni kulkee niitä polkuja. Ota evääsi, ja kiitos, että pidät ne turvassa.»", "“My own folk walk those paths. Take your provisions, and thank you for keeping them safe.”"],
+    ],
     fish: [
       ["»Kalaa kuivatin tuulessa, jotta se kestää matkalla.»", "“I dried the fish in the wind so it keeps on the road.”"],
       ["»Ota kalaa, jos edessä on pitkä taival.»", "“Take some fish if you have a long road ahead.”"],
@@ -284,6 +296,12 @@ const LINES = {
       ["»Olisin pyytänyt hiukan enemmän, mutta tästä on minulle hyötyä. Ota omasi.»", "“I would have asked a little more, but these will be useful to me. Take what is yours.”"],
       ["»Käyköön. Vähästä ei kannata rikkoa kauppaa.»", "“Let it stand. It is not worth breaking a bargain over so little.”"],
       ["»Tällä kertaa suostun. Minä panen nämä talteen ja sinä viet omasi.»", "“This time I agree. I will put these away, and you can take yours.”"],
+    ],
+    haggleGoodwill: [
+      ["»No, menköön sinulle tällä hintaa. Täällä kerrotaan, että puolustat matkalaisia poluilla.»", "“Well, let it go to you at this price. They say here that you defend travellers on the paths.”"],
+      ["Nuori nainen katsoo sinua tarkemmin. »Sinä siis ajoit Pohjan miehet pois. Silloin tämä riittää minulle.»", "The young woman takes a closer look at you. “So you drove off the men of Pohjola. Then this is enough for me.”"],
+      ["»Kuulin soljesta, jota et huolinut. Sellaiselle ihmiselle annan mielelläni hiukan periksi.»", "“I heard about the brooch you wouldn't take. I'll gladly give a little ground to someone like that.”"],
+      ["»Sinun ansiostasi uskallan itsekin kävellä kotiin. Kaupat siis.»", "“Thanks to you, I dare walk home myself. A bargain, then.”"],
     ],
     gloves: [
       ["»Pehmitin nahan itse. Sormet jätin vapaiksi, ettei ote kahvasta lipsu.»", "“I softened the leather myself. I left the fingers free, so your grip on the hilt won’t slip.”"],
@@ -376,6 +394,12 @@ const LINES = {
       ["»Tuuli nousee. Suostun, ystävä.»", "“Wind rising. I agree, friend.”"],
       ["»Sinä saisit paikan laivassani. Kaupat!»", "“A place for you on my ship. A bargain!”"],
       ["»Vähän vähemmän, mutta hyvä mieli. Sovittu.»", "“A little less, but a happy heart. Agreed.”"],
+    ],
+    haggleGoodwill: [
+      ["»Haa, sinulle tällä hinnalla! Kuulin, ystävä: sinä autat matkalaisia poluilla.»", "“Ah, for you, this price! I heard, friend: you help travellers on the paths.”"],
+      ["»Hyvä maine on kuin myötätuuli. Sinulla sitä on. Kaupat!»", "“Good name is like fair wind. You have it. A bargain!”"],
+      ["»Nuori pari kertoi. Kaksi henkeä, ei palkkaa! Ota, ystävä, ota.»", "“Young couple told me. Two lives, no pay! Take it, friend, take it.”"],
+      ["»Turvallinen polku tuo ostajia. Siitä sinulle vähän halvemmalla.»", "“Safe path brings buyers. So for you, a little cheaper.”"],
     ],
     salt: [
       ["»Suolanassakka. Puolen pronssirenkaan arvo, ystävä.»", "“Salt pouch. Worth half a bronze ring, friend.”"],
