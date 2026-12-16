@@ -1,5 +1,20 @@
 # Assettien lähteet ja lisenssit
 
+## Projektin omat osuudet
+
+© 2026 Timo (Immontim). Projektin omien mallien, tekstuurien, animaatioiden
+ja muiden assettien oikeudet pidätetään siltä osin kuin aineisto saa lain
+mukaista suojaa. Yleistä uudelleenkäyttölupaa ei myönnetä; katso
+[projektin oikeusteksti](../LICENSE.md). Toteutus on tekoälyavusteinen.
+
+Merkintä koskee vain projektin omia suojattuja osuuksia. Ulkopuoliset
+alkuperäisaineistot säilyvät omilla lisensseillään ja ehdoillaan myös
+projektissa muokattuina tai omiin malleihin yhdistettyinä. Alla eritellään
+lähteet ja projektissa tehdyt muutokset. Äänien palvelukohtaiset ehdot
+on merkitty erikseen.
+
+## Ulkopuoliset lähteet
+
 Ulkopuoliset assetit ovat [Poly Havenista](https://polyhaven.com) ja Blender
 Studiolta, lisenssiltään **CC0** (vapaa käyttää, ei nimeämisvelvoitetta).
 Poikkeus ovat eläimet (`animals/`), jotka ovat **CC-BY 4.0** -lisenssillä ja

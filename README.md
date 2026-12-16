@@ -4,6 +4,17 @@ Selaimessa pyörivä 3D-roolipeli Kalevalan aihepiiristä ja AI-avusteisen
 3D-kehityksen harjoitus. Ensimmäinen prototyyppi on "Laulun miekka":
 miekkataistelu metsäaukiolla ja laululoitsu, joka hidastaa ajan.
 
+## Tekijät ja käyttöoikeudet
+
+Pelin suunnittelu ja kehityksen ohjaus: Timo (Immontim). Toteutettu
+tekoälyavusteisesti Clauden ja OpenAI Codexin avulla.
+
+© 2026 Timo (Immontim). Oikeudet pidätetään siltä osin kuin aineisto saa
+lain mukaista suojaa. Projektin omalle koodille ja aineistolle ei myönnetä
+yleistä uudelleenkäyttölupaa; katso [oikeusteksti](LICENSE.md).
+Ulkopuolisilla aineistoilla ja riippuvuuksilla on omat lisenssinsä;
+assettien lähteet ja ehdot ovat [lähdeluettelossa](assets/CREDITS.md).
+
 ## Ajaminen
 
 Tarvitset [Bunin](https://bun.sh).
