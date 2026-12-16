@@ -6,12 +6,13 @@ import {
 
 describe("markkinaväen repliikit", () => {
   const common = ["greet", "accepted", "tooSmall", "unwanted", "soldOut"] as const;
-  const market = [...common, "noChange", "banned", "strict", "distrust", "haggleAccepted", "haggleRefused"] as const;
+  const market = [...common, "noChange", "banned", "strict", "distrust", "haggleAccepted", "haggleGoodwill", "haggleRefused"] as const;
   const speakers = {
     smith: [...market, "mail", "mailPayment", "greaves", "shield", "arrows"],
     forge: [...common, "arrows"],
     trader: [...market, "salt"],
     maid: [...market, "backpack", "largeBackpack", "gloves", "glovesBlack"],
+    housewife: [...market, "fish", "flatbread"],
   } as const satisfies Partial<Record<MarketTradeSpeaker, readonly MarketTradeSituation[]>>;
 
   for (const speaker of Object.keys(speakers) as (keyof typeof speakers)[]) {

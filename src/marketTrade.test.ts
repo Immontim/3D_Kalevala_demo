@@ -362,6 +362,17 @@ describe("market haggling", () => {
     }, "proposal")).toMatchObject({ ok: false, reason: "haggle-refused" });
   });
 
+  it("adds five percentage points to all haggling for helping travellers without reward", () => {
+    const state = customer(8);
+    expect(evaluateTrade(state, "smith", arrows, "proposal")).toMatchObject({ ok: false, reason: "haggle-refused" });
+    state.engine.flags["travellers.goodwill"] = true;
+    expect(haggleAcceptanceChance(state, () => 0)).toBeCloseTo(0.55);
+    expect(haggleAcceptanceChance(state, () => 0, false)).toBeCloseTo(0.55);
+    expect(evaluateTrade(state, "smith", arrows, "proposal").ok).toBe(true);
+    state.engine.flags["merchant.meatGift"] = true;
+    expect(haggleAcceptanceChance(state, () => 0)).toBeCloseTo(0.6);
+  });
+
   it("cannot reroll a proposal by reloading or failing to save", () => {
     const state = customer(1);
     const store = createCampaignStore(state, () => false);

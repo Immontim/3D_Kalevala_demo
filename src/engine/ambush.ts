@@ -24,7 +24,7 @@ import type { Encounter } from "./encounter";
 import { showMsg } from "./hud";
 import type { Pickable } from "./sceneItems";
 import { g } from "./state";
-import { configureCouple, coupleActive, coupleWarriorSpots, setCoupleWarriorWake, startCouple, updateCouple } from "./couple";
+import { configureCouple, coupleActive, coupleCanThank, coupleWarriorSpots, setCoupleWarriorWake, startCouple, updateCouple } from "./couple";
 import { campaignStore } from "./store";
 import { world } from "./view";
 
@@ -181,7 +181,7 @@ export const ambush: Encounter = {
       return;
     }
     ambushState.cleared = true;
-    showMsg(t("ambush.cleared"), t("ambush.clearedSub"), 3.2);
+    showMsg(t("ambush.cleared"), t(coupleCanThank() ? "couple.clearedSub" : "ambush.clearedSub"), 3.2);
   },
   onPlayerDeath(goToMap) {
     // Väijyjät vievät kaikki ruoat (omistaja 2026-11-26). Epäonnistunut tallennus jättää ruoat; paluu tapahtuu silti.

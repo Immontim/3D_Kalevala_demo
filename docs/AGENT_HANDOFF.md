@@ -6,24 +6,22 @@ Säännöt: `AGENTS.md`, kohta "Handoff: kontekstiin mahtuva, ei hautausmaa".
 
 ## Nykytila
 
-Päivitetty 2026-12-16 (Claude, pohja `origin/main` `ff47b5c`).
+Päivitetty 2026-12-16 (Claude, pohja `origin/main` `1994fa0`).
 
-- **Matkalaispari v09.31.01**, `claude/couple-ambush-hold` (tarkista merge-tila). Koodi valmis, ei omistajan
-  käsin testaama. `bun run test --maxWorkers=2` (933), `lint`, `build` läpi. Savutesti dev-palvelimella: metsä,
-  suo, ranta ja kannas, ei konsolivirheitä, läppärillä 22–60 FPS. Taistelua ei pelattu käsin (soturit kaadettiin
+- **Matkalaispari v09.32.00**, `claude/couple-thanks` (tarkista merge-tila). Koodi valmis, ei omistajan
+  käsin testaama. `bun run test --maxWorkers=2` (942), `lint`, `build` läpi. Savutesti dev-palvelimella: metsän
+  kiitosdialogi ja markkinasepän repliikki, ei konsolivirheitä. Taistelua ei pelattu käsin (soturit kaadettiin
   `__game.killEnemies()`llä).
   - `couple-...`-tunniste, `rollCoupleAmbush` 35 % vihamielisistä. `engine/couple.ts`: pari polun keskellä, soturit
     etupäässä `lurk` 0,01 (`lurk` on heräämissäde: suuri arvo herättää heti). Sankarin tultua 20 m (laaja 34 m)
     päähän, aikaisintaan 2,2 s:n kuluttua, soturit heräävät ja pari perääntyy 0,6 m/s.
-  - Ei vielä: puhe, soturien iskut pariin. Tavallisen väijytyksen otsikko »Väijytys!« jää yhä
+  - `world/coupleDialogue.ts`, tekstit `coupleText.ts`. Nainen on puhuteltava vasta soturien kaaduttua. Solki tai
+    `travellers.goodwill` (+5 %-yksikköä kaikkeen markkinatinkimiseen, ei kasaudu). `couple.thanked` nollautuu
+    seuraavan `ambush`-kohtauksen alussa. Tienneuvo ei vaadi leirin voittoa, toisin kuin kulkukauppiaalla.
+  - Ei vielä: miehen puhe, soturien iskut pariin (pari selviää aina). Tavallisen väijytyksen otsikko »Väijytys!« jää yhä
     »Polku vie pois« -vihjeen alle (`exit.ts`). Savutesti
     `?scene=ambush&site=couple-7-n` (`-shore-r`, `-bog`), `__game.couple`.
-- **Karttapilvet v09.30.01**, `codex/map-cloud-art` (tämän handoffin commit, tarkista merge-tila
-  `git fetch origin` ja `git merge-base --is-ancestor HEAD origin/main` haarassa).
-  Koodi valmis, julkaisematta. `bun install --frozen-lockfile`, `bun run test --maxWorkers=4` (932),
-  `bunx tsc --noEmit`, `bun run lint`, `bun run build` läpi. Sisäisessä selaimessa sadepilvien ääriviivat
-  ja sadeviivat erottuivat, maasto ja sankari näkyivät, sää ja taivaspaneeli päivittyivät askeleella.
-  Konsolivirheitä ei ollut. `map/summerArt.ts` piirtää pilvet karttakoordinaateissa.
+- **Karttapilvet.** `map/summerArt.ts` piirtää pilvet karttakoordinaateissa.
 - **Sankarin kengät.** `fighter.ts` `attachPart` käyttää `shoes.glb`:n mies- ja naismalleja sekä vanhaa
   jalkinemeshiä varalla. Naissankarin kengät liikkeessä odottavat pelitestiä.
 - **Kesäsää.** `world/summer.ts` johtaa sään, märkyyden ja kellon kampanjasta. `summerLighting.ts` ja
