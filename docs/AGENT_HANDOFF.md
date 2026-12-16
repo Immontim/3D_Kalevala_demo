@@ -6,13 +6,17 @@ Säännöt: `AGENTS.md`, kohta "Handoff: kontekstiin mahtuva, ei hautausmaa".
 
 ## Nykytila
 
-Päivitetty 2026-12-15 (Claude, pohja `origin/main` `cd87873`).
+Päivitetty 2026-12-16 (Claude, pohja `origin/main` `ff47b5c`).
 
-- **Matkalaispari v09.31.00**, `claude/couple-ambush` (tarkista merge-tila). Koodi valmis, **ei pelattu eikä
-  buildattu** (pilvessä ei pakettiasennuksia). `bun test` ilman paketteja: 900 läpi, 4 kaatuu kuten mainissa.
+- **Matkalaispari v09.31.01**, `claude/couple-ambush-hold` (tarkista merge-tila). Koodi valmis, ei omistajan
+  käsin testaama. `bun run test --maxWorkers=2` (933), `lint`, `build` läpi. Savutesti dev-palvelimella: metsä,
+  suo, ranta ja kannas, ei konsolivirheitä, läppärillä 22–60 FPS. Taistelua ei pelattu käsin (soturit kaadettiin
+  `__game.killEnemies()`llä).
   - `couple-...`-tunniste, `rollCoupleAmbush` 35 % vihamielisistä. `engine/couple.ts`: pari polun keskellä, soturit
-    etupäässä `lurk` 1000; sankarin tultua 20 m (laaja 34 m) päähän soturit heräävät ja pari perääntyy 0,6 m/s.
-  - Ei vielä: puhe, soturien iskut pariin. Riskit: suon lammikot lähtöpaikoilla, FPS. Savutesti
+    etupäässä `lurk` 0,01 (`lurk` on heräämissäde: suuri arvo herättää heti). Sankarin tultua 20 m (laaja 34 m)
+    päähän, aikaisintaan 2,2 s:n kuluttua, soturit heräävät ja pari perääntyy 0,6 m/s.
+  - Ei vielä: puhe, soturien iskut pariin. Tavallisen väijytyksen otsikko »Väijytys!« jää yhä
+    »Polku vie pois« -vihjeen alle (`exit.ts`). Savutesti
     `?scene=ambush&site=couple-7-n` (`-shore-r`, `-bog`), `__game.couple`.
 - **Karttapilvet v09.30.01**, `codex/map-cloud-art` (tämän handoffin commit, tarkista merge-tila
   `git fetch origin` ja `git merge-base --is-ancestor HEAD origin/main` haarassa).
