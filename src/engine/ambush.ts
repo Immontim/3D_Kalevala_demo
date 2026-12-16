@@ -46,8 +46,11 @@ export function configureAmbush(site: string | null) {
   configureCouple(site);
 }
 
-/** Matkalaisparin soturit odottavat polun etupäässä, kunnes pari huomaa sankarin (couple.ts herättää). */
-const COUPLE_HOLD = 1000;
+/**
+ * Matkalaisparin soturit odottavat polun etupäässä, kunnes pari huomaa sankarin (couple.ts herättää).
+ * `lurk` on heräämissäde: lähes nolla pitää soturit paikoillaan, mutta osuma herättää heidät silti.
+ */
+const COUPLE_HOLD = 0.01;
 
 setCoupleWarriorWake(() => {
   for (const enemy of g.enemies) if (enemy.ai) enemy.ai.lurk = 0;

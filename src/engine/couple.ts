@@ -36,6 +36,8 @@ const RADIUS = 0.30;
 const TURN_RATE = 3.0;
 /** Perääntymisen vauhti (m/s). Kävelyleike soi takaperin tällä nopeudella, jotta jalat eivät liu'u. */
 const BACK_SPEED = 0.6;
+/** Pari huomaa sankarin aikaisintaan näin pitkän ajan päästä (s), jotta polunsuun vihje ei peitä avunhuutoa. */
+const NOTICE_DELAY = 2.2;
 /** Pari pysähtyy näin lähelle sankaria ja jää hänen eteensä. */
 const STOP_DISTANCE = 4.5;
 const STOP_AHEAD = 3.2;
@@ -73,6 +75,7 @@ let pendingModels: Promise<[GLTF | null, GLTF | null]> | null = null;
 let people: Person[] = [];
 let colliders = new Map<PersonId, CircleCollider>();
 let phase: Phase = "waiting";
+let waited = 0;
 let visit = 0;
 let wakeWarriors: () => void = () => {};
 
@@ -248,6 +251,7 @@ export function startCouple() {
   removeCouple();
   if (!active) return;
   phase = "waiting";
+  waited = 0;
   const currentVisit = ++visit;
   void pendingModels?.then(([man, woman]) => {
     if (visit !== currentVisit || !active) return;
@@ -313,7 +317,9 @@ export function updateCouple(dt: number) {
   if (!active || people.length === 0 || dt <= 0) return;
   if (phase === "waiting") {
     const at = center();
-    const noticed = Math.hypot(g.player.pos.x - at.x, g.player.pos.z - at.z) <= layout.noticeRange
+    waited += dt;
+    const near = Math.hypot(g.player.pos.x - at.x, g.player.pos.z - at.z) <= layout.noticeRange;
+    const noticed = (near && waited >= NOTICE_DELAY)
       || g.enemies.some((enemy) => enemy.ai?.lurk === 0);
     if (noticed) {
       phase = "backing";
