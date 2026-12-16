@@ -6,8 +6,16 @@ Säännöt: `AGENTS.md`, kohta "Handoff: kontekstiin mahtuva, ei hautausmaa".
 
 ## Nykytila
 
-Päivitetty 2026-12-16 (Claude, pohja `origin/main` `1994fa0`).
+Päivitetty 2026-12-16 (Codex, pohja `origin/main` `0612c72`).
 
+- **Oikeus- ja tekijämerkinnät v09.32.01**, `codex/copyright-notices` (tarkista merge-tila).
+  Koodi valmis, ei deployattu eikä omistajan käsin testaama. `LICENSE.md` on omien suojattujen osuuksien
+  oikeusteksti; README ja `assets/CREDITS.md` viittaavat siihen. Pelin tekijätiedoissa Timo (Immontim),
+  tekoälyavusteinen toteutustapa ja oikeusmerkintä FI/EN. Ulkopuolisten aineistojen ehdot säilyvät.
+  `bun install --frozen-lockfile`, `bun run lint` ja `bun run build` läpi. Sisäisessä selaimessa FI/EN-tekstit
+  näkyivät, ei konsolivirheitä. Testiajoissa `--maxWorkers=4` ja `--maxWorkers=2` 941/942 läpi:
+  lintujen pitkä simulaatio ylitti 5 s:n aikarajan. `bun run test --maxWorkers=2 --testTimeout=15000`: 942/942 läpi.
+  GLB-metatietoja ei muutettu eikä malleja viety uudelleen.
 - **Matkalaispari v09.32.00**, `claude/couple-thanks` (tarkista merge-tila). Koodi valmis, ei omistajan
   käsin testaama. `bun run test --maxWorkers=2` (942), `lint`, `build` läpi. Savutesti dev-palvelimella: metsän
   kiitosdialogi ja markkinasepän repliikki, ei konsolivirheitä. Taistelua ei pelattu käsin (soturit kaadettiin
