@@ -78,6 +78,7 @@ export function initScene3d(route: Extract<AppRoute, { mode: "scene" }>) {
   yardState.archerHealed = campaign.engine.flags["archer.healed"] === true;
   yardState.archerDead = campaign.engine.flags["archer.dead"] === true;
   yardState.archerWounded = campaign.engine.flags["archer.wounded"] === true;
+  yardState.urhoSwordGiven = campaign.engine.flags["urho.swordGiven"] === true;
   configureRaiderCamp(route.scene === "clearing" ? route.site : null, campaign);
   // Väijytys: siemen ja kulkusuunta tunnisteesta; polunsuiden karttasuunta kulkusuunnasta.
   if (route.scene === "ambush") {

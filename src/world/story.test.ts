@@ -25,7 +25,7 @@ function setup(seed = 42) {
     if (!inventory) throw new Error("testin esine ei mahtunut");
     return { ...s, player: { ...s.player, inventory } };
   });
-  const wound = () => { for (let i = 0; i < 3; i++) store.update(recordAmbushEncounter); };
+  const wound = () => { for (let i = 0; i < 3; i++) store.update(recordAmbushEncounter); runtime.post({ type: "npc.talked", sceneId: "yard", npcId: "jousineito" }); };
   const lesson = (songId: "heal" | "sleep", success = true) => runtime.post({
     type: "song.performed", context: "lesson", songId, sceneId: "lakeside", success, hits: success ? 8 : 1,
   });
@@ -170,8 +170,8 @@ describe("uusi juonikokonaisuus aidosta uudesta matkasta", () => {
     choose(talk(), "ask-heal-find-bull");
     expect(store.get().world.knownSiteIds).toContain(HEALING_ESKER_ID);
     store.update((s) => removeHuntGround(s, HEALING_ESKER_ID));
-    const demand = choose(talk(), "ask-heal-again").next!;
-    choose(demand, "ask-bull");
+    const demand = choose(talk(), "ask-heal-find-bull").next!;
+    expect(demand.view.nodeId).toBe("healHunt");
     expect(store.get().world.siteInstances.some((s) => s.id === HEALING_ESKER_ID)).toBe(true);
   });
 

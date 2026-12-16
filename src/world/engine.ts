@@ -3,6 +3,7 @@
 // säännöt määrittelyjärjestyksessä (jokainen näkee edellisten muutokset), eikä efekti
 // synnytä uusia tapahtumia, joten ketjureaktioita ja silmukoita ei ole.
 import type { CampaignState } from "../map/campaign";
+import { assignHealingPrices } from "./healingAssignment";
 import { evaluate } from "./conditions";
 import { applyEffects, type EffectFailure } from "./effects";
 import type { EventPattern, GameEvent, OutAction, OutMessage, Rule, WorldData } from "./types";
@@ -40,7 +41,8 @@ export interface PostResult {
 
 /** Ajaa tapahtuman sääntöjen läpi. Palauttaa uuden tilan; alkuperäinen ei muutu. */
 export function postEvent(state: CampaignState, event: GameEvent, data: WorldData): PostResult {
-  let current = state;
+  let current = event.type === "scene.entered" && (event.sceneId === "lakeside" || event.sceneId === "sagehome")
+    ? assignHealingPrices(state) : state;
   const fired: FiredRule[] = [];
   const skipped: SkippedRule[] = [];
   const messages: OutMessage[] = [];

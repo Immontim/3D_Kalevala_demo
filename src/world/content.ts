@@ -5,6 +5,7 @@ import { marketTradeLineKeys, type MarketTradeSpeaker } from "../marketTradeLine
 import { COUNTERS, FLAGS } from "./registry";
 import { COUPLE_DIALOGUE, COUPLE_NEW_MEETING } from "./coupleDialogue";
 import { MERCHANT_DIALOGUES } from "./merchantDialogue";
+import { withUrhoGift } from "./urhoGift";
 import type { Condition, Dialogue, DialogueChoice, DialogueEntry, DialogueNode, Rule, WorldData } from "./types";
 
 const SAGE_PACK = "lakeside.sage-pack";
@@ -180,13 +181,20 @@ export const RULES: Rule[] = [
   },
   {
     id: "sage.heal-learned",
-    intent: "Onnistunut parannuslaulun harjoitus avaa laulun, kun tietäjä on saanut sarvet.",
+    intent: "Onnistunut verenseisautuslaulun harjoitus avaa laulun, kun rannan tietäjä on saanut pyytämänsä vastikkeen.",
     on: { type: "song.performed", songId: "heal", context: "lesson", success: true, sceneId: "lakeside" },
     when: { kind: "all", of: [{ kind: "flag", flag: "sage.healPaid" }, { kind: "not", of: HEAL_LEARNED }] },
     then: [
       { kind: "setFlag", flag: "song.heal.learned" },
       { kind: "message", text: "song.lesson.healLearned", sub: "song.lesson.healLearnedSub" },
     ],
+  },
+
+  {
+    id: "sagehome.heal-learned", intent: "Metsän tietäjä opettaa verenseisautuksen maksetun harjoituksen onnistuessa.",
+    on: { type: "song.performed", songId: "heal", context: "lesson", success: true, sceneId: "sagehome" },
+    when: { kind: "all", of: [{ kind: "flag", flag: "sagehome.healPaid" }, { kind: "not", of: HEAL_LEARNED }] },
+    then: [{ kind: "setFlag", flag: "song.heal.learned" }, { kind: "message", text: "song.lesson.healLearned", sub: "song.lesson.healLearnedSub" }],
   },
   {
     id: "sage.song-learned",
@@ -338,10 +346,7 @@ const NOT_LEARNED: Condition = { kind: "flag", flag: "song.sleep.learned", value
 const OFFERING_MADE: Condition = { kind: "flag", flag: "offering.made" };
 const OFFERING_ASKED: Condition = { kind: "flag", flag: "sage.offeringAsked" };
 const CHARM_SEEN: Condition = { kind: "flag", flag: "sage.charmSeen" };
-const HEAL_ASKED: Condition = { kind: "flag", flag: "sage.healAsked" };
-const HEAL_PAID: Condition = { kind: "flag", flag: "sage.healPaid" };
 const HAS_ANTLERS: Condition = { kind: "hasItem", itemId: "moose_antlers", quantity: 1 };
-const ASK_HEAL_AVAILABLE: Condition = { kind: "all", of: [ARCHER_WOUNDED, { kind: "not", of: HEAL_LEARNED }] };
 /**
  * Laulun pyyntö (V4 + uhri 2026-11-22). Ennen uhria tietäjä vaatii uhrin Ukolle, Tapiolle ja Manalle
  * menneille ja kertoo toisesta kalmistosta (paljastuu kartalle). Kun uhri on tehty, hän opettaa laulun.
@@ -368,30 +373,47 @@ const GIVE_CHARM: DialogueChoice = {
   ],
   next: "charm",
 };
-const ASK_HEAL: DialogueChoice[] = [
-  {
-    id: "ask-heal", text: lines("dialogue.sage.askHeal"),
-    when: { kind: "all", of: [ASK_HEAL_AVAILABLE, { kind: "not", of: HEAL_ASKED }, HAS_ANTLERS] },
-    effects: [{ kind: "setFlag", flag: "sage.healAsked" }],
-    next: "healDemand",
-  },
-  {
-    id: "ask-heal-find-bull", text: lines("dialogue.sage.askHeal"),
-    when: { kind: "all", of: [ASK_HEAL_AVAILABLE, { kind: "not", of: HEAL_ASKED }, { kind: "not", of: HAS_ANTLERS }] },
-    effects: [{ kind: "setFlag", flag: "sage.healAsked" }, { kind: "revealEsker", guaranteedBull: true }],
-    next: "healHunt",
-  },
-  {
-    id: "ask-heal-again", text: lines("dialogue.sage.askHeal"),
-    when: { kind: "all", of: [ASK_HEAL_AVAILABLE, HEAL_ASKED, { kind: "not", of: HEAL_PAID }] },
-    next: "healDemand",
-  },
-  {
-    id: "ask-heal-paid", text: lines("dialogue.sage.askHeal"),
-    when: { kind: "all", of: [ASK_HEAL_AVAILABLE, HEAL_PAID] },
-    next: "healIntro",
-  },
-];
+const healingKnown: Condition = { kind: "all", of: [ARCHER_WOUNDED, { kind: "any", of: [
+  { kind: "flag", flag: "archer.helpHeard" }, { kind: "flag", flag: "emanta.healerDirected" },
+] }] };
+function healingChoices(home = false): DialogueChoice[] {
+  const paid: Condition = { kind: "flag", flag: home ? "sagehome.healPaid" : "sage.healPaid" };
+  const salt: Condition = { kind: "flag", flag: "healing.lakesideSalt", value: !home };
+  return [true, false].flatMap((urgent) => [true, false].flatMap((isPaid) => [true, false].flatMap((isSalt) => (isPaid || isSalt ? [false] : [true, false]).map((hunt): DialogueChoice => ({
+    id: `${urgent ? "ask-heal" : "ask-other-songs"}${isSalt ? "-salt" : ""}${isPaid ? "-paid" : ""}${hunt ? "-find-bull" : ""}`,
+    text: lines(urgent ? "dialogue.sage.askHeal" : "dialogue.sage.askOtherSongs"),
+    when: { kind: "all", of: [{ kind: "not", of: HEAL_LEARNED }, urgent ? healingKnown : { kind: "not", of: healingKnown },
+      isPaid ? paid : { kind: "not", of: paid }, isSalt ? salt : { kind: "not", of: salt },
+      ...(isPaid || isSalt ? [] : [hunt ? { kind: "not" as const, of: HAS_ANTLERS } : HAS_ANTLERS])] },
+    effects: [{ kind: "setFlag", flag: home ? "sagehome.healAsked" : "sage.healAsked" },
+      ...(!isPaid ? (isSalt ? [{ kind: "revealSite" as const, siteId: "market" }] : hunt ? [{ kind: "revealEsker" as const, guaranteedBull: true }] : []) : [])],
+    next: isPaid ? "healIntro" : isSalt ? "saltDemand" : hunt ? "healHunt" : "healDemand",
+  })))));
+}
+function healingNodes(home = false): Record<string, DialogueNode> {
+  const paid = home ? "sagehome.healPaid" : "sage.healPaid";
+  const notPaid: Condition = { kind: "flag", flag: paid, value: false };
+  return {
+    healDemand: { text: lines("dialogue.sage.healDemand"), choices: [
+      { id: "pay-antlers", text: lines("dialogue.sage.payAntlers"), when: { kind: "all", of: [HAS_ANTLERS, notPaid] },
+        effects: [{ kind: "takeItem", itemId: "moose_antlers", quantity: 1 }, { kind: "setFlag", flag: paid }], next: "healIntro" },
+      { id: "ask-bull", text: lines("dialogue.sage.askBull"), when: { kind: "all", of: [{ kind: "not", of: HAS_ANTLERS }, notPaid] },
+        effects: [{ kind: "revealEsker", guaranteedBull: true }], next: "bull" }, LEAVE,
+    ] },
+    bull: { text: lines("dialogue.sage.bull"), choices: [LEAVE] },
+    healHunt: { text: lines("dialogue.sage.healHunt"), choices: [LEAVE] },
+    saltDemand: { text: lines("dialogue.sage.saltDemand"), choices: [
+      { id: "pay-salt", text: lines("dialogue.sage.paySalt"), when: { kind: "all", of: [{ kind: "hasItem", itemId: "salt_pouch", quantity: 1 }, notPaid] },
+        effects: [{ kind: "takeItem", itemId: "salt_pouch", quantity: 1 }, { kind: "setFlag", flag: paid }], next: "healIntro" },
+      { id: "ask-salt-market", text: lines("dialogue.sage.askSaltMarket"), effects: [{ kind: "revealSite", siteId: "market" }], next: "saltMarket" }, LEAVE,
+    ] },
+    saltMarket: { text: lines("dialogue.sage.saltMarket"), choices: [LEAVE] },
+    healIntro: { text: lines("dialogue.sage.healIntro"), choices: [
+      { id: "ready-heal", text: lines("dialogue.sage.readyHeal"), when: { kind: "flag", flag: paid }, effects: [{ kind: "startSongLesson", songId: "heal" }] }, LEAVE,
+    ] },
+  };
+}
+const ASK_HEAL = healingChoices();
 const SAGE_QUEST_CHOICES = [GIVE_CHARM, ...ASK_SONG, ...ASK_HEAL];
 const LEAVE: DialogueChoice = { id: "leave", text: "dialogue.sage.leave" };
 const LESSON_CHOICES: DialogueChoice[] = [
@@ -415,7 +437,7 @@ export const SAGE_DIALOGUE: Dialogue = {
   id: "sage.lakeside",
   sceneId: "lakeside",
   npcId: "tietaja",
-  intent: "Tietäjä opettaa Pohjolan unen saatuaan noitakalun ja lihauhrin jälkeen. Haavoittuneen neidon parannuslauluun tarvitaan sarvet, ja tietäjä neuvoo varman hirviapajan. Tuohikonttia saa yhä pyytää.",
+  intent: "Tietäjä opettaa Pohjolan unen saatuaan noitakalun ja lihauhrin jälkeen. Verenseisautuslaulun vastikkeeksi hän pyytää pelikohtaisen arvonnan mukaan joko sarvet tai suolaa ja neuvoo niiden hankintaan. Tuohikonttia saa yhä pyytää.",
   entries: [
     { when: { kind: "flag", flag: "sage.robbed" }, node: "robbed" },
     { when: { kind: "flag", flag: "song.sleep.learned" }, node: "taught" },
@@ -439,33 +461,7 @@ export const SAGE_DIALOGUE: Dialogue = {
     granted: { text: lines("dialogue.sage.granted"), choices: [...SAGE_QUEST_CHOICES, { id: "thanks", text: "dialogue.sage.thanks" }] },
     afterTaken: { text: lines("dialogue.sage.afterTaken"), choices: [...SAGE_QUEST_CHOICES, LEAVE] },
     charm: { text: lines("dialogue.sage.charm"), choices: [...SAGE_QUEST_CHOICES, LEAVE] },
-    healDemand: {
-      text: lines("dialogue.sage.healDemand"),
-      choices: [
-        {
-          id: "pay-antlers", text: lines("dialogue.sage.payAntlers"),
-          when: { kind: "all", of: [HAS_ANTLERS, { kind: "not", of: HEAL_PAID }] },
-          effects: [
-            { kind: "takeItem", itemId: "moose_antlers", quantity: 1 },
-            { kind: "setFlag", flag: "sage.healPaid" },
-          ],
-          next: "healIntro",
-        },
-        {
-          id: "ask-bull", text: lines("dialogue.sage.askBull"),
-          when: { kind: "all", of: [{ kind: "not", of: HAS_ANTLERS }, { kind: "not", of: HEAL_PAID }] },
-          effects: [{ kind: "revealEsker", guaranteedBull: true }],
-          next: "bull",
-        },
-        LEAVE,
-      ],
-    },
-    healHunt: { text: lines("dialogue.sage.healHunt"), choices: [LEAVE] },
-    bull: { text: lines("dialogue.sage.bull"), choices: [LEAVE] },
-    healIntro: {
-      text: lines("dialogue.sage.healIntro"),
-      choices: [{ id: "ready-heal", text: "dialogue.sage.ready", effects: [{ kind: "startSongLesson", songId: "heal" }] }, LEAVE],
-    },
+    ...healingNodes(),
     songIntro: { text: lines("dialogue.sage.songIntro"), choices: LESSON_CHOICES },
     offeringDemand: { text: lines("dialogue.sage.offeringDemand"), choices: [{ id: "leave", text: "dialogue.sage.willDo" }] },
     askOffering: {
@@ -811,7 +807,7 @@ export const HOUSEWIFE_DIALOGUE = housewifeDialogue("emanta");
 export const HOUSEWIFE_B_DIALOGUE = housewifeDialogue("emanta_b");
 
 /** Nuori urho voi kertoa tuoreen havainnon, jos ensimmäinen leiri oli tyhjä. */
-export const YOUNG_WARRIOR_DIALOGUE: Dialogue = {
+export const YOUNG_WARRIOR_DIALOGUE: Dialogue = withUrhoGift({
   id: "urho.yard",
   sceneId: "yard",
   npcId: "urho",
@@ -821,7 +817,7 @@ export const YOUNG_WARRIOR_DIALOGUE: Dialogue = {
     greet: { text: lines("dialogue.urho.greet"), choices: [raiderTipChoice("urho", true), LEAVE] },
     secondCamp: { text: lines("dialogue.raiders.urhoCamp"), choices: [LEAVE] },
   },
-};
+});
 
 const SMITHY_SOLD_OUT: Condition = { kind: "itemTaken", instanceId: SMITHY_SPEAR };
 const SPEAR_FOR_SALE: Condition = {
@@ -1119,16 +1115,17 @@ export const SAGE_HOME_DIALOGUE: Dialogue = {
     { node: "greet" },
   ],
   nodes: {
+    ...healingNodes(true),
     greet: {
       text: lines("dialogue.sagehome.greet"),
       choices: [{
         id: "ask-strength", text: lines("dialogue.sagehome.ask"),
         effects: [{ kind: "setFlag", flag: "sagehome.stonesDirected" }], next: "follow",
-      }, LEAVE],
+      }, ...healingChoices(true), LEAVE],
     },
     follow: { text: lines("dialogue.sagehome.follow"), choices: [FOLLOW, NOT_NOW] },
-    bronzeWaiting: { text: lines("dialogue.sagehome.bronzeWaiting"), choices: [FOLLOW, NOT_NOW] },
-    learned: { text: lines("dialogue.sagehome.learned"), choices: [LEAVE] },
+    bronzeWaiting: { text: lines("dialogue.sagehome.bronzeWaiting"), choices: [FOLLOW, ...healingChoices(true), NOT_NOW] },
+    learned: { text: lines("dialogue.sagehome.learned"), choices: [...healingChoices(true), LEAVE] },
   },
 };
 
@@ -1172,22 +1169,23 @@ export const SAGE_STONES_DIALOGUE: Dialogue = {
     { node: "greet" },
   ],
   nodes: {
+    ...healingNodes(true),
     greet: {
       text: lines("dialogue.sagehome.greetStones"),
       choices: [{
         id: "ask-strength", text: lines("dialogue.sagehome.ask"),
         effects: [{ kind: "setFlag", flag: "sagehome.bronzeAsked" }], next: "demand",
-      }, LEAVE],
+      }, ...healingChoices(true), LEAVE],
     },
     demand: { text: lines("dialogue.sagehome.demand"), choices: [GIVE_BRONZE, NO_BRONZE, WHY_BRONZE, NOT_NOW] },
     why: { text: lines("dialogue.sagehome.why"), choices: [GIVE_BRONZE, NO_BRONZE, NOT_NOW] },
     noBronze: { text: lines("dialogue.sagehome.noBronze"), choices: [LEAVE] },
     offered: {
       text: lines("dialogue.sagehome.offered"),
-      choices: [{ id: "ready-strength", text: lines("dialogue.sagehome.ready"), effects: [{ kind: "startSongLesson", songId: "strength" }] }, NOT_NOW],
+      choices: [{ id: "ready-strength", text: lines("dialogue.sagehome.ready"), effects: [{ kind: "startSongLesson", songId: "strength" }] }, ...healingChoices(true), NOT_NOW],
     },
-    failed: { text: lines("dialogue.sagehome.failed"), choices: [GIVE_BRONZE, NO_BRONZE, WHY_BRONZE, NOT_NOW] },
-    taught: { text: lines("dialogue.sagehome.taught"), choices: [LEAVE] },
+    failed: { text: lines("dialogue.sagehome.failed"), choices: [GIVE_BRONZE, NO_BRONZE, WHY_BRONZE, ...healingChoices(true), NOT_NOW] },
+    taught: { text: lines("dialogue.sagehome.taught"), choices: [...healingChoices(true), LEAVE] },
   },
 };
 

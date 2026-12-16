@@ -1,5 +1,6 @@
 // Ehtojen arviointi. Jokainen tulos kertoo suomeksi, miksi ehto piti tai ei pitänyt,
 // jotta `__world.explain` voi näyttää epäonnistumisen syyn.
+import { takeUrhoSword } from "./urhoGift";
 import { taggedItemCount, type CampaignState, type ItemId } from "../map/campaign";
 import { huntTipAvailable, nearestUnknownHuntGround } from "../map/huntGrounds";
 import { bronzeRingPieces } from "../bronzeRing";
@@ -129,6 +130,7 @@ export function evaluate(cond: Condition, state: CampaignState, data: WorldData)
         reason: taken ? `${itemLabel(cond.instanceId)} on jo otettu` : `${itemLabel(cond.instanceId)} on vielä ottamatta`,
       };
     }
+    case "urhoSwordAvailable": return { pass: takeUrhoSword(state) !== null, reason: "lahjoitettava tavallinen miekka ja sankarille jäävä lähitaisteluase" };
     case "hasItem": {
       const have = itemCount(state, cond.itemId);
       const pass = have >= cond.quantity;

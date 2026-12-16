@@ -6,38 +6,37 @@ Säännöt: `AGENTS.md`, kohta "Handoff: kontekstiin mahtuva, ei hautausmaa".
 
 ## Nykytila
 
-Päivitetty 2026-12-16 (Codex, pohja `origin/main` `0612c72`).
+Päivitetty 2026-12-16 (Codex, pohja `origin/main` `04957b4`).
 
-- **Oikeus- ja tekijämerkinnät v09.32.01**, `codex/copyright-notices` (tarkista merge-tila).
-  Koodi valmis, ei deployattu eikä omistajan käsin testaama. `LICENSE.md` on omien suojattujen osuuksien
-  oikeusteksti; README ja `assets/CREDITS.md` viittaavat siihen. Pelin tekijätiedoissa Timo (Immontim),
-  tekoälyavusteinen toteutustapa ja oikeusmerkintä FI/EN. Ulkopuolisten aineistojen ehdot säilyvät.
-  `bun install --frozen-lockfile`, `bun run lint` ja `bun run build` läpi. Sisäisessä selaimessa FI/EN-tekstit
-  näkyivät, ei konsolivirheitä. Testiajoissa `--maxWorkers=4` ja `--maxWorkers=2` 941/942 läpi:
-  lintujen pitkä simulaatio ylitti 5 s:n aikarajan. `bun run test --maxWorkers=2 --testTimeout=15000`: 942/942 läpi.
-  GLB-metatietoja ei muutettu eikä malleja viety uudelleen.
-- **Matkalaispari v09.32.00**, `claude/couple-thanks` (tarkista merge-tila). Koodi valmis, ei omistajan
-  käsin testaama. `bun run test --maxWorkers=2` (942), `lint`, `build` läpi. Savutesti dev-palvelimella: metsän
-  kiitosdialogi ja markkinasepän repliikki, ei konsolivirheitä. Taistelua ei pelattu käsin (soturit kaadettiin
-  `__game.killEnemies()`llä).
-  - `couple-...`-tunniste, `rollCoupleAmbush` 35 % vihamielisistä. `engine/couple.ts`: pari polun keskellä, soturit
-    etupäässä `lurk` 0,01 (`lurk` on heräämissäde: suuri arvo herättää heti). Sankarin tultua 20 m (laaja 34 m)
-    päähän, aikaisintaan 2,2 s:n kuluttua, soturit heräävät ja pari perääntyy 0,6 m/s.
-  - `world/coupleDialogue.ts`, tekstit `coupleText.ts`. Nainen on puhuteltava vasta soturien kaaduttua. Solki tai
-    `travellers.goodwill` (+5 %-yksikköä kaikkeen markkinatinkimiseen, ei kasaudu). `couple.thanked` nollautuu
-    seuraavan `ambush`-kohtauksen alussa. Tienneuvo ei vaadi leirin voittoa, toisin kuin kulkukauppiaalla.
-  - Ei vielä: miehen puhe, soturien iskut pariin (pari selviää aina). Tavallisen väijytyksen otsikko »Väijytys!« jää yhä
-    »Polku vie pois« -vihjeen alle (`exit.ts`). Savutesti
-    `?scene=ambush&site=couple-7-n` (`-shore-r`, `-bog`), `__game.couple`.
-- **Karttapilvet.** `map/summerArt.ts` piirtää pilvet karttakoordinaateissa.
+- **Tietäjät ja urhon miekkalahja v09.33.00**, `codex/healers-and-urho` (tarkista merge-tila).
+  Koodi valmis, ei deployattu eikä omistajan käsin testaama. Ensimmäinen `scene.entered` rannalla tai metsän
+  tietäjällä lukitsee `healing.assigned` / `healing.lakesideSalt`: toinen pyytää sarvet, toinen `salt_pouch`in.
+  Vanha sovittu sarvikauppa säilyy. Maksut `sage.healPaid` / `sagehome.healPaid` ovat opettajakohtaiset;
+  `song.heal.learned` yhteinen. Sarvettomalle apaja, suolapyynnöstä markkinat. Haavakysymys edellyttää
+  haavaa ja `archer.helpHeard` / `emanta.healerDirected`-tietoa; muuten yleinen laulukysymys. Emäntä vain rannalle.
+  `urho.swordGiven`: kerran ylimääräinen tavallinen miekka, toinen lähitaisteluase jää sankarille (omistaja 2026-12-16).
+  Yksi tuntematon vihje: sagehome → market → smithy. Varustetun lahjamiekan tilalle otetaan mukana oleva
+  taivaanrautamiekka tai keihäs. 3D ja pikavalinnat päivittyvät heti. Urhon miekka ja koodihuotra `folk.ts`:ssä.
+  `bun install --frozen-lockfile`, lint ja build läpi. Koko testiajo `--maxWorkers=2 --testTimeout=15000`: 958/961;
+  kolme vanhaa raskasta testiä aikakatkaisi. Samat tiedostot (huntGrounds, yardMeadows, birds)
+  `--maxWorkers=1 --testTimeout=60000`: 29/29 läpi. Lopuksi 113 kohdennettua testiä läpi.
+  Sisäisessä selaimessa metsän yleiskysymys/suolamaksu, urhon lahja/paluupuhe, varustevaihto ja huotramiekka
+  paluussa sekä hakkuuliikkeessä; ei konsolivirheitä. HUD pihalla 22–110 FPS kuormasta riippuen, ei benchmark.
+  Rytmiharjoitusta tai koko juonta ei pelattu käsin. Juonikaavio: `docs/QUEST_JOURNAL.md`.
+- **Matkalaispari v09.32.00.** `engine/couple.ts`, `world/coupleDialogue.ts`, `coupleText.ts`.
+  `couple-...` = 35 % vihamielisistä. Pari huomaa sankarin 20 m:stä (laaja 34 m), aikaisintaan 2,2 s:n
+  kuluttua; soturit heräävät ja pari perääntyy 0,6 m/s. Naisen puhe soturien kaaduttua: solki tai
+  `travellers.goodwill` (+5 %-yksikköä markkinatinkimiseen, ei kasaudu). `couple.thanked` nollautuu seuraavan
+  ambush-kohtauksen alussa. Ei vielä miehen puhetta eikä iskuja pariin (pari selviää aina).
+  Tavallisen väijytyksen otsikko jää poistumisvihjeen alle (`exit.ts`). Debug `__game.couple`,
+  `?scene=ambush&site=couple-7-n` (myös `-shore-r`, `-bog`). Taistelua ei pelattu käsin.
 - **Sankarin kengät.** `fighter.ts` `attachPart` käyttää `shoes.glb`:n mies- ja naismalleja sekä vanhaa
   jalkinemeshiä varalla. Naissankarin kengät liikkeessä odottavat pelitestiä.
 - **Kesäsää.** `world/summer.ts` johtaa sään, märkyyden ja kellon kampanjasta. `summerLighting.ts` ja
   `summerRain.ts` piirtävät 3D:n. Sateen kuuntelutesti ja pitkä matka pelaajan koneella avoinna.
   Testiosoite `?scene=yard&weather=rain&hour=14`, lisävalinnat `mist=1`, `wet=1`, `shade=0..1`.
   `__game.weather` ja `__game.puddles`. Sateen kohina käyttää ympäristöäänikanavaa.
-- **Äänet.** `ui/audioControls.ts` on molempien Esc-valikkojen paneeli. Säädöt tallentuvat selaimeen
-  kampanjasta erillään. Jos selain estää tallennuksen, ne säilyvät vain sivun vaihtoon asti.
+
 
 - **Louhen rumpu ja noitasäe** (`?scene=cairnfield`). Omistajan pelitesti tekemättä.
   - Keho `clipVillager.ts` (`VillagerDef.clips`; `folk.ts`:n haut toimivat, `clipVillager(id)` → `drive`, `takeEvents`).
@@ -76,19 +75,13 @@ Päivitetty 2026-12-16 (Codex, pohja `origin/main` `0612c72`).
 - **Polun kauppias:** `ambush`-maasto `merchant-...`-tunnisteella, väijytysten suojajakso; neidon haavaan lasketaan
   vain vihamieliset. `world/merchantDialogue.ts`, `merchantAdvice.ts`, `merchantTrade.ts` (varasto käyntisiemenestä).
   Savutesti: `?scene=ambush&return=map&site=merchant-42-e-esker`, `__game.merchant`.
-- **Jousitaistelu:** `projectileTrace.ts` (ensimmäinen este-, maa-, riista- tai hahmo-osuma), `arrowCombat.ts`
-  (luukohtaiset osuma-alueet, kilven pinta, kiinnitys; pohja heittokeihäälle; vahinko sankariin 18, vihollisiin 27
-  ennen panssaria), `arrowDefense.ts` (kilpitorjunta, suojareitit). `__game.hunt` näyttää lennon.
 - **Tietäjän koti `sagehome`:** `sageRite.ts`, `engine/sageLesson.ts`, `seatMotion.ts`, `folkSeat.ts`;
   `placeSageHomeInstance` viimeisenä omasta virrastaan. Savutesti: `__world.sage.rite()`.
-- **Ohjaus 3D:ssä:** `hero.ts` ja `weaponQuickDraw.ts` pitävät kädessä olevan aseen erillään kampanjasta.
-  1–5 kytkevät aseen esiin/pois, X toimii kuten 5. Jousella voi ampua apajoilla ja taistelussa.
-  Hiipiminen C (vaihdettava), nopeus 0,5×. `hunt/senses.ts`: ensihavainto 0,7×, lähireaktiot ja osumaääni säilyvät.
 - **Vainolaisvihjeet (v09.01):** `map/storySites.ts`, `engine/raiderCamp.ts`; `raider-first/second` = `clearing` +
   kahden soturin Encounter, ei kampanjavoittoa. `raiders.*` tallentaa antajan, arvan, tyhjän käynnin ja voiton;
   `removeFinishedRaiderCamps` poistaa käydyn tyhjän ja ryöstetyn voitetun leirin. 3D tunnistaa leirin lipuista.
   Harjun `hunt-healing` takaa uroksen; uusi sarviretki tietäjältä. Neito: `archer.wounded` kolmannesta
-  polkuväijytyksestä, `song.heal.learned` sarvimaksun ja oppitunnin jälkeen. Matkan rytmiä ei pelattu läpi.
+  polkuväijytyksestä, `song.heal.learned` jommankumman tietäjän vastikkeen ja oppitunnin jälkeen. Matkan rytmiä ei pelattu läpi.
 - **Hirvet.** `esker.ts` (harjun maasto ja näkölinja), `hunt/moose.ts` (lauma), `engine/moose.ts` (saalis ja osumat).
 - **Vaihtokauppa.** `marketTrade.ts` (arvio ja vaihto `CampaignStore`n kautta), `marketTradeStock.ts` (siemenestä,
   pysyvä varasto; pajan nuolet 30 päivän jaksoissa), tinkimissieto 2 hylkäystä ja porttikielto nollautuvat 45 päivän
@@ -119,9 +112,6 @@ Päivitetty 2026-12-16 (Codex, pohja `origin/main` `0612c72`).
   erämaa 38; `farR` 135). Kamera vetäytyy rungon eteen; `foliageFade.ts` häivyttää lähilehvästöä.
   Debug: `__world.forest`, `__world.forestNear(r)`, `__game.drawLoad()`.
 - **Erämaa `wilds`:** Esc-oikotie ja `?scene=wilds`. Piirtokuorma alussa ~0,96 milj. kolmiota.
-- **Paperinukke ja inventaario** (`ui/inventoryView.ts`, kartta ja 3D:n tauko `I`). Reppu `storageCapacity`.
-  Pohjavahinko = voima × lähitaisteluaseen kerroin; suoja jatkuva, kypärä ja kilpitorjunta osumasta.
-  `transition.ts`:n kampanjamuuntimet koskevat lukua ja 3D-voimaa. Pinon jakamiselle ei ole käyttöliittymää.
 - **3D-varusteet ja suoja.** Modulaariset base/mail/greaves-solmut, `shoes.glb`:n kengät, hansikkaat ja `sword_sky_iron`. Rengaspaita × 0,85,
   säärisuojat ja hanskat kumpikin × 0,95. Vain ylälyönti irrottaa kypärän (koko isku torjutaan). Arvot `combat.ts`:n `ARMOUR`issa.
 - **Leirin arvonta.** `camp` sijoitetaan reunakaistalle vähintään kahdeksan ruudun päähän alusta ja lukitaan
@@ -234,8 +224,8 @@ Päivitetty 2026-12-16 (Codex, pohja `origin/main` `0612c72`).
 
 ## Seuraava tehtävä
 
-Pelaa omalla koneella pidempi karttareitti. Arvioi sään ja kellon vaihteluväli, sateen ääni sekä
-puolittuneen matkustusajan vaikutus ravinnon kulutukseen ja päiväkohtaiseen uusiutumiseen.
+Pelaa uuden matkan tietäjä- ja miekkalahjapolut: suola tai sarvet, verenseisautus ennen haavatietoa ja sen
+jälkeen, urhon yksi paikkavihje sekä lahjamiekan pysyminen paluukäynnillä.
 
 ## Ei vielä aloiteta
 

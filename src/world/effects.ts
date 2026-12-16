@@ -1,6 +1,7 @@
 // Efektien soveltaminen. Efektilista on atominen: jos yksikin epäonnistuu (esim. tavarat eivät
 // mahdu mukaan), mikään sen vaikutus ei tule voimaan. Efektit eivät kosketa maailma-aikaa
 // (`worldMinutes`): 3D-kohtaus ei kuluta aikaa.
+import { takeUrhoSword } from "./urhoGift";
 import { setSceneItemTakeMode, tryAddItem, tryRemoveItem, tryRemoveTagged, type CampaignState, type SiteInstanceKind } from "../map/campaign";
 import type { TextKey } from "../i18n";
 import { tryTakeBronzeRing } from "../bronzeRing";
@@ -70,6 +71,11 @@ export function applyEffects(state: CampaignState, effects: readonly Effect[], d
         if (!inventory) return fail(state, "inventory-full", `${effect.itemId} ×${effect.quantity} ei mahdu inventaarioon`);
         current = { ...current, player: { ...current.player, inventory } };
         break;
+      }
+      case "giveUrhoSword": {
+        const next = takeUrhoSword(current);
+        if (!next) return fail(state, "missing-item", "lahjoitettava miekka tai varalle jäävä lähitaisteluase puuttuu");
+        current = next; break;
       }
       case "takeItem": {
         const inventory = tryRemoveItem(current.player.inventory, effect.itemId, effect.quantity);

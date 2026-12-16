@@ -26,10 +26,14 @@ flowchart TD
 
   subgraph Heal["Jousineidon haava"]
     wounded["Kolmas polkuväijytys haavoittaa jousineitoa"] --> healer["Kotitalon emäntä voi neuvoa rannalle"]
-    wounded --> antlers["Kysy tietäjältä verenseisautuslaulua"]
+    wounded --> antlers["Kysy kummalta tahansa tietäjältä verenseisautuslaulua"]
     healer --> antlers
-    antlers -->|Sarvet puuttuvat| hunt["Tietäjä neuvoo hirvisonniapajan harjulla"]
-    antlers -->|Sarvet mukana| pay["Anna hirvensarvet tietäjälle ja opi laulu"]
+    other["Ilman tietoa haavasta kysy muita voimallisia lauluja"] --> antlers
+    antlers -->|Suolaa pyytävä tietäjä| salt["Hanki nassakka suolaa rantamarkkinoiden vierasmaalaiselta kauppiaalta"]
+    salt --> saltpay["Anna suola sitä pyytäneelle tietäjälle ja opi laulu"]
+    saltpay --> learned
+    antlers -->|Sarvia pyytävä tietäjä| hunt["Tietäjä neuvoo hirvisonniapajan harjulla"]
+    antlers -->|Sarvet mukana ja opettaja pyytää niitä| pay["Anna hirvaansarvet niitä pyytäneelle tietäjälle ja opi laulu"]
     hunt -->|Sarvet saatu| pay
     hunt -->|Apaja kului ilman sarvia| antlers
     pay --> learned["Verenseisautuslaulu opittu"]
@@ -48,6 +52,10 @@ flowchart TD
     lesson -->|Alle 4/8| bronze
   end
 ```
+
+Ensimmäinen käynti kumman tahansa tietäjän luona lukitsee yhteisen pelikohtaisen hintajaon: toinen pyytää verenseisautuslaulusta hirvaansarvet ja toinen nassakan suolaa. Arvonta tehdään vain kerran, ja vanhan tallenteen jo sovittu sarvikauppa säilyy. Laulun voi oppia jo ennen neidon haavoittumista. Haavasta kysytään vain, jos neito on haavoittunut ja pelaaja tietää siitä. Emäntä ohjaa edelleen vain rannan tietäjälle.
+
+Toisen pihan nuorelle urholle voi antaa kerran ylimääräisen tavallisen miekan, kun sankarille jää toinen lähitaisteluase. Hän neuvoo vastalahjaksi yhden tuntemattoman paikan järjestyksessä käräjäkivien tietäjä, rantamarkkinat, sepän paja. Jos kaikki ovat jo tiedossa, hän kiittää. Lahjamiekka säilyy huotrassa hänen kupeellaan myös myöhemmillä käynneillä.
 
 Terve jousineito voi neuvoa pajan ja hirviapajan. Kisälli voi neuvoa jousineidon kotitalon. Kalevalan seppä vaihtaa kahdeksan lihaa keihääseen, joka noudetaan pajan telineestä. Säärisuojia myy markkinoiden vierasmaalainen seppä. Jos vanhassa tallennuksessa keihäs on jo haettu ja toinen vaihto maksettu, säärisuojat saa puhumalla Kalevalan sepälle. Kumman tahansa kalmiston kuppikivellä voi muistaa Ukkoa kerran kuussa yhteensä. Nämä reitit ovat vapaaehtoisia.
 

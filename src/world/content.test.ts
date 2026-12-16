@@ -169,7 +169,7 @@ describe("tietäjä ja tuohikontti", () => {
   it("laulun opettelu: uhrin jälkeen valinta näkyy kunnes laulu on opittu ja pyytää harjoituksen UI:lta", () => {
     const { store, runtime } = setup(sleepReady);
     const start = runtime.startDialogue("lakeside", "tietaja")!;
-    expect(start.view.choices.map((c) => c.id)).toEqual(["ask-pack", "ask-song-taught", "leave"]);
+    expect(start.view.choices.map((c) => c.id).filter(id => !id.startsWith("ask-other-songs"))).toEqual(["ask-pack", "ask-song-taught", "leave"]);
     const intro = runtime.choose(start, "ask-song-taught");
     expect(intro.saved && intro.next?.view.nodeId).toBe("songIntro");
     if (!intro.saved || !intro.next) return;
@@ -205,7 +205,7 @@ describe("tietäjä ja tuohikontti", () => {
     runtime.post({ type: "song.performed", songId: "sleep", context: "lesson", success: true, hits: 7, sceneId: "lakeside" });
     const talk = runtime.startDialogue("lakeside", "tietaja")!;
     expect(talk.view.nodeId).toBe("taught");
-    expect(talk.view.choices.map((c) => c.id)).toEqual(["ask-pack", "leave"]);   // tuohikonttia voi vielä pyytää
+    expect(talk.view.choices.map((c) => c.id).filter(id => !id.startsWith("ask-other-songs"))).toEqual(["ask-pack", "leave"]);   // tuohikonttia voi vielä pyytää
     const ask = runtime.choose(talk, "ask-pack");
     expect(ask.saved && ask.next?.view.choices.map((c) => c.id)).not.toContain("ask-song");
   });
@@ -216,7 +216,7 @@ describe("tietäjä ja tuohikontti", () => {
     const robbed = runtime.startDialogue("lakeside", "tietaja")!;
     expect(robbed.view.choices.map((c) => c.id)).toEqual(["apologize", "leave"]);   // ei ask-song
     const forgiven = runtime.choose(robbed, "apologize");
-    expect(forgiven.saved && forgiven.next?.view.choices.map((c) => c.id)).toEqual(["ask-song", "thanks"]);
+    expect(forgiven.saved && forgiven.next?.view.choices.map((c) => c.id).filter(id => !id.startsWith("ask-other-songs"))).toEqual(["ask-song", "thanks"]);
   });
 
 });
@@ -982,7 +982,7 @@ describe("tietäjän uhri ennen laulua ja uhrikalmisto (2026-11-22)", () => {
     // Samalla käynnillä laulua ei tarjota uudelleen eikä kysellä uhreista.
     const again = sage(runtime);
     expect(again.view.nodeId).toBe("greet");
-    expect(again.view.choices.map((c) => c.id)).toEqual(["ask-pack", "leave"]);
+    expect(again.view.choices.map((c) => c.id).filter(id => !id.startsWith("ask-other-songs"))).toEqual(["ask-pack", "leave"]);
   });
 
   it("seuraavalla käynnillä tietäjä kysyy uhreista; ilman uhria vastaus on, ettei apajaa ole löytynyt", () => {
@@ -991,7 +991,7 @@ describe("tietäjän uhri ennen laulua ja uhrikalmisto (2026-11-22)", () => {
     leaveShore(runtime);
     const ask = sage(runtime);
     expect(ask.view.nodeId).toBe("askOffering");
-    expect(ask.view.choices.map((c) => c.id)).toEqual(["offering-not-yet", "ask-pack", "leave"]);
+    expect(ask.view.choices.map((c) => c.id).filter(id => !id.startsWith("ask-other-songs"))).toEqual(["offering-not-yet", "ask-pack", "leave"]);
     const out = runtime.choose(ask, "offering-not-yet");
     expect(out.saved && out.next?.view.nodeId).toBe("offeringPending");
   });
@@ -1033,7 +1033,7 @@ describe("tietäjän uhri ennen laulua ja uhrikalmisto (2026-11-22)", () => {
     giveMeat(store, 2);
     runtime.choose(stone(runtime), "offer");
     const ask = sage(runtime);
-    expect(ask.view.choices.map((c) => c.id)).toEqual(["offering-done", "ask-pack", "leave"]);
+    expect(ask.view.choices.map((c) => c.id).filter(id => !id.startsWith("ask-other-songs"))).toEqual(["offering-done", "ask-pack", "leave"]);
     const done = runtime.choose(ask, "offering-done");
     if (!done.saved || !done.next) throw new Error("valinta epäonnistui");
     expect(done.next.view.nodeId).toBe("offeringThanks");
