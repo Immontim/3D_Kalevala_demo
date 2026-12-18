@@ -5,6 +5,13 @@
 export const ALLY_AI = {
   /** Osuus häneen kohdistuvista iskuista, jotka hän ehtii yrittää torjua. */
   blockChance: 0.95,
+  /**
+   * Reaktioaika (s) siitä, kun soturi alkaa nostaa iskua, sauvan nostoon: vähintään ja satunnainen lisä.
+   * Hidas reaktio ei ehdi nopean kevyen iskun tielle, joten yksikin soturi saa iskuja läpi.
+   * Raskaan iskun pitkän noston hän torjuu lähes aina.
+   */
+  reactMin: 0.25,
+  reactRandom: 0.55,
   /** Aika pistojen välillä (s): vähintään ja satunnainen lisä. */
   thrustMin: 3,
   thrustRandom: 2.5,

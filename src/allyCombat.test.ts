@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { shouldFightAlly } from "./allyCombat";
-import { CHARACTERS, STAFF_GUARD, STYLES, WEAPONS, makeAttack, resolveHit } from "./combat";
+import { ALLY_AI, shouldFightAlly } from "./allyCombat";
+import { BLOCK_RAISE, CHARACTERS, STAFF_GUARD, STYLES, WEAPONS, enemyAttackTiming, makeAttack, resolveHit, timeToImpact } from "./combat";
 
 describe("väijytetyn kauppiaan taistelu", () => {
   it("soturi käy kauppiaan kimppuun, kunnes sankari tulee lähelle tai osuu", () => {
@@ -32,5 +32,19 @@ describe("väijytetyn kauppiaan taistelu", () => {
     const staff = makeAttack(WEAPONS.staff, "thrust", "light"), spear = makeAttack(WEAPONS.spear, "thrust", "light");
     expect(staff.damage).toBeLessThan(spear.damage);
     expect(staff.range).toBeLessThan(spear.range);
+  });
+
+  it("hidas reaktio päästää osan nopeista kevyistä iskuista läpi, mutta raskaan noston hän ehtii aina torjua", () => {
+    // Kauppiaan pitää olla haavoittuva myös yhtä soturia vastaan (omistaja 2026-12-18).
+    const slowest = ALLY_AI.reactMin + ALLY_AI.reactRandom;
+    const room = (weapon: keyof typeof WEAPONS, kind: "slash" | "thrust" | "overhead", weight: "light" | "heavy") =>
+      timeToImpact(0, enemyAttackTiming(makeAttack(WEAPONS[weapon], kind, weight), 1)) - BLOCK_RAISE.spear - 0.03;
+    for (const weapon of ["sword", "axe", "spear"] as const) {
+      for (const kind of STYLES) {
+        expect(slowest, `${weapon} ${kind} kevyt`).toBeGreaterThan(room(weapon, kind, "light"));
+        expect(ALLY_AI.reactMin, `${weapon} ${kind} kevyt`).toBeLessThan(room(weapon, kind, "light"));
+        expect(slowest, `${weapon} ${kind} raskas`).toBeLessThan(room(weapon, kind, "heavy"));
+      }
+    }
   });
 });
