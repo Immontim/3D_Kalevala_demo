@@ -6,6 +6,7 @@ import type { FighterProjectileHit } from "../fighter";
 import { ARROW_COMBAT, arrowDamage } from "../projectileDamage";
 import { t } from "../i18n";
 import type { Actor } from "./actor";
+import { isAlly } from "./allies";
 import { emitBlood, emitSparks } from "./effects";
 import { flash, showMsg } from "./hud";
 import { killActor, spendOnBlock, wearShield } from "./melee";
@@ -21,7 +22,7 @@ const end = new THREE.Vector3();
 const center = new THREE.Vector3();
 const hitPoint = new THREE.Vector3();
 
-/** Vain ampuja jätetään pois. Nuoli voi osua toiseen soturiin ampumalinjalla. */
+/** Vain ampuja jätetään pois. Nuoli voi osua toiseen soturiin ampumalinjalla; sankarin nuoli ei osu liittolaisiin. */
 export function traceActorArrows(from: Vec3, to: Vec3, shooter: Actor): ActorArrowHit | null {
   start.set(from.x, from.y, from.z);
   end.set(to.x, to.y, to.z);
@@ -39,6 +40,7 @@ export function traceActorArrows(from: Vec3, to: Vec3, shooter: Actor): ActorArr
   };
   inspect(g.player);
   for (const actor of g.enemies) inspect(actor);
+  if (shooter !== g.player) for (const actor of g.allies) inspect(actor);
   for (const corpse of g.corpses) inspect(corpse.actor);
   return nearest;
 }
@@ -52,6 +54,8 @@ function withinShieldArc(from: THREE.Vector3, to: THREE.Vector3, yaw: number, ar
 export function resolveActorArrow(shooter: Actor, impact: ActorArrowHit, draw: number, incoming: Vec3): void {
   const defender = impact.actor;
   const playerTarget = defender === g.player;
+  // Liittolainen ottaa nuolesta saman vahingon kuin sankari.
+  const sideOfHero = playerTarget || isAlly(defender);
   const fromPlayer = shooter === g.player;
   const at = new THREE.Vector3(impact.x, impact.y, impact.z);
   g.events.push(`${fromPlayer ? "pelaaja" : "vihollinen"}:nuoli:${impact.kind === "shield" ? "kilpi" : "vartalo"}:${defender.character}`);
@@ -68,7 +72,7 @@ export function resolveActorArrow(shooter: Actor, impact: ActorArrowHit, draw: n
   sfx.arrowImpact("body");
   if (defender.state === "dead") return;
 
-  const damage = damageAfterArmour(arrowDamage(playerTarget, draw) * shooter.stats.damageDealt * defender.stats.damageTaken, defender.armour);
+  const damage = damageAfterArmour(arrowDamage(sideOfHero, draw) * shooter.stats.damageDealt * defender.stats.damageTaken, defender.armour);
   const hpBefore = defender.hp;
   defender.hp = Math.max(0, defender.hp - damage);
   if (defender.hp < hpBefore) sfx.pain(0.055);

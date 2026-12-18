@@ -12,6 +12,7 @@ import { addTalkable, removeTalkable, type Talkable } from "../interact";
 import { groundHeight } from "../world";
 import { makeActor, setState, type Actor } from "./actor";
 import { bearing } from "./camera";
+import { addAlly, isAlly } from "./allies";
 import { nearestEnemy } from "./enemies";
 import { foeOf } from "./foe";
 import { showMsg } from "./hud";
@@ -31,6 +32,9 @@ let waited = 0;
 let post = new THREE.Vector3();
 let talkable: Talkable | null = null;
 let wakeWarriors: () => void = () => {};
+/** Kentällä oleva kauppias; kaatuneena hän ei ole enää liittolainen (allies.ts). */
+let trader: Actor | null = null;
+const living = () => trader && isAlly(trader) ? trader : null;
 
 /** Kauppiaan päätökset taistelussa. */
 let mind = { seen: new Map<Actor, number>(), blockAt: -1, thrustAt: 0 };
@@ -45,12 +49,13 @@ export function configureTrader(site: string | null): boolean {
 }
 
 /** Kauppias on hengissä ja voi kiittää sankaria. */
-export function traderCanThank() { return active && g.ally !== null; }
+export function traderCanThank() { return active && living() !== null; }
 
 /** Kutsutaan väijytyksen alussa, myös uusintayrityksessä (edellinen on jo poistettu, ks. clearEnemies). */
 export function spawnTrader() {
   if (talkable) removeTalkable(TRADER_NPC_ID);
   talkable = null;
+  trader = null;
   if (!active) return;
   phase = "waiting";
   waited = 0;
@@ -58,20 +63,21 @@ export function spawnTrader() {
   const at = world.collision.depenetrateDisc(rescuePathX(layout, layout.meetZ), layout.meetZ, 0.45);
   post = new THREE.Vector3(at.x, groundHeight(at.x, at.z), at.z);
   const { seed } = layout;
-  const trader = makeActor({
+  const actor = makeActor({
     character: "kulkukauppias", loadout: "spear",
     traveller: { url: merchantUrl, dress: (root) => dressMerchant(root, seed, "char_kulkukauppias_kontti") },
   }, post, 0, 0xd9c08a);
-  trader.name = t("merchant.name");
-  trader.yaw = Math.PI; // kasvot polun etupäähän, josta soturit tulevat
-  trader.fighter.setEquipmentCarry(true, false, false);
-  g.ally = trader;
-  for (const enemy of g.enemies) if (enemy.ai) enemy.ai.onAlly = true;
+  actor.name = t("merchant.name");
+  actor.yaw = Math.PI; // kasvot polun etupäähän, josta soturit tulevat
+  actor.fighter.setEquipmentCarry(true, false, false);
+  trader = actor;
+  addAlly(actor, { tag: "kauppias", update: updateTrader });
+  for (const enemy of g.enemies) if (enemy.ai) enemy.ai.allyTarget = actor;
 }
 
 /** Kohtauksen kulku: herätys, kun sankari näkyy, ja puhuttelu, kun soturit ovat kaatuneet. */
 export function updateTraderScene(dt: number) {
-  const trader = g.ally;
+  const trader = living();
   if (!active || !trader || dt <= 0) return;
   if (phase === "waiting") {
     waited += dt;
@@ -99,7 +105,8 @@ function attendPlayer(a: Actor, dt: number) {
 
 /** Peli pysähtyy keskustelun ajaksi, mutta kauppias kääntyy silti puhujaan. */
 export function updateTraderDialogue(dt: number) {
-  if (g.ally && phase === "safe") attendPlayer(g.ally, dt);
+  const trader = living();
+  if (trader && phase === "safe") attendPlayer(trader, dt);
 }
 
 /** Lähin soturi, joka on juuri lyömässä kauppiasta. */
@@ -171,7 +178,7 @@ export function updateTrader(a: Actor, dt: number) {
 }
 
 export function traderDebug() {
-  const trader = g.ally;
+  const trader = living();
   return active ? {
     phase, alive: trader !== null,
     ...(trader && { hp: trader.hp, stamina: trader.stamina, state: trader.state, x: trader.pos.x, z: trader.pos.z, yaw: trader.yaw }),

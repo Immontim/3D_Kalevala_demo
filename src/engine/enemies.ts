@@ -56,15 +56,15 @@ export function enemyDown(e: Actor) {
 
 /** Liittolainen kaatui: hän jää maahan kuten muutkin. Kohtaus päättää, voiko häntä tutkia (ks. ambush.ts). */
 export function allyDown(a: Actor) {
-  g.ally = null;
+  g.allies = g.allies.filter((other) => other !== a);
   g.corpses.push({ actor: a, removeAt: Infinity });
   g.encounter.onAllyDown?.(a);
 }
 
 /** Poistaa elossa olevat vastustajat ja liittolaisen kentältä jälkiä jättämättä. */
 export function clearEnemies() {
-  if (g.ally) removeActor(g.ally);
-  g.ally = null;
+  for (const a of g.allies) removeActor(a);
+  g.allies = [];
   for (const e of g.enemies) removeActor(e);
   g.enemies.length = 0;
   aim.target = null;

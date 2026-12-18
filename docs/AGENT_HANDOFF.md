@@ -6,35 +6,36 @@ Säännöt: `AGENTS.md`, kohta "Handoff: kontekstiin mahtuva, ei hautausmaa".
 
 ## Nykytila
 
-Päivitetty 2026-12-18 (Claude, pohja `origin/main` `25c72c5`, branch `claude/merchant-guard-tune`: tarkista merge-tila).
+Päivitetty 2026-12-18 (Claude, pohja `origin/main` `f3b15c9`, branch `claude/couple-defender`: tarkista merge-tila).
 
-- **Tietäjät ja urhon miekkalahja v09.33.00** (mergetty).
-  Koodi valmis, ei deployattu eikä omistajan käsin testaama. Ensimmäinen `scene.entered` rannalla tai metsän
-  tietäjällä lukitsee `healing.assigned` / `healing.lakesideSalt`: toinen pyytää sarvet, toinen `salt_pouch`in.
-  Vanha sovittu sarvikauppa säilyy. Maksut `sage.healPaid` / `sagehome.healPaid` ovat opettajakohtaiset;
-  `song.heal.learned` yhteinen. Sarvettomalle apaja, suolapyynnöstä markkinat. Haavakysymys edellyttää
-  haavaa ja `archer.helpHeard` / `emanta.healerDirected`-tietoa; muuten yleinen laulukysymys. Emäntä vain rannalle.
-  `urho.swordGiven`: kerran ylimääräinen tavallinen miekka, toinen lähitaisteluase jää sankarille (omistaja 2026-12-16).
-  Yksi tuntematon vihje: sagehome → market → smithy. Varustetun lahjamiekan tilalle otetaan mukana oleva
-  taivaanrautamiekka tai keihäs. 3D ja pikavalinnat päivittyvät heti. Urhon miekka ja koodihuotra `folk.ts`:ssä.
-  Raskaat testit (huntGrounds, yardMeadows, birds) voivat aikakatkaista koko ajossa: aja ne `--maxWorkers=1 --testTimeout=60000`.
-  Rytmiharjoitusta tai koko juonta ei pelattu käsin. Juonikaavio: `docs/QUEST_JOURNAL.md`.
-- **Pelastuskohtaamiset v09.34.00** (`claude/merchant-ambush`). 35 % vihamielisistä (`rollHostileEncounter`): puolet
-  `couple-...`, puolet `trader-...`. Yhteinen sommittelu `engine/rescueScene.ts`, aina `RESCUE_WARRIORS` = 2 (omistaja).
-  Ahdistettu huomaa sankarin 20 m:stä (laaja 34 m), aikaisintaan 2,2 s:n kuluttua; soturit heräävät.
-  - Pari: `engine/couple.ts`, perääntyy 0,6 m/s eikä siihen voi osua. Dialogi `world/coupleDialogue.ts`: solki tai maine.
-  - Kauppias: `engine/trader.ts` on `g.ally`, `Fighter` (`FighterLook.traveller`, `STAFF_HOLD`, `WEAPONS.staff`, `STAFF_GUARD`
-    ei kulu). Luvut `allyCombat.ts`, asu `merchantLook.ts`, puhe `world/traderDialogue.ts` (`trader.thanked`).
-    Soturin kohde `engine/foe.ts` (`foeOf`); lähitaistelun tekoäly ei enää oleta kohteeksi sankaria. Jousen tekoäly
-    (`enemyBow`, `arrowDefense`) tuntee vain sankarin, joten kauppiaan kohtauksessa ei ole jousimiestä.
-    Sankarin iskut ja nuolet eivät osu kauppiaaseen.
-  - Torjunta v09.35.00: reaktio `ALLY_AI.reactMin` 0,25 + `reactRandom` 0,55 s; liian myöhäistä iskua ei yritetä
-    torjua. Soturien nostoissa on +0,23 s `windupHandicap`, siksi reaktion on oltava näin hidas. Simuloitu
-    (keihäs + kirves, `trader-7-n`): yksi soturi 3–4 osumaa/min, kaksi yksin kaataa 12–39 s. Testi lukitsee,
-    että kevyt isku voi mennä läpi ja raskas ei. Kaatuneen kauppiaan kontti (`fallenTraderLoot`, 1/3, siemenestä,
-    ruumisavain indeksillä 100) avautuu samaan saalisikkunaan kuin soturien. Käsin pelaamatta.
-  - `travellers.goodwill` (+5 %-yksikköä tinkimiseen) ei kasaudu. Debug `__game.couple`, `__game.trader`,
-    `?scene=ambush&site=trader-7-n` (myös `-shore-r`, `-bog`). Taistelua ei pelattu käsin, vain simuloitu.
+- **Tietäjät ja urhon miekkalahja v09.33.00.** Ensimmäinen tietäjäkäynti lukitsee `healing.assigned` /
+  `healing.lakesideSalt` (toinen pyytää sarvet, toinen `salt_pouch`in); maksut `sage.healPaid` / `sagehome.healPaid`,
+  `song.heal.learned` yhteinen. Haavakysymys vaatii haavan ja `archer.helpHeard` / `emanta.healerDirected`.
+  `urho.swordGiven`: kerran ylimääräinen tavallinen miekka; vihje sagehome → market → smithy (`folk.ts`).
+  Raskaat testit (huntGrounds, yardMeadows, birds) voivat aikakatkaista: `--maxWorkers=1 --testTimeout=60000`.
+  Juonikaavio `docs/QUEST_JOURNAL.md`. Rytmiharjoitusta tai koko juonta ei pelattu käsin.
+- **Pelastuskohtaamiset** (v09.34–v09.36). 35 % vihamielisistä (`rollHostileEncounter`): puolet `couple-...`, puolet
+  `trader-...`. Sommittelu `engine/rescueScene.ts`, aina `RESCUE_WARRIORS` = 2. Ahdistettu huomaa sankarin 20 m:stä
+  (laaja 34 m), aikaisintaan 2,2 s:n kuluttua; soturit heräävät.
+  - **Liittolaiset** `engine/allies.ts`: `g.allies`, jokaisella `AllyMind` (`tag`, `update`,
+    `targetWeight`). Soturin kohde `foe.ts`: lähin elävä liittolainen `shouldFightAlly`-säännöllä, kaatuneen tilalle
+    seuraava. Jousimies ampuu liittolaisia (`enemyBow` `laneTo`/`openShot`: vaihtaa liittolaiseen, johon on vapaa
+    linja). Soturien iskut ja nuolet osuvat liittolaisiin, sankarin eivät. Kaatunut → `onAllyDown` → ruumis ja saalis.
+  - **Pari** v09.36.00 (`engine/couple.ts`, säännöt `coupleCombat.ts`): mies ja nainen ovat `Fighter`eja
+    (`traveller`; mies `dagger` = `tikari.glb`, `WEAPONS.dagger`; nainen `unarmed`). Versio paikan siemenestä
+    (`couple-variant`, 50/50): puolustus (mies pysyy 3,5 m:n sisällä, nainen juoksee sankarin luo, naisen
+    `targetWeight` 3) tai pako (molemmat 2,0 m/s sankarin luo; mies kääntyy, kun soturi on 3 m:n päässä).
+    Mies torjuu 95 %, arvaa suunnan 90 %, ei lyö kahden puristuksessa. Simuloitu: kahta vastaan kaatuu noin
+    10–15 s:ssa (toinen lyö sivulta), yhtä vastaan 34–73 s. Puhe: nainen `COUPLE_DIALOGUE` (molemmat elossa),
+    `WIDOW_DIALOGUE` (mies kaatui), `COUPLE_MAN_DIALOGUE` (nainen kaatui; ei palkkiota). Saalis: mies 10 % tikari,
+    20 % rieska; nainen 20 % solki (`rescueLootRoll`, indeksit 101/102). Tikari ei ole puettava; seppä ostaa 50.
+  - **Kauppias** (`engine/trader.ts`, luvut `allyCombat.ts`, asu `merchantLook.ts`, puhe `traderDialogue.ts`):
+    sauva `STAFF_GUARD` ei kulu. Reaktio 0,25–0,80 s; liian myöhäistä ei torjuta (soturien nostoissa +0,23 s
+    `windupHandicap`). Kaatuneen kontti 1/3 (`fallenTraderLoot`, indeksi 100). Kohtauksessa ei jousimiestä.
+  - `travellers.goodwill` (+5 %-yksikköä tinkimiseen) ei kasaudu. Debug `__game.couple` (`variant`, `foes`),
+    `__game.trader`; `?scene=ambush&site=couple-7-n` (puolustus), `-2-n` (pako), `-5-n` (pako + jousimies),
+    `trader-19-n`. Simuloidessa anna mallien latautua ennen `tick`-silmukkaa (muuten jousi ei ole valmis).
+  - Ei pelattu käsin: pariskunnan taistelu, keskustelut naisen tai miehen kaaduttua, tikarin ote liikkeessä.
 - **Sankarin kengät.** `fighter.ts` `attachPart` käyttää `shoes.glb`:n mies- ja naismalleja sekä vanhaa
   jalkinemeshiä varalla. Naissankarin kengät liikkeessä odottavat pelitestiä.
 - **Kesäsää.** `world/summer.ts` johtaa sään, märkyyden ja kellon kampanjasta. `summerLighting.ts` ja
@@ -160,19 +161,14 @@ Päivitetty 2026-12-18 (Claude, pohja `origin/main` `25c72c5`, branch `claude/me
 
 ## Tunnetut rajoitteet ja riskit
 
-- Kilven kuluminen muuttaa tasapainoa: aallot eivät enää anna uutta kilpeä, ja kilpiä saa vain sepältä.
-  Kulumisvaiheet 1–2 (naarmut) ovat kaukaa hienovaraisia; lovet (3–4) erottuvat selvästi. Hajoava kypärä
-  lentää päästä kuten ehjäkin; hajoamisen kertovat vain viesti ja kipinät.
+- Kilpiä saa vain sepältä (aallot eivät anna uutta). Kulumisvaiheet 1–2 ovat kaukaa hienovaraisia. Hajoava kypärä
+  lentää päästä kuten ehjä; hajoamisen kertovat viesti ja kipinät.
 - Sepän työliikkeet ovat koodilla tehtyjä asentoja. Työpäivänä koira on sisällä (repliikki).
   Kypärää ei saa uudella matkalla.
-- Generoidut kartat, matkavauhti ja kylläisyys 3,6 pistettä/päivä kaipaavat pidempää pelitestiä.
-  Pihaniitty voi liittyä valmiiseen aukeaan. Kerää
-  Esc-valikon arviot useista kartoista ennen sääntöjen kiristämistä.
+- Generoidut kartat, matkavauhti ja kylläisyys 3,6/päivä kaipaavat pidempää pelitestiä (kerää Esc-valikon arviot).
 - Jokigrafiikassa ei vielä haaroja, koskia, venettä eikä vesianimaatiota; generaattori tukee 1–2 siltaa.
-- Kävely (v08.14): kävelijät eivät väistä toisiaan reitinhaussa (odottavat 2 s ja kulkevat läpi) eivätkä
-  kanoja; koiraa ne odottavat 2 s, ja koira väistää itse. Pelaajan seistessä tiellä kävelijä odottaa.
-  Koira ei laukkaa eikä haistele, ja kääntyminen paikallaan on kävelyleike. Vasarapäivänä seppä ei
-  osoita oikealla olevaa telinettä, vaan ojentaa vasemman kätensä vartalon eteen. Emännän helma pullistuu askeleessa hieman (ei repeämää lähikuvassa).
+- Kävely (v08.14): kävelijät eivät väistä toisiaan eivätkä kanoja (odottavat 2 s ja kulkevat läpi); koira väistää
+  itse eikä laukkaa. Vasarapäivänä seppä ojentaa vasemman kätensä. Emännän helma pullistuu askeleessa hieman.
 - Paperinukke ei kerrostu vaatekappaleittain; kengillä ei
   pelivaikutusta. Rauhassa kypärä on tarkoituksella pois. Naissankari ja pihan jousineito-NPC näyttävät samalta.
 - Jousineito: vain polunsuu ja valikon paluu ovat "lähtö" (`npc.leftBehind`); sivun lataus ei. Kuollut neito
@@ -182,17 +178,11 @@ Päivitetty 2026-12-18 (Claude, pohja `origin/main` `25c72c5`, branch `claude/me
   tarkistettu törmäysmaailmasta; pihan rakennusten siirto vaatii niiden tarkistuksen (`__world.yard.spots`).
 - Paluusillan kuljetus toimii, mutta 3D ei vielä myönnä palkintoja eikä kartta
   lisää `rewards`-kentän esineitä inventaarioon.
-- Varkaudelle reagoi vain tietäjä rannalla (viesti, lippu, dialogi); muut
-  esineet (pihan ruoka) eivät vielä laukaise mitään. Pudotetun esineen
-  tallennusmuoto on varattu, mutta inventaarion pudotus-UI ja 3D-instanssin luonti
-  puuttuvat.
+- Varkaudelle reagoi vain tietäjä rannalla. Pudotetun esineen tallennusmuoto on varattu, UI ja 3D-instanssi puuttuvat.
 - Kartta–3D-siirtymä lataa sivun uudelleen. Samassa ajossa mount/dispose
   vaatisi scene/world-singletonien laajemman elinkaarirefaktoroinnin.
-- 3D-taistelun tasapainoa ei ole kattavasti pelitestattu. Suuntatorjunta,
-  keihään kantama, usean vastustajan rytmi, etenevä nosto ja nuotion vahinko ovat arvioita.
-  v07.01:n jälkeen ryhmät ovat vaarallisempia (aaltojen ja metsästysmaiden ryhmät viritettiin vuorottelulle),
-  laulu katkeaa useammin, ja ryhmä uupuu samaan aikaan (yhteinen hiljainen jakso). Älä palauta id- tai
-  järjestyspohjaista vuoroa: omistaja haluaa tilannepohjaisen katon.
+- 3D-taistelun tasapaino (suuntatorjunta, keihään kantama, usean vastustajan rytmi, nuotio) on arviota. Älä palauta
+  id- tai järjestyspohjaista vuoroa: omistaja haluaa tilannepohjaisen hyökkäyskaton.
 - Louhen kilpisoturit ovat tarkoituksella vaarallisia; laulun keskeytys ja tasapaino odottavat omistajan
   testiä. Lumihiutalekarkotus puuttuu suunnitellusti.
 - Noitasäe (v09.27): vartijat kulkevat usein Louhen ja sankarin välissä, joten moni säe parantaa soturia eikä osu
@@ -212,24 +202,19 @@ Päivitetty 2026-12-18 (Claude, pohja `origin/main` `25c72c5`, branch `claude/me
   piirretty vain maaston väriin. Aloitus on aina ensimmäisellä polunsuulla, ei sillä, jonka suunnasta
   kartalta tultiin. Metsästä tuleva vihollinen voi juuttua runkoon (12 s:n jälkeen hyppäys aukiolle).
   Viholliset eivät pakene polunsuista; sankarin pako ei muuta kampanjaa (aallot alkavat alusta).
-- Metsästys: täydellä jännityksellä nuolen perä on vasemman korvan kohdalla; naissankarin kilpi peittää
-  tähdätessä vasemman alakulman. Nuolet puissa yli 2,2 m:ssä menetetään, samoin maahan jääneet nuolet
-  kohtauksesta poistuttaessa. Ruoanlaittoa ei ole. 3D-sivun uudelleenlataus toistaa apajan (nuolet eivät
-  enää täyty). Tiheällä kartalla apaja voi jäädä hiljaa syntymättä. Nuolten kivikartta ei huomioi kiven
-  muutaman asteen kallistusta, ja pohjaltaan kapenevan kiven pullistuman alla (alle ~0,3 m maasta) nuoli voi
-  pysähtyä hieman ennen pintaa. Juurakoilla, keloilla ja muilla esteillä on yhä lieriö tai laatikko.
+- Metsästys: nuolet puissa yli 2,2 m:ssä ja maassa menetetään kohtauksesta poistuttaessa. 3D-sivun uudelleenlataus
+  toistaa apajan; tiheällä kartalla apaja voi jäädä syntymättä. Kivien kallistus ja juurakoiden muoto ovat nuolille
+  karkeita (lieriö tai laatikko). Ruoanlaittoa ei ole.
 - Pronssipalat eivät pinoudu: neljä neljännestä vie neljä tavarapaikkaa kuudesta.
 - Markkinakaupan hinnat ja ensimmäisen käynnin tavaramäärät odottavat omistajan pelitestiä.
 - Moottori on v0: ei ajastimia, `unless`-peruutusta eikä efektien ketjureaktioita.
   Tuntematon engine-versionumero luetaan sallivasti; semantiikkamuutos tarvitsee versionhaaran.
-- Hylätty tallennus näkyy pelaajalle vain alapalkin viestinä, joka häviää ensimmäisestä liikkeestä. Talteen
-  jää vain viimeisin hylätty. Palautustyökalua ei ole: matka palautetaan käsin `raw`-kentästä, kun vika
-  on korjattu. Moottorilohkossa salliva luku vain pudottaa tuntemattoman.
+- Hylätty tallennus näkyy vain alapalkin viestinä; talteen jää viimeisin hylätty (`raw`), palautus käsin.
 
 ## Seuraava tehtävä
 
-Pelaa uuden matkan tietäjä- ja miekkalahjapolut: suola tai sarvet, verenseisautus ennen haavatietoa ja sen
-jälkeen, urhon yksi paikkavihje sekä lahjamiekan pysyminen paluukäynnillä.
+Pelaa matkalaisparin molemmat versiot (`couple-7-n`, `couple-5-n`): ehtiikö sankari apuun, ja tuntuuko
+mies kahta soturia vastaan liian heikolta.
 
 ## Ei vielä aloiteta
 
@@ -240,7 +225,7 @@ jälkeen, urhon yksi paikkavihje sekä lahjamiekan pysyminen paluukäynnillä.
 - Pelaajan kirves.
 - 3D-palkintojen tai ruokien lisääminen paluukuormasta inventaarioon.
 - Yleinen quest-editori, laaja dialogipuu, ajastimet ja `unless`. Rannan tietäjän ja jousineidon kävely vasta
-  rauhallisten kohtaamisten pelitestin jälkeen. Matkalaisparin perääntyminen on omistajan päätös 2026-12-15.
+  rauhallisten kohtaamisten pelitestin jälkeen.
 - Sepän pajan uudet kauppatuotteet ennen v08.06:n omistajatestiä.
 - Inventaarion pudotus-UI ja pudotettujen esineiden 3D-instanssit.
 - 3D-kohtausten mount/dispose ilman sivun uudelleenlatausta.

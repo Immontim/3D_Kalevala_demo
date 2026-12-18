@@ -14,8 +14,8 @@ export interface Ai {
   decide: number; strafeDir: number; reactedTo: number; counter: boolean;
   /** Suosta päässyt kääntyy vielä pelaajaa kohti. */ reorient: boolean;
   /** Uupunut: vetäytyy keräämään voimia. */ resting: boolean;
-  /** Käy liittolaisen (g.ally) eikä sankarin kimppuun (foe.ts). */
-  onAlly: boolean;
+  /** Liittolainen, jonka kimppuun vastustaja käy sankarin sijaan (foe.ts), tai null. */
+  allyTarget: Actor | null;
   /** Sankarin viimeisin isku tai nuoli tähän vastustajaan (pelin aika). */
   playerHitAt: number;
   /** Kohteen paikka sellaisena kuin vastustaja sen hahmottaa: seuraa oikeaa paikkaa reaktioviiveen verran jäljessä. */
@@ -43,7 +43,7 @@ export function newAi(): Ai {
     // Ensimmäinen päätös arvotaan, ettei yhtä aikaa saapuva ryhmä päätä samassa ruudussa.
     decide: 1.0 + Math.random() * 0.6, strafeDir: Math.random() < 0.5 ? 1 : -1, reactedTo: -1, counter: false, reorient: false, resting: false,
     arrowDefense: newArrowDefense(), bow: null, archerSupportBroken: false, lurk: 0,
-    onAlly: false, playerHitAt: -99,
+    allyTarget: null, playerHitAt: -99,
     seen: g.player.pos.clone(), arriveUntil: -1, blockAt: -1, advance: false, attackAt: -1, attackQuick: false, waitUntil: -1,
   };
 }
@@ -157,11 +157,13 @@ export function updateAi(e: Actor, dt: number) {
   // Odottava torjunta tai isku raukeaa, jos vastustaja ehti sillä välin lyödä, horjahtaa tai juuttua suohon.
   if (e.state !== "idle") { ai.blockAt = -1; ai.attackAt = -1; }
 
-  if (updateEnemyBow(e, playerDist, toPlayer, attackSlotFree(e) && startSpacingLeft(e) === 0, dt)) return;
+  if (updateEnemyBow(e, dist, toFoe, attackSlotFree(e) && startSpacingLeft(e) === 0, dt)) return;
   // Lähestyvä sankari voi pakottaa ryhmän lähitaisteluun ennen yhteislaukauksia.
   if (playerDist <= ARCHER_SUPPORT.chargeDistance) ai.archerSupportBroken = true;
-  const archer = ai.archerSupportBroken || ai.arriveUntil >= 0 ? undefined : supportingArcher(e, playerDist);
-  if (moveArrowGuard(e, playerDist, toPlayer, dt, !!archer)) return;
+  // Jousimiehen tukeminen ja sankarin nuolilta suojautuminen koskevat vain taistelua sankaria vastaan.
+  const onHero = foe === g.player;
+  const archer = !onHero || ai.archerSupportBroken || ai.arriveUntil >= 0 ? undefined : supportingArcher(e, playerDist);
+  if (onHero && moveArrowGuard(e, playerDist, toPlayer, dt, !!archer)) return;
   if (archer && e.state === "idle" && !ai.reorient) {
     holdForArcher(e, archer, dt);
     return;

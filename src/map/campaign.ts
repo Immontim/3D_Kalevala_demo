@@ -29,8 +29,8 @@ export type TreasureItemId =
   | "bronze_spiral_clasp"
   | "broken_bronze_ring_half"
   | "broken_bronze_ring_quarter";
-/** Väijyjiltä nostetut aseet, joita sankari ei (vielä) voi käyttää: ehjä kirves ja rikkinäiset aseet. */
-export type SalvageItemId = "axe" | "broken_sword" | "broken_axe" | "broken_spear";
+/** Kaatuneilta nostetut aseet, joita sankari ei (vielä) voi käyttää: ehjä kirves, matkamiehen tikari ja rikkinäiset aseet. */
+export type SalvageItemId = "axe" | "dagger" | "broken_sword" | "broken_axe" | "broken_spear";
 /** Riistan muut saaliit kuin liha. */
 export type TrophyItemId = "moose_antlers" | "moose_hide" | "boar_tusk" | "large_boar_tusk";
 export type EquipmentSlot = "head" | "torso" | "hands" | "legs" | "feet" | "mainHand" | "offHand";
@@ -151,6 +151,7 @@ export const ITEMS: Record<ItemId, ItemDefinition> = {
   arrow: { id: "arrow", nameKey: "map.item.arrow", stackMax: ARROW_STACK },
   // Väijyjien aseet: pinoutumattomia, eikä niitä voi ottaa käteen (pelaajan kirves on myöhempi työ).
   axe: { id: "axe", nameKey: "map.item.axe", stackMax: 1 },
+  dagger: { id: "dagger", nameKey: "map.item.dagger", stackMax: 1 },
   broken_sword: { id: "broken_sword", nameKey: "map.item.brokenSword", stackMax: 1 },
   broken_axe: { id: "broken_axe", nameKey: "map.item.brokenAxe", stackMax: 1 },
   broken_spear: { id: "broken_spear", nameKey: "map.item.brokenSpear", stackMax: 1 },

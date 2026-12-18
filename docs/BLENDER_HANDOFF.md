@@ -6,7 +6,10 @@ Kanoninen Blender-mallien ja asset-putkien nykytila. Työtavat ovat `docs/BLENDE
 
 ## Nykytila
 
-Päivitetty 2026-12-14 (Claude, pohja `origin/main` `ace1bec`; sankarin nahkakengät pelissä, `claude/hero-shoes-ingame`).
+Päivitetty 2026-12-18 (Claude, pohja `origin/main` `f3b15c9`; matkamiehen tikari, `claude/couple-defender`).
+
+- **Matkamiehen tikari** (`tikari.glb`, 19 kt; `tikari.py` tyhjästä; pelissä v09.36.00:sta). Puukko 0,377 m, 506 kolmiota,
+  `K_Rauta` (metallic 1), `K_Puu`, `K_Nahka`. Solmu `tikari` kirveiden kehyksessä: ote origossa, terä −Y (glTF +Z), särmä +X.
 
 - **Sankarin nahkakengät** (`shoes.glb`, 702 kt; `shoes.py`, taustalla noin minuutti; pelissä v09.30.00:sta). Lukee
   `characters.glb`:n ja `villagers_f.glb`:n muuttamatta niitä. Solmut `kengat_hero` (`char_hero_base`) ja `kengat_f`
@@ -138,16 +141,9 @@ Päivitetty 2026-12-14 (Claude, pohja `origin/main` `ace1bec`; sankarin nahkaken
   `louhi_clips.py`, ks. yllä): `char_louhi` (27 500 kolmiota, naisvartalo ja lepoasento kuin emännällä): musta mekko,
   sininen esiliina, kultaiset solet ja ketjut, helmikaulakoru, puukko, peuran kallo sarvineen päässä (osa hahmoa),
   ei viittaa. Jos `run_louhi` ajetaan uudelleen, aja sen jälkeen `louhi_clips.py`, muuten helmaluut ja leikkeet puuttuvat.
-- **Naishahmot** (`assets/villagers_f.glb`, noin 3,2 Mt):
-  `char_jousineito` (noin 27 900 kolmiota), `jousi` (ote origossa, lavat
-  Z-suunnassa, jänne +Y) ja `char_emanta` (noin 26 600 kolmiota).
-  Naisvartalo (skaalattu miehen pituiseksi ×1,026, muotoilu
-  `shape_body_f`) käyttää omaa Blender-luurankoa `RIG_F`, joka viedään
-  tiedostoon nimellä `RIG`; samat 17 luun nimet kuin miehillä, mutta
-  lepoasento eri. Siksi naiset ovat omassa tiedostossaan.
-  Emännän pitkä helma seuraa reisiä ja sääriä, mutta kävelyä ei ole
-  kokeiltu. Jousineidon olkaviitta ei kestä käsien nostoa jousen
-  jännitysasentoon ilman läpimenoa.
+- **Naishahmot** (`villagers_f.glb`, noin 3,2 Mt): `char_jousineito` (27 900 kolmiota), `jousi` (ote origossa, lavat Z,
+  jänne +Y) ja `char_emanta` (26 600). Naisvartalo (×1,026, `shape_body_f`) käyttää luurankoa `RIG_F` (viedään nimellä
+  `RIG`; samat luiden nimet, eri lepoasento), siksi oma tiedosto. Jousineidon olkaviitta ei kestä jousen jännitysasentoa.
 - **Eläimet** (`assets/animals/`, 3,1 Mt; `animals.py`, taustalla; lähteet Sketchfab CC-BY 4.0 kansiossa
   `assets-src/_downloads/animals/<nimi>/`): `koira.glb` (8 000 kolmiota, 191 luuta, 0,56 m; `seisoo`, `istuu`, `tassu`, `kavely`, `ravi`),
   `kana.glb` (5 000, 0,37 m; `olo`), `possu.glb` (7 000, 0,50 m; `kavely`, `seisoo`, `tonkii`) ja `kukko_kana.glb` (liikkumattomat
@@ -165,7 +161,6 @@ Päivitetty 2026-12-14 (Claude, pohja `origin/main` `ace1bec`; sankarin nahkaken
   säteilevät hännästä (ympärysmitan mukainen UV hylättiin), säkäkyttyrä puuttuu, pää putkimainen, kuollut ruho jäykkä.
 - **Taustalinnut** (`linnut.glb`, `birds.py`): juuret `peippo`, `rastas`, `korppi`; osat `<laji>_runko`/`_siivet`/`_paa`.
   Y ylös, nokka +Z, jalat y = 0. Saranat ja mitat skriptissä; siipiverkon `fold` taittaa siivet suppuun.
-- **Blender-putket:** skriptit `assets-src/blender/`, ajotavat `docs/BLENDER_WORKFLOW.md`.
 
 ## Tunnetut rajoitteet ja riskit
 

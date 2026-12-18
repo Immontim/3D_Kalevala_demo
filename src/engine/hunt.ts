@@ -356,10 +356,13 @@ function preyBodies() {
   }), ...boarBodies(true), ...mooseBodies(true)];
 }
 
-/** Suora näkyvyys kohteeseen päätöksentekoa varten. Osuma ratkeaa vasta kaartuvasta lennosta. */
-export function isClearArrowLane(shooter: Actor, target: Actor, from: Vec3, to: Vec3) {
+/**
+ * Suora näkyvyys kohteeseen päätöksentekoa varten. Osuma ratkeaa vasta kaartuvasta lennosta.
+ * `alsoFine` hyväksyy linjalla myös muun taistelijan (vihollisen jousimiehelle kaikki liittolaiset käyvät).
+ */
+export function isClearArrowLane(shooter: Actor, target: Actor, from: Vec3, to: Vec3, alsoFine?: (a: Actor) => boolean) {
   const hit = traceProjectile(from, to, shooter, HUNTING ? preyBodies() : []);
-  return !hit || (hit.kind === "actor" && hit.hit.actor === target);
+  return !hit || (hit.kind === "actor" && (hit.hit.actor === target || !!alsoFine?.(hit.hit.actor)));
 }
 
 /** Kohta, johon tähtäin osoittaa: kameran säde lähimpään osumaan (enintään 200 m). */

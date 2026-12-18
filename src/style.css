@@ -432,6 +432,9 @@ body.mode-scene > #mapRoot { display: none !important; }
 .item-large_birch_bark_pack, .inventory-item-icon.item-large_birch_bark_pack {
   background: url("../assets/map/large-birch-bark-pack.svg") center / contain no-repeat;
 }
+.item-dagger, .inventory-item-icon.item-dagger {
+  background: url("../assets/map/dagger.svg") center / contain no-repeat;
+}
 .inventory-item-icon.item-sword { background-position: -144px 0; }
 .inventory-item-icon.item-sky_iron_sword { background-position: 0 -48px; }
 .inventory-item-icon.item-spear { background-position: -48px -48px; }

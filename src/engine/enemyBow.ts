@@ -9,7 +9,9 @@ import { startTension, stepTension, type TensionState } from "../tension";
 import { groundHeight } from "../world";
 import { type Actor } from "./actor";
 import { routeClear } from "./arrowDefense";
+import { isAlly, livingAllies } from "./allies";
 import { bearing } from "./camera";
+import { foeOf } from "./foe";
 import { isClearArrowLane, launchArrow } from "./hunt";
 import { moveActor } from "./melee";
 import { g, sfx } from "./state";
@@ -122,8 +124,20 @@ function releaseOrigin(e: Actor, bow: EnemyBow) {
   return { from, nock };
 }
 
-function centerOf(x: number, z: number) {
-  return new THREE.Vector3(x, groundHeight(x, z) + (g.player.state === "rooted" ? 0.76 : 1.14), z);
+/** Ammuttavan rintakehän korkeus; suohon juuttunut on matalammalla. */
+function centerOf(x: number, z: number, target: Actor) {
+  return new THREE.Vector3(x, groundHeight(x, z) + (target.state === "rooted" ? 0.76 : 1.14), z);
+}
+
+/** Vapaa laukaus kohteeseen: ei toveria linjalla eikä muuta estettä. */
+function openShot(e: Actor, origin: THREE.Vector3, target: Actor) {
+  const chest = centerOf(target.pos.x, target.pos.z, target);
+  return !allyInLine(e, origin, chest) && laneTo(e, target, origin, chest);
+}
+
+/** Ampumalinja kohteeseen. Liittolaista ammuttaessa linjalle osuva toinen liittolainen kelpaa yhtä hyvin. */
+function laneTo(e: Actor, foe: Actor, from: Vec3, to: Vec3) {
+  return isClearArrowLane(e, foe, from, to, isAlly(foe) ? isAlly : undefined);
 }
 
 function compensated(from: THREE.Vector3, to: THREE.Vector3, level: number) {
@@ -145,7 +159,7 @@ function findSidestep(e: Actor, toward: THREE.Vector3, from: THREE.Vector3, targ
       if (!routeClear(e, spot)) continue;
       const origin = from.clone().addScaledVector(side, distance * sign);
       origin.y = groundHeight(spot.x, spot.z) + height;
-      if (!allyInLine(e, origin, target, 0.2) && isClearArrowLane(e, g.player, origin, target)) return spot;
+      if (!allyInLine(e, origin, target, 0.2) && laneTo(e, foeOf(e), origin, target)) return spot;
     }
   }
   return null;
@@ -199,16 +213,20 @@ function closeWithBow(e: Actor, toward: THREE.Vector3, dt: number) {
   moveActor(e, dir, e.stats.moveSpeed * 0.86, dt);
 }
 
-/** Jousimies käyttää omaa toimintalogiikkaa, kunnes hän vetää miekan esiin. */
+/**
+ * Jousimies käyttää omaa toimintalogiikkaa, kunnes hän vetää miekan esiin. Kohde on sankari tai
+ * liittolainen (foe.ts); `dist` ja `toward` mitataan kohteeseen.
+ */
 export function updateEnemyBow(e: Actor, dist: number, toward: THREE.Vector3, canStart: boolean, dt: number): boolean {
   const ai = e.ai!;
+  const foe = foeOf(e);
   const bow = ai.bow;
   if (!bow?.active) return false;
   bow.aim += ((bow.tension ? 1 : 0) - bow.aim) * (1 - Math.exp(-12 * dt));
   ai.attackAt = -1;
   ai.blockAt = -1;
 
-  if (e.state !== "idle" || ai.reorient || g.player.state === "dead") {
+  if (e.state !== "idle" || ai.reorient || foe.state === "dead") {
     if (bow.tension) endDraw(e, bow, 0.55);
     bow.aim = 0;
     e.moveSpeed = 0;
@@ -224,10 +242,17 @@ export function updateEnemyBow(e: Actor, dist: number, toward: THREE.Vector3, ca
   if (!bow.tension) {
     if (walkToLane(e, bow, dt)) return true;
     const origin = roughOrigin(e);
-    const target = centerOf(g.player.pos.x, g.player.pos.z);
+    const target = centerOf(foe.pos.x, foe.pos.z, foe);
     const inRange = ai.arriveUntil < 0 && dist <= BOWMAN.maxDistance;
     const allyBlocks = inRange && allyInLine(e, origin, target);
-    const lane = inRange && !allyBlocks && isClearArrowLane(e, g.player, origin, target);
+    const lane = inRange && !allyBlocks && laneTo(e, foe, origin, target);
+    // Liittolaista ammuttaessa toveri voi juosta kohteen perässä samalla linjalla: vaihdetaan toiseen
+    // liittolaiseen, johon on vapaa linja (esim. pakeneva nainen, kun mies on piiritetty).
+    if (inRange && !lane && isAlly(foe)) {
+      const other = livingAllies().find((o) => o !== foe && e.pos.distanceTo(o.pos) <= BOWMAN.maxDistance
+        && openShot(e, origin, o));
+      if (other) { ai.allyTarget = other; return true; }
+    }
     if (inRange && !lane && g.gameTime >= bow.nextLaneSearch) {
       bow.sidestep = findSidestep(e, toward, origin, target);
       bow.nextLaneSearch = g.gameTime + 0.25;
@@ -250,7 +275,7 @@ export function updateEnemyBow(e: Actor, dist: number, toward: THREE.Vector3, ca
 
   // Alkuliikkeessä katse seuraa vielä havaittua paikkaa; sen jälkeen laukaus jää tähän pisteeseen.
   if (!bow.target || step.state.time < BOWMAN.aimSettle) {
-    bow.target = centerOf(ai.seen.x, ai.seen.z)
+    bow.target = centerOf(ai.seen.x, ai.seen.z, foe)
       .addScaledVector(new THREE.Vector3(Math.cos(e.yaw), 0, -Math.sin(e.yaw)), bow.aimOffset.x)
       .addScaledVector(THREE.Object3D.DEFAULT_UP, bow.aimOffset.y);
   }
@@ -260,18 +285,18 @@ export function updateEnemyBow(e: Actor, dist: number, toward: THREE.Vector3, ca
 
   if (step.state.heldFull < BOWMAN.holdBeforeRelease) return true;
   const { from, nock } = releaseOrigin(e, bow);
-  const chest = centerOf(g.player.pos.x, g.player.pos.z);
+  const chest = centerOf(foe.pos.x, foe.pos.z, foe);
   // Ajoita laukaus lyöntien väliin. Tarkista myös suora väli pelaajaan ja aiottu ampumalinja.
   const swinging = g.enemies.some((other) => other !== e && (other.state === "release"
     || (other.state === "windup" && other.timing.windup - other.stateTime < 0.13)));
-  const bowClear = !nock || isClearArrowLane(e, g.player, nock, from);
+  const bowClear = !nock || laneTo(e, foe, nock, from);
   // Lentävä nuoli voi silti osua liittolaiseen, joka astuu linjalle laukauksen jälkeen.
   if (allyInLine(e, nock ?? from, bow.target) || allyInLine(e, from, chest)) {
     bow.sidestep = findSidestep(e, toward, nock ?? from, chest);
     endDraw(e, bow, 0.25);
     return true;
   }
-  if (!swinging && bowClear && isClearArrowLane(e, g.player, from, chest) && isClearArrowLane(e, g.player, from, bow.target)) {
+  if (!swinging && bowClear && laneTo(e, foe, from, chest) && laneTo(e, foe, from, bow.target)) {
     const velocity = launchVelocity(from, compensated(from, bow.target, step.state.level), launchSpeed(step.state.level));
     launchArrow({ shooter: e, origin: from, nock, velocity, draw: step.state.level });
     bow.arrows--;
