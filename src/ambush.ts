@@ -149,8 +149,34 @@ export function ambushLoot(seed: number, spawnIndex: number, weapon: AmbushWeapo
   return ambushLootFromRolls(random(), random(), weapon, shield);
 }
 
+/** Kaatuneen kulkukauppiaan kontista löytyy jotain kolmasosassa kohtaamisista (omistaja 2026-12-18). */
+export const FALLEN_TRADER_LOOT_CHANCE = 1 / 3;
+/** Kauppiaan saaliin oma arvontakanava: väijyjien syntyindeksit ovat pieniä, joten tämä ei törmää niihin. */
+export const FALLEN_TRADER_LOOT_INDEX = 100;
+
+/** Kontin tavarat ovat samat, joista pelastettu kauppias antaa lahjansa (`world/traderDialogue.ts`). */
+const FALLEN_TRADER_GOODS = [
+  { itemId: "arrow", quantity: 5 },
+  { itemId: "barley_flatbread", quantity: 1 },
+  { itemId: "birch_bark_pack", quantity: 1 },
+] as const;
+
+export type FallenTraderLoot = (typeof FALLEN_TRADER_GOODS)[number];
+
+/** Kaatuneen kauppiaan saalis kahdesta arvosta: ensimmäinen ratkaisee, onko kontissa mitään, toinen jakaa tavarat tasan. */
+export function fallenTraderLootFromRolls(primaryRoll: number, detailRoll: number): FallenTraderLoot | null {
+  if (primaryRoll >= FALLEN_TRADER_LOOT_CHANCE) return null;
+  return FALLEN_TRADER_GOODS[Math.min(FALLEN_TRADER_GOODS.length - 1, Math.floor(detailRoll * FALLEN_TRADER_GOODS.length))];
+}
+
+/** Väijytyssiemenestä, joten uusi yritys samassa kohtaamisessa ei arvo saalista uudelleen. */
+export function fallenTraderLoot(seed: number): FallenTraderLoot | null {
+  const random = seededRandom(ambushLootSeed(seed >>> 0, FALLEN_TRADER_LOOT_INDEX));
+  return fallenTraderLootFromRolls(random(), random());
+}
+
 /** Taistelussa hajonnutta kilpeä ei voi ryöstää: saaliiksi arvottu kilpi muuttuu tyhjäksi. */
-export function lootAfterFall(loot: AmbushLoot | null, shieldIntact: boolean): AmbushLoot | null {
+export function lootAfterFall<T extends { itemId: string }>(loot: T | null, shieldIntact: boolean): T | null {
   return loot?.itemId === "round_shield" && !shieldIntact ? null : loot;
 }
 

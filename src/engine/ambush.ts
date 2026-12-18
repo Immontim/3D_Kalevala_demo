@@ -9,6 +9,9 @@ import {
   ambushRoster,
   ambushSpawns,
   ambushWeaponKind,
+  fallenTraderLoot,
+  FALLEN_TRADER_LOOT_INDEX,
+  type FallenTraderLoot,
   RESCUE_WARRIORS,
   warriorNameKey,
 } from "../ambush";
@@ -71,7 +74,8 @@ export function ambushExitMapDir(exit: SceneExit): MapDir | null {
 
 let deathReturn: { at: number; go: () => void } | null = null;
 
-type RolledAmbushLoot = ReturnType<typeof ambushLoot>;
+/** Väijyjän saalis tai kaatuneen kauppiaan kontin tavara. */
+type RolledAmbushLoot = ReturnType<typeof ambushLoot> | FallenTraderLoot | null;
 
 interface AmbushCorpse {
   actor: Actor;
@@ -193,7 +197,10 @@ export const ambush: Encounter = {
     ambushState.cleared = true;
     showMsg(t("ambush.cleared"), t(coupleCanThank() ? "couple.clearedSub" : traderCanThank() ? "trader.clearedSub" : "ambush.clearedSub"), 3.2);
   },
-  onAllyDown() {
+  onAllyDown(trader) {
+    // Kaatuneen kauppiaan kontin voi tutkia, kun soturit ovat kaatuneet; kolmasosassa siinä on jotain.
+    const loot = fallenTraderLoot(ambushState.seed);
+    corpses.set(trader, { actor: trader, spawnIndex: FALLEN_TRADER_LOOT_INDEX, loot, fallen: true, resolved: false });
     showMsg(t("trader.downTitle"), t("trader.downSub"), 3);
   },
   onPlayerDeath(goToMap) {

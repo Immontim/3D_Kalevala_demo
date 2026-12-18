@@ -140,8 +140,10 @@ export function updateTrader(a: Actor, dt: number) {
     if (e.pos.distanceTo(a.pos) > e.attack.range + 1.2) continue;
     mind.seen.set(e, e.attackId);
     if (Math.random() >= ALLY_AI.blockChance) continue;
-    const latest = timeToImpact(e.stateTime, e.timing) - BLOCK_RAISE.spear - 0.03;
-    const at = g.gameTime + Math.max(0, Math.min(latest, 0.08 + Math.random() * 0.2));
+    // Hidas reaktio myöhästyy nopeasta iskusta: sauva ei ehdi iskun tielle, ja isku osuu.
+    const delay = ALLY_AI.reactMin + Math.random() * ALLY_AI.reactRandom;
+    if (delay > timeToImpact(e.stateTime, e.timing) - BLOCK_RAISE.spear - 0.03) continue;
+    const at = g.gameTime + delay;
     mind.blockAt = mind.blockAt < 0 ? at : Math.min(mind.blockAt, at);
   }
   if (mind.blockAt >= 0 && g.gameTime >= mind.blockAt) {

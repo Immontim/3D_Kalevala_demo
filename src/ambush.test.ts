@@ -8,6 +8,9 @@ import {
   ambushChance,
   ambushLoot,
   ambushLootFromRolls,
+  FALLEN_TRADER_LOOT_CHANCE,
+  fallenTraderLoot,
+  fallenTraderLootFromRolls,
   ambushMapStep,
   ambushExitDir,
   AMBUSH_ARCHER_CHANCE,
@@ -310,5 +313,27 @@ describe("ruoat väijytyksessä kaatuneelta", () => {
     expect(after.stacks.some((s) => isFood(s.itemId))).toBe(false);
     expect(after.stacks.find((s) => s.itemId === "spear")?.quantity).toBe(1);
     expect(after.backpack).toBe(inv.backpack);
+  });
+});
+
+describe("kaatuneen kulkukauppiaan kontti", () => {
+  it("kolmasosassa on yksi kontin tavara, muuten kontti on tyhjä", () => {
+    expect(FALLEN_TRADER_LOOT_CHANCE).toBeCloseTo(1 / 3);
+    expect(fallenTraderLootFromRolls(FALLEN_TRADER_LOOT_CHANCE, 0)).toBeNull();
+    expect(fallenTraderLootFromRolls(0.99, 0.5)).toBeNull();
+    expect([0, 0.4, 0.99].map((detail) => fallenTraderLootFromRolls(0.1, detail))).toEqual([
+      { itemId: "arrow", quantity: 5 },
+      { itemId: "barley_flatbread", quantity: 1 },
+      { itemId: "birch_bark_pack", quantity: 1 },
+    ]);
+  });
+
+  it("saalis tulee väijytyssiemenestä ja osuus on noin kolmasosa", () => {
+    expect(fallenTraderLoot(424242)).toEqual(fallenTraderLoot(424242));
+    const seeds = Array.from({ length: 3000 }, (_, i) => Math.imul(i + 1, 2654435761) >>> 0);
+    const found = seeds.map(fallenTraderLoot).filter((loot) => loot !== null);
+    expect(found.length / seeds.length).toBeGreaterThan(0.29);
+    expect(found.length / seeds.length).toBeLessThan(0.38);
+    expect(new Set(found.map((loot) => loot.itemId)).size).toBe(3);
   });
 });

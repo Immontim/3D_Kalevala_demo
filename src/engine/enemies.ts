@@ -54,7 +54,7 @@ export function enemyDown(e: Actor) {
   g.encounter.onEnemyDown(e);
 }
 
-/** Liittolainen kaatui: hän jää maahan kuten muutkin, mutta häntä ei voi ryöstää. */
+/** Liittolainen kaatui: hän jää maahan kuten muutkin. Kohtaus päättää, voiko häntä tutkia (ks. ambush.ts). */
 export function allyDown(a: Actor) {
   g.ally = null;
   g.corpses.push({ actor: a, removeAt: Infinity });

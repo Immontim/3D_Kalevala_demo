@@ -6,7 +6,7 @@ Säännöt: `AGENTS.md`, kohta "Handoff: kontekstiin mahtuva, ei hautausmaa".
 
 ## Nykytila
 
-Päivitetty 2026-12-16 (Claude, pohja `origin/main` `b7fa7b4`).
+Päivitetty 2026-12-18 (Claude, pohja `origin/main` `25c72c5`, branch `claude/merchant-guard-tune`: tarkista merge-tila).
 
 - **Tietäjät ja urhon miekkalahja v09.33.00** (mergetty).
   Koodi valmis, ei deployattu eikä omistajan käsin testaama. Ensimmäinen `scene.entered` rannalla tai metsän
@@ -28,6 +28,11 @@ Päivitetty 2026-12-16 (Claude, pohja `origin/main` `b7fa7b4`).
     Soturin kohde `engine/foe.ts` (`foeOf`); lähitaistelun tekoäly ei enää oleta kohteeksi sankaria. Jousen tekoäly
     (`enemyBow`, `arrowDefense`) tuntee vain sankarin, joten kauppiaan kohtauksessa ei ole jousimiestä.
     Sankarin iskut ja nuolet eivät osu kauppiaaseen.
+  - Torjunta v09.35.00: reaktio `ALLY_AI.reactMin` 0,25 + `reactRandom` 0,55 s; liian myöhäistä iskua ei yritetä
+    torjua. Soturien nostoissa on +0,23 s `windupHandicap`, siksi reaktion on oltava näin hidas. Simuloitu
+    (keihäs + kirves, `trader-7-n`): yksi soturi 3–4 osumaa/min, kaksi yksin kaataa 12–39 s. Testi lukitsee,
+    että kevyt isku voi mennä läpi ja raskas ei. Kaatuneen kauppiaan kontti (`fallenTraderLoot`, 1/3, siemenestä,
+    ruumisavain indeksillä 100) avautuu samaan saalisikkunaan kuin soturien. Käsin pelaamatta.
   - `travellers.goodwill` (+5 %-yksikköä tinkimiseen) ei kasaudu. Debug `__game.couple`, `__game.trader`,
     `?scene=ambush&site=trader-7-n` (myös `-shore-r`, `-bog`). Taistelua ei pelattu käsin, vain simuloitu.
 - **Sankarin kengät.** `fighter.ts` `attachPart` käyttää `shoes.glb`:n mies- ja naismalleja sekä vanhaa
