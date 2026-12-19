@@ -24,6 +24,15 @@ describe("laulun osuma-alueet", () => {
 
 describe("laulun lopputulos", () => {
   const hits = (n: number) => SONG_VERSES.map((_, i) => i < n);
+  it("tahto vahvistaa vaikutusta kerran ja säilyttää osumarajan sekä juurtumisajan", () => {
+    const bog = songOutcome(hits(8), 1.14);
+    expect(bog.rootTime).toBe(6);
+    expect(bog.dotPerSec * bog.rootTime).toBeCloseTo(34.2);
+    expect(songOutcome(hits(3), 1.14).success).toBe(false);
+    expect(healOnHit(10, 80, 1.14)).toBeCloseTo(15.7);
+    expect(staminaOnHit(10, 75, 1.14)).toBeCloseTo(15.7);
+    expect(staminaOnHit(70, 75, 1.14)).toBe(75);
+  });
   it("riimuja on kahdeksan ja loitsuun vaaditaan puolet", () => {
     expect(SONG_VERSES.length).toBe(8);
     expect(SONG.minHits).toBe(4);

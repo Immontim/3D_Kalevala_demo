@@ -14,6 +14,7 @@ import { t } from "../i18n";
 import { ARENA_PEACEFUL, SPAWN, groundHeight, sceneLoadout } from "../world";
 import { applyActiveMapTransition, applyCampaignStatModifiers, campaignArmour } from "../map/transition";
 import { campaignStore } from "./store";
+import { heroStats } from "../progression";
 import { focusedSceneItemId, hasFocusedArrow, lockFocusedSceneItem } from "./sceneItems";
 import { bowActive, hunt, playerAimingBow, rebindHeroBow, setBowOut } from "./hunt";
 import { ARCHERY } from "../hunt/archery";
@@ -137,6 +138,9 @@ export function spawnHero() {
   aim.yaw = SPAWN.yaw;
   applyActiveMapTransition(g.player, g.gameTime);
   refreshCampaignStats();
+  g.player.hp = g.player.stats.maxHp;
+  g.player.stamina = g.player.stats.maxStamina;
+  g.songPower = Math.min(COMBAT.songMax, heroStats(campaignStore().get().player).initialSongPower);
   pendingWeaponSlot = inputs.weaponSlotQueued = null;
   inputs.bowQueued = false;
   meleeReady = !ARENA_PEACEFUL;

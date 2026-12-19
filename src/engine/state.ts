@@ -23,6 +23,7 @@ export const g = {
   encounter: { start() {}, update() {}, onEnemyDown() {} } as Encounter,
   /** Laulun voima 0..COMBAT.songMax. */
   songPower: 0,
+  playerEngaged: false,
   /** Pelin aika (hidastuu laulussa, pysähtyy tauolla) ja reaaliaika sekunteina. */
   gameTime: 0,
   realTime: 0,

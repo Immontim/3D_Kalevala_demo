@@ -4,8 +4,28 @@ import { applyCampaignStatModifiers } from "../map/transition";
 import { baseStats, type Modifier } from "../stats";
 import { makeAttack, strikeDamage, WEAPONS } from "../combat";
 import { discardCampaignInventoryStack, inventoryViewModel } from "./inventoryView";
+import { allocatePoints, gainXp, heroStats } from "../progression";
+import { attributeRows, xpLabel } from "./heroProgress";
 
 describe("inventoryViewModel", () => {
+  it("näyttää tason sisäisen XP:n ja taivaanraudan vahingon Voiman kanssa kerran", () => {
+    const state = gainXp(createCampaign(), 140);
+    state.player.equipment.mainHand = "sky_iron_sword";
+    expect(xpLabel(heroStats(state.player))).toContain("40 / 140 XP");
+    const next = allocatePoints(state, { strength: 1, resilience: 0, will: 0 });
+    expect(inventoryViewModel(next).baseDamage).toBeCloseTo(26 * 1.02);
+    expect(attributeRows(next.player)[0]).toMatchObject({ level: 2, value: expect.stringContaining("102") });
+  });
+
+  it("näyttää ylimmän tason ja molemmat Sitkeyden ja Tahdon kertoimet", () => {
+    const state = gainXp(createCampaign(), 1680);
+    const next = allocatePoints(state, { strength: 0, resilience: 2, will: 3 });
+    expect(xpLabel(heroStats(next.player))).not.toContain("/");
+    const [, resilience, will] = attributeRows(next.player);
+    expect(resilience.value).toMatch(/103.*104/);
+    expect(will.value).toMatch(/112.*106/);
+  });
+
   it("näyttää vain osatut laulut samassa järjestyksessä kuin laulun valinta", () => {
     const state = createCampaign();
     expect(inventoryViewModel(state).songs).toEqual(["bog", null, null, null, null]);

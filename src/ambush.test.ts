@@ -13,10 +13,9 @@ import {
   fallenTraderLootFromRolls,
   ambushMapStep,
   ambushExitDir,
-  AMBUSH_ARCHER_CHANCE,
+  rescueXp,
+  warriorXp,
   ambushRoster,
-  RESCUE_WARRIORS,
-  ambushSize,
   ambushSpawns,
   ambushWeaponKind,
   oppositeDir,
@@ -181,7 +180,7 @@ describe("väijyjien joukko", () => {
   const seeds = Array.from({ length: 3000 }, (_, i) => i * 7919 + 13);
   it("1–3 soturia, enintään yksi kilpi ja yksi keihäs, keihäsmiehellä ei kilpeä", () => {
     for (const seed of seeds) {
-      const roster = ambushRoster(seed);
+      const roster = ambushRoster(seed, 8);
       expect(roster.length).toBeGreaterThanOrEqual(1);
       expect(roster.length).toBeLessThanOrEqual(3);
       expect(roster.filter((l) => l.loadout === "sword_shield").length).toBeLessThanOrEqual(1);
@@ -196,8 +195,8 @@ describe("väijyjien joukko", () => {
   });
   it("pelastuskohtauksessa on aina kaksi Pohjan soturia eikä koskaan nuorta urhoa", () => {
     for (const seed of seeds) {
-      const couple = ambushRoster(seed, { size: RESCUE_WARRIORS });
-      const trader = ambushRoster(seed, { size: RESCUE_WARRIORS, archers: false });
+      const couple = ambushRoster(seed, 8, "couple");
+      const trader = ambushRoster(seed, 8, "trader");
       expect(couple.map((l) => l.character)).toEqual(["pohja", "pohja"]);
       expect(trader.map((l) => l.character)).toEqual(["pohja", "pohja"]);
       expect(trader.some((l) => l.bowArrows)).toBe(false);
@@ -207,7 +206,7 @@ describe("väijyjien joukko", () => {
     const groups = [0, 0, 0, 0];
     const withArcher = [0, 0, 0, 0];
     for (const seed of seeds) {
-      const roster = ambushRoster(seed);
+      const roster = ambushRoster(seed, 8);
       const archers = roster.filter((member) => member.bowArrows !== undefined);
       groups[roster.length]++;
       if (roster.length === 1) expect(archers).toHaveLength(0);
@@ -222,11 +221,11 @@ describe("väijyjien joukko", () => {
       expect(ambushWeaponKind(archers[0])).toBe("sword");
     }
     for (const size of [2, 3]) {
-      expect(withArcher[size] / groups[size]).toBeCloseTo(AMBUSH_ARCHER_CHANCE, 1);
+      expect(withArcher[size] / groups[size]).toBeCloseTo(0.35, 1);
     }
   });
   it("noin kolmanneksella sotureista on hansikkaat, molempia värejä; ne vähentävät vahinkoa 5 %", () => {
-    const all = seeds.flatMap((s) => ambushRoster(s));
+    const all = seeds.flatMap((s) => ambushRoster(s, 8));
     const gloved = all.filter((l) => l.gloves);
     expect(all.every((l) => l.gloves === null || l.gloves === "brown" || l.gloves === "black")).toBe(true);
     expect(gloved.length / all.length).toBeCloseTo(POHJA_GLOVE_CHANCE, 1);
@@ -240,10 +239,10 @@ describe("väijyjien joukko", () => {
     expect(withPohjaGloves({ character: "pohja", loadout: "sword" } as FighterLook, () => 0.9).gloves).toBeNull();
   });
   it("sama siemen antaa saman joukon", () => {
-    expect(ambushRoster(123456)).toEqual(ambushRoster(123456));
+    expect(ambushRoster(123456, 8)).toEqual(ambushRoster(123456, 8));
   });
   it("koko valikoima on käytössä: kaikki vartalot, nutut ja aseet esiintyvät", () => {
-    const all = seeds.flatMap((s) => ambushRoster(s));
+    const all = seeds.flatMap((s) => ambushRoster(s, 8));
     for (const build of [undefined, "tanakka", "hoikka"]) expect(all.some((l) => l.build === build)).toBe(true);
     for (const tunic of ["vaalea", "tumma"]) expect(all.some((l) => l.tunic === tunic)).toBe(true);
     for (const axe of ["parta", "karjala"]) expect(all.some((l) => l.axe === axe)).toBe(true);
@@ -251,16 +250,89 @@ describe("väijyjien joukko", () => {
     expect(all.some((l) => l.loadout === "sword" && !l.axe)).toBe(true);
     expect(all.some((l) => l.loadout === "sword_shield" && l.axe)).toBe(true);
   });
-  it("koko 45 / 35 / 20 %", () => {
-    expect(ambushSize(0)).toBe(1);
-    expect(ambushSize(0.449)).toBe(1);
-    expect(ambushSize(0.45)).toBe(2);
-    expect(ambushSize(0.799)).toBe(2);
-    expect(ambushSize(0.8)).toBe(3);
-    const counts = [0, 0, 0];
-    for (const seed of seeds) counts[ambushRoster(seed).length - 1]++;
-    expect(counts[0] / seeds.length).toBeCloseTo(0.45, 1);
-    expect(counts[2] / seeds.length).toBeCloseTo(0.2, 1);
+  it("arpoo 10 000 siemenellä tason mukaiset ryhmät ja varusteet", () => {
+    const expected = [
+      [100, 0, 0, 0, 0, 0, 0],
+      [80, 0, 15, 10, 0, 0, 15],
+      [55, 0, 25, 20, 10, 0, 25],
+      [45, 0, 35, 25, 15, 10, 40],
+      [40, 10, 40, 30, 20, 15, 50],
+      [35, 15, 45, 35, 25, 20, 60],
+      [30, 20, 50, 40, 30, 30, 70],
+      [30, 20, 55, 45, 35, 35, 75],
+    ];
+    for (let level = 1; level <= 8; level++) {
+      let solo = 0, triples = 0, shields = 0, spears = 0, bows = 0, mail = 0, helmets = 0, count = 0;
+      let invalid = 0;
+      for (let seed = 0; seed < 10000; seed++) {
+        const roster = ambushRoster(seed, level);
+        if (roster.length === 1) solo++;
+        if (roster.length === 3) {
+          triples++;
+          if (!roster.some((member) => member.rank <= 2)) invalid++;
+        }
+        if (level === 2 && roster.length === 2 && !roster.some(m => m.rank === 0)) invalid++;
+        if (roster.filter(m => m.rank === 5).length > 1) invalid++;
+        if (level < 7 && roster.filter((member) => member.rank >= 4).length > 1) invalid++;
+        if (roster.filter((member) => member.ringMail).length > 1) invalid++;
+        for (const member of roster) {
+          count++;
+          if (member.helmet) helmets++;
+          if (member.loadout === "sword_shield") shields++;
+          if (member.loadout === "spear") spears++;
+          if (member.bowArrows) bows++;
+          if (member.ringMail) mail++;
+          if (level === 1 && (member.greaves || member.gloves || member.rank > 1)) invalid++;
+        }
+      }
+      expect(invalid).toBe(0);
+      const measured = [solo / 100, triples / 100, shields / 100, spears / 100,
+        bows * 100 / Math.max(1, 10000 - solo), mail / 100, helmets * 100 / count];
+      measured.forEach((value, i) => expect(Math.abs(value - expected[level - 1][i])).toBeLessThan(2));
+    }
+  });
+
+  it("pelastettavilla on aina kaksi tason mukaista ahdistajaa", () => {
+    const pairs = ["00", "01", "12", "13", "23", "24", "34", "34"];
+    for (let level = 1; level <= 8; level++) {
+      const allowed = new Set([pairs[level - 1]]);
+      if (level >= 3) allowed.add(pairs[level - 2]);
+      if (level === 8) allowed.add("35");
+      let invalid = 0;
+      for (const kind of ["trader", "couple"] as const) {
+        for (let seed = 0; seed < 10000; seed++) {
+          const roster = ambushRoster(seed, level, kind);
+          if (!allowed.has(roster.map((m) => m.rank).join(""))) invalid++;
+          if ((kind === "trader" || level < 5) && roster.some((m) => m.bowArrows)) invalid++;
+          if (level === 2 && (roster.filter(m => m.axe).length > 1 || roster.some(m => m.helmet || m.gloves || m.loadout !== "sword"))) invalid++;
+          if (level === 3 && roster.filter(m => m.helmet || m.loadout !== "sword").length > 1) invalid++;
+          if (level === 4 && roster.filter(m => m.loadout !== "sword").length > 1) invalid++;
+          if (level === 1 && roster.some((m) => m.axe || m.helmet || m.gloves || m.ringMail || m.loadout !== "sword")) invalid++;
+        }
+      }
+      expect(invalid).toBe(0);
+    }
+  });
+
+  it("palkitsee kaadot luokan ja varusteiden mukaan sekä kaikki pelastuneet", () => {
+    const base = ambushRoster(1, 1)[0];
+    expect(warriorXp(base)).toBe(30);
+    expect(warriorXp({ ...base, loadout: "spear" })).toBe(40);
+    expect(warriorXp({ ...base, ringMail: true })).toBe(50);
+    expect(warriorXp({ ...base, rank: 5, ringMail: true })).toBe(65);
+    expect(rescueXp(true, 0)).toBe(40);
+    expect([0, 1, 2].map((n) => rescueXp(false, n))).toEqual([0, 20, 40]);
+  });
+
+  it("vain puettu suoja voi olla saalista ja kilven saalisosuus säilyy", () => {
+    const look: FighterLook = { character: "pohja", loadout: "sword", helmet: true, gloves: "black", greaves: true, ringMail: true };
+    const drops = Array.from({ length: 40 }, (_, i) => ambushLootFromRolls(0.9, (i + 0.5) / 40, "sword", false, look)?.itemId);
+    expect(drops.filter((id) => id === "iron_helmet")).toHaveLength(12);
+    expect(drops.filter((id) => id === "leather_gloves_black")).toHaveLength(12);
+    expect(drops.filter((id) => id === "iron_greaves")).toHaveLength(8);
+    expect(drops.filter((id) => id === "ring_mail")).toHaveLength(5);
+    expect(ambushLootFromRolls(0.65, 0.1, "sword", true, look)?.itemId).toBe("round_shield");
+    expect(ambushLootFromRolls(0.8, 0, "sword", true, ambushRoster(1, 1)[0])).toBeNull();
   });
   it("nimet aseen ja kilven mukaan", () => {
     expect(warriorNameKey({ character: "pohja", loadout: "sword_shield", axe: "parta" })).toBe("enemy.pohjaAxeShield");

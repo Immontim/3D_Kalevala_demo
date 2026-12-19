@@ -35,23 +35,6 @@ import { WORLD_MINUTES_PER_DAY } from "./uiState";
 import { damageAfterArmour } from "../combat";
 import { campaignArmour } from "./transition";
 
-function legacyPlayer(state: ReturnType<typeof createCampaign>) {
-  return {
-    gender: state.player.gender,
-    satiety: state.player.satiety,
-    inventory: {
-      capacity: 8,
-      stacks: state.player.inventory.stacks
-        .filter((stack) => stack.itemId !== "spear")
-        .map((stack) => ({ ...stack })),
-    },
-    equipment: {
-      mainHand: state.player.equipment.mainHand,
-      offHand: state.player.equipment.offHand,
-    },
-  };
-}
-
 describe("kampanjatila", () => {
   it("luo 30 × 30 maailman ilman myöhemmin sepältä hankittavia varusteita", () => {
     const state = createCampaign();
@@ -406,16 +389,6 @@ describe("kampanjatallennus", () => {
     expect(parseCampaign(state)).toBeNull();
   });
 
-  it("migroi version 8 tallennuksen viiteen asepikavalintaan", () => {
-    const legacy = JSON.parse(serializeCampaign(createCampaign()));
-    legacy.schemaVersion = 8;
-    legacy.player.equipment.mainHand = "spear";
-    delete legacy.player.weaponQuickSlots;
-    const migrated = parseCampaign(legacy);
-    expect(migrated?.schemaVersion).toBe(CAMPAIGN_SCHEMA_VERSION);
-    expect(migrated?.player.weaponQuickSlots).toEqual(["spear", null, null, null, "bow"]);
-  });
-
   it("hylkää epäkelvon tai kahteen kertaan tallennetun paikkatiedon", () => {
     const duplicate = createCampaign();
     duplicate.world.knownSiteIds = ["yard", "yard"];
@@ -425,161 +398,6 @@ describe("kampanjatallennus", () => {
     expect(parseCampaign(malformed)).toBeNull();
   });
 
-  it("migroi version 3 tallennuksen tyhjään paikkatietoon", () => {
-    const current = createCampaign({ x: 8, y: 9 });
-    const legacy = JSON.parse(serializeCampaign(current));
-    legacy.schemaVersion = 3;
-    delete legacy.world.knownSiteIds;
-    legacy.player = legacyPlayer(current);
-    const migrated = parseCampaign(legacy);
-    expect(migrated).not.toBeNull();
-    expect(migrated!.schemaVersion).toBe(CAMPAIGN_SCHEMA_VERSION);
-    expect(migrated!.world.knownSiteIds).toEqual([]);
-    expect(migrated!.world.sceneItems.takenInstanceIds).toEqual([]);
-  });
-
-  it("migroi version 4 tallennuksen tyhjään maailmanesinetilaan", () => {
-    const current = createCampaign({ x: 8, y: 9 });
-    const legacy = JSON.parse(serializeCampaign(current));
-    legacy.schemaVersion = 4;
-    delete legacy.world.sceneItems;
-    legacy.player = legacyPlayer(current);
-    const migrated = parseCampaign(legacy);
-    expect(migrated?.schemaVersion).toBe(CAMPAIGN_SCHEMA_VERSION);
-    expect(migrated?.world.sceneItems).toEqual({
-      takenInstanceIds: [], takeModeOverrides: [], thefts: [], droppedItems: [], nextDroppedItemId: 1,
-    });
-  });
-
-  it("migroi v6-tuohikontin tavarapinosta erilliseen reppupaikkaan", () => {
-    const legacy = JSON.parse(serializeCampaign(createCampaign()));
-    legacy.schemaVersion = 6;
-    legacy.player.inventory = {
-      capacity: 12,
-      stacks: [
-        { itemId: "barley_flatbread", quantity: 3 },
-        { itemId: "birch_bark_pack", quantity: 1 },
-        { itemId: "spear", quantity: 1 },
-      ],
-    };
-    const migrated = parseCampaign(legacy)!;
-    expect(migrated.player.inventory.backpack).toBe("birch_bark_pack");
-    expect(migrated.player.inventory.stacks).toEqual([
-      { itemId: "barley_flatbread", quantity: 3 },
-      { itemId: "bow", quantity: 1 },
-      { itemId: "arrow", quantity: ARROW_STACK },
-    ]);
-    expect(migrated.player.equipment.legs).toBeNull();
-    expect(inventoryCapacity(migrated.player.inventory)).toBe(12);
-  });
-
-  it("v9-tallennus saa jousen ja täyden nuolipinon, eikä olemassa olevia monisteta", () => {
-    const legacy = JSON.parse(serializeCampaign(createCampaign()));
-    legacy.schemaVersion = 9;
-    legacy.player.inventory.stacks = [{ itemId: "barley_flatbread", quantity: 3 }];
-    const migrated = parseCampaign(legacy)!;
-    expect(migrated.schemaVersion).toBe(CAMPAIGN_SCHEMA_VERSION);
-    expect(itemCount(migrated.player.inventory, "bow")).toBe(1);
-    expect(itemCount(migrated.player.inventory, "arrow")).toBe(ARROW_STACK);
-
-    const current = JSON.parse(serializeCampaign(createCampaign()));
-    current.player.inventory.stacks = [{ itemId: "arrow", quantity: 2 }];
-    expect(itemCount(parseCampaign(current)!.player.inventory, "bow")).toBe(0);
-    expect(itemCount(parseCampaign(current)!.player.inventory, "arrow")).toBe(2);
-  });
-
-  it("poistaa v7-aloituskeihään ja -säärisuojat vanhasta tallennuksesta", () => {
-    const legacy = JSON.parse(serializeCampaign(createCampaign()));
-    legacy.schemaVersion = 7;
-    legacy.player.inventory.stacks.push({ itemId: "spear", quantity: 1 });
-    legacy.player.equipment.legs = "iron_greaves";
-    const migrated = parseCampaign(legacy)!;
-    expect(migrated.schemaVersion).toBe(CAMPAIGN_SCHEMA_VERSION);
-    expect(migrated.player.inventory.stacks.some((stack) => stack.itemId === "spear")).toBe(false);
-    expect(migrated.player.equipment.legs).toBeNull();
-  });
-
-  it("säilyttää yhden sepän pajalta jo ansaitun keihään ja säärisuojat", () => {
-    const legacy = JSON.parse(serializeCampaign(createCampaign()));
-    legacy.schemaVersion = 7;
-    legacy.world.sceneItems.takenInstanceIds = ["smithy.spear", "smithy.greaves"];
-    legacy.player.equipment = { ...legacy.player.equipment, mainHand: "spear", offHand: null, legs: "iron_greaves" };
-    legacy.player.inventory.stacks.push(
-      { itemId: "spear", quantity: 1 },
-      { itemId: "iron_greaves", quantity: 1 },
-    );
-    const migrated = parseCampaign(legacy)!;
-    expect(migrated.player.equipment).toMatchObject({ mainHand: "spear", offHand: null, legs: "iron_greaves" });
-    expect(migrated.player.inventory.stacks.some((stack) => stack.itemId === "spear")).toBe(false);
-    expect(migrated.player.inventory.stacks.some((stack) => stack.itemId === "iron_greaves")).toBe(false);
-  });
-
-  it("säilyttää v6-tallennuksen ylikapasiteetin overflowina mutta ei luo uutta pinoa", () => {
-    const legacy = JSON.parse(serializeCampaign(createCampaign()));
-    legacy.schemaVersion = 6;
-    legacy.player.inventory = {
-      capacity: 12,
-      stacks: [
-        { itemId: "dried_fish", quantity: 1 },
-        ...Array.from({ length: 11 }, () => ({ itemId: "broken_sword", quantity: 1 })),
-      ],
-    };
-    const migrated = parseCampaign(legacy)!;
-    expect(migrated.player.inventory.backpack).toBeNull();
-    // V10:n jousi ja nuolet tulevat ylivuotoon vanhojen pinojen perään.
-    expect(migrated.player.inventory.stacks).toHaveLength(14);
-    expect(migrated.player.inventory.stacks.slice(12)).toEqual([
-      { itemId: "bow", quantity: 1 },
-      { itemId: "arrow", quantity: ARROW_STACK },
-    ]);
-    expect(inventoryCapacity(migrated.player.inventory)).toBe(6);
-    expect(tryAddItem(migrated.player.inventory, "hare_meat", 1)).toBeNull();
-    const filledExisting = tryAddItem(migrated.player.inventory, "dried_fish", 1);
-    expect(filledExisting?.stacks).toHaveLength(14);
-    expect(filledExisting?.stacks[0]).toEqual({ itemId: "dried_fish", quantity: 2 });
-  });
-
-  it("migroi v5-varusteet häviöttömästi ja poistaa kädessä olevan taivaanrautamiekan kaksoiskappaleen", () => {
-    const current = createCampaign();
-    const legacy = JSON.parse(serializeCampaign(current));
-    legacy.schemaVersion = 5;
-    legacy.player = legacyPlayer(current);
-    legacy.player.equipment = { mainHand: "sky_iron_sword", offHand: "round_shield" };
-    legacy.player.inventory.stacks.push({ itemId: "sky_iron_sword", quantity: 1 });
-    const migrated = parseCampaign(legacy)!;
-    expect(migrated.player.equipment).toMatchObject({
-      head: "iron_helmet", torso: "ring_mail", legs: null,
-      mainHand: "sky_iron_sword", offHand: "round_shield",
-    });
-    expect(inventoryCapacity(migrated.player.inventory)).toBe(6);
-    expect(migrated.player.inventory.stacks.filter((stack) => stack.itemId === "sky_iron_sword")).toEqual([]);
-    expect(migrated.player.inventory.stacks).toContainEqual({ itemId: "sword", quantity: 1 });
-    expect(migrated.player.inventory.stacks.some((stack) => stack.itemId === "spear")).toBe(false);
-  });
-
-  it("migroi version 1 nälän version 2 kylläisyydeksi ja säilyttää etenemisen", () => {
-    const current = createCampaign({ x: 7, y: 9 });
-    current.world.worldMinutes = 345;
-    current.world.discovered[0] = true;
-    const legacy = {
-      ...current,
-      schemaVersion: 1,
-      world: { ...current.world, knownSiteIds: undefined },
-      player: { ...legacyPlayer(current), hunger: 73, satiety: undefined },
-    };
-    const migrated = parseCampaign(JSON.parse(JSON.stringify(legacy)));
-    expect(migrated).not.toBeNull();
-    expect(migrated!.schemaVersion).toBe(CAMPAIGN_SCHEMA_VERSION);
-    expect(migrated!.player.satiety).toBe(27);
-    expect(migrated!.world).toEqual(current.world);
-    expect(migrated!.player.inventory.stacks.some((stack) => stack.itemId === "spear")).toBe(false);
-    expect(migrated!.player.equipment).toEqual({
-      head: "iron_helmet", torso: "ring_mail", hands: "leather_gloves",
-      legs: null, feet: "leather_shoes", mainHand: "sword", offHand: "round_shield",
-    });
-    expect(migrated!.player.gender).toBe("male");
-  });
-
   it("säilyttää päivän murto-osista kertyvän maailmanajan tallennuksessa", () => {
     const current = createCampaign();
     current.world.worldMinutes = 45 / 7;
@@ -587,33 +405,14 @@ describe("kampanjatallennus", () => {
     expect(parsed?.world.worldMinutes).toBeCloseTo(45 / 7);
   });
 
-  it("migroi version 2 tallennuksen miesoletukseen", () => {
-    const current = createCampaign({ x: 6, y: 8 });
-    current.player.satiety = 42;
-    const legacy = JSON.parse(serializeCampaign(current));
-    legacy.schemaVersion = 2;
-    delete legacy.world.knownSiteIds;
-    legacy.player = legacyPlayer(current);
-    delete legacy.player.gender;
-    const migrated = parseCampaign(legacy);
-    expect(migrated).not.toBeNull();
-    expect(migrated!.schemaVersion).toBe(CAMPAIGN_SCHEMA_VERSION);
-    expect(migrated!.player.gender).toBe("male");
-    expect(migrated!.player.satiety).toBe(42);
-    expect(migrated!.world).toEqual(current.world);
-  });
-
-  it("hylkää kylläisyyden ja vanhan nälän sallitun alueen ulkopuolelta", () => {
+  it("hylkää liian suuren kylläisyyden ja vanhat tallennusskeemat", () => {
     const invalidCurrent = createCampaign();
     invalidCurrent.player.satiety = 101;
     expect(parseCampaign(invalidCurrent)).toBeNull();
 
-    const legacy = JSON.parse(serializeCampaign(createCampaign()));
-    legacy.schemaVersion = 1;
-    legacy.player = legacyPlayer(createCampaign());
-    delete legacy.player.satiety;
-    legacy.player.hunger = -1;
-    expect(parseCampaign(legacy)).toBeNull();
+    for (let schemaVersion = 1; schemaVersion < CAMPAIGN_SCHEMA_VERSION; schemaVersion++) {
+      expect(parseCampaign({ ...createCampaign(), schemaVersion })).toBeNull();
+    }
   });
 
   it("hylkää tuntemattoman sankarin sukupuolen", () => {

@@ -4,7 +4,8 @@
 // poistaa kartta (`removeFinishedRaiderCamps`). Tyhjässä leirissä sammuneen nuotion voi tutkia.
 import * as THREE from "three";
 import type { CampaignState } from "../map/campaign";
-import { ambushLoot, ambushWeaponKind, lootAfterFall } from "../ambush";
+import { ambushLoot, ambushWeaponKind, lootAfterFall, seededRandom } from "../ambush";
+import { withPohjaGloves } from "../enemyRoster";
 import type { FighterLook } from "../fighter";
 import { addTalkable, removeTalkable } from "../interact";
 import {
@@ -115,8 +116,8 @@ function sideCorpsePickables(): Pickable[] {
     room: () => true,
     fullText: "",
     take() {
-      const look = WARRIOR_LOOKS[0];
-      const loot = lootAfterFall(ambushLoot(seed, 0, ambushWeaponKind(look), look.loadout === "sword_shield"), !!actor.shield);
+      const look = actor.fighter.look;
+      const loot = lootAfterFall(ambushLoot(seed, 0, ambushWeaponKind(look), look.loadout === "sword_shield", look), !!actor.shield);
       openAmbushLoot({ corpseKey: key, corpseName: actor.name, loot, resolve });
       // Tyhjä ruumis on tutkittu yhdellä käyttökerralla, kuten väijytyksessä.
       if (!loot) resolve();
@@ -178,12 +179,14 @@ export const raiderCamp: Encounter = {
       showMsg(t("raiderCamp.searched"), charmTaken() ? "" : t("raiderCamp.searchedSub"), 4);
       return;
     }
+    // Hansikkaat vaikuttavat myös saaliiseen, joten varustus säilyy yrityksestä toiseen.
+    const gearRoll = seededRandom(campaignStore().get().world.worldSeed);
     WARRIOR_SPOTS.forEach((spot, index) => {
       const position = world.collision.depenetrateDisc(spot.x, spot.z, 0.6);
       const actor = addEnemy({
         name: t(index === 0 ? "enemy.pohjaShield" : "enemy.pohjaSpear"),
-        look: WARRIOR_LOOKS[index],
-        level: 0, aiLevel: 0,
+        look: withPohjaGloves(WARRIOR_LOOKS[index], gearRoll),
+        level: 0, rank: index === CHARM_WARRIOR ? 3 : 2, story: true,
       }, new THREE.Vector3(position.x, groundHeight(position.x, position.z), position.z));
       actor.yaw = Math.atan2(g.player.pos.x - position.x, g.player.pos.z - position.z);
       if (index === CHARM_WARRIOR) lootCorpse = actor;

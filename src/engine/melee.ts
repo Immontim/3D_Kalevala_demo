@@ -17,7 +17,7 @@ import { STYLE_NAME, flash, showMsg } from "./hud";
 import { onPlayerDeath } from "./loop";
 import { foeOf } from "./foe";
 import { allyDown, enemyDown, lockTarget } from "./enemies";
-import { interruptSong, songState } from "./song";
+import { gainSongPower, interruptSong, songState } from "./song";
 import { isAlly } from "./allies";
 import { fx, g, sfx } from "./state";
 import { scene, world } from "./view";
@@ -163,6 +163,7 @@ export function resolveStrike(att: Actor, def: Actor) {
     if (hitstop > 0) fx.hitstop = hitstop;
     fx.shake = shake;
   };
+  if ((isPlayer || hitsPlayer) && res !== "miss") g.playerEngaged = true;
   if (isPlayer && def.ai && res !== "miss" && res !== "dodged") def.ai.playerHitAt = g.gameTime;
   const heavy = atk.weight === "heavy";
   const lightAgainstUnshielded = isPlayer && !def.shield && !def.ai?.bow?.active && atk.kind !== "bash" && !heavy;
@@ -224,7 +225,7 @@ export function resolveStrike(att: Actor, def: Actor) {
       sfx.hit();
       juice(heavy ? 0.11 : 0.07, (isPlayer ? 0.12 : 0.22) * (heavy ? 1.5 : atk.kind === "bash" ? 0.7 : 1));
       emitBlood(contact, heavy ? 32 : 20, 2.8);
-      if (isPlayer) g.songPower = Math.min(COMBAT.songMax, g.songPower + COMBAT.songGainHit);
+      if (isPlayer) gainSongPower(COMBAT.songGainHit);
       else if (hitsPlayer) flash("#b33a2e", heavy ? 0.45 : atk.kind === "bash" ? 0.15 : 0.35);
     }
     if (!helmetSaved && hitsPlayer && defState === "block" && !died) showMsg(t("combat.wrongBlock"), t("combat.strikePassed", { strike: STYLE_NAME[atk.kind] }), 0.9);
@@ -261,7 +262,7 @@ export function resolveStrike(att: Actor, def: Actor) {
     juice(0.14, 0.18);
     setState(att, "stagger");
     if (hitsPlayer) {
-      g.songPower = Math.min(COMBAT.songMax, g.songPower + COMBAT.songGainParry);
+      gainSongPower(COMBAT.songGainParry);
       showMsg(t("combat.parried"), t("combat.enemyStaggers"), 1);
       flash("#f0c766", 0.25);
     }

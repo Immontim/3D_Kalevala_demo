@@ -1,3 +1,4 @@
+import { validProgression, type Progression } from "../progression";
 // Pysyvä kampanjatila: maailmankartta, kylläisyys, inventaario ja varusteet.
 // Moduuli on selaimesta ja Three.js:stä riippumaton, jotta tallennus voidaan validoida testeissä.
 import type { Loadout } from "../combat";
@@ -6,7 +7,7 @@ import { createEngineState, parseEngineState, type EngineState } from "../world/
 import { parseLongEffects, type ActiveLongEffect } from "./longEffects";
 import { parseMarketStock, type MarketStockSave } from "../marketTradeStock";
 
-export const CAMPAIGN_SCHEMA_VERSION = 11 as const;
+export const CAMPAIGN_SCHEMA_VERSION = 12 as const;
 /** Nuolia mahtuu yhteen pinoon näin monta, ja uusi matka alkaa täydellä pinolla (omistaja 2026-11-29). */
 export const ARROW_STACK = 15;
 export const BASE_INVENTORY_CAPACITY = 6;
@@ -14,12 +15,7 @@ export const MAX_BACKPACK_CAPACITY = 12;
 export const MAX_INVENTORY_CAPACITY = BASE_INVENTORY_CAPACITY + MAX_BACKPACK_CAPACITY;
 /** Vanha nimi pidetään toistaiseksi enimmäiskapasiteetin aliasena kutsujien migraatiota varten. */
 export const INVENTORY_CAPACITY = MAX_INVENTORY_CAPACITY;
-const VERSION6_INVENTORY_CAPACITY = 12;
-const LEGACY_INVENTORY_CAPACITY = 8;
 const FOOD_STACK = 10;
-const LEGACY_FOOD_STACK_LIMITS: ReadonlyMap<ItemId, number> = new Map([
-  ["dried_fish", 4], ["hare_meat", 4], ["boar_meat", 6],
-]);
 export const SATIETY_MAX = 100;
 
 export type PlayerGender = "male" | "female";
@@ -337,7 +333,7 @@ export function createSceneItemState(): SceneItemState {
   };
 }
 
-export interface CampaignPlayer {
+export interface CampaignPlayer extends Progression {
   gender: PlayerGender;
   /** 100 = kylläinen, 0 = nääntynyt. Kylläisyys ei itsessään tapa. */
   satiety: number;
@@ -404,6 +400,9 @@ export function createCampaign(start: CampaignStart = {}): CampaignState {
       huntCycle: start.huntCycle ?? -1,
     },
     player: {
+      xp: 0,
+      attributes: { strength: 1, resilience: 1, will: 1 },
+      discoveries: [],
       gender: "male",
       satiety: SATIETY_MAX,
       inventory: {
@@ -836,170 +835,10 @@ export function parseCampaign(value: unknown): CampaignState | null {
     && validPlayer(data.player)) {
     return cloneCampaign(data as unknown as ParsedCampaign);
   }
-  const legacy = parseLegacyCampaign(data as Record<string, unknown> & { world: ParsedCampaignWorld });
-  if (!legacy) return null;
-  const repacked = {
-    ...legacy,
-    player: { ...legacy.player, inventory: repackStoredFood(legacy.player.inventory) },
-  };
-  return data.schemaVersion === 10 ? repacked : withArcheryKit(repacked);
-}
-
-/** Täyttää ruokalajin vanhan vajaan pinon ennen uutta paikkaa. Muiden esineiden järjestys säilyy. */
-function repackStoredFood(inventory: Inventory): Inventory {
-  const stacks: ItemStack[] = [];
-  const latestFoodStack = new Map<ItemId, ItemStack>();
-  for (const stack of inventory.stacks) {
-    if (!LEGACY_FOOD_STACK_LIMITS.has(stack.itemId)) {
-      stacks.push(stack);
-      continue;
-    }
-    const previous = latestFoodStack.get(stack.itemId);
-    const added = previous ? Math.min(FOOD_STACK - previous.quantity, stack.quantity) : 0;
-    if (previous) previous.quantity += added;
-    if (added === stack.quantity) continue;
-    const next = { ...stack, quantity: stack.quantity - added };
-    stacks.push(next);
-    latestFoodStack.set(stack.itemId, next);
-  }
-  return { backpack: inventory.backpack, stacks };
-}
-
-/**
- * V1–V9 eivät tunteneet jousta ja nuolia esineinä (viini täyttyi joka kohtauksessa). V10 antaa vanhalle
- * matkalle saman aloitusvarustuksen kuin uudelle: jousen ja täyden nuolipinon. Täysi inventaario
- * kantaa ne ylivuotona kuten aiemmat migraatiot.
- */
-function withArcheryKit(state: CampaignState): CampaignState {
-  let inventory = state.player.inventory;
-  if (itemCount(inventory, "bow") === 0) inventory = addMigratedItem(inventory, "bow", 1) ?? inventory;
-  if (itemCount(inventory, "arrow") === 0) inventory = addMigratedItem(inventory, "arrow", ARROW_STACK) ?? inventory;
-  return inventory === state.player.inventory ? state : { ...state, player: { ...state.player, inventory } };
-}
-
-function parseLegacyCampaign(data: Record<string, unknown> & { world: ParsedCampaignWorld }): CampaignState | null {
-  if ((data.schemaVersion === 10 || data.schemaVersion === 9)
-    && validKnownSiteIds(data.world.knownSiteIds)
-    && validSceneItemState(data.world.sceneItems)
-    && validPlayer(data.player, true)) {
-    return cloneCampaign(data as unknown as ParsedCampaign);
-  }
-  if (data.schemaVersion === 8
-    && validKnownSiteIds(data.world.knownSiteIds)
-    && validSceneItemState(data.world.sceneItems)
-    && validVersion8Player(data.player)) {
-    return cloneCampaign(data as unknown as ParsedCampaign);
-  }
-  if (data.schemaVersion === 7
-    && validKnownSiteIds(data.world.knownSiteIds)
-    && validSceneItemState(data.world.sceneItems)
-    && validVersion8Player(data.player)) {
-    return migrateLegacyStartingSmithyGear(cloneCampaign(data as unknown as ParsedCampaign));
-  }
-  if (data.schemaVersion === 6
-    && validKnownSiteIds(data.world.knownSiteIds)
-    && validSceneItemState(data.world.sceneItems)
-    && validVersion6Player(data.player)) {
-    return migrateLegacyStartingSmithyGear(cloneCampaign({
-      schemaVersion: CAMPAIGN_SCHEMA_VERSION,
-      world: data.world as unknown as CampaignWorld,
-      player: migrateVersion6Player(data.player),
-      engine: data.engine,
-    }));
-  }
-  if (data.schemaVersion === 5
-    && validKnownSiteIds(data.world.knownSiteIds)
-    && validSceneItemState(data.world.sceneItems)
-    && validLegacyPlayer(data.player)) {
-    return migrateLegacyStartingSmithyGear(cloneCampaign({
-      schemaVersion: CAMPAIGN_SCHEMA_VERSION,
-      world: data.world as unknown as CampaignWorld,
-      player: migrateLegacyPlayer(data.player),
-      engine: data.engine,
-    }));
-  }
-  if (data.schemaVersion === 4
-    && validKnownSiteIds(data.world.knownSiteIds)
-    && validLegacyPlayer(data.player)) {
-    return migrateLegacyStartingSmithyGear(cloneCampaign({
-      schemaVersion: CAMPAIGN_SCHEMA_VERSION,
-      world: withEmptySceneItems(data.world as unknown as Version4CampaignWorld),
-      player: migrateLegacyPlayer(data.player),
-      engine: data.engine,
-    }));
-  }
-  if (data.schemaVersion === 3 && validLegacyPlayer(data.player)) {
-    return migrateLegacyStartingSmithyGear(cloneCampaign({
-      schemaVersion: CAMPAIGN_SCHEMA_VERSION,
-      world: withEmptySiteKnowledge(data.world as unknown as LegacyCampaignWorld),
-      player: migrateLegacyPlayer(data.player),
-    }));
-  }
-  if (data.schemaVersion === 2 && validVersion2Player(data.player)) {
-    return migrateLegacyStartingSmithyGear(cloneCampaign({
-      schemaVersion: CAMPAIGN_SCHEMA_VERSION,
-      world: withEmptySiteKnowledge(data.world as unknown as LegacyCampaignWorld),
-      player: migrateLegacyPlayer({ ...data.player, gender: "male" }),
-    }));
-  }
-  if (data.schemaVersion === 1 && validVersion1Player(data.player)) {
-    return migrateLegacyStartingSmithyGear(cloneCampaign({
-      schemaVersion: CAMPAIGN_SCHEMA_VERSION,
-      world: withEmptySiteKnowledge(data.world as unknown as LegacyCampaignWorld),
-      player: {
-        ...migrateLegacyPlayer({ ...data.player, gender: "male", satiety: SATIETY_MAX - data.player.hunger }),
-      },
-    }));
-  }
   return null;
 }
 
-/** Säilyttää enintään annetun määrän esinettä ja jättää muiden pinojen järjestyksen ennalleen. */
-function keepInventoryCopies(inventory: Inventory, itemId: ItemId, maximum: number): Inventory {
-  let remaining = maximum;
-  const stacks: ItemStack[] = [];
-  for (const stack of inventory.stacks) {
-    if (stack.itemId !== itemId) { stacks.push({ ...stack }); continue; }
-    const keep = Math.min(stack.quantity, remaining);
-    if (keep > 0) stacks.push({ ...stack, quantity: keep });
-    remaining -= keep;
-  }
-  return { backpack: inventory.backpack, stacks };
-}
-
-/**
- * V1–V7 aloittivat keihään tavaroissa ja rautaiset säärisuojat puettuina. V8 poistaa nämä
- * aloitusedut. Jos pelaaja on jo ottanut vastaavan maailmanesineen sepän pajalta, yksi oikeasti
- * hankittu kappale säilytetään. Ilman ansaittua keihästä kädessä oleva vanha keihäs vaihtuu
- * perusmiekkaan; mahdollinen tavaroissa ollut miekka siirtyy samalla takaisin käteen.
- */
-function migrateLegacyStartingSmithyGear(state: CampaignState): CampaignState {
-  const taken = state.world.sceneItems.takenInstanceIds;
-  const earnedSpear = taken.includes("smithy.spear");
-  const earnedGreaves = taken.includes("smithy.greaves");
-  const equipment = { ...state.player.equipment };
-  let inventory: Inventory = {
-    backpack: state.player.inventory.backpack,
-    stacks: state.player.inventory.stacks.map((stack) => ({ ...stack })),
-  };
-
-  if (equipment.mainHand === "spear" && !earnedSpear) {
-    equipment.mainHand = "sword";
-    inventory = tryRemoveItem(inventory, "sword", 1) ?? inventory;
-  }
-  inventory = keepInventoryCopies(inventory, "spear", earnedSpear && equipment.mainHand !== "spear" ? 1 : 0);
-
-  if (equipment.legs === "iron_greaves" && !earnedGreaves) equipment.legs = null;
-  inventory = keepInventoryCopies(inventory, "iron_greaves", earnedGreaves && equipment.legs !== "iron_greaves" ? 1 : 0);
-
-  return {
-    ...state,
-    player: { ...state.player, inventory, equipment, weaponQuickSlots: defaultWeaponQuickSlots(equipment.mainHand) },
-  };
-}
-
 type SiteGenerationFields = "worldSeed" | "siteInstances" | "huntCycle";
-type Version4CampaignWorld = Omit<CampaignWorld, "sceneItems" | SiteGenerationFields>;
 type LegacyCampaignWorld = Omit<CampaignWorld, "knownSiteIds" | "sceneItems" | SiteGenerationFields>;
 type ParsedCampaignWorld = LegacyCampaignWorld & { knownSiteIds?: unknown; sceneItems?: unknown };
 
@@ -1022,22 +861,6 @@ function validKnownSiteIds(value: unknown): value is string[] {
     unique.add(siteId);
   }
   return true;
-}
-
-function withEmptySceneItems(world: Version4CampaignWorld): CampaignWorld {
-  return {
-    ...world,
-    discovered: [...world.discovered],
-    knownSiteIds: [...world.knownSiteIds],
-    sceneItems: createSceneItemState(),
-    worldSeed: 0,
-    siteInstances: [],
-    huntCycle: -1,
-  };
-}
-
-function withEmptySiteKnowledge(world: LegacyCampaignWorld): CampaignWorld {
-  return { ...world, discovered: [...world.discovered], knownSiteIds: [], sceneItems: createSceneItemState(), worldSeed: 0, siteInstances: [], huntCycle: -1 };
 }
 
 function validSceneItemState(value: unknown): value is SceneItemState {
@@ -1084,122 +907,23 @@ function validSceneItemState(value: unknown): value is SceneItemState {
   return true;
 }
 
-function validPlayer(value: unknown, legacy = false): value is CampaignPlayer {
+function validPlayer(value: unknown): value is CampaignPlayer {
   if (!isRecord(value) || !isPlayerGender(value.gender)
     || typeof value.satiety !== "number" || !Number.isFinite(value.satiety)
     || value.satiety < 0 || value.satiety > SATIETY_MAX) return false;
-  if (!validInventory(value.inventory, legacy) || !validEquipment(value.equipment) || !validWeaponQuickSlots(value.weaponQuickSlots)) return false;
+  if (!validProgression(value) || !validInventory(value.inventory) || !validEquipment(value.equipment) || !validWeaponQuickSlots(value.weaponQuickSlots)) return false;
   return true;
 }
 
-type Version8CampaignPlayer = Omit<CampaignPlayer, "weaponQuickSlots">;
-
-function validVersion8Player(value: unknown): value is Version8CampaignPlayer {
-  if (!isRecord(value) || !isPlayerGender(value.gender)
-    || typeof value.satiety !== "number" || !Number.isFinite(value.satiety)
-    || value.satiety < 0 || value.satiety > SATIETY_MAX) return false;
-  return validInventory(value.inventory, true) && validEquipment(value.equipment);
-}
-
-interface LegacyInventory {
-  capacity: typeof LEGACY_INVENTORY_CAPACITY;
-  stacks: ItemStack[];
-}
-
-interface Version6Inventory {
-  capacity: typeof VERSION6_INVENTORY_CAPACITY;
-  stacks: ItemStack[];
-}
-
-interface Version6CampaignPlayer extends Omit<CampaignPlayer, "inventory" | "weaponQuickSlots"> {
-  inventory: Version6Inventory;
-}
-
-function validVersion6Player(value: unknown): value is Version6CampaignPlayer {
-  if (!isRecord(value) || !isPlayerGender(value.gender)
-    || typeof value.satiety !== "number" || !Number.isFinite(value.satiety)
-    || value.satiety < 0 || value.satiety > SATIETY_MAX) return false;
-  return validVersion6Inventory(value.inventory) && validEquipment(value.equipment);
-}
-
-interface LegacyEquipment {
-  mainHand: Extract<EquipmentItemId, "sword" | "sky_iron_sword" | "spear"> | null;
-  offHand: Extract<EquipmentItemId, "round_shield"> | null;
-}
-
-interface LegacyCampaignPlayer {
-  gender: PlayerGender;
-  satiety: number;
-  inventory: LegacyInventory;
-  equipment: LegacyEquipment;
-}
-
-interface Version2CampaignPlayer {
-  satiety: number;
-  inventory: LegacyInventory;
-  equipment: LegacyEquipment;
-}
-
-function validVersion2Player(value: unknown): value is Version2CampaignPlayer {
-  if (!isRecord(value) || typeof value.satiety !== "number" || !Number.isFinite(value.satiety)
-    || value.satiety < 0 || value.satiety > SATIETY_MAX) return false;
-  return validLegacyInventory(value.inventory) && validLegacyEquipment(value.equipment);
-}
-
-function validLegacyPlayer(value: unknown): value is LegacyCampaignPlayer {
-  if (!isRecord(value) || !isPlayerGender(value.gender)
-    || typeof value.satiety !== "number" || !Number.isFinite(value.satiety)
-    || value.satiety < 0 || value.satiety > SATIETY_MAX) return false;
-  return validLegacyInventory(value.inventory) && validLegacyEquipment(value.equipment);
-}
-
-interface Version1CampaignPlayer {
-  hunger: number;
-  inventory: LegacyInventory;
-  equipment: LegacyEquipment;
-}
-
-function validVersion1Player(value: unknown): value is Version1CampaignPlayer {
-  if (!isRecord(value) || typeof value.hunger !== "number" || !Number.isFinite(value.hunger)
-    || value.hunger < 0 || value.hunger > SATIETY_MAX) return false;
-  return validLegacyInventory(value.inventory) && validLegacyEquipment(value.equipment);
-}
-
-function validInventory(value: unknown, legacy: boolean): value is Inventory {
+function validInventory(value: unknown): value is Inventory {
   if (!isRecord(value) || !(value.backpack === null || isStorageItemId(value.backpack))
     || !Array.isArray(value.stacks) || value.stacks.length > MAX_INVENTORY_CAPACITY) return false;
   for (const stack of value.stacks) {
     if (!isRecord(stack) || !isItemId(stack.itemId) || !Number.isInteger(stack.quantity)) return false;
     const quantity = stack.quantity as number;
-    if (quantity < 1 || quantity > (legacy ? legacyStackLimit(stack.itemId) : ITEMS[stack.itemId].stackMax)) return false;
+    if (quantity < 1 || quantity > ITEMS[stack.itemId].stackMax) return false;
   }
   return true;
-}
-
-function validVersion6Inventory(value: unknown): value is Version6Inventory {
-  if (!isRecord(value) || value.capacity !== VERSION6_INVENTORY_CAPACITY || !Array.isArray(value.stacks)
-    || value.stacks.length > VERSION6_INVENTORY_CAPACITY) return false;
-  for (const stack of value.stacks) {
-    if (!isRecord(stack) || !isItemId(stack.itemId) || !Number.isInteger(stack.quantity)) return false;
-    const quantity = stack.quantity as number;
-    if (quantity < 1 || quantity > legacyStackLimit(stack.itemId)) return false;
-  }
-  return true;
-}
-
-function validLegacyInventory(value: unknown): value is LegacyInventory {
-  if (!isRecord(value) || value.capacity !== LEGACY_INVENTORY_CAPACITY || !Array.isArray(value.stacks)
-    || value.stacks.length > LEGACY_INVENTORY_CAPACITY) return false;
-  for (const stack of value.stacks) {
-    if (!isRecord(stack) || !isItemId(stack.itemId) || !Number.isInteger(stack.quantity)) return false;
-    const quantity = stack.quantity as number;
-    if (quantity < 1 || quantity > legacyStackLimit(stack.itemId)) return false;
-  }
-  return true;
-}
-
-function legacyStackLimit(itemId: ItemId): number {
-  return LEGACY_FOOD_STACK_LIMITS.get(itemId) ?? ITEMS[itemId].stackMax;
 }
 
 function validEquipment(value: unknown): value is Equipment {
@@ -1216,95 +940,6 @@ function validEquipment(value: unknown): value is Equipment {
   return combatLoadout({ mainHand: main, offHand: off }) !== null;
 }
 
-function validLegacyEquipment(value: unknown): value is LegacyEquipment {
-  if (!isRecord(value)) return false;
-  const main = value.mainHand;
-  const off = value.offHand;
-  if (!(main === null || main === "sword" || main === "sky_iron_sword" || main === "spear")
-    || !(off === null || off === "round_shield")) return false;
-  return combatLoadout({ mainHand: main, offHand: off }) !== null;
-}
-
-/**
- * V1–V5:ssä perusmiekka, keihäs ja kilpi olivat valittavissa ilman inventaarioesineitä.
- * V6 tekee omistajuudesta yksiselitteisen: kädessä oleva esine on varusteissa ja muut
- * aiemmat vaihtoehdot lisätään tavaroihin. Taivaanrautamiekka oli poikkeuksena sekä
- * inventaariossa että kädessä, joten kädessä ollessa siitä poistetaan täsmälleen yksi pino.
- */
-function migrateStoredInventory(stacks: readonly ItemStack[]): Inventory {
-  let backpack: StorageItemId | null = null;
-  const migrated: ItemStack[] = [];
-  for (const stack of stacks) {
-    if (backpack === null && ITEMS[stack.itemId].storageCapacity !== undefined) {
-      backpack = stack.itemId;
-      if (stack.quantity > 1) migrated.push({ ...stack, quantity: stack.quantity - 1 });
-    } else {
-      migrated.push({ ...stack });
-    }
-  }
-  return { backpack, stacks: migrated };
-}
-
-/** Migraatio säilyttää vanhat tavarat myös aktiivikapasiteetin ylittävässä overflow-tilassa. */
-function addMigratedItem(inventory: Inventory, itemId: ItemId, quantity: number): Inventory | null {
-  const def = ITEMS[itemId];
-  const stacks = inventory.stacks.map((stack) => ({ ...stack }));
-  let remaining = quantity;
-  for (const stack of stacks) {
-    if (stack.itemId !== itemId || stack.quantity >= def.stackMax) continue;
-    const add = Math.min(remaining, def.stackMax - stack.quantity);
-    stack.quantity += add;
-    remaining -= add;
-    if (remaining === 0) return { backpack: inventory.backpack, stacks };
-  }
-  while (remaining > 0 && stacks.length < MAX_INVENTORY_CAPACITY) {
-    const add = Math.min(remaining, def.stackMax);
-    stacks.push({ itemId, quantity: add });
-    remaining -= add;
-  }
-  return remaining === 0 ? { backpack: inventory.backpack, stacks } : null;
-}
-
-function migrateVersion6Player(player: Version6CampaignPlayer): CampaignPlayer {
-  return {
-    gender: player.gender,
-    satiety: player.satiety,
-    inventory: migrateStoredInventory(player.inventory.stacks),
-    equipment: { ...player.equipment },
-    weaponQuickSlots: defaultWeaponQuickSlots(player.equipment.mainHand),
-    effects: [],
-  };
-}
-
-function migrateLegacyPlayer(player: LegacyCampaignPlayer): CampaignPlayer {
-  let inventory = migrateStoredInventory(player.inventory.stacks);
-  if (player.equipment.mainHand === "sky_iron_sword") {
-    inventory = tryRemoveItem(inventory, "sky_iron_sword", 1) ?? inventory;
-  }
-  const virtualItems: EquipmentItemId[] = ["sword", "spear", "round_shield"];
-  for (const itemId of virtualItems) {
-    if (player.equipment.mainHand === itemId || player.equipment.offHand === itemId) continue;
-    const next = addMigratedItem(inventory, itemId, 1);
-    if (!next) throw new Error("V5-varusteiden migraatio ei mahtunut 18 tavarapaikkaan");
-    inventory = next;
-  }
-  return {
-    gender: player.gender,
-    satiety: player.satiety,
-    inventory,
-    equipment: {
-      head: "iron_helmet",
-      torso: "ring_mail",
-      hands: "leather_gloves",
-      legs: "iron_greaves",
-      feet: "leather_shoes",
-      mainHand: player.equipment.mainHand,
-      offHand: player.equipment.offHand,
-    },
-    weaponQuickSlots: defaultWeaponQuickSlots(player.equipment.mainHand),
-    effects: [],
-  };
-}
 
 /**
  * Jäsennetty kampanja ennen sallivaa lukua: moottoriosiota ja paikkainstansseja ei ole vanhoissa
@@ -1357,6 +992,9 @@ function cloneCampaign(state: ParsedCampaign): CampaignState {
       },
     },
     player: {
+      xp: state.player.xp,
+      attributes: { ...state.player.attributes },
+      discoveries: [...state.player.discoveries],
       gender: state.player.gender,
       satiety: state.player.satiety,
       inventory: { backpack: state.player.inventory.backpack, stacks: state.player.inventory.stacks.map(parseStackCondition) },

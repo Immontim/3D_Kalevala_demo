@@ -1,6 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { CHARACTERS } from "./combat";
-import { baseStats } from "./stats";
+import { WARRIOR_CLASSES } from "./ambush";
 import { CAMPAIGN_WAVES, FINAL_WAVE, TOTAL_ENEMIES, aiLevelForWave, waveEnemies } from "./waves";
 
 const label = (wave: number) => waveEnemies(wave).map((e) => `${e.character}/${e.loadout}`);
@@ -30,14 +29,10 @@ describe("leirin aallot (V7)", () => {
     expect(waveEnemies(99)).toBe(waveEnemies(5));
   });
 
-  it("vastustajat pysyvät perusarvoissa: taso 0 ei lisää elämää tai voimaa, eikä ryhmä muuta niitä", () => {
-    for (const wave of CAMPAIGN_WAVES) {
-      for (const enemy of wave) {
-        const stats = baseStats(enemy.character, 0);
-        expect(stats.maxHp).toBe(CHARACTERS[enemy.character].hp);
-        expect(stats.power).toBe(CHARACTERS[enemy.character].power);
-      }
-    }
+  it("nostaa soturiluokkia tavallisesta soturista viimeisen aallon veteraaneihin ja eliittiin", () => {
+    expect(CAMPAIGN_WAVES.map(wave => wave.map(enemy => WARRIOR_CLASSES[enemy.rank].hp)))
+      .toEqual([[80], [85], [80, 85], [85, 100], [100, 110, 100]]);
+    expect(waveEnemies(FINAL_WAVE).find(enemy => enemy.rank === 5)?.loadout).toBe("sword_shield");
   });
 
   it("tekoälyn taito kasvaa hitaasti: aalto 1 on perustasolla ja jokainen seuraava yhden askeleen taitavampi", () => {

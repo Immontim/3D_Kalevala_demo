@@ -1,6 +1,7 @@
 import * as THREE from "three";
 import { cloneBindings } from "./bindings";
 import { COMBAT } from "./combat";
+import { gainXp, heroStats, LEVEL_XP } from "./progression";
 import { setState } from "./engine/actor";
 import { tmpB } from "./engine/animate";
 import { peace } from "./engine/encounter";
@@ -40,6 +41,12 @@ export function initDebug() {
   const d = { get enemy() { return focusEnemy(); } };
   (window as unknown as { __game: unknown }).__game = {
     get weather() { return { ...world.environment }; },
+    get progression() { return heroStats(campaignStore().get().player); },
+    raiseLevel(level: number) {
+      const target = LEVEL_XP[level - 1];
+      if (target === undefined) return false;
+      return campaignStore().update(state => gainXp(state, target - state.player.xp)).changed;
+    },
     get puddles() { return world.puddles.map((pool) => ({ ...pool })); },
     get state() {
       return { pos: g.player.pos.toArray().map((v) => +v.toFixed(2)), yaw: +g.player.yaw.toFixed(2), dist: d.enemy ? +d.enemy.pos.distanceTo(g.player.pos).toFixed(2) : null, ai: d.enemy?.ai ? { ...d.enemy.ai } : null, player: g.player.state, playerAttack: `${g.player.attack.kind}/${g.player.attack.weight}`, playerHp: g.player.hp, weapon: g.player.weapon.id, weaponDamage: g.player.weapon.damage, playerStamina: +g.player.stamina.toFixed(2), enemyStamina: d.enemy ? +d.enemy.stamina.toFixed(2) : null, playerShield: g.player.shieldHp, stance: g.player.stance, enemy: d.enemy?.state, enemyYaw: d.enemy ? +d.enemy.yaw.toFixed(2) : null, enemyPos: d.enemy ? [+d.enemy.pos.x.toFixed(2), +d.enemy.pos.z.toFixed(2)] : null, enemyAttack: d.enemy ? `${d.enemy.attack.kind}/${d.enemy.attack.weight}` : null, enemyShield: d.enemy?.shieldHp, enemyHp: d.enemy?.hp, song: g.songPower, wave: currentWave(), enemies: g.enemies.length, timeScale: g.timeScale };

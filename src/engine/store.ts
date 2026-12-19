@@ -6,11 +6,16 @@ import { saveCampaign } from "../map/storage";
 import { GAME_WORLD } from "../world/content";
 import { createWorldRuntime, type WorldRuntime } from "../world/runtime";
 
+let campaignVisit = false;
+
+export function isCampaignVisit() { return campaignVisit; }
+
 let store: CampaignStore | null = null;
 let runtime: WorldRuntime | null = null;
 let knownSiteIdsAtEntry: ReadonlySet<string> = new Set();
 
-export function initCampaignStore(initial: CampaignState, save: (state: CampaignState) => boolean = saveCampaign) {
+export function initCampaignStore(initial: CampaignState, save: (state: CampaignState) => boolean = saveCampaign, visit = false) {
+  campaignVisit = visit;
   knownSiteIdsAtEntry = new Set(initial.world.knownSiteIds);
   store = createCampaignStore(initial, save);
   runtime = createWorldRuntime(store, GAME_WORLD);

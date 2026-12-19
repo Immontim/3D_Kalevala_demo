@@ -8,6 +8,21 @@ import { sellerBargaining, sellerStock } from "./marketTradeStock";
 import { createMerchantTrade, rollMerchantStock } from "./merchantTrade";
 
 describe("market barter", () => {
+  it("sells a helmet once and rewards only the first trade", () => {
+    const state = createCampaign();
+    state.player.inventory.stacks.push({ itemId: "bronze_ring", quantity: 1 }, { itemId: "bronze_ring", quantity: 1 });
+    const offer = [{ itemId: "bronze_ring" as const, quantity: 1 }];
+    const first = evaluateTrade(state, "smith", { offer, request: [{ itemId: "iron_helmet", quantity: 1 }] });
+    if (!first.ok) throw new Error(first.reason);
+    expect(first.state.player.xp).toBe(10);
+    expect(itemCount(first.state.player.inventory, "iron_helmet")).toBe(1);
+    const saved = parseCampaign(serializeCampaign(first.state))!;
+    expect(sellerStock(saved, "smith").iron_helmet).toBeUndefined();
+    const second = evaluateTrade(saved, "smith", { offer, request: [{ itemId: "round_shield", quantity: 1 }] });
+    if (!second.ok) throw new Error(second.reason);
+    expect(second.state.player.xp).toBe(10);
+  });
+
   it("exchanges a whole ring for a shield and a real quarter from the rack seller", () => {
     const state = createCampaign();
     state.player.inventory.stacks.push({ itemId: "bronze_ring", quantity: 1 });

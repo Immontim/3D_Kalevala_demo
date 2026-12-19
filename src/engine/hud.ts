@@ -1,5 +1,8 @@
 import { AttackDef, COMBAT, StrikeStyle, angleBetween, canStrikeHeavy, chargeLevel, exhausted, makeAttack, shieldWearStage, strikeSurcharge } from "../combat";
 import { t } from "../i18n";
+import { heroStats } from "../progression";
+import { xpLabel } from "../ui/heroProgress";
+import { campaignStore } from "./store";
 import type { OutMessage } from "../world/types";
 import { Actor } from "./actor";
 import { focusEnemy, lockTarget } from "./enemies";
@@ -13,6 +16,38 @@ import { camera } from "./view";
 
 // ---------- HUD ----------
 const SITE_REVEAL_MESSAGE_SECONDS = 4.5;
+let gainTimer = 0;
+let levelTimer = 0;
+let recentXp = 0;
+
+/** Kokemuspalkki päivittyy vain tallennetuista tapahtumista. Älä peitä taisteluviestejä. */
+export function initXpHud() {
+  const store = campaignStore();
+  function draw(stats: ReturnType<typeof heroStats>) {
+    $("pxp").style.width = stats.xpRequired ? `${100 * stats.xpInLevel / stats.xpRequired}%` : "100%";
+    $("pxpNum").textContent = xpLabel(stats);
+  }
+  draw(heroStats(store.get().player));
+  store.subscribe((next, previous) => {
+    const earned = next.player.xp - previous.player.xp;
+    if (!earned) return;
+    const stats = heroStats(next.player);
+    draw(stats);
+    if (earned < 0) return;
+    recentXp += earned;
+    $("xpGain").textContent = `+${recentXp} XP`;
+    gainTimer = 2.5;
+    const before = heroStats(previous.player);
+    if (stats.level > before.level) {
+      $("levelUp").textContent = t("hero.levelUp", {
+        level: stats.level, hp: stats.hp - before.hp, sta: stats.stamina - before.stamina,
+        points: stats.level - before.level,
+      });
+      levelTimer = 5;
+    }
+  });
+}
+
 export let msgTimer = 0;
 export function showMsg(text: string, sub = "", dur = 1.6) {
   // Laulun aikana viesti on säekaarten sisällä; muuten tavallisella paikallaan.
@@ -204,7 +239,14 @@ export const BLOCK_NAME: Record<StrikeStyle, string> = { overhead: t("block.over
 export function heavyOf(a: Actor) { return makeAttack(a.weapon, a.attack.kind === "bash" ? "slash" : a.attack.kind, "heavy"); }
 
 /** Viesti häipyy, kun sen aika on kulunut. */
-export function tickMsg(realDt: number) {
+export function tickMsg(realDt: number, covered = false) {
+  if (!paused && g.running && !covered) {
+    if (gainTimer > 0 && (gainTimer -= realDt) <= 0) {
+      $("xpGain").textContent = "";
+      recentXp = 0;
+    }
+    if (levelTimer > 0 && (levelTimer -= realDt) <= 0) $("levelUp").textContent = "";
+  }
   if (msgTimer <= 0) return;
   msgTimer -= realDt;
   if (msgTimer <= 0) { $("msg").style.opacity = "0"; $("sub").style.opacity = "0"; }

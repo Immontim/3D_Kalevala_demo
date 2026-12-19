@@ -10,7 +10,7 @@ import { isAlly } from "./allies";
 import { emitBlood, emitSparks } from "./effects";
 import { flash, showMsg } from "./hud";
 import { killActor, spendOnBlock, wearShield } from "./melee";
-import { interruptSong, songState } from "./song";
+import { gainSongPower, interruptSong, songState } from "./song";
 import { g, sfx } from "./state";
 
 export interface ActorArrowHit extends Vec3, FighterProjectileHit {
@@ -51,7 +51,7 @@ function withinShieldArc(from: THREE.Vector3, to: THREE.Vector3, yaw: number, ar
   return length > 1e-8 && (x * Math.sin(yaw) + z * Math.cos(yaw)) / length >= Math.cos(arc);
 }
 
-export function resolveActorArrow(shooter: Actor, impact: ActorArrowHit, draw: number, incoming: Vec3): void {
+export function resolveActorArrow(shooter: Actor, impact: ActorArrowHit, draw: number, incoming: Vec3, damageDealt: number): void {
   const defender = impact.actor;
   const playerTarget = defender === g.player;
   // Liittolainen ottaa nuolesta saman vahingon kuin sankari.
@@ -60,6 +60,7 @@ export function resolveActorArrow(shooter: Actor, impact: ActorArrowHit, draw: n
   const at = new THREE.Vector3(impact.x, impact.y, impact.z);
   g.events.push(`${fromPlayer ? "pelaaja" : "vihollinen"}:nuoli:${impact.kind === "shield" ? "kilpi" : "vartalo"}:${defender.character}`);
   if (g.events.length > 30) g.events.shift();
+  if (fromPlayer || playerTarget) g.playerEngaged = true;
   if (fromPlayer && defender.ai) defender.ai.playerHitAt = g.gameTime;
 
   if (impact.kind === "shield") {
@@ -72,12 +73,12 @@ export function resolveActorArrow(shooter: Actor, impact: ActorArrowHit, draw: n
   sfx.arrowImpact("body");
   if (defender.state === "dead") return;
 
-  const damage = damageAfterArmour(arrowDamage(sideOfHero, draw) * shooter.stats.damageDealt * defender.stats.damageTaken, defender.armour);
+  const damage = damageAfterArmour(arrowDamage(sideOfHero, draw) * damageDealt * defender.stats.damageTaken, defender.armour);
   const hpBefore = defender.hp;
   defender.hp = Math.max(0, defender.hp - damage);
   if (defender.hp < hpBefore) sfx.pain(0.055);
   emitBlood(at, 11, 1.6);
-  if (fromPlayer) g.songPower = Math.min(COMBAT.songMax, g.songPower + COMBAT.songGainHit);
+  if (fromPlayer) gainSongPower(COMBAT.songGainHit);
   if (playerTarget) {
     flash("#b33a2e", 0.3);
     if (songState) interruptSong();

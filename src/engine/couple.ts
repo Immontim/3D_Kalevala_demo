@@ -80,7 +80,12 @@ export function coupleActive() {
 
 /** Joku parista on elossa ja voi kiittää sankaria. */
 export function coupleCanThank() {
-  return active && (living(woman) !== null || living(man) !== null);
+  return coupleSurvivors() > 0;
+}
+
+export function coupleSurvivors() {
+  if (!active) return 0;
+  return Number(living(woman) !== null) + Number(living(man) !== null);
 }
 
 /** Kiittääkö nainen (muuten mies). */

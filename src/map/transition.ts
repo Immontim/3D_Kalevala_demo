@@ -6,6 +6,7 @@ import { effectiveStats, withModifier, type Modifier, type Stats } from "../stat
 import { LONG_EFFECT_MOD_PREFIX, longEffectModifiers } from "./longEffects";
 import type { Armour } from "../combat";
 import type { CampaignState, Equipment } from "./campaign";
+import { heroStats } from "../progression";
 
 /** Inventaario ja 3D-taistelu lukevat saman suojan myös varusteille, joilla ei ole mallia. */
 export function campaignArmour(equipment: Equipment): Armour {
@@ -18,6 +19,7 @@ export function campaignArmour(equipment: Equipment): Armour {
 
 export interface SceneTransitionBalance {
   hungryBelow: number;
+  /** Prosenttia sankarin omista enimmäisarvoista ennen siunauksia. */
   hungryPenalty: number;
   starvingAt: number;
   starvingPenalty: number;
@@ -58,7 +60,7 @@ export interface SceneToMapTransition {
   focusSiteId?: string;
 }
 
-export const SCENE_RETURN_STORAGE_KEY = "laulun-miekka.scene-return.v1";
+export const SCENE_RETURN_STORAGE_KEY = "laulun-miekka.scene-return.v2";
 
 export interface TransitionStorage {
   getItem(key: string): string | null;
@@ -172,6 +174,7 @@ export function parseSceneReturn(value: unknown): SceneToMapTransition | null {
 }
 
 interface TransitionActor {
+  entry?: MapToSceneTransition;
   base: Stats;
   mods: Modifier[];
   stats: Stats;
@@ -183,10 +186,16 @@ const HP_MOD = "map-transition:satiety-max-hp";
 const STAMINA_MOD = "map-transition:satiety-max-stamina";
 const CAMPAIGN_MOD_PREFIX = "campaign:";
 
-export function campaignStatModifiers(state: Pick<CampaignState, "player" | "world">): Modifier[] {
+export function campaignStatModifiers(state: Pick<CampaignState, "player" | "world">, base = { maxHp: 100, maxStamina: 100 }): Modifier[] {
   const level = hungerLevel(state.player.satiety, SCENE_TRANSITION_BALANCE);
   const powerScale = { fed: 1, hungry: 0.8, starving: 0.6 }[level];
+  const hero = heroStats(state.player);
   return [
+    // Säätövalikon 100/100 on vertailutaso. Myös kokeelliset muutokset säilyvät tasoa vaihtaessa.
+    { id: "campaign:hp", stat: "maxHp", add: Math.max(1 - base.maxHp, hero.hp - 100) },
+    { id: "campaign:stamina", stat: "maxStamina", add: Math.max(1 - base.maxStamina, hero.stamina - 100) },
+    { id: "campaign:regen", stat: "staminaRegen", mul: hero.regenMultiplier },
+    { id: "campaign:weapon", stat: "damageDealt", mul: hero.weaponMultiplier },
     { id: `${CAMPAIGN_MOD_PREFIX}satiety-power`, stat: "power", mul: powerScale },
     ...longEffectModifiers(state),
   ];
@@ -201,19 +210,21 @@ export function applyMapToSceneTransition(
   transition: MapToSceneTransition,
   now = 0,
 ): void {
+  actor.entry = transition;
   actor.mods = actor.mods.filter((mod) => mod.id !== HP_MOD && mod.id !== STAMINA_MOD);
+  const own = effectiveStats(actor.base, actor.mods.filter((mod) => !mod.id.startsWith(LONG_EFFECT_MOD_PREFIX)), now);
   if (transition.maxHpPenalty > 0) {
     actor.mods = withModifier(actor.mods, {
       id: HP_MOD,
       stat: "maxHp",
-      add: -transition.maxHpPenalty,
+      add: Math.max(1, Math.round(own.maxHp * (100 - transition.maxHpPenalty) / 100)) - own.maxHp,
     });
   }
   if (transition.maxStaminaPenalty > 0) {
     actor.mods = withModifier(actor.mods, {
       id: STAMINA_MOD,
       stat: "maxStamina",
-      add: -transition.maxStaminaPenalty,
+      add: Math.max(1, Math.round(own.maxStamina * (100 - transition.maxStaminaPenalty) / 100)) - own.maxStamina,
     });
   }
   actor.stats = effectiveStats(actor.base, actor.mods, now);
@@ -222,12 +233,18 @@ export function applyMapToSceneTransition(
 }
 
 /**
- * Päivittää voiman ja pitkäkestoiset efektit kampanjasta myös kesken käynnin.
+ * Päivittää myös kesken käynnin. Tason ja sitkeyden noustessa haavat ja käytetty kestävyys säilyvät.
  */
 export function applyCampaignStatModifiers(actor: TransitionActor, state: Pick<CampaignState, "player" | "world">, now = 0): void {
+  const previous = actor.stats;
   actor.mods = actor.mods.filter((mod) => !mod.id.startsWith(CAMPAIGN_MOD_PREFIX) && !mod.id.startsWith(LONG_EFFECT_MOD_PREFIX));
-  actor.mods.push(...campaignStatModifiers(state));
-  actor.stats = effectiveStats(actor.base, actor.mods, now);
+  actor.mods.push(...campaignStatModifiers(state, actor.base));
+  if (actor.entry) applyMapToSceneTransition(actor, actor.entry, now);
+  else actor.stats = effectiveStats(actor.base, actor.mods, now);
+  if (actor.hp > 0) {
+    actor.hp += Math.max(0, actor.stats.maxHp - previous.maxHp);
+    actor.stamina += Math.max(0, actor.stats.maxStamina - previous.maxStamina);
+  }
   actor.hp = Math.min(actor.hp, actor.stats.maxHp);
   actor.stamina = Math.min(actor.stamina, actor.stats.maxStamina);
 }

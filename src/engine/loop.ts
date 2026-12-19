@@ -58,7 +58,6 @@ function resetField() {
   spawnHero();
   aim.yaw = 0;
   aim.pitch = 0;
-  g.songPower = 0;
   if (songState) closeSong(true);
   clearSongArcs();
   if (choosing) closeChoice();
@@ -205,7 +204,7 @@ export function simulate(realDt: number) {
   updateHud();
 
 
-  tickMsg(realDt);
+  tickMsg(realDt, talking || choosing);
 
   inputs.strikeQueued = null;
   inputs.useQueued = false;

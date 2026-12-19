@@ -219,7 +219,7 @@ export function initPauseMenu() {
       return campaignStore().update(() => next).ok;
     },
     onChange(state, change) {
-      if (change === "stack") return;
+      if (change === "stack" || change === "attributes") return;
       const loadout = combatLoadout(state.player.equipment);
       if (!loadout) return;
       PLAYER_LOOK.loadout = sceneLoadout(loadout);

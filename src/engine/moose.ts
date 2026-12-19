@@ -1,3 +1,4 @@
+import { gainXp } from "../progression";
 // Hirvet apajoilla: mallit ja leikkeet (assets/animals/hirvi_naaras.glb ja hirvi_uros.glb),
 // lauman arvonta, osumapallot mallin luista, verijälki ja ruhon poiminta. Käytös on puhtaassa
 // moduulissa src/hunt/moose.ts; tämä tiedosto kytkee sen 3D-maailmaan (kuten boars.ts villisian).
@@ -23,7 +24,7 @@ import { showMsg } from "./hud";
 import type { Pickable } from "./sceneItems";
 import { g, sfx } from "./state";
 import { isPlayerSneaking } from "./playerSneak";
-import { campaignStore } from "./store";
+import { campaignStore, isCampaignVisit } from "./store";
 import { scene, world } from "./view";
 
 /** Lauma arvotaan vähintään näin kauas saapumispaikasta (m) vesakon luo. */
@@ -357,6 +358,8 @@ function pickClip(v: MooseView, dt: number) {
 }
 
 /** Kaadettujen hirvien ruhot poimittaviksi (liha ja ruhon nuolet), kuten villisialla. */
+const rewardedCarcasses = new WeakSet<object>();
+
 export function moosePickables(
   salvageArrows: (preyId: string) => { kept: number; broken: number },
   announce: (item: string, arrows: { kept: number; broken: number }) => void,
@@ -377,10 +380,13 @@ export function moosePickables(
         const update = campaignStore().update((state) => {
           const plan = takeMooseCarcass(m, state.player.inventory, tryAddItem);
           taken = plan?.taken ?? [];
-          return plan ? { ...state, player: { ...state.player, inventory: plan.inventory } } : state;
+          if (!plan || !taken.length) return state;
+          const next = { ...state, player: { ...state.player, inventory: plan.inventory } };
+          return !isCampaignVisit() || rewardedCarcasses.has(m) ? next : gainXp(next, m.sex === "bull" ? 50 : 40);
         });
         if (!update.ok) { showMsg(t("interact.saveFailed"), "", 1.6); return false; }
         if (!taken.length) return false;
+        rewardedCarcasses.add(m);
         for (const { itemId, count } of taken) {
           if (itemId === "moose_antlers") m.antlers -= count;
           else if (itemId === "moose_hide") m.hide -= count;

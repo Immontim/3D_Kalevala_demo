@@ -8,6 +8,9 @@ import { newAi } from "./ai";
 import { Encounter } from "./encounter";
 import { giveEnemyBow } from "./enemyBow";
 import { withPohjaGloves } from "../enemyRoster";
+import { WARRIOR_CLASSES, warriorXp } from "../ambush";
+import { gainXp } from "../progression";
+import { campaignStore, isCampaignVisit } from "./store";
 import { aim, g } from "./state";
 
 export interface EnemyDef {
@@ -17,10 +20,16 @@ export interface EnemyDef {
   level: number;
   /** Elämän kerroin (ryhmässä alle 1). */
   hpScale?: number;
-  /** Tekoälyn taito, jos se eroaa tasosta (leirin aalloissa elämä ja voima pysyvät perusarvoissa, taito kasvaa). */
+  /** Tekoälyn taito, jos se eroaa soturiluokan tai tason oletuksesta. */
   aiLevel?: number;
+  /** Kiinteä soturiluokka korvaa tasosta johdetut taisteluarvot. */
+  rank?: number;
+  /** Juonitaistelussa kaato palkitaan erikseen. Väijytys maksaa XP:n pelastusbonuksen kanssa. */
+  story?: boolean;
   bowArrows?: number;
 }
+
+const storyXp = new WeakMap<Actor, number>();
 
 /** Tuo vastustajan kentälle annettuun paikkaan. */
 export function addEnemy(def: EnemyDef, pos: THREE.Vector3): Actor {
@@ -29,11 +38,21 @@ export function addEnemy(def: EnemyDef, pos: THREE.Vector3): Actor {
   a.name = def.name;
   // Saapuu rintama valmiiksi pelaajaa kohti: hidas kääntyjä ei ehtisi kääntyä ennen kohtaamista.
   a.yaw = Math.atan2(g.player.pos.x - pos.x, g.player.pos.z - pos.z);
-  if (def.aiLevel !== undefined) a.level = def.aiLevel;
-  if (def.hpScale !== undefined && def.hpScale !== 1) {
-    a.base = { ...a.base, maxHp: Math.round(a.base.maxHp * def.hpScale) };
+  const tier = def.rank === undefined ? undefined : WARRIOR_CLASSES[def.rank];
+  a.level = def.aiLevel ?? tier?.aiLevel ?? def.level;
+  if (tier || (def.hpScale !== undefined && def.hpScale !== 1)) {
+    a.base = {
+      ...a.base,
+      maxHp: Math.round((tier?.hp ?? a.base.maxHp) * (def.hpScale ?? 1)),
+      maxStamina: tier?.stamina ?? a.base.maxStamina,
+      power: tier?.power ?? a.base.power,
+    };
     a.stats = effectiveStats(a.base, a.mods, g.gameTime);
     a.hp = a.stats.maxHp;
+    a.stamina = a.stats.maxStamina;
+  }
+  if (def.story && def.rank !== undefined && isCampaignVisit()) {
+    storyXp.set(a, warriorXp({ ...def.look, bowArrows: def.bowArrows, rank: def.rank }));
   }
   a.ai = newAi();
   if (def.bowArrows) a.ai.bow = giveEnemyBow(a, def.bowArrows);
@@ -45,6 +64,12 @@ export function addEnemy(def: EnemyDef, pos: THREE.Vector3): Actor {
 export function enemyDown(e: Actor) {
   const i = g.enemies.indexOf(e);
   if (i >= 0) g.enemies.splice(i, 1);
+  const xp = storyXp.get(e);
+  if (xp !== undefined) {
+    storyXp.delete(e);
+    const result = campaignStore().update(state => gainXp(state, xp));
+    if (!result.ok) console.warn("Juonitaistelu: kokemuksen tallennus epäonnistui");
+  }
   const bow = e.ai?.bow;
   if (bow) {
     bow.dispose();

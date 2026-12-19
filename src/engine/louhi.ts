@@ -76,7 +76,7 @@ function spawnGuards(count = LOUHI_ENCOUNTER.guardCount) {
     const desired = GUARD_SPAWNS[i % GUARD_SPAWNS.length];
     const solved = world.collision.depenetrateDisc(desired.x, desired.z, 0.6);
     const pos = new THREE.Vector3(solved.x, groundHeight(solved.x, solved.z), solved.z);
-    const enemy = addEnemy({ name: def.name, look: def.look, level: 0, aiLevel: 1 }, pos);
+    const enemy = addEnemy({ name: def.name, look: def.look, level: 0, rank: 4, story: true }, pos);
     guardActors.add(enemy);
     if (enemy.ai && walkableDepth(LAYOUT, solved.x, solved.z) < enemy.radius + 0.1) {
       enemy.ai.arriveUntil = g.gameTime + ARRIVE_TIMEOUT;
