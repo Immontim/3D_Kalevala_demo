@@ -45,12 +45,22 @@ export function flash(color: string, strength: number) {
     f.style.opacity = "0";
   });
 }
-/** Vastustaja, jonka mittarit näytetään: lukittu tai lähin. Kaatunut jää näkyviin, kunnes ruumis poistuu tai uusi saapuu. */
+/**
+ * Vastustaja, jonka mittarit näytetään: lukittu tai lähin. Kaatunut jää näkyviin hetkeksi
+ * (`FALLEN_METER_SECONDS`), jotta tyhjenevä palkki ehtii näkyä, ja poistuu sitten, vaikka
+ * ruumis jäisi kentälle (väijytyksissä ruumiit jäävät pysyvästi).
+ */
+const FALLEN_METER_SECONDS = 1.5;
 let shown: Actor | null = null;
+let unfocusedSince = 0;
 function shownEnemy(): Actor | null {
   const f = focusEnemy();
-  if (f) shown = f;
-  else if (shown && !g.corpses.some((c) => c.actor === shown)) shown = null;
+  if (f) {
+    shown = f;
+    unfocusedSince = g.gameTime;
+  } else if (shown && (!g.corpses.some((c) => c.actor === shown) || g.gameTime - unfocusedSince > FALLEN_METER_SECONDS)) {
+    shown = null;
+  }
   return shown;
 }
 
