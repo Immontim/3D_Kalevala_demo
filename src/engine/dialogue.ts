@@ -2,7 +2,7 @@
 // `src/world/dialogue.ts`:ssä; tämä moduuli vain piirtää ja välittää valinnat tilanomistajalle.
 // Dialogin aikana maailma on pysäytetty (ei taistelua, ei aikaa), ja hiiren lukitus vapautetaan.
 import { turnVillagerToward } from "../folk";
-import { t, type TextKey } from "../i18n";
+import { getLanguage, t, type TextKey } from "../i18n";
 import { combatLoadout, isSkyIron } from "../map/campaign";
 import { PLAYER_LOOK, refreshHeroLook } from "./hero";
 import { ARENA, dialoguePlace, sageRite, sceneLoadout } from "../world";
@@ -14,7 +14,8 @@ import { clearInputs, lockPointer } from "./input";
 import { paused, toStartMenu } from "./loop";
 import { beginLesson } from "./sageLesson";
 import { SONGS, type SongId } from "../songLogic";
-import { g } from "./state";
+import { g, sfx } from "./state";
+import { voiceUrl } from "../voice";
 import { campaignStore, worldRuntime } from "./store";
 import { provokeLouhi } from "./louhi";
 import { mountTrade } from "./trade";
@@ -68,6 +69,14 @@ function showNode(next: ActiveDialogue) {
   active = next;
   shownText = pickVariant(next.view);
   shownChoices = pickChoiceVariants(next.view);
+  speakShown();
+}
+
+/** Näytetyn muunnelman puhe, jos sille on tiedosto (`src/voice.ts`); muuten edellinenkin vaikenee. */
+function speakShown() {
+  const url = shownText ? voiceUrl(getLanguage(), shownText) : undefined;
+  if (url) void sfx.speak(url);
+  else sfx.stopSpeech();
 }
 
 function render() {
@@ -204,6 +213,7 @@ export function closeDialogue(silent = false) {
   if (!dialogueOpen) return;
   dialogueOpen = false;
   active = null;
+  sfx.stopSpeech();
   shownText = null;
   shownChoices = [];
   tradeSeller = null;

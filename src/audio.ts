@@ -101,6 +101,8 @@ export class Sfx {
   private farmPigTimer = 3;
   private readonly bowDraws = new WeakMap<object, () => void>();
   private drone: { gain: GainNode; oscs: OscillatorNode[] } | null = null;
+  private speech: { source: AudioBufferSourceNode; gain: GainNode } | null = null;
+  private speechToken = 0;
 
   start(ambience: { shore: boolean; songbirds: boolean; rain?: boolean }) {
     if (this.ctx) return;
@@ -144,6 +146,34 @@ export class Sfx {
     window.addEventListener("blur", () => sync(false));
     window.addEventListener("focus", () => sync(true));
     document.addEventListener("visibilitychange", () => sync(document.hasFocus()));
+  }
+
+  /**
+   * Soittaa repliikin puheen puhekanavalla ja katkaisee edellisen. Tiedosto ladataan ensimmäisellä
+   * kerralla; jos repliikki ehtii vaihtua latauksen aikana, vanhaa ei soiteta.
+   */
+  async speak(url: string) {
+    this.stopSpeech();
+    const ctx = this.ctx;
+    if (!ctx) return;
+    const token = this.speechToken;
+    if (!this.buffers.has(url)) await this.loadSample(ctx, url, url);
+    const buffer = this.buffers.get(url);
+    if (!buffer || token !== this.speechToken || this.ctx !== ctx) return;
+    this.speech = this.playClip(buffer, { channel: "speech", volume: 1, rate: 1, offset: 0 });
+  }
+
+  /** Lopettaa puheen lyhyellä häivytyksellä (ei napsahdusta). */
+  stopSpeech() {
+    this.speechToken++;
+    const line = this.speech;
+    this.speech = null;
+    if (!line || !this.ctx) return;
+    const now = this.ctx.currentTime;
+    line.gain.gain.cancelScheduledValues(now);
+    line.gain.gain.setValueAtTime(line.gain.gain.value, now);
+    line.gain.gain.linearRampToValueAtTime(0, now + 0.08);
+    line.source.stop(now + 0.1);
   }
 
   private async loadSample(ctx: AudioContext, name: string, url: string) {
