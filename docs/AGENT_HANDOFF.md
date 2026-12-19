@@ -238,6 +238,8 @@ mies kahta soturia vastaan liian heikolta.
 
 ## Pysyvät päätökset
 
+- Puhutut repliikit (2026-12-19): tiedosto `assets/voice/<kieli>/<tekstiavain>.mp3`, tekstiavain on repliikin
+  pysyvä tunniste. Älä nimeä uudelleen avainta, jolla on puhetiedosto. Ohje `docs/VOICE_LINES.md`.
 - Kilpi kuluu pysyvästi (omistaja 2026-12-12): taistelun ja aallon jälkeen palautuu 80 % sen aikana kärsitystä
   vahingosta. Alle 50 %:n kilpeä ei oteta vaihtokaupassa, ja samasta rajasta kilpeen tulee iso lovi.
   Hajonnut kilpi menetetään. Kilpiä voi kantaa useita, eivätkä ne pinoudu.
