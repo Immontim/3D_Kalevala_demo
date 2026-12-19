@@ -128,6 +128,22 @@ export class Sfx {
     for (const [name, sample] of Object.entries(COMBAT_SAMPLES)) {
       void this.loadSample(this.ctx, name, sample.url);
     }
+    this.followFocus(this.ctx);
+  }
+
+  /**
+   * Selain ei pysäytä Web Audiota, kun välilehti tai ikkuna jää taustalle, joten jo ajastetut tuulen ja
+   * sateen jaksot soisivat sekunteja. Äänikello pysäytetään heti ja käynnistetään, kun peli on taas edessä.
+   */
+  private followFocus(ctx: AudioContext) {
+    const sync = (focused: boolean) => {
+      if (ctx.state === "closed") return;
+      if (focused && !document.hidden) void ctx.resume();
+      else void ctx.suspend();
+    };
+    window.addEventListener("blur", () => sync(false));
+    window.addEventListener("focus", () => sync(true));
+    document.addEventListener("visibilitychange", () => sync(document.hasFocus()));
   }
 
   private async loadSample(ctx: AudioContext, name: string, url: string) {
