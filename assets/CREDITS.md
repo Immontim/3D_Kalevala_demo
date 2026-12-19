@@ -238,6 +238,7 @@ Sepän asuintalo `talo_seppa` on `homestead.glb`:ssä samoilla lähteillä kuin 
 | Hiilikori | itse tehty punontatekstuuri | Sama kuin `homestead.glb`:n aidoissa |
 
 Haku: `tools/fetch-smithy.ps1`.
+Karttakuvake `map/smithy-site.png` on itse piirretty (`tools/smithy-icon.py`).
 
 ## `market_boat.glb`, `market.glb`, `market_goods.glb`
 
