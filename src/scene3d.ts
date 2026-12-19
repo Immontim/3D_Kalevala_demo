@@ -12,7 +12,8 @@ import { frame, initLoop } from "./engine/loop";
 import { initPauseMenu } from "./ui/pauseMenu";
 import { loadSavedTuning } from "./tuning";
 import { skirmish } from "./engine/skirmish";
-import { cairnfieldVisit, lakeruinVisit, lakesideVisit, marketVisit, smithyVisit, visit, wildsVisit, eskerVisit } from "./engine/encounter";
+import { cairnfieldVisit, lakeruinVisit, lakesideVisit, marketVisit, smithyVisit, visit, wildsVisit, eskerVisit, rotkoVisit } from "./engine/encounter";
+import { rotkoPickables } from "./engine/bear";
 import { sageHomeVisit } from "./engine/sageLesson";
 import { ARENA, ARENA_PEACEFUL, cairnState, raiderCampState, sceneLoadout, setMarketDisplayStock, setSiteInstance, yardState } from "./world";
 import { g } from "./engine/state";
@@ -62,7 +63,7 @@ export function initScene3d(route: Extract<AppRoute, { mode: "scene" }>) {
   PLAYER_LOOK.skyIron = isSkyIron(campaign.player.equipment);
   PLAYER_LOOK.female = campaign.player.gender === "female";
   PLAYER_LOOK.helmet = campaign.player.equipment.head === "iron_helmet";
-  PLAYER_LOOK.ringMail = campaign.player.equipment.torso === "ring_mail";
+  PLAYER_LOOK.ringMail = campaign.player.equipment.torso !== null;
   PLAYER_LOOK.greaves = campaign.player.equipment.legs === "iron_greaves";
   PLAYER_LOOK.shoes = campaign.player.equipment.feet === "leather_shoes";
   PLAYER_LOOK.gloves = gloveColour(campaign.player.equipment);
@@ -112,7 +113,7 @@ export function initScene3d(route: Extract<AppRoute, { mode: "scene" }>) {
   });
   initHunt();
   setAmbushCorpseLootHandler(openAmbushLoot);
-  setPickableSource(() => [...huntPickables(), ...ambushCorpsePickables(), ...raiderCampPickables()]);
+  setPickableSource(() => [...huntPickables(), ...ambushCorpsePickables(), ...raiderCampPickables(), ...(ARENA === "rotko" ? rotkoPickables() : [])]);
   g.encounter = raiderCampState.active ? raiderCamp
     : merchant ? merchantEncounter
     : ARENA === "ambush" ? ambush
@@ -124,6 +125,7 @@ export function initScene3d(route: Extract<AppRoute, { mode: "scene" }>) {
             : ARENA === "smithy" ? smithyVisit
               : ARENA === "wilds" ? wildsVisit
               : ARENA === "esker" ? eskerVisit
+              : ARENA === "rotko" ? rotkoVisit
                 : ARENA === "market" ? marketVisit
                 : ARENA === "sagehome" ? sageHomeVisit : visit;
   initInput();

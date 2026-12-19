@@ -11,7 +11,8 @@ import { heroStats } from "../progression";
 /** Inventaario ja 3D-taistelu lukevat saman suojan myös varusteille, joilla ei ole mallia. */
 export function campaignArmour(equipment: Equipment): Armour {
   return {
-    ringMail: equipment.torso === "ring_mail",
+    ringMail: equipment.torso === "ring_mail" || equipment.torso === "fine_ring_mail",
+    fineMail: equipment.torso === "fine_ring_mail",
     greaves: equipment.legs === "iron_greaves",
     gloves: equipment.hands !== null,
   };

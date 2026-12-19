@@ -501,6 +501,12 @@ describe("puettavat suojavarusteet", () => {
     expect(damageAfterArmour(100, { ringMail: true, greaves: true, gloves: true })).toBeCloseTo(76.7125);
   });
 
+  it("hieno rengaspaita suojaa 20 % paremmin kuin tavallinen (18 % vs. 15 %)", () => {
+    const fine = { ringMail: true, fineMail: true, greaves: false, gloves: false };
+    expect(1 - damageAfterArmour(100, fine) / 100).toBeCloseTo((1 - ARMOUR.ringMailDamage) * 1.2);
+    expect(damageAfterArmour(100, fine)).toBeCloseTo(82);
+  });
+
   it("vain ylälyönti voi irrottaa kypärän ja irtoamistodennäköisyys riippuu painosta", () => {
     expect(helmetAbsorbsOverhead("slash", "heavy", true, true, 0)).toBe(false);
     expect(helmetAbsorbsOverhead("overhead", "heavy", false, true, 0)).toBe(false);

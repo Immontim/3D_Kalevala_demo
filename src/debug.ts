@@ -1,4 +1,5 @@
 import * as THREE from "three";
+import { addBear, bearDebug, hurtBearDebug } from "./engine/bear";
 import { cloneBindings } from "./bindings";
 import { COMBAT } from "./combat";
 import { gainXp, heroStats, LEVEL_XP } from "./progression";
@@ -77,6 +78,10 @@ export function initDebug() {
     /** Villisiat (tila, elämä, paikka, leike), verijäljen tippojen määrä ja sian lisäys savutestiin. */
     get boars() { return { boars: boarDebug(), blood: bloodDrops(), danger: g.danger }; },
     spawnBoar(x: number, z: number, yaw = 0) { return addBoar(x, z, yaw).id; },
+    /** Rotkon karhu (tila, elämä, paikka, leike); `hurtBear` vahingoittaa, `resetBear` palauttaa pesään. */
+    get bear() { return bearDebug(); },
+    hurtBear(amount = 1, heavy = false) { return hurtBearDebug(amount, heavy); },
+    resetBear() { addBear(); return bearDebug(); },
     hurtBoar(id: string, amount = 1) { return hurtBoarDebug(id, amount); },
     /** Savutesti: jousi esiin (bow), tähtäys (aim) ja jännitys (draw) ilman hiirtä. Arvo false vapauttaa. */
     huntInput(o: { bow?: boolean; aim?: boolean; draw?: boolean }) {

@@ -6,19 +6,23 @@ Kanoninen Blender-mallien ja asset-putkien nykytila. Työtavat ovat `docs/BLENDE
 
 ## Nykytila
 
-Päivitetty 2026-12-19 (Claude, pohja `origin/main` `996808a`, branch `claude/rotko-assets`: tarkista merge-tila).
+Päivitetty 2026-12-19 (Claude, pohja `origin/main` `3192aa9`, branch `claude/rotko-scene`: tarkista merge-tila).
 
-- **Rotkolaakso** (`rotko.glb`, 4,3 Mt; `rotko.py`, taustalla noin 2 min; peli ei vielä lataa). Suunnitelma ja
-  sijoittelu `docs/ROTKO_INTEGRATION.md`. `rotko_seina_a|b|c` (pilarikallio 18 m, laattakallio 15 m, matala 11 m;
+- **Rotkolaakso** (`rotko.glb`, 4,3 Mt; `rotko.py`, taustalla noin 2 min; pelissä v10.01.00:sta, sijoittelu
+  `src/rotkoLayout.ts`, linjaus `docs/ROTKO_INTEGRATION.md`). `rotko_seina_a|b|c` (pilarikallio 18 m, laattakallio 15 m, matala 11 m;
   16 m + päät 1,5 m, 4 500–5 800 kolmiota), `rotko_lippa` (Pirunkirkon kaltainen kalteva lippa, suoja 5 m syvä,
   räystäs 6,5 m, 8 200), `lohkare_a–d` (1 020), `louhikko_a` (97 kiveä, 9 300) ja `aarniokuusi_a/b` (27 / 22 m,
   4 500–5 500; trees.py:n kuusiputki, oksat lähes maahan). Kasvot −Y, avoimet levyt ilman takapintaa; normaalit
   mitattu GLB:stä (kasvot −Y, harjat ylös, lipan katto alas). Lipan kolo on tummennettu verteksiväreillä.
-  Katsottu vain Blenderin koosteesta (EEVEE), ei three.js-sivulla. Riskit: kallion tekstuuri toistuu 2,2 m:n välein
-  (naarmut näkyvät isolla pinnalla), lipan laatta on hieman pullea, moduulien päät näkyvät ylhäältä erillisinä,
-  GLB:ssä oma kopio oksakorttiatlaksesta.
-- **Karhu tarkistettu** (ladattu Sketchfab-malli, CC-BY): sopii, mukana nousu, käpälälyönnit ja rynnäkköisku. Tiedot ja
-  leikkeiden valinta `docs/ROTKO_INTEGRATION.md`; GLB:tä peliin ei ole vielä tehty.
+  Pelissä katsottu: seinät, lippa ja suun jyrkänne istuvat; kallio on pelin valossa tumma (peli vaalentaa `M_RotkoKallio`
+  1,35×). Riskit: kallion tekstuuri toistuu 2,2 m:n välein, lipan laatta on hieman pullea, moduulien päät näkyvät
+  ylhäältä erillisinä, GLB:ssä oma kopio oksakorttiatlaksesta.
+- **Karhu** (`animals/karhu.glb`, 2,0 Mt; `karhu.py` ladatusta Sketchfab-mallista, CC-BY, lähde `assets-src/_downloads`,
+  ei Gitissä). Ylin solmu skaalattu 0,75 (pituus 1,9 m), 24 leikettä lyhyillä nimillä (`idle`, `walk`, `trot`, `sprint`,
+  `charge`, `angryIn`, `angry`, `swipe`, `swipeLow`, `rearUp`, `rear`, `hit`, `death`, `lie`, `wake` ...). Juuriluun
+  (`RigRoot_01`) siirtymä poistettu liikkumisleikkeistä; nopeudet 0,75-mittakaavassa: walk 0,79, trot 3,7, run 6,1,
+  sprint 10,6 m/s. Osumahetket: `swipe` 1,08 s, `swipeLow` 0,79 s, `charge` 1,71 s. Karheus 0,88. Turkki näyttää
+  pelin auringossa vaalealta; peli tummentaa sen (0,72). Olkapäitä ei ole katsottu lähikuvassa.
 
 - **Matkamiehen tikari** (`tikari.glb`, 19 kt; `tikari.py` tyhjästä; pelissä v09.36.00:sta). Puukko 0,377 m, 506 kolmiota,
   `K_Rauta` (metallic 1), `K_Puu`, `K_Nahka`. Solmu `tikari` kirveiden kehyksessä: ote origossa, terä −Y (glTF +Z), särmä +X.
@@ -29,10 +33,8 @@ Päivitetty 2026-12-19 (Claude, pohja `origin/main` `996808a`, branch `claude/ro
   Painot lähimmästä vartalopinnasta. Miehellä nilkan koukistuksessa kääre nousee varren yli ≤ 14 mm; naista ei ole
   nähty liikkeessä.
 
-- **Louhen noitarumpu ja leikkeet** (pelissä v09.27.00:sta). `louhi_drum.py`: `noitarumpu` (origo kahvassa) ja
-  `rumpuvasara`. `louhi_clips.py` (`characters.blend`in kopiolla) lisää `RIG_F`:ään helmaluut, liittää rummun ja vasaran
-  otekanaviin ja leipoo leikkeet `seisoo`, `kavely`, `rumpu` (osuma 0,52 s), `laulu`, `osuma` → `louhi.glb`.
-  Kantaiskussa kenkä näkyy helman alta; kasvoja ja nyrkkejä ei hiottu.
+- **Louhen rumpu ja leikkeet** (v09.27): `louhi_drum.py`, `louhi_clips.py` (`characters.blend`in kopiolla, helmaluut) →
+  `louhi.glb`; `rumpu`-osuma 0,52 s. Kantaiskussa kenkä näkyy helman alta.
 
 - **Taisteluhansikkaat** (`gloves.glb`, 702 kt; `gloves.py`, taustalla alle minuutti). Solmut `hanskat_hero|pohja|f|tanakka|hoikka`
   (noin 3 200 kolmiota/vartalo) luurangoissa `RIG_*` samoilla luiden nimillä; suojan alku ja loppu vartaloittain `FILES`issa.
@@ -44,9 +46,7 @@ Päivitetty 2026-12-19 (Claude, pohja `origin/main` `996808a`, branch `claude/ro
 - **Rantapolku** (`shore.glb`, `shore.py`, v09.24). `rantamanty_a/b` ja `rantakoivu_a` kallistuvat
   veden puolelle (−Y), juuret olettavat törmän reunan 0,4 m eteen. `rantatorma_a/b` (3,0 / 2,5 m)
   ovat avoimia levyjä z=0…−1,8 m, limitys 0,25–0,4 m. Katsottu vain kaukaa.
-- **Nuotiot** (`fires.glb` 1,3 Mt; `fires.py`, taustalla alle minuutti): `nuotio_keko`, `nuotio_ristikko`, `nuotio_tahti`
-  ja `keittotuli` (pata tulikivillä, suu 0,48 m), 2 500–4 400 kolmiota. Mitat skriptin alussa, liekki on koodia.
-  `forest.glb`:n vanha `campfire` jäi käyttämättä.
+- **Nuotiot** (`fires.glb`, `fires.py`): `nuotio_keko|ristikko|tahti`, `keittotuli` (pata, suu 0,48 m); liekki on koodia.
 
 - **Kyläläisten yhteiset leikkeet** (`folk_clips_m.glb`, `folk_clips_f.glb`). Peli ei vielä käytä.
   `folk_clips.py` ajetaan `characters.blend`in kopiolla. Lepoasento sama kuin villagers-, smithfolk- ja
@@ -204,10 +204,9 @@ Päivitetty 2026-12-19 (Claude, pohja `origin/main` `996808a`, branch `claude/ro
 
 ## Seuraava Blender-tehtävä
 
-**Karhu peliin** (`karhu.py` → `assets/animals/karhu.glb`): skaala noin 0,75, noin 16 leikettä
-(`ROTKO_INTEGRATION.md`), juurisiirtymä pois, WebP-tekstuurit, jalkojen kiilto pois; tarkista olkapäät lähikuvassa ja
-mittaa lyöntien osumaruudut. Sen jälkeen rotkon pesä, aarre ja puronuoma. Jousi ja nuoli (`src/hunt/models.ts`:n
-korvikkeet) odottavat.
+**Rotkon pesä ja kätkö** omistajan rotkotestin jälkeen: havupesä ja luita lipan alle, kätkön kivilaatta ja pronssiesineet
+näkyviksi (nyt kätkö on pelkkä tutkittava kohta lohkareen takana), puronuoman kivet, maapuu ja kallohonka. Jousi ja
+nuoli (`src/hunt/models.ts`:n korvikkeet) odottavat.
 Jäniksen jatko (talviturkki tekstuurinvaihtona, hiotut kuolema- ja kyyhötysasennot) vasta pelissä nähdyn
 palautteen jälkeen.
 

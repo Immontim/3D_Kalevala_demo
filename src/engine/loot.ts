@@ -19,26 +19,46 @@ import { campaignStore } from "./store";
 
 export let lootOpen = false;
 /** Väijytyksen ja pysyvän vihjeleirin saalis käyttävät samaa tilaa vapauttavaa inventaariota. */
+type LootEntry = { itemId: ItemId; quantity: number; condition?: number };
 export interface CorpseLootInteraction {
   corpseKey: string;
   corpseName: string;
   persistent?: boolean;
-  loot: { itemId: ItemId; quantity: number; condition?: number } | null;
+  /** Yksi löytö (ruumis) tai useampi (kätkö). Useamman esineen tunnisteet ovat `<avain>:loot:<i>`. */
+  loot: LootEntry | readonly LootEntry[] | null;
+  /** Otsikko, löydön kuvaus, vihje ja tyhjän löydön teksti, jos ne eivät ole kaatuneen ruumiin. */
+  title?: string;
+  source?: string;
+  hint?: string;
+  emptyText?: string;
   resolve(): void;
 }
 let active: CorpseLootInteraction | null = null;
 let inventoryView: InventoryView | null = null;
 
-function itemDefinition(interaction: CorpseLootInteraction): SceneItemDefinition | null {
-  if (!interaction.loot) return null;
-  return {
-    instanceId: `${interaction.corpseKey}:loot`,
+function lootEntries(interaction: CorpseLootInteraction): readonly LootEntry[] {
+  const loot = interaction.loot;
+  return !loot ? [] : Array.isArray(loot) ? loot : [loot as LootEntry];
+}
+
+function itemDefinitions(interaction: CorpseLootInteraction): SceneItemDefinition[] {
+  const many = Array.isArray(interaction.loot);
+  return lootEntries(interaction).map((entry, i) => ({
+    instanceId: many ? `${interaction.corpseKey}:loot:${i}` : `${interaction.corpseKey}:loot`,
     siteId: interaction.corpseKey,
-    itemId: interaction.loot.itemId,
-    quantity: interaction.loot.quantity,
-    ...(interaction.loot.condition !== undefined && { condition: interaction.loot.condition }),
+    itemId: entry.itemId,
+    quantity: entry.quantity,
+    ...(entry.condition !== undefined && { condition: entry.condition }),
     takeMode: "allowed",
-  };
+  }));
+}
+
+/** Ottamattomat löydöt; ensimmäinen otetaan seuraavaksi. */
+function untaken(interaction: CorpseLootInteraction): { definition: SceneItemDefinition; entry: LootEntry }[] {
+  const taken = campaignStore().get().world.sceneItems.takenInstanceIds;
+  const entries = lootEntries(interaction);
+  return itemDefinitions(interaction).map((definition, i) => ({ definition, entry: entries[i] }))
+    .filter(({ definition }) => !taken.includes(definition.instanceId));
 }
 
 function itemIcon(itemId: keyof typeof ITEMS) {
@@ -60,7 +80,7 @@ function syncHeroLook() {
   PLAYER_LOOK.skyIron = isSkyIron(state.player.equipment);
   PLAYER_LOOK.female = state.player.gender === "female";
   PLAYER_LOOK.helmet = state.player.equipment.head === "iron_helmet";
-  PLAYER_LOOK.ringMail = state.player.equipment.torso === "ring_mail";
+  PLAYER_LOOK.ringMail = state.player.equipment.torso !== null;
   PLAYER_LOOK.greaves = state.player.equipment.legs === "iron_greaves";
   PLAYER_LOOK.shoes = state.player.equipment.feet === "leather_shoes";
   PLAYER_LOOK.gloves = gloveColour(state.player.equipment);
@@ -69,41 +89,46 @@ function syncHeroLook() {
 
 function renderLoot() {
   if (!active) return;
-  const loot = active.loot;
-  const sceneItem = itemDefinition(active);
-  const claimed = !!sceneItem && campaignStore().get().world.sceneItems.takenInstanceIds.includes(sceneItem.instanceId);
-  $("lootHint").textContent = claimed ? "" : t(active.persistent ? "loot.persistentHint" : "loot.hint");
-  $("lootSource").textContent = t("loot.fromCorpse", { name: active.corpseName });
+  const hasLoot = lootEntries(active).length > 0;
+  const left = untaken(active);
+  const claimed = hasLoot && left.length === 0;
+  $("lootHint").textContent = claimed ? "" : active.hint ?? t(active.persistent ? "loot.persistentHint" : "loot.hint");
+  $("lootTitle").textContent = active.title ?? t("loot.title");
+  $("lootSource").textContent = active.source ?? t("loot.fromCorpse", { name: active.corpseName });
   const itemRoot = $("lootItem");
   itemRoot.replaceChildren();
+  itemRoot.classList.toggle("multi", left.length > 1);
   const take = $("lootTake") as HTMLButtonElement;
-  const canTake = !!loot && !claimed;
+  const canTake = left.length > 0;
   take.classList.toggle("hidden", !canTake);
   take.disabled = !canTake;
 
-  if (!loot || claimed) {
-    setStatus(t(claimed ? "loot.taken" : "loot.empty"));
+  if (!canTake) {
+    setStatus(claimed ? t("loot.taken") : active.emptyText ?? t("loot.empty"));
     if (claimed) active.resolve();
     return;
   }
 
-  const definition = ITEMS[loot.itemId];
-  const card = document.createElement("div");
-  card.className = "loot-card";
-  const name = document.createElement("span");
-  name.textContent = t(definition.nameKey);
-  const count = document.createElement("b");
-  // Kuluvasta esineestä (kaatuneen kilpi) näytetään kunto määrän sijaan.
-  count.textContent = loot.condition !== undefined ? `${Math.round(loot.condition * 100)} %` : `×${loot.quantity}`;
-  card.append(itemIcon(loot.itemId), name, count);
-  itemRoot.append(card);
+  // Kätkössä näkyvät kaikki jäljellä olevat esineet; "Ota" ottaa ensimmäisen.
+  for (const { entry } of left) {
+    const definition = ITEMS[entry.itemId];
+    const card = document.createElement("div");
+    card.className = "loot-card";
+    const name = document.createElement("span");
+    name.textContent = t(definition.nameKey);
+    const count = document.createElement("b");
+    // Kuluvasta esineestä (kaatuneen kilpi) näytetään kunto määrän sijaan.
+    count.textContent = entry.condition !== undefined ? `${Math.round(entry.condition * 100)} %` : `×${entry.quantity}`;
+    card.append(itemIcon(entry.itemId), name, count);
+    itemRoot.append(card);
+  }
 
   setStatus("");
 }
 
 function takeLoot() {
   if (!active) return;
-  const definition = itemDefinition(active);
+  const definition = untaken(active)[0]?.definition;
   if (!definition) return;
   let result!: TakeSceneItemResult;
   const update = campaignStore().update((state) => {

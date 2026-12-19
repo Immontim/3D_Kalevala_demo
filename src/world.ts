@@ -16,6 +16,7 @@ import smithyUrl from "../assets/smithy.glb?url";
 import smithfolkUrl from "../assets/smithfolk.glb?url";
 import smithfolkChildUrl from "../assets/smithfolk_child.glb?url";
 import sagehomeUrl from "../assets/sagehome.glb?url";
+import rotkoUrl from "../assets/rotko.glb?url";
 import runolaulajaUrl from "../assets/runolaulaja.glb?url";
 import marketUrl from "../assets/market.glb?url";
 import marketGoodsUrl from "../assets/market_goods.glb?url";
@@ -64,7 +65,7 @@ import { Forest, ScatterField, placeForestWall, type ScatterItem, type TreeSpot 
 import { createBirds, type BirdsView } from "./engine/birds";
 import { loadBirdGeometries } from "./engine/birdModels";
 import { addFoliageFade } from "./engine/foliageFade";
-import { AMBUSH_RX, AMBUSH_RZ, ambushRim, ambushShape, entrySpawn, sceneLayout, walkableDepth } from "./sceneLayout";
+import { AMBUSH_RX, AMBUSH_RZ, ambushRim, ambushShape, clampToWalkable, entrySpawn, sceneLayout, walkableDepth } from "./sceneLayout";
 import { SMITHY_TRADE_SPOTS, planSmithyLife, type SmithyLifePlan } from "./smithyLife";
 import { bellowsMotion, hammerMotion } from "./smithyMotion";
 import { TRADE_GOODS, type StockItem, type TradeStock } from "./marketTradeStock";
@@ -83,6 +84,10 @@ import {
 } from "./sageHomeLayout";
 import { SageRite, riteStations } from "./sageRite";
 import { buildSummerSky, summerLighting } from "./summerLighting";
+import {
+  LIPPA_SHELTER_HALF, ROTKO_BOULDERS, ROTKO_FLOOR_SPRUCES, ROTKO_HEAD_Z, ROTKO_LIPPA, ROTKO_MOUTH_FACES, ROTKO_MOUTH_Z, ROTKO_SCREES,
+  ROTKO_WALL_PLACEMENTS, lippaCeiling, lippaLocal, rotkoCenter, rotkoEdge, rotkoFloor, rotkoHalfWidth, rotkoHeight,
+} from "./rotkoLayout";
 import { buildSummerRain, planSummerPuddles, puddleDepression, type SummerPuddle } from "./summerRain";
 import type { SummerEnvironment } from "./world/summer";
 
@@ -108,6 +113,7 @@ export const ARENAS: Record<ArenaId, { name: string; desc: string }> = {
   ambush: { name: t("arena.ambush.name"), desc: t("arena.ambush.desc") },
   market: { name: t("arena.market.name"), desc: t("arena.market.desc") },
   sagehome: { name: t("arena.sagehome.name"), desc: t("arena.sagehome.desc") },
+  rotko: { name: t("arena.rotko.name"), desc: t("arena.rotko.desc") },
 };
 const ARENA_STORE = "laulun-miekka.arena.v1";
 
@@ -261,8 +267,10 @@ export const HUNT_LAND = WILDS || ESKER;
 const AMBUSH = ARENA === "ambush";
 /** Tietäjän kotipaikka metsässä: koju, penkit ja käräjäkivimäki (sageHomeLayout.ts); ei tulta. */
 const SAGE_HOME = ARENA === "sagehome";
+/** Rotkolaakso (rotkoLayout.ts): kallioseinät, lippa ja karhun pesä; ei nuotiota eikä rakennuksia. */
+export const ROTKO = ARENA === "rotko";
 /** Kohtaukset, joissa ei ole nuotiota: SITE.fire on kaukana pelialueen ulkopuolella. */
-const NO_FIRE = CAIRN || HUNT_LAND || AMBUSH || SAGE_HOME;
+const NO_FIRE = CAIRN || HUNT_LAND || AMBUSH || SAGE_HOME || ROTKO;
 interface AmbushScenery {
   props: readonly { key: string; x: number; z: number; s: number; yaw: number; clear: number }[];
   eskerSourceX?: (x: number, z: number) => number;
@@ -311,7 +319,7 @@ const BOG_POOLS = AMBUSH && AMBUSH_VARIANT.terrain === "bog";
 /** Kohtaukset, joilla on vesipinta vesitasolla (järvi tai laajan polkukohtaamisen vesi). */
 const HAS_WATER = LAKE || WIDE;
 /** Kohtaukset, joiden puut, kivet ja kasvillisuus sijoitetaan omalla funktiolla (ei aukion kehiä). */
-const OWN_PLACEMENT = HUNT_LAND || WIDE;
+const OWN_PLACEMENT = HUNT_LAND || WIDE || ROTKO;
 /** Onko piste väijytyksen aukion sisällä (pad laajentaa). Suolla ja laajoilla maastoilla muoto on monikulmio. */
 function insideAmbush(x: number, z: number, pad: number) {
   if (BOG_POOLS || WIDE) return walkableDepth(LAYOUT, x, z) > -pad;
@@ -579,6 +587,13 @@ const SITES: Record<ArenaId, Site> = {
       ...COURT_STONES.map((s) => ({ x: s.x, z: s.z, r: 0.75 })),
     ],
   },
+  rotko: {
+    // Rotko: ei nuotiota eikä rakennuksia; maasto, kalliot ja puut tulevat rotkoLayout.ts:stä (placeRotko).
+    fire: { x: -380, z: -380 }, flat0: 0, flat1: 60, rough: 0.5,
+    treeMin: 0, shrub0: 0, shrub1: 1, dirtR: 0, camMaxR: Infinity,
+    footprints: [],
+    circles: [],
+  },
 };
 const SITE = SITES[ARENA];
 /** Sumun väri; sama väri sekoitetaan kaukorannan siluetteihin. Hävitetyllä rannalla utuisempi, kalmistolla vaalea ja kostea. */
@@ -665,6 +680,13 @@ export const PROP_COLLIDERS: Record<string, PropColliderTemplate> = {
   karajakivi_a: { kind: "circle", radius: COURT_STONE_RADIUS, blocksMelee: false, height: 0.46 },
   karajakivi_b: { kind: "circle", radius: COURT_STONE_RADIUS, blocksMelee: false, height: 0.42 },
   karajakivi_c: { kind: "circle", radius: COURT_STONE_RADIUS, blocksMelee: false, height: 0.48 },
+  // Rotkolaakso (rotko.glb, mitat rotko.py:stä): siirtolohkareet ja aarniokuuset.
+  lohkare_a: { kind: "circle", radius: 1.0, blocksMelee: true, height: 1.25, relief: true },
+  lohkare_b: { kind: "circle", radius: 1.6, blocksMelee: true, blocksCamera: true, height: 2.1, relief: true },
+  lohkare_c: { kind: "circle", radius: 2.4, blocksMelee: true, blocksCamera: true, height: 3.1, relief: true },
+  lohkare_d: { kind: "box", halfX: 1.8, halfZ: 0.8, blocksMelee: true, height: 1.9, relief: true },
+  aarniokuusi_a: { kind: "circle", radius: 0.45, blocksMelee: true, blocksCamera: true },
+  aarniokuusi_b: { kind: "circle", radius: 0.38, blocksMelee: true, blocksCamera: true },
 };
 
 /** Nuolten korkeuskartan ruutu mallin mittakaavassa 1 (m). */
@@ -699,7 +721,7 @@ function addPropCollider(
   const def = PROP_COLLIDERS[name];
   if (!def) return;
   const top = def.height === undefined ? {} : { top: y + def.height * scale };
-  const projectileSurface = /^(rock_|roykkio_|karajakivi_|kuppikivi$)/.test(name) ? "stone" : "wood";
+  const projectileSurface = /^(rock_|roykkio_|karajakivi_|kuppikivi$|lohkare_)/.test(name) ? "stone" : "wood";
   // Kallistusta (muutama aste) ei huomioida: kartta kiertyy vain pystyakselin ympäri.
   const relief = def.relief && reliefMap ? { relief: { map: reliefMap, base: y, yaw, scale } } : {};
   if (def.kind === "circle") {
@@ -883,6 +905,7 @@ function terrainHeight(x: number, z: number): number {
 function baseTerrainHeight(x: number, z: number): number {
   if (WILDS) return wildsHeight(x, z);
   if (ESKER) return eskerHeight(x, z);
+  if (ROTKO) return rotkoHeight(x, z);
   if (WIDE_LAND) return WATER_LEVEL + WIDE_LAND.height(x, z);
   const scenery = AMBUSH_SCENE_SCENERY;
   if (scenery?.eskerSourceX) return ambushEskerHeight(x, z);
@@ -1037,7 +1060,7 @@ function buildGround(
   // Järven rannalla maasto ulottuu kauemmas (lahti aukeaa järvenselälle).
   // Erämaassa maasto jatkuu 80 m kuljettavan alueen (±100 m) yli; sen takana on horisonttimetsä.
   // Laajalla polkukohtaamisella verkko ulottuu saariin ja salmen vastarannalle (±160 m).
-  const size = HUNT_LAND ? 380 : LAKE ? 360 : WIDE ? 320 : 180, seg = HUNT_LAND ? 256 : LAKE ? 300 : WIDE ? 288 : SAGE_HOME ? 320 : 200;   // tietäjän mäellä tiheämpi, jotta jalat osuvat pintaan
+  const size = HUNT_LAND ? 380 : LAKE ? 360 : WIDE ? 320 : ROTKO ? 240 : 180, seg = HUNT_LAND ? 256 : LAKE ? 300 : WIDE ? 288 : SAGE_HOME ? 320 : ROTKO ? 240 : 200;   // tietäjän mäellä tiheämpi, jotta jalat osuvat pintaan
   const geo = new THREE.PlaneGeometry(size, size, seg, seg);
   geo.rotateX(-Math.PI / 2);
   const pos = geo.attributes.position as THREE.BufferAttribute;
@@ -1136,6 +1159,13 @@ function buildGround(
       moss = Math.min(moss, 1 - dirt);
       const litter = THREE.MathUtils.smoothstep(-y, 0.08, 0.9) * (1 - sand * 0.7);
       tint.set([sand * (y > -0.9 ? 1 : 0.5), litter], i * 2);
+    }
+    if (ROTKO) {
+      // Rotkon pohja on varjoisaa ja kosteaa: sammalta, neulasia ja puronuoman soraa. Jyrkät rinteet ovat
+      // kallion takana piilossa, mutta tasangolla ja polunsuulla on tavallista kuusikon pohjaa.
+      const slope = Math.abs(rotkoHeight(x + 0.8, z) - rotkoHeight(x - 0.8, z)) / 1.6;
+      dirt = Math.max(dirt, THREE.MathUtils.smoothstep(slope, 0.6, 1.4) * 0.7);
+      moss = Math.max(moss, (0.45 + 0.4 * THREE.MathUtils.smoothstep(noise2(x * 0.21 + 4, z * 0.21), 0.3, 0.7)) * (1 - dirt));
     }
     const needles = Math.max(0.05, 1 - moss - dirt) * (CAIRN ? 0.55 : 1);
     splat.set([needles, moss, dirt], i * 3);
@@ -1670,6 +1700,13 @@ function prepareMaterials(protos: Map<string, Proto>, maxAniso: number) {
         m.polygonOffsetFactor = -2;
         m.polygonOffsetUnits = -2;
       }
+      if (/^M_Rotko/.test(m.name)) {
+        // Rotkon kallio ja sammal: mattapinta (yksipuolinen; seinien takana on maastoa).
+        m.metalness = 0;
+        m.roughness = 1;
+        // Kapeassa rotkossa on vähän suoraa valoa: vaaleampi kallio erottaa karhun ja lipan varjosta.
+        if (m.name === "M_RotkoKallio") m.color.multiplyScalar(1.35);
+      }
       if (/^M_HH_/.test(m.name)) {
         // Talousesineet: mattapintaisia; punokset, oljet ja tuohi ovat ohuita pintoja.
         m.metalness = 0;
@@ -1833,6 +1870,7 @@ function populate(
   // Erämaa sijoittelee omat puunsa, kivensä ja kelonsa; alla olevat aukion kehät ohitetaan (0 kierrosta).
   if (WILDS) placeWilds(put, protos);
   if (ESKER) placeEsker(put);
+  if (ROTKO) placeRotko(put, collision);
   if (WIDE_LAND) placeWideAmbush(put, WIDE_LAND, protos);
   // Väijytyksessä kehä kiertää soikiota (pidempi kehä, enemmän puita).
   const ringCount = OWN_PLACEMENT ? 0 : AMBUSH ? 40 : 26;
@@ -2484,6 +2522,98 @@ function wideCover(tx: number, tz: number, size: number): ScatterItem[] {
  * vesakot (hirvien syöntikohteet), lännessä tiheämpi kuusikko. Kasvusto on enimmäkseen harvaa, jotta
  * hirven voi ampua kauempaa. Kivikkoa erityisesti rinteillä.
  */
+/** Sisäänpäin (rotkon keskelle) osoittava normaali pohjan reunalla kohdassa z. */
+function rotkoInward(side: -1 | 1, z: number) {
+  const e = 0.6, tx = (rotkoEdge(side, z + e) - rotkoEdge(side, z - e)) / (2 * e), l = Math.hypot(1, tx);
+  return { nx: -side / l, nz: side * tx / l };
+}
+
+/**
+ * Rotkolaakso (rotkoLayout.ts, rotko.glb): seinämoduulit pohjan kummallekin laidalle, lippa perälle, louhikot
+ * seinien juurelle, lohkareet ja aarniokuuset pohjalle sekä järeä kuusikko tasangoille ja polunsuulle.
+ */
+function placeRotko(put: PutFn, collision: CollisionWorld) {
+  const r = rand(4711);
+  const floorY = (z: number) => rotkoFloor(z) - 0.05;
+  for (const w of [...ROTKO_WALL_PLACEMENTS, ...ROTKO_MOUTH_FACES]) put(`${w.key}@near`, w.x, w.z, 1, w.yaw, 0, 0, { y: floorY(w.z), solid: false });
+  put("rotko_lippa@near", ROTKO_LIPPA.x, ROTKO_LIPPA.z, 1, ROTKO_LIPPA.yaw, 0, 0, { y: floorY(ROTKO_LIPPA.z), solid: false });
+  ROTKO_SCREES.forEach(({ side, z }, i) => {
+    const { nx, nz } = rotkoInward(side, z);
+    const x = rotkoEdge(side, z) - nx * 0.3, zz = z - nz * 0.3, yaw = Math.atan2(nx, nz);
+    put("louhikko_a@near", x, zz, 1, yaw, 0, 0, { y: floorY(z), solid: false });
+    // Louhikko ulottuu 5 m seinästä eteen; sen päälle ei kiivetä.
+    collision.add({
+      id: `rotko:louhikko:${i}`, kind: "box", x: x + nx * 2.4, z: zz + nz * 2.4, yaw, halfX: 5.4, halfZ: 2.2,
+      blocksMovement: true, blocksMelee: true, projectileSurface: "stone", top: floorY(z) + 2.0,
+    });
+  });
+  for (const b of ROTKO_BOULDERS) put(`${b.key}@near`, b.x, b.z, b.scale, b.yaw, 0.05);
+  for (const t of ROTKO_FLOOR_SPRUCES) put(`${t.key}@near`, t.x, t.z, t.scale, r() * 6.28, 0.1);
+
+  // Tasangot: harjan reunalla aarniokuusia, kauempana järeitä tavallisia kuusia (LOD-metsä).
+  const inside = (x: number, z: number) => walkableDepth(LAYOUT, x, z) > -3;
+  for (let z = ROTKO_HEAD_Z - 40; z < ROTKO_MOUTH_Z + 70; z += 3.2) {
+    for (const side of [-1, 1] as const) {
+      for (let k = 0; k < 7; k++) {
+        const out = 4.6 + Math.pow(r(), 0.7) * 48;
+        const zz = z + (r() - 0.5) * 3;
+        const x = rotkoCenter(zz) + side * (rotkoHalfWidth(zz) + out);
+        if (inside(x, zz) || pathDist(x, zz) < 3) continue;
+        const { side: ls, depth } = lippaLocal(x, zz);
+        if (depth > -2 && depth < 5.6 && Math.abs(ls) < 10) continue;        // lipan suoja ja sen etupiha
+        const rim = out < 11 && zz < ROTKO_MOUTH_Z - 4 && zz > ROTKO_HEAD_Z - 12;
+        if (rim && r() < 0.16) put(`${r() < 0.55 ? "aarniokuusi_a" : "aarniokuusi_b"}@far`, x, zz, 0.85 + r() * 0.3, r() * 6.28, 0.1);
+        else if (r() < 0.55) {
+          const k2 = r();
+          put(`${k2 < 0.45 ? "spruce_a" : k2 < 0.85 ? "spruce_b" : "pine_b"}@far`, x, zz, 1.25 + r() * 0.45, r() * 6.28, 0.05, 0.04);
+        }
+      }
+    }
+  }
+  // Lipan päällä muutama kuusi harjan takana.
+  for (const [dx, d] of [[-4, 8.5], [3.5, 10], [0.5, 15]] as const) {
+    put(`${dx < 0 ? "aarniokuusi_b" : "aarniokuusi_a"}@far`, ROTKO_LIPPA.x + dx, ROTKO_LIPPA.z - d, 0.9, r() * 6.28, 0.1);
+  }
+
+  // Pohjan aluskasvillisuus: saniaisia, mustikkaa ja sammalkiviä; puronuoma ja lipan alus jäävät paljaiksi.
+  for (let i = 0; i < 2300; i++) {
+    const z = ROTKO_HEAD_Z - 4 + r() * (ROTKO_MOUTH_Z + 30 - ROTKO_HEAD_Z);
+    const x = rotkoCenter(z) + (r() * 2 - 1) * (rotkoHalfWidth(z) + 1);
+    const depth = walkableDepth(LAYOUT, x, z);
+    if (depth < -0.8 || pathDist(x, z) < 1.1) continue;
+    const den = lippaLocal(x, z);
+    if (den.depth > -2.5 && Math.abs(den.side) < LIPPA_SHELTER_HALF + 1.5) continue;
+    const k = r();
+    // Seinän juurella ja laidoilla tiheämpää, keskellä harvempaa.
+    if (depth > 3 && r() < 0.55) continue;
+    if (k < 0.3) put(r() < 0.5 ? "fern_a" : "fern_b", x, z, 0.9 + r() * 0.9, r() * 6.28, 0.01);
+    else if (k < 0.78) put(r() < 0.6 ? "bilberry_patch" : "bilberry_patch2", x, z, 0.8 + r() * 0.6, r() * 6.28, 0.01, 0.15);
+    else if (k < 0.92) put(`grass_${"abc"[Math.floor(r() * 3)]}`, x, z, 0.7 + r() * 0.5, r() * 6.28, 0.01);
+    else put(`twig_${"abc"[Math.floor(r() * 3)]}`, x, z, 0.6 + r() * 0.8, r() * 6.28, 0.01, 0.2);
+  }
+  // Puronuoman pyöristyneet kivet ja pohjan sammalkivet (pienet eivät ole esteitä).
+  for (let i = 0; i < 130; i++) {
+    const z = ROTKO_HEAD_Z + 1 + r() * (ROTKO_MOUTH_Z - ROTKO_HEAD_Z);
+    const along = pathDist(rotkoCenter(z), z) < 3;
+    const x = rotkoCenter(z) + (along ? (r() - 0.5) * 2.2 : (r() * 2 - 1) * (rotkoHalfWidth(z) - 1));
+    if (walkableDepth(LAYOUT, x, z) < 0.3) continue;
+    const big = !along && r() < 0.18;
+    put(`rock_${1 + Math.floor(r() * 6)}@near`, x, z, big ? 0.45 + r() * 0.4 : 0.14 + r() * 0.2, r() * 6.28, 0.05, 0.4, { solid: big });
+  }
+}
+
+/** Kamera pysyy rotkon pohjan yllä (ei seinän taakse) ja lipan alla katon alapuolella. */
+function clearRotkoCamera(pos: THREE.Vector3) {
+  const c = clampToWalkable(LAYOUT, pos.x, pos.z, -0.3);
+  pos.x = c.x;
+  pos.z = c.z;
+  const { side, depth } = lippaLocal(pos.x, pos.z);
+  if (depth > -0.55 && Math.abs(side) < LIPPA_SHELTER_HALF + 1.5) {
+    const ceiling = groundHeight(ROTKO_LIPPA.x, ROTKO_LIPPA.z) + lippaCeiling(depth) - 0.35;
+    pos.y = Math.min(pos.y, Math.max(groundHeight(pos.x, pos.z) + 0.9, ceiling));
+  }
+}
+
 function placeEsker(put: PutFn) {
   const r = rand(5281);
   const pick = (a: readonly string[]) => a[Math.floor(r() * a.length)];
@@ -3799,6 +3929,7 @@ export function buildWorld(scene: THREE.Scene, renderer: THREE.WebGLRenderer, en
     : SMITHY_SITE ? [forestUrl, homesteadUrl, householdUrl, smithyUrl, charactersUrl]
     : CAIRN ? [forestUrl, cairnfieldUrl]
     : SAGE_HOME ? [forestUrl, sagehomeUrl]
+    : ROTKO ? [forestUrl, rotkoUrl]
     : MARKET ? [forestUrl, homesteadUrl, householdUrl, marketUrl, marketGoodsUrl, largePackUrl, marketBoatUrl, charactersUrl, kirveetUrl]
     : LAKESIDE ? [forestUrl, homesteadUrl, householdUrl, lakesideUrl, ...(RUIN ? [lakeruinUrl] : [])]
       : HAS_YARD ? [forestUrl, homesteadUrl]
@@ -3876,6 +4007,7 @@ export function buildWorld(scene: THREE.Scene, renderer: THREE.WebGLRenderer, en
     setNpcState: (npcId, state) => setNpcStateInScene(scene, collision, npcId, state),
     songbirdDistance: (point) => birds?.songbirdDistance(point) ?? Infinity,
     clearCamera(pos) {
+      if (ROTKO) { clearRotkoCamera(pos); return; }
       const r = Math.hypot(pos.x, pos.z);
       if (r > SITE.camMaxR) { pos.x *= SITE.camMaxR / r; pos.z *= SITE.camMaxR / r; }
     },

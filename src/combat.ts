@@ -98,6 +98,8 @@ export const COMBAT = {
 /** Puettujen suojavarusteiden kertoimet ja kypärän irtoamisen todennäköisyydet. */
 export const ARMOUR = {
   ringMailDamage: 0.85,
+  /** Hieno rengaspaita: tavallisen suoja (15 %) 20 % suurempana eli 18 %. */
+  fineMailDamage: 0.82,
   greavesDamage: 0.95,
   glovesDamage: 0.95,
   helmetLightKnock: 0.25,
@@ -114,12 +116,14 @@ export function helmetBreaks(roll: number): boolean {
 
 export interface Armour {
   ringMail: boolean;
+  /** Hieno rengaspaita (rotkon kätkö); `ringMail` on silloinkin tosi, koska 3D-malli on sama. */
+  fineMail?: boolean;
   greaves: boolean;
   gloves: boolean;
 }
 
 export function damageAfterArmour(damage: number, armour: Armour): number {
-  return damage * (armour.ringMail ? ARMOUR.ringMailDamage : 1)
+  return damage * (armour.fineMail ? ARMOUR.fineMailDamage : armour.ringMail ? ARMOUR.ringMailDamage : 1)
     * (armour.greaves ? ARMOUR.greavesDamage : 1)
     * (armour.gloves ? ARMOUR.glovesDamage : 1);
 }

@@ -1,91 +1,57 @@
-# Rotkolaakso ja karhu — integraatiosuunnitelma
+# Rotkolaakso ja karhu
 
-Kartan mysteerilaatta `cave-rock` avaa 3D-kohtauksen, jossa rotkon pohjaa pitkin kuljetaan karhun lippaluolalle.
-Tämä dokumentti on pelikoodin suunnitelma: koodia ei ole vielä tehty (2026-12-19 Codexin iso muutos oli kesken).
-Mallien tila on `BLENDER_HANDOFF.md`:ssä, mitat `assets-src/blender/rotko.py`:n alussa.
+Kartan mysteerilaatta `cave-rock` avaa 3D-kohtauksen `rotko` (pelissä v10.01.00:sta). Rotkon pohjaa pitkin
+kuljetaan karhun lippaluolalle. Tämä dokumentti kertoo linjauksen, luvut ja avoimet asiat. Pelikoodin tila on
+`AGENT_HANDOFF.md`:ssä, mallien tila `BLENDER_HANDOFF.md`:ssä.
 
 ## Omistajan linjaus (2026-12-19)
 
 - Ei suljettua luolaa vaan **rotkolaakso** (esikuvat Kolvananuuro, Orinoro, Heinolan Pirunkirkko). Pohjalla polku tai
   puronuoma, jota pitkin tullaan ja lähdetään. Reunoille ei kiivetä. Luola on kallion **lippa**, joten valaistus on
   tavallinen ulkovalo.
-- Puusto järeämpää ja tiheämpää kuin tavallinen kuusikko (`aarniokuusi_a/b`).
-- Luolassa muinainen aarre, jota karhu vartioi. Karhun voi kaataa miekalla, keihäällä tai jousella, tai paeta.
+- Puusto järeämpää ja tiheämpää kuin tavallinen kuusikko.
+- Karhu vartioi kätköä. Sen voi kaataa miekalla, keihäällä tai jousella, tai paeta.
+- Kätkössä on kaksi ehjää pronssirengasta ja tavallista parempi rengaspaita (20 % enemmän vahinkosuojaa). Paidalla on
+  oma hienompi 2D-ikoni, mutta 3D:ssä se on toistaiseksi tavallinen rengaspaita.
 
-## Kohtaus (`rotko.glb`)
+## Kohtaus (`src/rotkoLayout.ts`)
 
-- **Kuljettava alue:** pohja 8–16 m leveä ja 100–140 m pitkä, polunsuut rotkon molemmissa päissä. Maa tasainen tai
-  loivasti kalteva; kapea puro (vesi koodilla) mutkittelee pohjalla ja on ylitettävissä.
-- **Seinät** `rotko_seina_a|b|c` 15–15,5 m:n välein molemmille sivuille kasvot rotkoon päin, kierto ±0,05 rad ja
-  sivusiirto 0–0,5 m. Kasvojen etureuna maan rajassa: a −0,47 m, b −0,24 m, c −0,42 m (paikallinen y) → kuljettavan
-  alueen reuna noin 0,6 m siitä sisään. Harjat: a 18 m, b 15 m, c 11 m, lippa 13 m. Takana tasanko harjan korkeudella
-  (aarniokuusia ja metsää); tasangon reuna ei saa näkyä rotkon pohjalta.
-- **Lippa** `rotko_lippa` on karhun pesä (rotkon perällä tai sivulla). Kuljettava suoja paikallisesti x −5…+5,
-  y 0,5…4,5. Katon korkeus: y = 4 → 1,7 m, y = 3 → 2,5 m, y = 2 → 3,4 m, y = 1 → 4,6 m, räystäs 6,5 m. Sankari mahtuu
-  seisomaan y ≤ 3,8:ssa, pystyssä seisova karhu (2,3 m) y ≤ 2,8:ssa. Takaseinä y = 5.
-- **Louhikko** `louhikko_a` seinien juurelle peittämään seinän ja maan saumaa (ei kuljettava).
-- **Lohkareet** esteinä: törmäys a ympyrä r ≈ 1,0, b r ≈ 1,6, c r ≈ 2,4, d laatikko 1,8 × 0,8 m (puolimitat).
-- **Aarniokuuset** pohjalla harvakseltaan (runko r 0,45 / 0,38), tasangolla tiheästi.
+- Rotko kulkee etelästä pohjoiseen: polunsuu `z = 60`, lipan kasvot `z = −46`. Pohja on 10–14 m leveä ja nousee
+  lipalle päin noin 2,6 m. Kuljettava alue on 1 m seinien juuresta sisään, ja siihen kuuluu lipan suoja.
+- Seinät `rotko_seina_a|b|c` 15 m:n välein kummallakin puolella, matalat polunsuulla. Rotkon suulla on kummallakin
+  puolella kaksi etelään katsovaa seinämoduulia, joten rotko leikkaa kalliomassaan. Seinien takana maasto nousee
+  harjan korkeuteen 1,8–4,2 m seinän juuresta, piiloon seinämallin taakse.
+- Lipan suoja on 4,3 m syvä ja noin 8 m leveä. Katon korkeus `lippaCeiling(syvyys)`: 2 m syvyydellä 3,4 m, 4 m
+  syvyydellä 1,9 m. Karhun pesä on suojan keskellä, kätkö länsilaidalla lohkareen `lohkare_b` takana.
+- Kamera rajataan kuljettavalle alueelle ja lipan alla katon alapuolelle (`clearRotkoCamera`).
+- Puronuoma on polkuna maaston värissä (`sceneTrails.ts`), ei vettä.
 
-### Koodin riskit
+## Karhu (`src/hunt/bear.ts`, `src/engine/bear.ts`)
 
-- **Kamera** väistää nyt vain puunrunkoja. Lipan alla ja seinän vieressä se tarvitsee törmäyksen kalliopintaan
-  (säde kameralta hahmoon, `blocksCamera`). Muuten kamera menee seinän tai katon taakse, ja yksipuolinen kallio
-  katoaa näkyvistä.
-- Seinät ovat avoimia levyjä ilman takapintaa: tasangon maaston on noustava niiden taakse, muuten harjan takaa näkyy
-  tyhjää kapeista kulmista.
-- Kolmiot: seinämoduuli 4 500–8 200, louhikko 9 300, aarniokuusi 4 500–5 500 (ei LOD-mallia). 40 kuusta on noin
-  200 000 kolmiota, mikä on suurin erä. Mittaa FPS, ja tarvittaessa tasangon kaukaiset kuuset korvataan
-  `forest_lod.glb`:n kuusilla.
-- `rotko.glb` (4,3 Mt) sisältää oman kopion oksakorttiatlaksesta (2048²) ja kuusen kaarnasta.
+Malli `assets/animals/karhu.glb` (WildMesh_3D, CC-BY 4.0; tekijä on pelin tekijäluettelossa ja `assets/CREDITS.md`:ssä).
 
-## Karhu
-
-Ladattu malli: Sketchfab "Realistic Animated Bear 3D Model" (WildMesh_3D, CC-BY 4.0, vanha ilmainen versio),
-`assets-src/_downloads/animals/karhu/realistic_animated_bear_3d_model.glb` (14 Mt, ei Gitissä). **Tarkista lisenssi
-mallin sivulta**, ja lisää se pelin tekijäluetteloon ja tiedostoon `assets/CREDITS.md`, kun malli tulee peliin.
-
-- 7 600 kolmiota, 37 luuta (myös leuka, kieli, silmäluomet, korvat ja häntä), 3 materiaalia, tekstuurit 2 × 1024 +
-  3 × 256. 81 leikettä, 24 fps.
-- Koko: alkuperäinen on kodiakin kokoinen (pituus 2,55 m, pää 1,75 m, takajaloillaan 3,1 m). Suomalaiseen karhuun
-  sopii skaala noin 0,75 (pituus 1,9 m, takajaloillaan 2,3 m).
-- Tekijä mainitsee tunnetut riggausongelmat. Tarkastetuissa asennoissa (seisoo, takajaloillaan, nousu, lyönnit,
-  rynnäkkö, laukka ja kuolema) ei näkynyt vikaa. Olkapäitä ei ole katsottu lähikuvassa.
-- Juurisiirtymä: `Sprint`, `Run` ja `Attack_Run_01_AttackF` liikuttavat juurta eteenpäin (−Y). Poistetaan
-  viennissä, ja liikkeen hoitaa koodi.
-- Jalat ovat kiiltävän mustat; karheus nostetaan viennissä.
-
-### Leikkeet taisteluun (karhu.py valitsee noin 16)
-
-| Tila | Leike | Pituus |
+| Tila | Leike | Luvut |
 | --- | --- | --- |
-| lepo | `Stand_Idle_01`, `Stand_Breathing_01` | 6,7 s / 3,3 s |
-| kävely, kiertely | `Walk`, `WalkSlow`, `WalkL`/`WalkR` | 1,7 s |
-| rynnäkkö | `Trans_Stand_to_Sprint` → `Sprint` | 1,0 s → 0,47 s silmukka |
-| rynnäkköisku (loikka ja käpälä) | `Attack_Run_01_AttackF` | 1,8 s |
-| varoitus (pää alas) | `Trans_Stand_to_StandAngry` → `StandAngry_Breathing_01` | 2,3 s → silmukka |
-| puolipysty käpälälyönti | `Attack_StandAngry_01_High`, `_02_High` | 3,0 s |
-| matala lyönti tai puraisu | `Attack_StandAngry_01_Low` | 4,0 s |
-| takajaloille (uhkailu) | `Trans_Stand_to_StandHind` → `StandHind_Idle_01` → `Trans_StandHind_to_Stand` | 3,0 / 5,0 / 3,3 s |
-| osuma | `Hit_Stand_F01`, `Hit_StandHind_F01` | |
-| kuolema | `Death_Stand_R01`, `Death_StandHind_F01` | |
-| pesässä | `Lying_Idle_01` → `Trans_Lying_to_Stand` (herää) | |
+| Uni pesässä | `lie` | Herää 12 m:stä, hiipien 6 m:stä, tai osumasta |
+| Herääminen | `wake` | 2,4 s |
+| Varoitus | `angryIn` | 0,85 s (suuttuneena 0,6 s) ennen rynnäkköä |
+| Rynnäkkö | `sprint`, osumassa `charge` | 9,5 m/s, 5–24 m:stä, 3,5–6,5 s:n välein; 30 vahinkoa, horjahdus, työntö 1,8 m |
+| Puolipysty käpälälyönti | `swipe` | Edessä enintään 2,6 m; osuma 0,5 s:n kohdalla, 24 vahinkoa, horjahdus |
+| Matala lyönti | `swipeLow` | Sivulle ja lähelle 2,15 m; osuma 0,38 s, 14 vahinkoa |
+| Tauko lyöntien välissä | `angry` | 0,6–1,3 s |
+| Horjahdus | `hit` | Raskaasta iskusta, keihäästä tai täydestä nuolesta levossa, 0,55 s |
+| Paluu pesälle | `walk`, `trot` | Kun sankari on 30 m:n päässä 4 s tai polunsuulla |
+| Kuolema | `death` | Lippu `rotko.bearSlain`, 120 XP, karhu ei palaa |
 
-Lyöntien osumaruutuja ei ole mitattu. Lyöntileikkeet ovat pitkiä (3–4 s, mukana palautuminen): peli voi leikata ne
-tai nopeuttaa niitä.
+- Elämä 12: kevyt miekanisku 1, raskas 1,5, keihäs 1,25, nuoli 0,6 täydellä jännityksellä. Kevyt isku ei horjuta.
+- Kilpi torjuu käpälän (kaksinkertainen torjunnan kestävyyshinta, kilpi kuluu 16 / 9), aseella torjuttuna puolet
+  läpi. Rynnäkköä kilpi vain lieventää (60 %).
+- Karhu ei kävele sankarin läpi (vähintään 1,2 m keskipisteiden välillä).
 
-### Taistelu (arviot, omistajan hyväksyttävä)
+## Avoimet asiat
 
-- Rynnäkkö kuten villisialla (`hunt/boar.ts`): varoitus noin 0,9 s, osuma noin 30 ja horjutus. Ensimmäinen rynnäkkö
-  voi olla näennäinen ja pysähtyä 3–4 m:n päähän.
-- Puolipysty käpälälyönti: valmistelu noin 0,45 s ja osumaikkuna noin 0,15 s, jonka jälkeen karhu on noin sekunnin
-  auki. Lähellä nopea matala lyönti, jottei kyljessä seisominen ole turvallista. Painimista ei tehdä.
-- Kestää noin 12–14 miekan iskua, eikä kevyt isku horjuta. Nuoli tekee puolet vahingosta. Keihäs on paras ase
-  (myöhemmin vastaanotto rynnäkköön). Kilvellä voi torjua kalliilla kestävyydellä.
-- Pako: karhu ajaa polunsuulle asti ja palaa pesälle.
-
-## Avoimet päätökset ja puuttuvat mallit
-
-- Aarteen sisältö (pronssikautinen kätkö: kirves, kaularenkaat, sirppi tuohirovessa?) ja saalis karhusta.
-- Keihään vastaanotto heti vai myöhemmin. Otson synnyt laulettuna karhun rauhoittamiseen myöhemmin.
-- Puuttuvat mallit: pesä (havut, luut), aarre, puronuoman kivet, maapuu, kallohonka.
+- Omistajan pelitesti: tasapaino (ensimmäinen taso kuolee noin viidestä osumasta), rynnäkön väistö ja pako.
+- Karhusta ei saa saalista. Keihään vastaanotto rynnäkköön ja Otson synnyt laulettuna myöhemmin.
+- Puuttuvat mallit: havupesä ja luut, näkyvä kätkö, puronuoman kivet, maapuu ja kallohonka. Hieno rengaspaita 3D:ssä.
+- Kartan erikoisuus arvotaan noin 2 %:lle kartoista (10 % × yksi viidestä lajista). Omistaja päättää, yleistetäänkö.
+- FPS vanhalla peliläppärillä mittaamatta. Kohtauksessa on noin 0,92 milj. kolmiota ennen varjoja (erämaa 0,96).

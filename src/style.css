@@ -148,6 +148,10 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: #1a1714; col
 .loot-find h1 { margin: 0 0 8px; color: #8f2f18; font-weight: normal; }
 #lootSource { min-height: 2.6em; margin: 0 0 12px; color: #6d4b35; }
 #lootItem { min-height: 118px; display: grid; place-items: center; }
+/* Kätkössä on useampi esine: pienemmät kortit kolmeen sarakkeeseen. */
+#lootItem.multi { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; width: 100%; }
+#lootItem.multi .loot-card { min-width: 0; width: 100%; box-sizing: border-box; padding: 6px 4px; text-align: center; font-size: 0.9em; }
+#lootItem.multi .loot-card .inventory-item-icon { transform: scale(1.15); margin: 10px; }
 #lootItem:empty { display: none; }
 .loot-card { min-width: 150px; display: grid; justify-items: center; gap: 5px; padding: 12px; border: 2px solid #7e5237; background: rgba(205, 187, 148, 0.66); }
 .loot-card .inventory-item-icon { width: 48px; height: 48px; transform: scale(1.5); margin: 18px; transform-origin: center; }
@@ -459,6 +463,7 @@ body.mode-scene > #mapRoot { display: none !important; }
 .inventory-item-icon.item-round_shield { background-position: -96px -48px; }
 .inventory-item-icon.item-iron_helmet { background-position: -144px -48px; }
 .inventory-item-icon.item-ring_mail { background-position: 0 -96px; }
+.item-fine_ring_mail, .inventory-item-icon.item-fine_ring_mail { background: url("../assets/map/fine-ring-mail-icon.svg") center / contain no-repeat; image-rendering: auto; }
 .inventory-item-icon.item-leather_gloves { background-position: -48px -96px; }
 .inventory-item-icon.item-leather_gloves_black { background-position: -48px -96px; filter: brightness(0.42) saturate(0.35); }
 .inventory-item-icon.item-iron_greaves { background-position: -96px -96px; }

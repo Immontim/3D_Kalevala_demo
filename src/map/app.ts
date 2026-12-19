@@ -53,7 +53,7 @@ import { questJournalEntries } from "../world/questJournal";
 const TILE = 48;
 const VIEW_COLS = 17;
 const VIEW_ROWS = 13;
-const SCENE_SHORTCUTS = ["yard", "smithy", "lakeside", "lakeruin", "cairnfield", "clearing", "homestead", "wilds", "esker", "ambush", "market", "sagehome"] as const satisfies readonly SceneId[];
+const SCENE_SHORTCUTS = ["yard", "smithy", "lakeside", "lakeruin", "cairnfield", "clearing", "homestead", "wilds", "esker", "ambush", "market", "sagehome", "rotko"] as const satisfies readonly SceneId[];
 
 const HERO_FRAME: Record<MapDirection, [number, number]> = {
   up: [0, 2], right: [1, 2], down: [2, 2], left: [3, 2],
@@ -358,7 +358,7 @@ function move(direction: MapDirection, returnStep = false) {
   const step = ambushMapStep(campaign.engine, targetSite, returnStep, Math.random, ambushChanceOverride ?? undefined);
   // Tallenna rauhallisen askeleen kertymä heti. Kohtaamisen tauko tallentuu vasta kohtaamisen avauksessa.
   if (!step.encounter && step.engine !== campaign.engine) campaign = { ...campaign, engine: step.engine };
-  setMessage(siteMessage(targetSite, ""));
+  setMessage(!targetSite && onCaveFeature(result.state.x, result.state.y) ? t("map.rotkoFound") : siteMessage(targetSite, ""));
   persistAndRender();
   if (step.encounter) {
     const seed = Math.floor(Math.random() * 4294967296);
@@ -395,8 +395,14 @@ function siteMessage(siteId: string | undefined, fallback: string) {
   return fallback;
 }
 
+/** Kartan luolalaatta (`cave-rock`) avaa rotkolaakson; muut erikoisuudet ovat yhä pelkkiä maamerkkejä. */
+function onCaveFeature(x: number, y: number): boolean {
+  return mapFeature?.kind === "cave-rock" && mapFeature.parts.some((part) => part.x === x && part.y === y);
+}
+
 function enterSite() {
   const siteId = siteIdAt(journeyMap, campaign.world.siteInstances, campaign.world.x, campaign.world.y);
+  if (!siteId && onCaveFeature(campaign.world.x, campaign.world.y)) { openScene("rotko", "cave-rock"); return; }
   const scene = sceneForMapSite(siteId, campaign.world.siteInstances, campaign.engine.flags);
   // Paikan tunniste välitetään 3D:lle, jotta kohtaus saa paikan omat parametrit.
   const instance = campaign.world.siteInstances.find((entry) => entry.id === siteId);
@@ -928,6 +934,7 @@ function onKeyDown(event: KeyboardEvent) {
 
 function currentSiteMessage() {
   const siteId = siteIdAt(journeyMap, campaign.world.siteInstances, campaign.world.x, campaign.world.y);
+  if (!siteId && onCaveFeature(campaign.world.x, campaign.world.y)) return t("map.rotkoFound");
   return siteMessage(siteId, t("map.welcome"));
 }
 

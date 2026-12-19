@@ -33,6 +33,7 @@ export type EquipmentSlot = "head" | "torso" | "hands" | "legs" | "feet" | "main
 export type EquipmentItemId =
   | "iron_helmet"
   | "ring_mail"
+  | "fine_ring_mail"
   | "leather_gloves"
   | "leather_gloves_black"
   | "iron_greaves"
@@ -153,6 +154,8 @@ export const ITEMS: Record<ItemId, ItemDefinition> = {
   broken_spear: { id: "broken_spear", nameKey: "map.item.brokenSpear", stackMax: 1 },
   iron_helmet: { id: "iron_helmet", nameKey: "map.item.ironHelmet", stackMax: 1, equipmentSlot: "head" },
   ring_mail: { id: "ring_mail", nameKey: "map.item.ringMail", stackMax: 1, equipmentSlot: "torso" },
+  // Rotkon kätkön hienompi paita (omistaja 2026-12-19): 20 % enemmän vahinkosuojaa kuin tavallisessa (combat.ts ARMOUR).
+  fine_ring_mail: { id: "fine_ring_mail", nameKey: "map.item.fineRingMail", stackMax: 1, equipmentSlot: "torso" },
   leather_gloves: { id: "leather_gloves", nameKey: "map.item.leatherGloves", stackMax: 1, equipmentSlot: "hands" },
   leather_gloves_black: { id: "leather_gloves_black", nameKey: "map.item.leatherGlovesBlack", stackMax: 1, equipmentSlot: "hands" },
   iron_greaves: { id: "iron_greaves", nameKey: "map.item.ironGreaves", stackMax: 1, equipmentSlot: "legs" },
@@ -204,7 +207,7 @@ export function inventoryCapacity(inventory: Pick<Inventory, "backpack">): numbe
 
 export interface Equipment {
   head: Extract<EquipmentItemId, "iron_helmet"> | null;
-  torso: Extract<EquipmentItemId, "ring_mail"> | null;
+  torso: Extract<EquipmentItemId, "ring_mail" | "fine_ring_mail"> | null;
   hands: Extract<EquipmentItemId, "leather_gloves" | "leather_gloves_black"> | null;
   legs: Extract<EquipmentItemId, "iron_greaves"> | null;
   feet: Extract<EquipmentItemId, "leather_shoes"> | null;
@@ -931,7 +934,7 @@ function validEquipment(value: unknown): value is Equipment {
   const main = value.mainHand;
   const off = value.offHand;
   if (!(value.head === null || value.head === "iron_helmet")
-    || !(value.torso === null || value.torso === "ring_mail")
+    || !(value.torso === null || value.torso === "ring_mail" || value.torso === "fine_ring_mail")
     || !(value.hands === null || value.hands === "leather_gloves" || value.hands === "leather_gloves_black")
     || !(value.legs === null || value.legs === "iron_greaves")
     || !(value.feet === null || value.feet === "leather_shoes")) return false;

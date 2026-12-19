@@ -33,7 +33,7 @@ import { updateTraderDialogue } from "./trader";
 import { closeLoot, lootOpen } from "./loot";
 import { updateExit } from "./exit";
 import { postLeftBehind, returnToMap } from "./leave";
-import { cancelDraw, clearHuntDeath, hunt, huntDeathPending, huntDeathReturn, resetArrows, updateHunt, updateHuntInput, updateHuntVisuals } from "./hunt";
+import { cancelDraw, clearHuntDeath, hunt, huntDeathPending, huntDeathReturn, huntDeathTitleKey, resetArrows, updateHunt, updateHuntInput, updateHuntVisuals } from "./hunt";
 
 export function onPlayerDeath() {
   g.gameOver = true;
@@ -41,7 +41,7 @@ export function onPlayerDeath() {
   // Kaatuminen kirjataan loppuruudun tilastoon (moottorin sääntö `player.death-counted`).
   worldRuntime().post({ type: "player.died", sceneId: ARENA });
   // Metsästysapajalla kuolema palauttaa kartalle; inventaarioon jo otettu saalis säilyy (omistaja 2026-11-22).
-  if (huntDeathReturn(toStartMenu)) { showMsg(t("hunt.deathTitle"), t("hunt.deathSub"), 9999); return; }
+  if (huntDeathReturn(toStartMenu)) { showMsg(t(huntDeathTitleKey()), t("hunt.deathSub"), 9999); return; }
   // Väijytys: ruoat viedään ja paluu kartalle tapahtuu viiveellä (engine/ambush.ts).
   if (g.encounter.onPlayerDeath?.(toStartMenu)) return;
   showMsg(t("death.title"), isTouch ? t("death.touch") : t("death.keyboard"), 9999);

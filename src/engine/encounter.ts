@@ -69,4 +69,6 @@ export const smithyVisit: Encounter = makeVisit("smithy.title", "smithy.sub");
 /** Erämaa: laaja metsä (200 x 200 m), josta poistutaan polunsuista. */
 export const wildsVisit: Encounter = makeVisit("wilds.title", "wilds.sub");
 export const eskerVisit: Encounter = makeVisit("esker.title", "esker.sub");
+/** Rotkolaakso: kallion lipan alla nukkuva karhu (engine/bear.ts) ja sen vartioima kätkö. */
+export const rotkoVisit: Encounter = makeVisit("rotko.title", "rotko.sub");
 export const marketVisit: Encounter = makeVisit("market.title", "market.sub");

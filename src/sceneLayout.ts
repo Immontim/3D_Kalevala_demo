@@ -3,6 +3,7 @@
 import type { SceneId } from "./app/route";
 import { SMITHY_WALK_RADIUS } from "./smithyLayout";
 import { SAGE_AREA, SAGE_EXIT } from "./sageHomeLayout";
+import { rotkoLayout } from "./rotkoLayout";
 
 export interface Vec2 { x: number; z: number }
 /** Karttasuunta. Konventio 3D:ssä: -z = pohjoinen, +x = itä (data voi silti asettaa minkä tahansa). */
@@ -316,6 +317,8 @@ export const SCENE_LAYOUTS: Record<SceneId, SceneLayout> = {
   ambush: ambushScene(),
   market: marketScene(),
   sagehome: sageHomeScene(),
+  // Rotkolaakso (rotkoLayout.ts): pohja seinien välissä, polunsuu etelässä ja karhun lippa perällä.
+  rotko: rotkoLayout(),
 };
 
 export function sceneLayout(id: SceneId): SceneLayout {
