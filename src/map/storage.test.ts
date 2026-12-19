@@ -57,10 +57,10 @@ describe("30×30-kampanjan selainvarasto", () => {
     console.error = () => undefined;
     let report;
     try { report = loadCampaignReport(storage); } finally { console.error = original; }
-    expect(report!.rejected).toBe(true);
+    expect(report!.rejected).toBe(false);
     expect(report!.campaign.world.worldMinutes).toBe(0);
     expect(report!.campaign.world.worldSeed).not.toBe(7);
-    expect(JSON.parse(storage.data.get(REJECTED_CAMPAIGN_STORE)!)).toMatchObject({ store: PREVIOUS_CAMPAIGN_STORE });
+    expect(storage.data.has(REJECTED_CAMPAIGN_STORE)).toBe(false);
   });
 
   it("hylkää myös vääränkokoisen nykyisen kartan", () => {

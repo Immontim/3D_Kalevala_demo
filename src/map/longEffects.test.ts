@@ -50,15 +50,15 @@ describe("pitkäkestoiset efektit", () => {
     expect(longEffectModifiers(blessed)).toEqual([{ id: "long-effect:ukko_blessing:maxStamina", stat: "maxStamina", add: UKKO_BLESSING_STAMINA }]);
     const base = { maxHp: 100, maxStamina: 100, staminaRegen: 1, power: 10, moveSpeed: 3, damageTaken: 1, damageDealt: 1, turnSpeed: 360, reaction: 0.3 };
     const actor = { base, mods: [] as Modifier[], stats: effectiveStats(base, [], 0), hp: 100, stamina: 100 };
-    applyMapToSceneTransition(actor, createMapToSceneTransition("clearing", "battle", 30));   // nälkä −20
+    applyMapToSceneTransition(actor, createMapToSceneTransition("clearing", "battle", 30));   // nälkä −20 %
     applyCampaignStatModifiers(actor, blessed);
-    expect(actor.stats.maxStamina).toBe(100 - 20 + UKKO_BLESSING_STAMINA);
+    expect(actor.stats.maxStamina).toBe(75 * 0.8 + UKKO_BLESSING_STAMINA);
     // Idempotentti: uusi kutsu ei pinoa, ja efektin loputtua muunnin poistuu.
     applyCampaignStatModifiers(actor, blessed);
-    expect(actor.stats.maxStamina).toBe(100);
-    applyCampaignStatModifiers(actor, at(blessed, 99 * WORLD_MINUTES_PER_DAY));
     expect(actor.stats.maxStamina).toBe(80);
-    expect(actor.stamina).toBe(80);
+    applyCampaignStatModifiers(actor, at(blessed, 99 * WORLD_MINUTES_PER_DAY));
+    expect(actor.stats.maxStamina).toBe(60);
+    expect(actor.stamina).toBe(60);
   });
 
   it("tallentuu ja latautuu; vanha tallennus ilman kenttää ja roskamerkinnät eivät kaada latausta", () => {

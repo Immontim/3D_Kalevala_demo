@@ -232,6 +232,12 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: #1a1714; col
 .bar-wrap.right .bar.shieldbar .fill { margin-left: auto; }
 .fill.shield { background: linear-gradient(#b9c6d2, #7d8c9a); height: 100%; transition: width 0.15s; }
 .fill.shield.worn { background: linear-gradient(#d9a441, #9a5a22); }
+.bar.xp-bar { height: 15px; margin-top: 4px; border-color: #bda260; }
+.xp-bar .num { font-size: 11px; }
+#pxp { width: 0; background: linear-gradient(#ae8439, #785111); }
+.xp-notice { position: absolute; color: #ffe3a3; text-shadow: 0 1px 3px #000; }
+.xp-notice > :not(:empty) { display: block; width: fit-content; margin-top: 3px; padding: 3px 8px; background: #211a13d6; }
+.xp-notice strong { border-left: 3px solid #d9a441; }
 #lockMark { position: fixed; transform: translate(-50%, -50%); color: var(--bronze); font-size: 18px; text-shadow: 0 0 6px #000, 0 0 2px #000; pointer-events: none; }
 #lockMark.hidden { display: none; }
 #foeBars .foe { position: fixed; width: 58px; height: 7px; transform: translate(-50%, 9px); background: rgba(0, 0, 0, 0.6); border: 1px solid rgba(0, 0, 0, 0.85); border-radius: 2px; pointer-events: none; }
@@ -356,6 +362,18 @@ body.mode-scene > #mapRoot { display: none !important; }
 .inventory-confirm-actions button[value="cancel"] { color: inherit; background: transparent; border: 1px solid currentColor; }
 .inventory-confirm-actions .inventory-confirm-destroy { color: #fff1cd; background: #8f2f18; border: 1px solid #aa5a43; }
 .inventory-confirm-actions button:focus-visible { outline: 2px solid #b87d35; outline-offset: 3px; }
+.hero-progress { margin: 8px 0; padding: 5px 0; border-block: 1px solid #b99571; font: 14px/1.35 Georgia, serif; }
+.hero-progress > div { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0 4px; }
+.hero-progress > div[title] { cursor: help; font-variant-numeric: tabular-nums; }
+.hero-progress > div[title]:hover { color: var(--inventory-red); }
+.hero-progress progress { display: block; width: 100%; height: 8px; margin: 2px 0 4px; accent-color: #8f2f18; }
+.inventory-view .hero-progress button { display: block; width: 100%; margin: 6px 0 0; padding: 4px; font: inherit; background: var(--inventory-red); color: #fff1cd; }
+.hero-allocation.map-modal-card { position: fixed; margin: auto; }
+.hero-allocation > h2 { margin: 0 0 12px; }
+.hero-attribute { display: grid; grid-template-columns: 1fr 34px 34px; gap: 5px; align-items: center; padding: 8px 0; border-block-start: 1px solid #b99571; }
+.hero-attribute small { grid-column: 1 / -1; line-height: 1.35; }
+.hero-attribute button { padding: 3px; margin: 0; }
+.hero-allocation button:disabled { opacity: 0.45; cursor: default; }
 /* Loppuruutu: sama pellavapohja, kaksoiskehys ja punasinen kirjontanauha kuin kartan paneeleissa. */
 .ending-card { width: min(780px, 94vw); max-height: 94vh; overflow-y: auto; padding: 18px 28px 14px; text-align: center; }
 .ending-band { height: 14px; margin: 0 -10px; background: repeating-linear-gradient(90deg, #9c351c 0 10px, transparent 10px 14px, #1f4d5a 14px 24px, transparent 24px 28px);

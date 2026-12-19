@@ -1,3 +1,5 @@
+import { visitSite } from "../progression";
+import { campaignStore } from "../engine/store";
 // Aloitusikkuna: taistelupaikan ja varusteiden valinta ja pelin aloitus.
 import { Loadout } from "../combat";
 import { removeActor } from "../engine/actor";
@@ -90,6 +92,8 @@ export function initStartMenu(options: { returnToMap?: boolean; scene?: SceneId;
     sfx.start({ shore: LAKE, songbirds: HUNT_LAND && !raining, rain: raining });
     g.running = true;
     g.encounter.start();
+    const { scene, site } = options;
+    if (options.returnToMap && scene && site) campaignStore().update(state => visitSite(state, scene, site));
     lockPointer();
   });
 }

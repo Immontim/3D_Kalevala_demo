@@ -1,3 +1,4 @@
+import { gainXp } from "../progression";
 // Pelaajan jousi, nuolten elinkaari ja metsästyksen riista. Puhdas laskenta on kansiossa src/hunt/.
 import * as THREE from "three";
 import { codeLabel } from "../bindings";
@@ -29,7 +30,7 @@ import type { Pickable } from "./sceneItems";
 import { DEG, aim, g, inputs, sfx } from "./state";
 import { isPlayerSneaking } from "./playerSneak";
 import { TensionHold } from "./tension";
-import { campaignStore } from "./store";
+import { campaignStore, isCampaignVisit } from "./store";
 import { camera, scene, world } from "./view";
 
 /** Metsästyskohtaukset: jänisapajan erämaa ja hirviapajan harju. */
@@ -47,6 +48,7 @@ const HARE_DRAW_RANGE = 75;
 interface ArrowLaunch { shooter: Actor; origin: Vec3; velocity: Vec3; draw: number; nock?: Vec3 }
 interface FlyingArrow {
   shooter: Actor;
+  damageDealt: number;
   mesh: THREE.Mesh;
   p: Vec3;
   v: Vec3;
@@ -154,6 +156,7 @@ let bow: BowModel | null = null;
 const flying: FlyingArrow[] = [];
 const stuck: StuckArrow[] = [];
 const game: Game[] = [];
+const rewardedHares = new Set<Prey>();
 let nocked: THREE.Mesh | null = null;
 let sounds: Stimulus[] = [];
 let arrowSeq = 0;
@@ -246,6 +249,7 @@ function gutMessage(item: string, arrows: { kept: number; broken: number }) {
 }
 
 export function initHunt() {
+  rewardedHares.clear();
   nocked = buildArrow();
   nocked.visible = false;
   scene.add(nocked);
@@ -392,7 +396,7 @@ export function launchArrow({ shooter, origin, velocity, draw, nock }: ArrowLaun
   placeArrow(mesh, origin, velocity);
   scene.add(mesh);
   flying.push({
-    shooter, mesh, p: { x: origin.x, y: origin.y, z: origin.z },
+    shooter, damageDealt: shooter.stats.damageDealt, mesh, p: { x: origin.x, y: origin.y, z: origin.z },
     v: { x: velocity.x, y: velocity.y, z: velocity.z },
     t: 0, draw, from: { x: shooter.pos.x, z: shooter.pos.z },
     nock: nock ? { x: nock.x, y: nock.y, z: nock.z } : undefined,
@@ -549,7 +553,7 @@ function isInScene(obj: THREE.Object3D) {
 function settleArrow(f: FlyingArrow, hit: ProjectileContact) {
   if (hit.kind === "actor") {
     stickCombatArrow(f, hit.hit);
-    resolveActorArrow(f.shooter, hit.hit, f.draw, f.v);
+    resolveActorArrow(f.shooter, hit.hit, f.draw, f.v, f.damageDealt);
     return;
   }
   const boar = hit.kind === "body" && isBoarBody(hit.id) ? boarRoot(hit.id!) : null;
@@ -810,9 +814,13 @@ export function huntPickables(): Pickable[] {
         if (count === 0) return false;
         const update = campaignStore().update((state) => {
           const inventory = tryAddItem(state.player.inventory, def.meat.itemId, count);
-          return inventory ? { ...state, player: { ...state.player, inventory } } : state;
+          if (!inventory) return state;
+          const next = { ...state, player: { ...state.player, inventory } };
+          return isCampaignVisit() && rewardedHares.size < 2 && !rewardedHares.has(e.prey) ? gainXp(next, 10) : next;
         });
         if (!update.ok) { showMsg(t("interact.saveFailed"), "", 1.6); return false; }
+        if (!update.changed) return false;
+        rewardedHares.add(e.prey);
         e.prey.meat -= count;
         const arrows = salvagePreyArrows(e.prey.id);
         if (e.prey.meat <= 0) {

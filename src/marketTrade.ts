@@ -1,3 +1,4 @@
+import { rewardOnce } from "./progression";
 import {
   ITEMS, TRADE_MIN_CONDITION, itemCondition, itemCount, itemHasTag, tryAddItem, tryRemoveItem,
   type CampaignState, type Inventory, type ItemId, type ItemStack,
@@ -12,7 +13,7 @@ import {
 
 const MARKET_PACK_PRICE = 20;
 const ASK_VALUES: Record<StockItem, number> = {
-  ring_mail: 200, iron_greaves: 100, leather_gloves: 40, leather_gloves_black: 50, salt_pouch: 50,
+  iron_helmet: 75, ring_mail: 200, iron_greaves: 100, leather_gloves: 40, leather_gloves_black: 50, salt_pouch: 50,
   round_shield: 75, arrow: 3, birch_bark_pack: MARKET_PACK_PRICE, large_birch_bark_pack: 2 * MARKET_PACK_PRICE,
   dried_fish: 8, barley_flatbread: 5,
   broken_bronze_ring_quarter: 25, broken_bronze_ring_half: 50,
@@ -247,11 +248,11 @@ export function evaluateTrade(state: CampaignState, seller: TradeSeller | Mercha
     ok: true,
     overpay: surplus > 0,
     changeShortfall,
-    state: {
+    state: rewardOnce({
       ...state,
       engine: soldMeatToSmith ? withFlag(state.engine, "trade.smithMeat", true) : state.engine,
       player: { ...state.player, inventory },
       marketStock: { ...state.marketStock, ...stockEntry },
-    },
+    }, "trade", 10),
   };
 }

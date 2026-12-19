@@ -5,9 +5,9 @@ import { completeSiteInstances, newSiteInstances } from "./siteInstances";
 import { VERSION } from "../version";
 import { restoreStoryKnowledge } from "../world/progress";
 
-/** 30×30-kartta aloittaa tarkoituksella uuden tallennussukupolven. */
-export const CAMPAIGN_STORE = "laulun-miekka.campaign.v12";
-export const PREVIOUS_CAMPAIGN_STORE = "laulun-miekka.campaign.v11";
+/** Hahmonkehitys aloittaa tarkoituksella uuden tallennussukupolven. */
+export const CAMPAIGN_STORE = "laulun-miekka.campaign.v13";
+export const PREVIOUS_CAMPAIGN_STORE = "laulun-miekka.campaign.v12";
 export const VERSION10_CAMPAIGN_STORE = "laulun-miekka.campaign.v10";
 export const VERSION9_CAMPAIGN_STORE = "laulun-miekka.campaign.v9";
 export const VERSION8_CAMPAIGN_STORE = "laulun-miekka.campaign.v8";
@@ -95,7 +95,6 @@ function backupRejected(target: CampaignStorage, store: string, raw: string): bo
 export function loadCampaignReport(storage?: CampaignStorage): CampaignLoad {
   try {
     const target = storage ?? localStorage;
-    const stores = [CAMPAIGN_STORE, PREVIOUS_CAMPAIGN_STORE, VERSION10_CAMPAIGN_STORE, VERSION9_CAMPAIGN_STORE, VERSION8_CAMPAIGN_STORE, VERSION7_CAMPAIGN_STORE, VERSION6_CAMPAIGN_STORE, VERSION5_CAMPAIGN_STORE, VERSION4_CAMPAIGN_STORE, VERSION3_CAMPAIGN_STORE, LEGACY_CAMPAIGN_STORE, EARLIEST_CAMPAIGN_STORE];
     const raw = target.getItem(CAMPAIGN_STORE);
     const parsed = parseCampaign(raw);
     if (parsed && compatible(parsed)) {
@@ -106,13 +105,8 @@ export function loadCampaignReport(storage?: CampaignStorage): CampaignLoad {
       return { campaign, rejected: false };
     }
 
-    // 30×30-sukupolvi katkaisee tallennusyhteensopivuuden tarkoituksella. Uusin löydetty
-    // vanha tai vioittunut tallennus varmuuskopioidaan, mutta sitä ei koskaan migroida.
-    const rejectedStore = raw !== null ? CAMPAIGN_STORE : stores.slice(1).find((store) => target.getItem(store) !== null);
-    const rejectedRaw = rejectedStore ? target.getItem(rejectedStore) : null;
-    const rejected = rejectedStore !== undefined && rejectedRaw !== null
-      ? backupRejected(target, rejectedStore, rejectedRaw)
-      : false;
+    // Aiemmat pelisukupolvet jäävät pois hiljaisesti. Varmista vain nykyinen vioittunut matka.
+    const rejected = raw !== null && backupRejected(target, CAMPAIGN_STORE, raw);
     return { campaign: newCampaign(), rejected };
   } catch {
     return { campaign: newCampaign(), rejected: false };
@@ -133,6 +127,7 @@ export function clearCampaign(storage?: CampaignStorage): boolean {
     const target = storage ?? localStorage;
     target.removeItem(CAMPAIGN_STORE);
     target.removeItem(PREVIOUS_CAMPAIGN_STORE);
+    target.removeItem("laulun-miekka.campaign.v11");
     target.removeItem(VERSION10_CAMPAIGN_STORE);
     target.removeItem(VERSION9_CAMPAIGN_STORE);
     target.removeItem(VERSION8_CAMPAIGN_STORE);

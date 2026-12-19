@@ -1,3 +1,4 @@
+import { storyRewards } from "../progression";
 // Kampanjan yksi tilan omistaja. Kaikki 3D:n tilamuutokset (esineiden otto, dialogi,
 // maailmamoottorin säännöt) kulkevat `update(fn)`:n kautta, jolloin kahta kopiota ei ole:
 // peräkkäinen otto ja lippumuutos eivät voi ylikirjoittaa toisiaan.
@@ -38,7 +39,7 @@ export function createCampaignStore(
     get: () => current,
     update(fn) {
       const previous = current;
-      const next = fn(previous);
+      const next = storyRewards(previous, fn(previous));
       if (next === previous) return { ok: true, state: previous, changed: false };
       if (!save(next)) return { ok: false, state: previous, changed: false };
       current = next;

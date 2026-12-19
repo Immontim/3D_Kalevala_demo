@@ -1,22 +1,21 @@
 // Leirin aaltotaistelun kiinteä aaltolista (V7). Puhdas data: ei Three.js:ää, joten sisältö on testattavissa.
 //
-// Vastustajat pysyvät perusarvoissaan kaikissa aalloissa: ei elämän tai voiman lisäystä aallon mukaan
-// eikä ryhmäkerrointa monivihuisissa aalloissa (omistajan päätös). Vain tekoälyn taito nousee hitaasti
-// (`aiLevelForWave`): ensimmäinen aalto on aallon 0 arvoilla, ja jokainen seuraava on hieman taitavampi.
+// Soturiluokka määrää elämän, kestävyyden ja voiman. Aalto määrää tekoälyn taidon.
 import { POHJA_ARCHER, type EnemyRosterMember } from "./enemyRoster";
 import type { CharacterId } from "./fighter";
 
 export interface WaveEnemy extends EnemyRosterMember {
   character: Exclude<CharacterId, "hero">;
+  rank: number;
 }
 
 /** Viisi aaltoa; viimeisessä on kolme vihollista. Voitto = viimeisen aallon kaatuminen. */
 export const CAMPAIGN_WAVES: readonly (readonly WaveEnemy[])[] = [
-  /* 1 */ [{ character: "urho", loadout: "sword" }],
-  /* 2 */ [{ character: "pohja", loadout: "sword_shield" }],
-  /* 3 */ [{ character: "urho", loadout: "spear" }, { character: "pohja", loadout: "sword" }],
-  /* 4 */ [{ character: "pohja", loadout: "spear" }, { character: "pohja", loadout: "sword_shield" }],
-  /* 5 */ [{ character: "urho", loadout: "spear" }, { character: "pohja", loadout: "sword_shield" }, POHJA_ARCHER],
+  /* 1 */ [{ character: "urho", loadout: "sword", rank: 2 }],
+  /* 2 */ [{ character: "pohja", loadout: "sword_shield", rank: 3 }],
+  /* 3 */ [{ character: "urho", loadout: "spear", rank: 2 }, { character: "pohja", loadout: "sword", rank: 3 }],
+  /* 4 */ [{ character: "pohja", loadout: "spear", rank: 3 }, { character: "pohja", loadout: "sword_shield", rank: 4 }],
+  /* 5 */ [{ character: "urho", loadout: "spear", rank: 4 }, { character: "pohja", loadout: "sword_shield", rank: 5 }, { ...POHJA_ARCHER, rank: 4 }],
 ];
 
 export const FINAL_WAVE = CAMPAIGN_WAVES.length;

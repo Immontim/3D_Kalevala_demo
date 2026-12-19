@@ -7,6 +7,8 @@ import quickWeaponAtlasUrl from "../../assets/map/quick-weapon-atlas.png?url";
 import ukkoBlessingUrl from "../../assets/map/effect-ukko-blessing.png?url";
 import pohjaBreathUrl from "../../assets/map/effect-pohja-breath.png?url";
 import { getLanguage, t, type TextKey } from "../i18n";
+import { allocatePoints } from "../progression";
+import { progressPanel } from "./heroProgress";
 import { damageAfterArmour, WEAPONS } from "../combat";
 import { baseStats, effectiveStats } from "../stats";
 import { campaignArmour, campaignStatModifiers } from "../map/transition";
@@ -111,7 +113,7 @@ export interface InventoryViewOptions {
   editable: boolean | (() => boolean);
   /** Näyttää tavarapinoille erillisen tuhoamispainikkeen. Oletuksena pois käytöstä. */
   allowDiscard?: boolean | (() => boolean);
-  onChange?(state: CampaignState, change: "edit" | "discard" | "stack"): void;
+  onChange?(state: CampaignState, change: "edit" | "discard" | "stack" | "attributes"): void;
 }
 
 export interface InventoryView {
@@ -182,7 +184,7 @@ export function mountInventoryView(root: HTMLElement, options: InventoryViewOpti
     if (note) note.textContent = t(key);
   };
 
-  const commit = (next: CampaignState, change: "edit" | "discard" | "stack" = "edit") => {
+  const commit = (next: CampaignState, change: "edit" | "discard" | "stack" | "attributes" = "edit") => {
     if (next === options.getState()) return;
     if (!options.commit(next)) { setNote("map.saveFailed"); return; }
     options.onChange?.(next, change);
@@ -547,7 +549,11 @@ export function mountInventoryView(root: HTMLElement, options: InventoryViewOpti
     const note = element("p", "inventory-note");
     note.setAttribute("role", "status");
     note.textContent = editable() ? t("inventory.hint") : t("inventory.readOnly");
-    root.append(title, quickbar, content, itemsTitle, storage, collections, note);
+    const progress = progressPanel(state, (increments) => {
+      const current = options.getState();
+      if (current.player.attributes === state.player.attributes) commit(allocatePoints(current, increments), "attributes");
+    });
+    root.append(title, quickbar, content, progress, itemsTitle, storage, collections, note);
   }
 
   render();

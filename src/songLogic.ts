@@ -104,10 +104,10 @@ export interface SongOutcome {
 }
 
 /** Kesto kasvaa osumien määrän mukaan; liian vähillä osumilla loitsu ei laukea lainkaan. */
-export function songOutcome(results: boolean[]): SongOutcome {
+export function songOutcome(results: boolean[], effectMultiplier = 1): SongOutcome {
   const hits = results.filter(Boolean).length;
   const success = hits >= SONG.minHits;
-  const dot = success && hits >= SONG.bogDotMinHits ? SONG.bogDotPerSec : 0;
+  const dot = success && hits >= SONG.bogDotMinHits ? SONG.bogDotPerSec * effectMultiplier : 0;
   return { success, hits, rootTime: success ? hits * SONG.rootTimePerHit : 0, dotPerSec: dot };
 }
 
@@ -237,13 +237,13 @@ export function songSlots(flags: Readonly<Record<string, boolean>>): (SongId | n
 }
 
 /** Parannuslaulun yhden osuman vaikutus: palauttaa uuden elämän, enintään maksimin. */
-export function healOnHit(hp: number, maxHp: number): number {
-  return Math.min(maxHp, hp + SONG.healPerHit);
+export function healOnHit(hp: number, maxHp: number, effectMultiplier = 1): number {
+  return Math.min(maxHp, hp + SONG.healPerHit * effectMultiplier);
 }
 
 /** Voimistavan laulun yhden osuman vaikutus: palauttaa uuden kestävyyden, enintään maksimin. */
-export function staminaOnHit(stamina: number, maxStamina: number): number {
-  return Math.min(maxStamina, stamina + SONG.staminaPerHit);
+export function staminaOnHit(stamina: number, maxStamina: number, effectMultiplier = 1): number {
+  return Math.min(maxStamina, stamina + SONG.staminaPerHit * effectMultiplier);
 }
 
 /**

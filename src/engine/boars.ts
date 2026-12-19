@@ -1,3 +1,4 @@
+import { gainXp } from "../progression";
 // Villisiat metsästyskohtauksessa: malli ja animaatiot (assets/animals/villisika.glb), arvonta 0–2 sikaa,
 // rynnäkön osuma sankariin, sankarin iskut ja nuolet sikaan, verijälki ja ruhon poiminta. Käyttäytyminen
 // on puhtaassa moduulissa src/hunt/boar.ts; tämä tiedosto kytkee sen 3D-maailmaan.
@@ -26,7 +27,7 @@ import type { Pickable } from "./sceneItems";
 import { interruptSong, songState } from "./song";
 import { fx, g, sfx } from "./state";
 import { isPlayerSneaking } from "./playerSneak";
-import { campaignStore } from "./store";
+import { campaignStore, isCampaignVisit } from "./store";
 import { scene, world } from "./view";
 
 /** Sikoja ei arvota näin lähelle saapumispaikkaa (m), ja kahden sian väli on vähintään tämä. */
@@ -372,6 +373,8 @@ function animate(v: BoarView, dt: number) {
  * Kaadettujen sikojen ruhot poimittaviksi. `salvageArrows(id)` poimii ruhon nuolet (osa hajoaa), ja
  * `announce` näyttää saaliin ja nuolten viestin samalla tavalla kuin jäniksellä.
  */
+const rewardedCarcasses = new WeakSet<object>();
+
 export function boarPickables(
   salvageArrows: (preyId: string) => { kept: number; broken: number },
   announce: (item: string, arrows: { kept: number; broken: number }) => void,
@@ -391,10 +394,13 @@ export function boarPickables(
         const update = campaignStore().update((state) => {
           const plan = takeBoarCarcass(b, state.player.inventory);
           taken = plan?.taken ?? [];
-          return plan ? { ...state, player: { ...state.player, inventory: plan.inventory } } : state;
+          if (!plan || !taken.length) return state;
+          const next = { ...state, player: { ...state.player, inventory: plan.inventory } };
+          return !isCampaignVisit() || rewardedCarcasses.has(b) ? next : gainXp(next, 25);
         });
         if (!update.ok) { showMsg(t("interact.saveFailed"), "", 1.6); return false; }
         if (!taken.length) return false;
+        rewardedCarcasses.add(b);
         for (const { itemId, quantity } of taken) {
           if (itemId === BOAR.meat.itemId) b.meat -= quantity;
           else b.tusks.quantity -= quantity;

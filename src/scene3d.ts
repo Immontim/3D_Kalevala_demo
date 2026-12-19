@@ -1,3 +1,4 @@
+import { initXpHud } from "./engine/hud";
 // Nykyisen Three.js-pelin käynnistys. Moduuli ladataan dynaamisesti vain 3D-reitillä.
 import { LOUHI_CAIRN_ID } from "./map/sites";
 import type { AppRoute } from "./app/route";
@@ -87,7 +88,7 @@ export function initScene3d(route: Extract<AppRoute, { mode: "scene" }>) {
   }
   if (merchant) configureMerchant(route.site);
   initView();
-  initCampaignStore(campaign);
+  initCampaignStore(campaign, saveCampaign, route.returnToMap && !!route.site);
   if (route.scene === "market") {
     const refreshMarketDisplay = (state: CampaignState) => setMarketDisplayStock({
       smith: sellerStock(state, "smith"),
@@ -103,8 +104,10 @@ export function initScene3d(route: Extract<AppRoute, { mode: "scene" }>) {
   configureSceneItems();
   initEffects();
   spawnHero();
+  initXpHud();
   campaignStore().subscribe((next, previous) => {
-    if (next.player.satiety !== previous.player.satiety || next.player.effects !== previous.player.effects
+    if (next.player.xp !== previous.player.xp || next.player.attributes !== previous.player.attributes
+      || next.player.satiety !== previous.player.satiety || next.player.effects !== previous.player.effects
       || next.world.worldMinutes !== previous.world.worldMinutes) refreshCampaignStats();
   });
   initHunt();

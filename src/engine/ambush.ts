@@ -13,12 +13,14 @@ import {
   FALLEN_TRADER_LOOT_INDEX,
   type FallenTraderLoot,
   rescueLootRoll,
-  RESCUE_WARRIORS,
+  rescueXp,
+  warriorXp,
   warriorNameKey,
 } from "../ambush";
 import { isWideAmbushTerrain, parseAmbushSite, type AmbushVariant } from "../ambushTerrain";
 import { WIDE_LURK_RADIUS, wideLand } from "../ambushWide";
 import { withoutFood } from "../map/campaign";
+import { gainXp, heroLevel } from "../progression";
 import type { MapDir, SceneExit } from "../sceneLayout";
 import { t } from "../i18n";
 import { groundHeight } from "../world";
@@ -30,9 +32,9 @@ import { showMsg } from "./hud";
 import type { Pickable } from "./sceneItems";
 import { g } from "./state";
 import { FALLEN_MAN_LOOT_INDEX, FALLEN_WOMAN_LOOT_INDEX, fallenManLootFromRoll, fallenWomanLootFromRoll, type CoupleLoot } from "../coupleCombat";
-import { configureCouple, coupleActive, coupleCanThank, coupleWomanAlive, setCoupleWarriorWake, startCouple, updateCouple } from "./couple";
+import { configureCouple, coupleActive, coupleCanThank, coupleSurvivors, coupleWomanAlive, setCoupleWarriorWake, startCouple, updateCouple } from "./couple";
 import { rescueSceneFor, rescueWarriorSpots } from "./rescueScene";
-import { campaignStore } from "./store";
+import { campaignStore, isCampaignVisit } from "./store";
 import { configureTrader, setTraderWarriorWake, spawnTrader, traderCanThank, updateTraderScene } from "./trader";
 import { world } from "./view";
 
@@ -81,6 +83,7 @@ type RolledAmbushLoot = ReturnType<typeof ambushLoot> | FallenTraderLoot | Coupl
 
 interface AmbushCorpse {
   actor: Actor;
+  xp: number;
   spawnIndex: number;
   loot: RolledAmbushLoot;
   fallen: boolean;
@@ -142,23 +145,22 @@ export function ambushCorpsePickables(): Pickable[] {
 }
 
 function spawnRoster() {
-  // Ahdistajia on aina kaksi. Kauppiaan kohtauksessa ei ole jousimiestä: jousen tekoäly tuntee vain sankarin.
-  const roster = ambushRoster(ambushState.seed, rescue ? { size: RESCUE_WARRIORS, archers: coupleActive() } : {});
+  const level = heroLevel(campaignStore().get().player);
+  const roster = ambushRoster(ambushState.seed, level, rescue ? (coupleActive() ? "couple" : "trader") : undefined);
   const { terrain, side } = ambushState.variant;
   const wide = isWideAmbushTerrain(terrain) ? wideLand(terrain, side) : null;
   // Pelastuskohtauksessa soturit tulevat polun etupäästä, ahdistetun takaa.
   const spots = ambushSpawns(roster.length, ambushState.seed, rescue ? rescueWarriorSpots(rescue) : wide?.spots);
   roster.forEach((member, i) => {
-    const { bowArrows, ...look } = member;
+    const { bowArrows, rank, ...look } = member;
     const { x, z } = world.collision.depenetrateDisc(spots[i].x, spots[i].z, 0.6);
-    // Perusarvot kuten leirin ensimmäisessä aallossa: taso 0, tekoälyn taito 0.
-    const actor = addEnemy({ name: t(warriorNameKey(member)), look, level: 0, aiLevel: 0, bowArrows }, new THREE.Vector3(x, groundHeight(x, z), z));
+    const actor = addEnemy({ name: t(warriorNameKey(member)), look, level: 0, rank, bowArrows }, new THREE.Vector3(x, groundHeight(x, z), z));
     // Jousimiehen oma saalisase on varamiekka.
     // Pitkällä polulla väijyjät odottavat kohtaamispisteessä, kunnes sankari tulee lähelle.
     if (rescue && actor.ai) actor.ai.lurk = RESCUE_HOLD;
     else if (wide && actor.ai) actor.ai.lurk = WIDE_LURK_RADIUS;
-    const loot = ambushLoot(ambushState.seed, i, ambushWeaponKind(look), look.loadout === "sword_shield");
-    corpses.set(actor, { actor, spawnIndex: i, loot, fallen: false, resolved: false });
+    const loot = ambushLoot(ambushState.seed, i, ambushWeaponKind(look), look.loadout === "sword_shield", look);
+    corpses.set(actor, { actor, xp: isCampaignVisit() ? warriorXp(member) : 0, spawnIndex: i, loot, fallen: false, resolved: false });
   });
   return roster.length;
 }
@@ -170,6 +172,7 @@ export const ambush: Encounter = {
   start() {
     ambushState.cleared = false;
     deathReturn = null;
+    g.playerEngaged = false;
     corpses = new Map();
     $("wave").textContent = "";
     const count = spawnRoster();
@@ -188,9 +191,15 @@ export const ambush: Encounter = {
   },
   onEnemyDown(enemy) {
     const corpse = corpses.get(enemy);
-    if (corpse) {
+    if (corpse && !corpse.fallen) {
       corpse.fallen = true;
       corpse.loot = lootAfterFall(corpse.loot, !!enemy.shield);
+      if (corpse.xp && (!rescue || g.playerEngaged)) {
+        const bonus = rescue && !g.enemies.length && g.player.hp > 0 ? rescueXp(traderCanThank(), coupleSurvivors()) : 0;
+        const result = campaignStore().update((state) => gainXp(state, corpse.xp + bonus));
+        if (!result.ok) console.warn("Väijytys: kokemuksen tallennus epäonnistui");
+        else if (bonus) $("xpGain").textContent += " · " + t("hero.rescue", { bonus });
+      }
     }
     if (g.enemies.length > 0) {
       showMsg(t("wave.enemyDown"), t("wave.remaining", { count: g.enemies.length }), 1.4);
@@ -209,7 +218,7 @@ export const ambush: Encounter = {
       : ally.character === "matkanainen"
         ? { index: FALLEN_WOMAN_LOOT_INDEX, loot: fallenWomanLootFromRoll(rescueLootRoll(seed, FALLEN_WOMAN_LOOT_INDEX)), msg: "couple.womanDown" }
         : { index: FALLEN_TRADER_LOOT_INDEX, loot: fallenTraderLoot(seed), msg: "trader.down" };
-    corpses.set(ally, { actor: ally, spawnIndex: fallen.index, loot: fallen.loot, fallen: true, resolved: false });
+    corpses.set(ally, { actor: ally, xp: 0, spawnIndex: fallen.index, loot: fallen.loot, fallen: true, resolved: false });
     showMsg(t(`${fallen.msg}Title`), t(`${fallen.msg}Sub`), 3);
   },
   onPlayerDeath(goToMap) {

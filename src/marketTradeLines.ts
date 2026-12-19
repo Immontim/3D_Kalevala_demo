@@ -75,6 +75,12 @@ const LINES = {
       ["»Hyvä miekka oikealla puolella. Siitä minä annan vähän periksi.»", "“Good sword on the right side. For that I give a little.”"],
       ["»Minun pojat kulkevat myös teitä. Sinä pidät tiet vapaina. Sovittu.»", "“My sons walk roads too. You keep roads free. Agreed.”"],
     ],
+    helmet: [
+      ["»Kolme neljännestä renkaasta. Kokeile, istuuko päähän.»", "“Three quarters of a ring. Try it on.”"],
+      ["»Rautaa päälaelle. Saman verran kuin kilvestä.»", "“Iron for your head. Same price as a shield.”"],
+      ["»Tämän taoin itse. Pyydän kolmen neljänneksen edestä.»", "“I forged this one myself. Three quarters of a ring’s worth.”"],
+      ["»Kypärä kestää iskun, jota pääsi ei kestä. Kolme neljännestä.»", "“The helmet can take a blow your head cannot. Three quarters.”"],
+    ],
     mail: [
       ["»Rengaspaita. Kaksi ehjää pronssirengasta. Molemmat jäävät minulle.»", "“Mail shirt. Two whole bronze rings. Both stay with me.”"],
       ["»Tuhat pientä rengasta. Niistä pyydän kaksi isoa. Pronssia, ehjiä.»", "“A thousand little rings. For them I ask two big ones. Bronze, whole.”"],

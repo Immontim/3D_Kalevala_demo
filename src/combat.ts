@@ -78,8 +78,8 @@ export const COMBAT = {
   /** Suohon laulettu ottaa vahingon tällä kertoimella. */
   rootedDamage: 2,
   /** Laulun voiman kertyminen osumasta ja täydellisestä torjunnasta, ja mittarin koko. */
-  songGainHit: 15,
-  songGainParry: 30,
+  songGainHit: 16,
+  songGainParry: 32,
   songMax: 100,
   /**
    * Suoja-aika yhtä vastaan monta -taistelussa: onnistunut torjunta pysäyttää näin monta

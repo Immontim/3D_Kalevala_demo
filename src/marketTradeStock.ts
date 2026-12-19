@@ -9,7 +9,7 @@ export const CHANGE_ITEMS = ["broken_bronze_ring_quarter", "broken_bronze_ring_h
 type ChangeItem = (typeof CHANGE_ITEMS)[number];
 
 export const TRADE_GOODS = {
-  smith: { ring_mail: 1, iron_greaves: 1, round_shield: 2, arrow: 15 },
+  smith: { iron_helmet: 1, ring_mail: 1, iron_greaves: 1, round_shield: 2, arrow: 15 },
   housewife: { dried_fish: 6, barley_flatbread: 6 },
   maid: { birch_bark_pack: 1, large_birch_bark_pack: 1, leather_gloves: 1, leather_gloves_black: 1 },
   trader: { salt_pouch: 2 },

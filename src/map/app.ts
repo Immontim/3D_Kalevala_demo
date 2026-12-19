@@ -40,6 +40,7 @@ import { mapCalendarTime, mapCellVisibility, satietyBand } from "./uiState";
 import { summerEnvironment, summerHours } from "../world/summer";
 import { drawJourneySky, drawMapClouds } from "./summerArt";
 import { mountInventoryView, type InventoryView } from "../ui/inventoryView";
+import { gainXp, heroLevel, LEVEL_XP } from "../progression";
 import { INVENTORY_KEY, QUEST_JOURNAL_KEY } from "../bindings";
 import { loadSavedTuning } from "../tuning";
 import { drawBridge } from "./bridgeArt";
@@ -434,6 +435,7 @@ function openEnding() {
   ];
   if (summary.moons > 0) stats.push(t("ending.moons", { moons: summary.moons }));
   stats.push(
+    t("ending.progression", { level: heroLevel(campaign.player), xp: campaign.player.xp }),
     t("ending.explored", { percent: summary.explored }),
     t("ending.songs", { count: summary.songsKnown, total: summary.songsTotal }),
     t("ending.enemies", { count: summary.enemiesDefeated }),
@@ -969,6 +971,16 @@ export function initMap() {
   if (shouldShowEnding(campaign)) openEnding();
   (window as unknown as { __map: unknown }).__map = {
     get state() { return structuredClone(campaign); },
+    /** Vain ylöspäin, jotta jo sijoitetut pisteet pysyvät voimassa. */
+    raiseLevel(level: number) {
+      const target = LEVEL_XP[level - 1];
+      if (target === undefined || target <= campaign.player.xp) return false;
+      const next = gainXp(campaign, target - campaign.player.xp);
+      if (!saveCampaign(next)) return false;
+      campaign = next;
+      renderUi();
+      return true;
+    },
     move,
     enterSite,
     sceneReturn,

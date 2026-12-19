@@ -6,7 +6,16 @@ Säännöt: `AGENTS.md`, kohta "Handoff: kontekstiin mahtuva, ei hautausmaa".
 
 ## Nykytila
 
-Päivitetty 2026-12-18 (Claude, pohja `origin/main` `f3b15c9`, branch `claude/couple-defender`: tarkista merge-tila).
+Päivitetty 2026-12-19 (Codex, pohja `origin/main` `996808a`, `codex/hero-progression`, tämän handoffin commit, tarkista merge-tila).
+
+- **v10.00.00** Koodi valmis, ei deployattu. `progression.ts` johtaa XP:stä tasot 1–8 ja vapaat pisteet.
+  Alku 80 HP / 75 STA, nousu +6/+5 ja yksi säästettävä piste. Vahvistettu jako on pysyvä.
+  Taistelun alussa 5 × Tahto (5–40). Debug `__map.raiseLevel`, `__game.raiseLevel`. Ei reload-estoa.
+  `bun install --frozen-lockfile`, `bun run test --maxWorkers=4` (989), `bunx tsc --noEmit`, `bun run lint`,
+  `bun run build` OK (suuri 3D-paketti). Gauntletissa korjattiin mm. suolaulun tappohyvitys ja alun varustearvonta.
+  Käsin IAB 1280×720 kartta, neljä ensikäyntiä → taso 2, Tahto 2 → seuraava taistelu 10, parin soturit 55/55.
+  HUD 60 FPS (autotauko mahdollinen). Previewssä uuden matkan arvot OK. Ei konsolivirheitä.
+  Simulaatio tasoilla 1/4/8 kattoi pelastuspalkkioita ja ääriarvoja. Koko matkan rytmi ja Louhi testaamatta.
 
 - **Tietäjät ja urhon miekkalahja v09.33.00.** Ensimmäinen tietäjäkäynti lukitsee `healing.assigned` /
   `healing.lakesideSalt` (toinen pyytää sarvet, toinen `salt_pouch`in); maksut `sage.healPaid` / `sagehome.healPaid`,
@@ -14,28 +23,18 @@ Päivitetty 2026-12-18 (Claude, pohja `origin/main` `f3b15c9`, branch `claude/co
   `urho.swordGiven`: kerran ylimääräinen tavallinen miekka; vihje sagehome → market → smithy (`folk.ts`).
   Raskaat testit (huntGrounds, yardMeadows, birds) voivat aikakatkaista: `--maxWorkers=1 --testTimeout=60000`.
   Juonikaavio `docs/QUEST_JOURNAL.md`. Rytmiharjoitusta tai koko juonta ei pelattu käsin.
-- **Pelastuskohtaamiset** (v09.34–v09.36). 35 % vihamielisistä (`rollHostileEncounter`): puolet `couple-...`, puolet
-  `trader-...`. Sommittelu `engine/rescueScene.ts`, aina `RESCUE_WARRIORS` = 2. Ahdistettu huomaa sankarin 20 m:stä
-  (laaja 34 m), aikaisintaan 2,2 s:n kuluttua; soturit heräävät.
-  - **Liittolaiset** `engine/allies.ts`: `g.allies`, jokaisella `AllyMind` (`tag`, `update`,
-    `targetWeight`). Soturin kohde `foe.ts`: lähin elävä liittolainen `shouldFightAlly`-säännöllä, kaatuneen tilalle
-    seuraava. Jousimies ampuu liittolaisia (`enemyBow` `laneTo`/`openShot`: vaihtaa liittolaiseen, johon on vapaa
-    linja). Soturien iskut ja nuolet osuvat liittolaisiin, sankarin eivät. Kaatunut → `onAllyDown` → ruumis ja saalis.
-  - **Pari** v09.36.00 (`engine/couple.ts`, säännöt `coupleCombat.ts`): mies ja nainen ovat `Fighter`eja
-    (`traveller`; mies `dagger` = `tikari.glb`, `WEAPONS.dagger`; nainen `unarmed`). Versio paikan siemenestä
-    (`couple-variant`, 50/50): puolustus (mies pysyy 3,5 m:n sisällä, nainen juoksee sankarin luo, naisen
-    `targetWeight` 3) tai pako (molemmat 2,0 m/s sankarin luo; mies kääntyy, kun soturi on 3 m:n päässä).
-    Mies torjuu 95 %, arvaa suunnan 90 %, ei lyö kahden puristuksessa. Simuloitu: kahta vastaan kaatuu noin
-    10–15 s:ssa (toinen lyö sivulta), yhtä vastaan 34–73 s. Puhe: nainen `COUPLE_DIALOGUE` (molemmat elossa),
-    `WIDOW_DIALOGUE` (mies kaatui), `COUPLE_MAN_DIALOGUE` (nainen kaatui; ei palkkiota). Saalis: mies 10 % tikari,
-    20 % rieska; nainen 20 % solki (`rescueLootRoll`, indeksit 101/102). Tikari ei ole puettava; seppä ostaa 50.
-  - **Kauppias** (`engine/trader.ts`, luvut `allyCombat.ts`, asu `merchantLook.ts`, puhe `traderDialogue.ts`):
-    sauva `STAFF_GUARD` ei kulu. Reaktio 0,25–0,80 s; liian myöhäistä ei torjuta (soturien nostoissa +0,23 s
-    `windupHandicap`). Kaatuneen kontti 1/3 (`fallenTraderLoot`, indeksi 100). Kohtauksessa ei jousimiestä.
-  - `travellers.goodwill` (+5 %-yksikköä tinkimiseen) ei kasaudu. Debug `__game.couple` (`variant`, `foes`),
-    `__game.trader`; `?scene=ambush&site=couple-7-n` (puolustus), `-2-n` (pako), `-5-n` (pako + jousimies),
-    `trader-19-n`. Simuloidessa anna mallien latautua ennen `tick`-silmukkaa (muuten jousi ei ole valmis).
-  - Ei pelattu käsin: pariskunnan taistelu, keskustelut naisen tai miehen kaaduttua, tikarin ote liikkeessä.
+- **Pelastuskohtaamiset** 35 % vihamielisistä, pari ja kauppias tasan. `engine/rescueScene.ts`,
+  aina kaksi soturia. Havainto 20 m (laaja 34 m), vähintään 2,2 s. `engine/allies.ts`, `AllyMind`,
+  `shouldFightAlly`, `onAllyDown`. Sankarin iskut ja nuolet eivät osu autettaviin.
+  - `engine/couple.ts`, `coupleCombat.ts`. Puolustus tai pako siemenestä 50/50. Mies torjuu 95 %,
+    arvaa suunnan 90 %, ei lyö kahden puristuksessa. Eloonjääneiden puhe `COUPLE_DIALOGUE`,
+    `WIDOW_DIALOGUE` tai `COUPLE_MAN_DIALOGUE`. XP +20 kummastakin pelastetusta.
+    `rescueLootRoll` 101/102. Tikari ei ole puettava, seppä ostaa 50.
+  - `engine/trader.ts`, `allyCombat.ts`, `merchantLook.ts`, `traderDialogue.ts`. Ei jousta.
+    `STAFF_GUARD` ei kulu, `windupHandicap` +0,23 s. Kaatuneen kontti 1/3 (100). Pelastus +40 XP.
+  - `travellers.goodwill` (+5 %-yksikköä tinkimiseen) ei kasaudu. Debug `__game.couple`, `__game.trader`,
+    `?scene=ambush&site=couple-7-n` (puolustus), `couple-2-n` (pako), `trader-19-n`.
+    Lataa mallit ennen simulaatiota. Yksin jääneen puhe ja tikarin ote liikkeessä testaamatta.
 - **Sankarin kengät.** `fighter.ts` `attachPart` käyttää `shoes.glb`:n mies- ja naismalleja sekä vanhaa
   jalkinemeshiä varalla. Naissankarin kengät liikkeessä odottavat pelitestiä.
 - **Kesäsää.** `world/summer.ts` johtaa sään, märkyyden ja kellon kampanjasta. `summerLighting.ts` ja
@@ -52,15 +51,9 @@ Päivitetty 2026-12-18 (Claude, pohja `origin/main` `f3b15c9`, branch `claude/co
     taustapaneelissa `__game.autoPause(false)` ja `__game.tick(n)`.
 - **Hansikkaat** (`fighter.ts` `attachGloves`, `enemyRoster.withPohjaGloves`): mustat hukkuvat mustaa nuttua vasten.
   Iso kontti korvaa pienen ilman hyvitystä eikä näy selässä.
-- **Ranta ja kannas.** Koko taistelua ja kauppiasta uusilla maastoilla ei pelattu.
-  - `ambushWide.ts` (puhdas): maasto, polku, kuljettava alue (noin 116 m pitkä), kohtaamispiste ja väijyjien paikat
-    perusasennossa vesi +x, sivu `l` peilaa. `ambushLandscape.ts`: `ambushLayout(variant)` ja suon `AMBUSH_BOG_POOLS`.
-  - Aktiivinen muoto on `world.ts`:n `LAYOUT`; moottorin moduulit lukevat sen (ei enää `sceneLayout(ARENA)`).
-  - Tunniste `...-shore-l|r` / `-isthmus-l|r`. `sideWaterAt` katsoo kohderuudun vasemman ja oikean naapurin
-    (`water`, ei joki): toisella → ranta, molemmilla → kannas mahdollinen (paino 2,4).
-  - Laajoilla maastoilla väijyjät odottavat (`Ai.lurk`, 24 m), kunnes sankari tulee lähelle, osuu tai ampuu.
-  - `HAS_WATER` = järvikohtaus tai laaja maasto. Hiekka ja pohjan karike ovat maaston `tint`-attribuutti.
-  - Savutesti: `?scene=ambush&site=ambush-1-n-shore-r` (myös `-isthmus-l`, `-bog`), `__game.placePlayer(x, z)`.
+- **Ranta ja kannas** `ambushWide.ts`, `ambushLandscape.ts`, `world.ts` → `LAYOUT`. `sideWaterAt`
+  huomioi viereiset vedet (ei jokia). `Ai.lurk` 24 m tai sankarin osuma/laukaus.
+  `?scene=ambush&site=ambush-1-n-shore-r` (myös `-isthmus-l`, `-bog`), `__game.placePlayer(x, z)`.
 - **Apajat** (`hunt/spawns.ts`, `hunt/boar.ts`). Koko jahtia ei pelattu.
   Metsä-GLB:n muuttuessa tarkista `birds.ts`:n runkopisteet (`__world.birds.list`).
 - **Nuotiot**. Taistelua nuotion ääressä ei pelattu (törmäys 0,75–0,9 m, vahinkoalue 0,35 m sen ulkopuolella).
@@ -146,13 +139,13 @@ Päivitetty 2026-12-18 (Claude, pohja `origin/main` `f3b15c9`, branch `claude/co
   säekaarten `verseGlow` (CSS `drop-shadow`). Opetuksen kaaripolku on tarkistettu vain koodina.
 - **Kartta:** `generateMap` välimuistittaa 16 siementä. `?scene=<id>&return=map` lataa `scene3d.ts`:n.
 
-- **Kampanjatallennus** (`campaign.ts`, `storage.ts`): `campaign.v12` hyväksyy vain
-  `kalevala-generated-30-v2`-kartan. Hylätty tallenne kopioidaan `campaign.rejected`-avaimeen.
-- **2D↔3D-sillat.** `transition.ts` vähentää nälkäisessä taistelussa HP- ja staminakattoa 20,
-  nääntyneenä 40; vaikutus on idempotentti eikä koske ystävällisiä kohtauksia. Paluukuorma
-  `laulun-miekka.scene-return.v1` kulutetaan kerran. Valikko, polunsuu ja voitto välittävät
+- **Kampanjatallennus** (`campaign.ts`, `storage.ts`): `campaign.v13` hyväksyy vain
+  `kalevala-generated-30-v2`-kartan. Vanhat ohitetaan hiljaa. Viallinen v13 kopioidaan `campaign.rejected`-avaimeen.
+- **2D↔3D-sillat.** `transition.ts` vähentää nälkäisessä taistelussa HP- ja staminakattoa 20 %,
+  nääntyneenä 40 % ennen pitkävaikutuksia. Vaikutus on idempotentti eikä koske ystävällisiä kohtauksia. Paluukuorma
+  `laulun-miekka.scene-return.v2` kulutetaan kerran. Valikko, polunsuu ja voitto välittävät
   `revealedSiteIds`-listan käynnin tunnetuista uusista paikoista. `rewards` on tyhjä varaus.
-- **Taistelun kestävyys:** kevyt isku 6, raskas 12, torjunta 4 ja torjunta-asento 1,5/s. Palautuminen 1/s.
+- **Taistelun kestävyys:** kevyt isku 6, raskas 12, torjunta 4 ja torjunta-asento 1,5/s. Peruspalautuminen 1/s.
   Pelaajan lisähinta koskee myös ohilyöntejä, raskaita iskuja ja kilpityöntöjä. Tauko lasketaan viime iskun
   laukeamisesta. Jos kestävyys ei riitä lisähinnalliseen kevyeen iskuun, pelaaja lyö heikon iskun.
 - **Riippuvuustarkistus:** 2026-12-14: Vite 8.4.3 (`claude/vite-8.4.3`, tarkista merge-tila), `bun audit` puhdas, mitään ei odota.
@@ -161,10 +154,9 @@ Päivitetty 2026-12-18 (Claude, pohja `origin/main` `f3b15c9`, branch `claude/co
 
 ## Tunnetut rajoitteet ja riskit
 
-- Kilpiä saa vain sepältä (aallot eivät anna uutta). Kulumisvaiheet 1–2 ovat kaukaa hienovaraisia. Hajoava kypärä
+- Kilpiä saa sepältä ja saaliina. Kulumisvaiheet 1–2 ovat kaukaa hienovaraisia. Hajoava kypärä
   lentää päästä kuten ehjä; hajoamisen kertovat viesti ja kipinät.
 - Sepän työliikkeet ovat koodilla tehtyjä asentoja. Työpäivänä koira on sisällä (repliikki).
-  Kypärää ei saa uudella matkalla.
 - Generoidut kartat, matkavauhti ja kylläisyys 3,6/päivä kaipaavat pidempää pelitestiä (kerää Esc-valikon arviot).
 - Jokigrafiikassa ei vielä haaroja, koskia, venettä eikä vesianimaatiota; generaattori tukee 1–2 siltaa.
 - Kävely (v08.14): kävelijät eivät väistä toisiaan eivätkä kanoja (odottavat 2 s ja kulkevat läpi); koira väistää
@@ -213,8 +205,7 @@ Päivitetty 2026-12-18 (Claude, pohja `origin/main` `f3b15c9`, branch `claude/co
 
 ## Seuraava tehtävä
 
-Pelaa matkalaisparin molemmat versiot (`couple-7-n`, `couple-5-n`): ehtiikö sankari apuun, ja tuntuuko
-mies kahta soturia vastaan liian heikolta.
+Pelitestaa kehitystahti uudella matkalla ja kirjaa taso pelastuksissa sekä Louhen luona.
 
 ## Ei vielä aloiteta
 
@@ -314,13 +305,12 @@ mies kahta soturia vastaan liian heikolta.
   ruudussa ei arvota. Kohtaaminen palauttaa mahdollisuuden 1 prosenttiin ja suojaa neljä omaa siirtoa.
   Harju ja suo arvotaan tasan, kallio painottaa harjua ja suo suopolkua kertoimella 1,2. Veden äärellä myös ranta tai
   kannas (2,4; omistaja 2026-12-13).
-  Kohtaamisessa on 1–3 Pohjan soturia (45/35/20 %), enintään yksi kilpi, keihäs ja jousi.
+  Kohtaamisessa on 1–3 Pohjan soturia tason mukaan (`ambush.ts`), kolme aikaisintaan tasolla 5.
   Pako kumpaa tahansa polkua: eteenpäin jää kohderuutuun, taaksepäin palaa lähtöruutuun (aika kuluu, ei
   uutta arvontaa); väijytykseen ei voi palata. Kuolema palauttaa kartalle ja vie kaikki ruoat (lihat, kalat,
   rieskat). Kaatuneet pysyvät vain kohtauksen ajan; poistuessa nostamaton saalis katoaa. Ruumiskohtainen
   saalis on vakaa siemenestä ja spawn-indeksistä (10 % kokonainen pronssiesine, 10 % puoli, 10 % neljännes,
-  20 % 1–2 kalaa, 10 % soturin ase, josta 1/3 rikki, 40 % tyhjä; kilpimiehellä tyhjästä 10 % on hänen kilpensä
-  75 %:n kunnossa, ellei se hajonnut taistelussa, 2026-12-12); jo otettu instanssi ei monistu reloadilla.
+  20 % 1–2 kalaa, 10 % soturin ase, josta 1/3 rikki, lopuista 40 %:sta voi saada suojavarusteen).
   Ehjä kirves on esine, jota ei voi ottaa käteen, kunnes pelaajan kirves tehdään.
 - Kirves (2026-11-26): miekkaa lyhyempi, hitaampi ja raskaampi, ei pistoa, kuluttaa kilpeä enemmän.
 - Louhi (2026-12-14): liikkuu taistelussa ja lyö noitarumpua 20–10 s välein; noitasäe −20 HP sankariin (ei horjutusta

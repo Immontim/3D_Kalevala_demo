@@ -12,7 +12,9 @@ import { bindings, clearInputs, lockPointer } from "./input";
 import { paused } from "./loop";
 import { beginSongArcs, fadeSongArcs, revealVerse } from "./songArcs";
 import { fx, g, inputs, sfx } from "./state";
-import { campaignStore, worldRuntime } from "./store";
+import { campaignStore, isCampaignVisit, worldRuntime } from "./store";
+import { heroStats, rewardOnce } from "../progression";
+import { COMBAT } from "../combat";
 import { heroAtPeace } from "./hero";
 import { TALKABLES, nearestTalkable } from "../interact";
 import { camera, setSongLook, world } from "./view";
@@ -24,7 +26,13 @@ import { camera, setSongLook, world } from "./view";
 /** Tietäjän opetus: sama rytmipeli, mutta maailma ei hidastu ja säe näytetään etukäteen. */
 export interface SongLesson { npcId: string; name: string }
 
+export function gainSongPower(amount: number) {
+  const { songGainMultiplier } = heroStats(campaignStore().get().player);
+  g.songPower = Math.min(COMBAT.songMax, g.songPower + amount * songGainMultiplier);
+}
+
 export interface SongState {
+  effect: number;
   id: SongId;
   /** Opetuskerta (null = laulu taistelussa). */
   lesson: SongLesson | null;
@@ -195,7 +203,8 @@ export function startSong(id: SongId, lesson: SongLesson | null = null) {
     track.appendChild(d);
     return d;
   });
-  songState = { id, lesson, verseShown: -1, healed: 0, restored: 0, start: g.realTime, playAt, shown: false, beats, results: beats.map(() => null), runes, zones, endAt: -1 };
+  const effect = lesson ? 1 : heroStats(campaignStore().get().player).songEffectMultiplier;
+  songState = { id, effect, lesson, verseShown: -1, healed: 0, restored: 0, start: g.realTime, playAt, shown: false, beats, results: beats.map(() => null), runes, zones, endAt: -1 };
   $("verse").textContent = "";
   beginSongArcs(id, verses);
   // Käräjäkivillä haalistus on kevyempi, jotta kivestä nouseva savu näkyy sinisenä.
@@ -246,7 +255,7 @@ export function updateSong() {
   if (songState !== s) return;
   if (s.endAt < 0 && s.results.every((r) => r !== null)) s.endAt = g.realTime + SONG.outro;
   if (s.endAt >= 0 && g.realTime >= s.endAt) {
-    const out = songOutcome(s.results as boolean[]);
+    const out = songOutcome(s.results as boolean[], s.effect);
     if (s.lesson) endLesson(s.id, s.lesson, out.success, out.hits);
     else endSong(s.id, out.success, out.rootTime, out.hits, s.id === "strength" ? s.restored : s.healed, out.dotPerSec);
   }
@@ -264,12 +273,12 @@ export function judge(i: number, hit: boolean) {
   if (hit && s.id === "heal" && !s.lesson) {
     // Parannus tulee heti jokaisesta osumasta, joten katkennutkin laulu ehtii auttaa.
     const before = g.player.hp;
-    g.player.hp = healOnHit(g.player.hp, g.player.stats.maxHp);
+    g.player.hp = healOnHit(g.player.hp, g.player.stats.maxHp, s.effect);
     s.healed += g.player.hp - before;
     flash("#e8736a", 0.16);
   } else if (hit && s.id === "strength" && !s.lesson) {
     const before = g.player.stamina;
-    g.player.stamina = staminaOnHit(g.player.stamina, g.player.stats.maxStamina);
+    g.player.stamina = staminaOnHit(g.player.stamina, g.player.stats.maxStamina, s.effect);
     s.restored += g.player.stamina - before;
     flash("#4a78d0", 0.16);
   } else if (hit) flash("#f0c766", 0.14);
@@ -306,6 +315,7 @@ export function endLesson(id: SongId, lesson: SongLesson, success: boolean, hits
 }
 
 export function endSong(id: SongId, success: boolean, rootTime: number, hits: number, restored: number, dotPerSec = 0) {
+  const effect = songState?.effect ?? 1;
   closeSong();
   const total = SONGS[id].verses.length;
   // Laulu kerrotaan moottorille. Lähin kuulija (esim. Louhi kalmistolla) kulkee mukana: sääntö
@@ -336,9 +346,10 @@ export function endSong(id: SongId, success: boolean, rootTime: number, hits: nu
     else showMsg(t("song.failed"), t("song.rhythmFailed"), 1.6);
   } else if (id === "sleep") {
     if (success) {
+      const until = g.gameTime + SONG.sleepSlowSeconds * effect;
       for (const enemy of g.enemies) {
         enemy.tempoScale = Math.min(enemy.tempoScale, SONG.sleepSlowScale);
-        enemy.tempoUntil = Math.max(enemy.tempoUntil, g.gameTime + SONG.sleepSlowSeconds);
+        enemy.tempoUntil = Math.max(enemy.tempoUntil, until);
       }
     }
     // Vaikutus tulee sääntöjen kautta (Louhen karkotus); ilman kuulijaa laulu vain kaikuu.
@@ -350,6 +361,8 @@ export function endSong(id: SongId, success: boolean, rootTime: number, hits: nu
     else if (success) showMsg(t("song.sleepSuccess"), t("song.sleepNoListener"), 2.4);
     else showMsg(t("song.failed"), t("song.rhythmFailed"), 1.6);
   } else if (success && target) {
+    g.playerEngaged = true;
+    if (isCampaignVisit()) campaignStore().update(state => rewardOnce(state, "song:bog", 15));
     target.state = "rooted";
     target.stateTime = 0;
     target.rootTime = rootTime;
@@ -358,7 +371,7 @@ export function endSong(id: SongId, success: boolean, rootTime: number, hits: nu
     sfx.swamp();
     fx.shake = 0.25;
     const sub = dotPerSec > 0
-      ? t("song.rootedDot", { hits, total, seconds: rootTime.toFixed(1), dps: Math.round(dotPerSec) })
+      ? t("song.rootedDot", { hits, total, seconds: rootTime.toFixed(1), dps: dotPerSec.toFixed(1) })
       : t("song.rooted", { hits, total, seconds: rootTime.toFixed(1) });
     showMsg(t("song.bogSuccess"), sub, 2.4);
   } else {
