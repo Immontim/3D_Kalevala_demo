@@ -361,3 +361,11 @@ vain tyyliviite; niitä ei ole jäljennetty eikä käytetty tekstuurina. Ei uusi
 Sankarin ja naissankarin nahkaiset nilkkakengät. Geometria, painot ja värit itse tehty Blenderissä (skripti
 `assets-src/blender/shoes.py`), muoto mitattu valmiiden hahmotiedostojen jaloista. Nahan rakenne `brown_leather` kuten
 tiedostossa `characters.glb` (Poly Haven, CC0). Omistajan hahmokuva oli vain tyyliviite. Ei uusia ulkopuolisia lähteitä.
+
+## `rotko.glb`
+
+Rotkolaakson kallioseinät, lippa, lohkareet, louhikko ja aarniokuuset. Geometria ja värit itse tehty Blenderissä
+(skripti `assets-src/blender/rotko.py`). Kivipinta Poly Havenin `mossy_rock` (CC0) ilman sammalta, sammal
+`forest_leaves_02` (CC0), kuusen kaarna `fir_tree_01` (CC0) ja oma oksakorttiatlas kuten `forest.glb`:ssä. Omistajan
+valokuvat (Kolvananuuro, Orinoro, Pirunkirkko) olivat vain muodon ja tunnelman viite; niitä ei ole jäljennetty eikä
+käytetty tekstuurina. Ei uusia ulkopuolisia lähteitä.

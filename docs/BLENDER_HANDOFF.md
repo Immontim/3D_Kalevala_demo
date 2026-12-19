@@ -6,37 +6,38 @@ Kanoninen Blender-mallien ja asset-putkien nykytila. Työtavat ovat `docs/BLENDE
 
 ## Nykytila
 
-Päivitetty 2026-12-18 (Claude, pohja `origin/main` `f3b15c9`; matkamiehen tikari, `claude/couple-defender`).
+Päivitetty 2026-12-19 (Claude, pohja `origin/main` `996808a`, branch `claude/rotko-assets`: tarkista merge-tila).
+
+- **Rotkolaakso** (`rotko.glb`, 4,3 Mt; `rotko.py`, taustalla noin 2 min; peli ei vielä lataa). Suunnitelma ja
+  sijoittelu `docs/ROTKO_INTEGRATION.md`. `rotko_seina_a|b|c` (pilarikallio 18 m, laattakallio 15 m, matala 11 m;
+  16 m + päät 1,5 m, 4 500–5 800 kolmiota), `rotko_lippa` (Pirunkirkon kaltainen kalteva lippa, suoja 5 m syvä,
+  räystäs 6,5 m, 8 200), `lohkare_a–d` (1 020), `louhikko_a` (97 kiveä, 9 300) ja `aarniokuusi_a/b` (27 / 22 m,
+  4 500–5 500; trees.py:n kuusiputki, oksat lähes maahan). Kasvot −Y, avoimet levyt ilman takapintaa; normaalit
+  mitattu GLB:stä (kasvot −Y, harjat ylös, lipan katto alas). Lipan kolo on tummennettu verteksiväreillä.
+  Katsottu vain Blenderin koosteesta (EEVEE), ei three.js-sivulla. Riskit: kallion tekstuuri toistuu 2,2 m:n välein
+  (naarmut näkyvät isolla pinnalla), lipan laatta on hieman pullea, moduulien päät näkyvät ylhäältä erillisinä,
+  GLB:ssä oma kopio oksakorttiatlaksesta.
+- **Karhu tarkistettu** (ladattu Sketchfab-malli, CC-BY): sopii, mukana nousu, käpälälyönnit ja rynnäkköisku. Tiedot ja
+  leikkeiden valinta `docs/ROTKO_INTEGRATION.md`; GLB:tä peliin ei ole vielä tehty.
 
 - **Matkamiehen tikari** (`tikari.glb`, 19 kt; `tikari.py` tyhjästä; pelissä v09.36.00:sta). Puukko 0,377 m, 506 kolmiota,
   `K_Rauta` (metallic 1), `K_Puu`, `K_Nahka`. Solmu `tikari` kirveiden kehyksessä: ote origossa, terä −Y (glTF +Z), särmä +X.
 
-- **Sankarin nahkakengät** (`shoes.glb`, 702 kt; `shoes.py`, taustalla noin minuutti; pelissä v09.30.00:sta). Lukee
-  `characters.glb`:n ja `villagers_f.glb`:n muuttamatta niitä. Solmut `kengat_hero` (`char_hero_base`) ja `kengat_f`
-  (`char_jousineito_base`) luurangoissa `RIG_characters` / `RIG_f`, samat luiden nimet ja lepoasento (IBM-ero 1e-5).
-  Peli liittää ne kuten hansikkaat (`fighter.ts`: `attachPart`) ja jättää vanhan `char_<hahmo>_shoes`in pois (ohut kuori
-  paljaan jalan muodossa). Nilkkakenkä: varsi kääreiden alareunan päällä (yläreuna z 0,12 edessä – 0,135 takana),
-  pohjasauma, rypytetty kärkisauma, nilkkanauha ja solmu ulkosivulla, kärki 6 mm koholla. Pohja 5 mm maan alla kuten
-  vanhassa. 5 550 kolmiota/pari (vanha 4 700), yksi materiaali `K_Nahka` (`C_Leather` × verteksiväri); pinnat ulospäin.
-  Painot interpoloitu lähimmästä vartalopinnasta (iho tai kääre). CHECK viidessä asennossa (nilkka −0,35…+0,45 rad, kuten
-  pelin `foot = slerp(sääri, lepo, 0,7)`): lepo ja kävely 0 läpimenoa, iho ≥ 0,8 mm sisällä. Miehellä nilkan koukistuksessa
-  kääre nousee varren etureunan yli ≤ 14 mm, ojennuksessa 2–3 ihoverteksiä nilkan takana kääreen alla (ei näy kuvissa);
-  nainen 0 kaikissa. Pelissä nähty miehellä seistessä ja juoksuaskeleessa; naista ei ole nähty liikkeessä.
+- **Sankarin nahkakengät** (`shoes.glb`, 702 kt; `shoes.py`, taustalla noin minuutti; pelissä v09.30.00:sta). Solmut
+  `kengat_hero` / `kengat_f` luurangoissa `RIG_characters` / `RIG_f` (samat luut ja lepoasento kuin hahmotiedostoissa);
+  peli liittää ne `attachPart`illa ja jättää vanhan `char_<hahmo>_shoes`in pois. 5 550 kolmiota/pari, `K_Nahka`.
+  Painot lähimmästä vartalopinnasta. Miehellä nilkan koukistuksessa kääre nousee varren yli ≤ 14 mm; naista ei ole
+  nähty liikkeessä.
 
 - **Louhen noitarumpu ja leikkeet** (pelissä v09.27.00:sta). `louhi_drum.py`: `noitarumpu` (origo kahvassa) ja
   `rumpuvasara`. `louhi_clips.py` (`characters.blend`in kopiolla) lisää `RIG_F`:ään helmaluut, liittää rummun ja vasaran
   otekanaviin ja leipoo leikkeet `seisoo`, `kavely`, `rumpu` (osuma 0,52 s), `laulu`, `osuma` → `louhi.glb`.
   Kantaiskussa kenkä näkyy helman alta; kasvoja ja nyrkkejä ei hiottu.
 
-- **Taisteluhansikkaat** (`gloves.glb`, 702 kt; `gloves.py`, taustalla alle minuutti). Lukee valmiit hahmo-GLB:t muuttamatta niitä.
-  Solmut `hanskat_hero|pohja|f|tanakka|hoikka` (vanha `char_pohja` = pohja), noin 3 200 kolmiota/vartalo, luurangot `RIG_*`
-  samoilla luiden nimillä. Kyynärvarsisuoja (kaksipuolinen nahka, reunarullat, hihna ja pronssinasta, ristinyörit), läppä
-  kämmenselässä (vain `hand_*`-paino; naisella 4 cm ennen rystysiä, koska jousen kahva kulkee pelissä kämmenselän läpi)
-  ja peukalolenkki (ei naisella: peukalo on otekanavassa). `G_Nahka` = `brown_leather`;
-  musta pelissä (`BLACK` = `GLOVE_TINT.black`). Suojan alku ja loppu vartaloittain `FILES`issa (hihansuun ali tai ohi).
-  Skripti keskeyttää, jos sormiluilla on painoa, läppä ylittää rystyset tai kämmenen puolen tai osa tulee alle 1 mm:n
-  päähän otekanavasta (pienin väli 5,0 mm). Pelissä aseet istuvat kättä syvemmällä kuin kanava: miesten läpän kärki on
-  4–8 mm kahvan tai väistimen sisällä (piilossa, kuten käsikin). Riski: taivutuksessa läpän reuna painuu ihoon.
+- **Taisteluhansikkaat** (`gloves.glb`, 702 kt; `gloves.py`, taustalla alle minuutti). Solmut `hanskat_hero|pohja|f|tanakka|hoikka`
+  (noin 3 200 kolmiota/vartalo) luurangoissa `RIG_*` samoilla luiden nimillä; suojan alku ja loppu vartaloittain `FILES`issa.
+  `G_Nahka` = `brown_leather`, pelissä musta (`GLOVE_TINT.black`). Skripti keskeyttää, jos sormiluilla on painoa tai läppä
+  tulee alle 1 mm:n päähän otekanavasta. Riski: taivutuksessa läpän reuna painuu ihoon.
 
 - **Iso tuohikontti** (`large_pack.glb`, `large_pack.py`, taustalla): staattinen `iso_tuohikontti` kulkukauppiaan kontista,
   XYZ 0,453 × 0,657 × 0,389 m, pohja y=0, läppä +Z. Sovitukset on mitoitettu nykyiselle lähteelle.
@@ -203,7 +204,10 @@ Päivitetty 2026-12-18 (Claude, pohja `origin/main` `f3b15c9`; matkamiehen tikar
 
 ## Seuraava Blender-tehtävä
 
-**Rautakautinen jousi ja nuoli** korvaamaan `src/hunt/models.ts`:n korvikkeet samoilla mitoilla (ks. yllä).
+**Karhu peliin** (`karhu.py` → `assets/animals/karhu.glb`): skaala noin 0,75, noin 16 leikettä
+(`ROTKO_INTEGRATION.md`), juurisiirtymä pois, WebP-tekstuurit, jalkojen kiilto pois; tarkista olkapäät lähikuvassa ja
+mittaa lyöntien osumaruudut. Sen jälkeen rotkon pesä, aarre ja puronuoma. Jousi ja nuoli (`src/hunt/models.ts`:n
+korvikkeet) odottavat.
 Jäniksen jatko (talviturkki tekstuurinvaihtona, hiotut kuolema- ja kyyhötysasennot) vasta pelissä nähdyn
 palautteen jälkeen.
 
