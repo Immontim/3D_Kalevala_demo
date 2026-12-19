@@ -5,6 +5,7 @@ import { GESTURE_TIME, POSES, gesturePose } from "../fighter";
 import { groundHeight } from "../world";
 import { Actor } from "./actor";
 import { choosing, songState } from "./song";
+import { isAlly } from "./allies";
 import { g } from "./state";
 import { heroBowPose } from "./hunt";
 import { enemyBowPose, syncEnemyBow } from "./enemyBow";
@@ -69,7 +70,7 @@ export function syncVisual(a: Actor, dt: number) {
     && (a.state === "idle" || a.state === "talk" || a.state === "weapon-switch");
   f.animate(pose, rate, dt, a.moveSpeed, sneaking);
   // Vihollisen terä hehkuu noston aikana: ajoitusvihje.
-  const glow = a !== g.player && a !== g.ally && a.state === "windup" ? Math.min(1, a.stateTime / a.timing.windup) : 0;
+  const glow = a !== g.player && !isAlly(a) && a.state === "windup" ? Math.min(1, a.stateTime / a.timing.windup) : 0;
   f.setGlow(glow * (a.attack.weight === "heavy" ? 1.5 : 0.9));
   f.root.updateMatrixWorld(true);
   syncEnemyBow(a);

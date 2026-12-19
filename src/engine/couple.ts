@@ -1,25 +1,31 @@
 // Matkalaispari väijytyksessä: nuori mies ja nainen seisovat polun keskivaiheilla, Pohjan soturit
-// tulevat polun toisesta päästä ja sankari toisesta. Kun sankari näkyy, pari perääntyy hitaasti
-// häntä kohti kasvot sotureihin päin ja soturit lähtevät liikkeelle. Soturien kaaduttua naiselle voi
-// puhua (`world/coupleDialogue.ts`). Soturien tekoäly ei tunne paria, joten pari selviää aina.
+// tulevat polun toisesta päästä ja sankari toisesta. Puolessa kohtaamisista mies jää tikari kädessä
+// torjumaan sotureita ja nainen juoksee sankaria kohti; muissa pari pakenee yhdessä, ja mies kääntyy
+// taistelemaan, jos soturit saavat heidät kiinni (`coupleCombat.ts`). Kumpikin on moottorin taistelija
+// ja liittolainen (allies.ts), joten Pohjan soturit ja jousimies voivat kaataa heidät. Soturien kaaduttua
+// elossa olevalle voi puhua (`world/coupleDialogue.ts`).
 import * as THREE from "three";
-import { clone } from "three/examples/jsm/utils/SkeletonUtils.js";
-import type { GLTF } from "three/examples/jsm/loaders/GLTFLoader.js";
 import manUrl from "../../assets/matkamies.glb?url";
 import womanUrl from "../../assets/matkanainen.glb?url";
 import travellers from "../../assets/matkavaki.json";
+import { ALLY_AI } from "../allyCombat";
 import { isCoupleSite } from "../ambushTerrain";
-import type { CircleCollider } from "../collision";
-import { loadGltf } from "../folk";
+import { BLOCK_RAISE, STYLES, angleBetween, exhausted, timeToImpact, turnToward, type StrikeStyle } from "../combat";
+import { COUPLE_AI, coupleVariant, type CoupleVariant } from "../coupleCombat";
 import { t } from "../i18n";
-import { addTalkable, removeTalkable } from "../interact";
+import { addTalkable, removeTalkable, type Talkable } from "../interact";
 import { rngStream } from "../map/placement";
-import { wrapAngle } from "../npcTurn";
 import { groundHeight } from "../world";
+import { makeActor, setState, type Actor } from "./actor";
+import { addAlly, isAlly } from "./allies";
+import { bearing } from "./camera";
+import { nearestEnemy } from "./enemies";
+import { foeOf } from "./foe";
 import { showMsg } from "./hud";
+import { moveActor, startAttack } from "./melee";
 import { rescueNoticed, rescuePathX, rescueSceneFor } from "./rescueScene";
-import { g } from "./state";
-import { scene, world } from "./view";
+import { DEG, g } from "./state";
+import { world } from "./view";
 
 type PersonId = "matkamies" | "matkanainen";
 interface PersonModel {
@@ -31,48 +37,55 @@ interface PersonModel {
 }
 const MODELS = travellers.hahmot as unknown as Record<PersonId, PersonModel>;
 
-const RADIUS = 0.30;
-const TURN_RATE = 3.0;
-/** Perääntymisen vauhti (m/s). Kävelyleike soi takaperin tällä nopeudella, jotta jalat eivät liu'u. */
-const BACK_SPEED = 0.6;
-/** Pari pysähtyy näin lähelle sankaria ja jää hänen eteensä. */
-const STOP_DISTANCE = 4.5;
-const STOP_AHEAD = 3.2;
 /** Miehen ja naisen sivuetäisyys polun keskiviivasta (m): soturit mahtuvat kulkemaan välistä. */
 const SIDE_OFFSET = 1.1;
+/** Puhetunnisteet: nainen, leskeksi jäänyt nainen ja mies. */
+const WOMAN_NPC_ID = "matkanainen";
+const WIDOW_NPC_ID = "matkanainen_yksin";
+const MAN_NPC_ID = "matkamies";
 
-interface Person {
-  id: PersonId;
-  root: THREE.Object3D;
-  mixer: THREE.AnimationMixer;
-  walk: THREE.AnimationAction;
-  idle: THREE.AnimationAction;
-  action: THREE.AnimationAction;
-  collider: CircleCollider;
-  side: number;
-  x: number;
-  z: number;
+type Phase = "waiting" | "fighting" | "safe";
+
+interface Mind {
+  /** Iskut, jotka on jo harkittu torjuttaviksi (vastustaja → iskun tunniste). */
+  seen: Map<Actor, number>;
+  blockAt: number;
+  blockStance: StrikeStyle;
+  strikeAt: number;
+  /** Pakeneva mies on jäänyt kiinni ja taistelee. */
+  standing: boolean;
 }
-
-type Phase = "waiting" | "backing" | "safe";
 
 let active = false;
 let layout = rescueSceneFor(null);
-let pendingModels: Promise<[GLTF | null, GLTF | null]> | null = null;
-let people: Person[] = [];
-let colliders = new Map<PersonId, CircleCollider>();
+let variant: CoupleVariant = "flee";
 let phase: Phase = "waiting";
 let waited = 0;
-let visit = 0;
+let man: Actor | null = null;
+let woman: Actor | null = null;
+let post = new THREE.Vector3();
+let talkable: Talkable | null = null;
+let mind: Mind = freshMind();
 let wakeWarriors: () => void = () => {};
+
+function freshMind(): Mind {
+  return { seen: new Map(), blockAt: -1, blockStance: "slash", strikeAt: 0, standing: false };
+}
+
+const living = (a: Actor | null) => a && isAlly(a) ? a : null;
 
 export function coupleActive() {
   return active;
 }
 
-/** Nainen on paikalla ja voi kiittää sankaria. */
+/** Joku parista on elossa ja voi kiittää sankaria. */
 export function coupleCanThank() {
-  return active && people.some((person) => person.id === "matkanainen");
+  return active && (living(woman) !== null || living(man) !== null);
+}
+
+/** Kiittääkö nainen (muuten mies). */
+export function coupleWomanAlive() {
+  return living(woman) !== null;
 }
 
 /** Väijytys kertoo, miten soturit herätetään, kun pari huomaa sankarin. */
@@ -80,23 +93,19 @@ export function setCoupleWarriorWake(wake: () => void) {
   wakeWarriors = wake;
 }
 
-/** Palauttaa true, jos paikalla on matkalaispari. */
+/** Palauttaa true, jos paikalla on matkalaispari. Versio (puolustus tai pako) tulee paikan siemenestä. */
 export function configureCouple(site: string | null): boolean {
   active = isCoupleSite(site);
   if (!active) return false;
   layout = rescueSceneFor(site);
-  const load = (url: string, who: string) => loadGltf(url).catch((error: unknown) => {
-    console.warn(`Matkalaisen (${who}) mallia ei voitu ladata`, error);
-    return null;
-  });
-  pendingModels = Promise.all([load(manUrl, "matkamies"), load(womanUrl, "matkanainen")]);
+  variant = coupleVariant(rngStream(layout.seed, "couple-variant")());
   return true;
 }
 
 const pathX = (z: number) => rescuePathX(layout, z);
 
 /** Pukee hahmon siemenestä arvotulla asulla (samat säännöt kuin `TRAVELLERS_INTEGRATION.md`:ssä). */
-function dress(root: THREE.Object3D, id: PersonId, random: () => number): { staff: boolean; dispose(): void } {
+function dress(root: THREE.Object3D, id: PersonId, random: () => number): { dispose(): void } {
   const model = MODELS[id];
   const outfit = model.asut[Math.floor(random() * model.asut.length)];
   const part = (name: string) => `char_${id}_${name}`;
@@ -112,18 +121,18 @@ function dress(root: THREE.Object3D, id: PersonId, random: () => number): { staf
       for (const name of variants) show(name, choice !== null && name === part(`${group}_${choice}`));
     } else if (choice === null) show(part(group), false);
   }
-  // Käsiesine kiinnitetään käteen; ilman siirtoa se jäisi jalkoihin.
-  let staff = false;
-  const prop = id === "matkamies" ? "kavelysauva" : "kasikori";
-  const item = root.getObjectByName(prop);
-  const mount = root.getObjectByName(`mount_${prop}`);
-  if (item && mount) {
-    mount.add(item);
-    item.position.set(0, 0, 0);
-    item.quaternion.identity();
-    staff = id === "matkamies" ? random() < 0.5 : true;
-    item.visible = staff;
-  } else if (item) item.visible = false;
+  // Naisen kori kiinnitetään käteen; ilman siirtoa se jäisi jalkoihin. Miehen kävelysauvan Fighter jättää pois,
+  // koska mies taistelee tikarilla.
+  if (id === "matkanainen") {
+    const item = root.getObjectByName("kasikori");
+    const mount = root.getObjectByName("mount_kasikori");
+    if (item && mount) {
+      mount.add(item);
+      item.position.set(0, 0, 0);
+      item.quaternion.identity();
+      item.visible = true;
+    } else if (item) item.visible = false;
+  }
 
   const colors: Record<string, string> = { ...model.oletusvarit, ...outfit.varit };
   const materials = new Map<THREE.MeshStandardMaterial, THREE.MeshStandardMaterial>();
@@ -151,7 +160,6 @@ function dress(root: THREE.Object3D, id: PersonId, random: () => number): { staf
     object.material = Array.isArray(object.material) ? object.material.map(recolor) : recolor(object.material);
   });
   return {
-    staff,
     dispose() {
       for (const material of materials.values()) {
         if (material.name === "T_Nauha") {
@@ -164,164 +172,208 @@ function dress(root: THREE.Object3D, id: PersonId, random: () => number): { staf
   };
 }
 
-function spawnPerson(model: GLTF, id: PersonId, side: number): Person | null {
-  const root = clone(model.scene);
-  root.name = id;
-  const look = dress(root, id, rngStream(layout.seed, `couple-${id}`));
-  root.addEventListener("removed", () => look.dispose());
-  const mixer = new THREE.AnimationMixer(root);
-  // Sauvaton mies käyttää `_vapaa`-leikkeitä; naisella on vain perusleikkeet.
-  const find = (name: string) => model.animations.find((clip) => clip.name === name + (id === "matkamies" && !look.staff ? "_vapaa" : ""))
-    ?? model.animations.find((clip) => clip.name === name);
-  const walkClip = find("kavely"), idleClip = find("seisoo");
-  if (!walkClip || !idleClip) {
-    console.warn(`Matkalaisen (${id}) leikkeet puuttuvat`);
-    return null;
-  }
-  const walk = mixer.clipAction(walkClip), idle = mixer.clipAction(idleClip);
-  const z0 = layout.meetZ;
-  const spawn = world.collision.depenetrateDisc(pathX(z0) + side, z0, RADIUS);
-  root.position.set(spawn.x, groundHeight(spawn.x, spawn.z), spawn.z);
-  // Kasvot sotureihin päin (−z); yaw = atan2(dx, dz).
-  root.rotation.y = Math.PI;
-  idle.play();
-  // Eri vaihe kummallekin, jotta hengitys ei käy tahdissa.
-  idle.time = side > 0 ? 2.1 : 0;
-  mixer.update(0);
-  scene.add(root);
-  const existing = colliders.get(id);
-  const collider = existing ?? world.collision.addDynamic({
-    id: `couple-${id}`, kind: "circle", x: spawn.x, z: spawn.z, radius: RADIUS,
-    blocksMovement: true, blocksMelee: false, blocksCamera: false,
+function spawnPerson(id: PersonId, side: number): Actor {
+  const z = layout.meetZ;
+  const at = world.collision.depenetrateDisc(pathX(z) + side, z, 0.4);
+  const random = rngStream(layout.seed, `couple-${id}`);
+  const actor = makeActor({
+    character: id, loadout: "sword", ...(id === "matkamies" ? { dagger: true } : { unarmed: true }),
+    traveller: { url: id === "matkamies" ? manUrl : womanUrl, dress: (root) => dress(root, id, random) },
+  }, new THREE.Vector3(at.x, groundHeight(at.x, at.z), at.z), 0, 0xd9c08a);
+  actor.name = t(id === "matkamies" ? "couple.manName" : "couple.womanName");
+  actor.yaw = Math.PI; // kasvot sotureihin päin (−z)
+  actor.fighter.setEquipmentCarry(false, false, false);
+  addAlly(actor, id === "matkamies" ? { tag: "mies", update: updateMan } : {
+    tag: "nainen", update: updateWoman,
+    // Puolustusversiossa soturit käyvät miehen kimppuun; nainen houkuttaa vain, jos hän on selvästi lähempänä.
+    targetWeight: () => variant === "defend" && living(man) ? COUPLE_AI.womanTargetWeight : 1,
   });
-  Object.assign(collider, { x: spawn.x, z: spawn.z, blocksMovement: true });
-  colliders.set(id, collider);
-  return { id, root, mixer, walk, idle, action: idle, collider, side, x: spawn.x, z: spawn.z };
+  return actor;
 }
 
-function removeCouple() {
-  removeTalkable("matkanainen");
-  for (const person of people) {
-    person.collider.blocksMovement = false;
-    person.mixer.stopAllAction();
-    person.mixer.uncacheRoot(person.root);
-    person.root.removeFromParent();
-  }
-  people = [];
-}
-
-/** Kutsutaan väijytyksen alussa (myös uusintayrityksessä). */
+/** Kutsutaan väijytyksen alussa, myös uusintayrityksessä (edelliset on jo poistettu, ks. clearEnemies). */
 export function startCouple() {
-  removeCouple();
+  if (talkable) removeTalkable(talkable.id);
+  talkable = null;
+  man = woman = null;
   if (!active) return;
   phase = "waiting";
   waited = 0;
-  const currentVisit = ++visit;
-  void pendingModels?.then(([man, woman]) => {
-    if (visit !== currentVisit || !active) return;
-    const spawned = [
-      man ? spawnPerson(man, "matkamies", -SIDE_OFFSET) : null,
-      woman ? spawnPerson(woman, "matkanainen", SIDE_OFFSET) : null,
-    ];
-    people = spawned.filter((person): person is Person => person !== null);
-  }).catch((error: unknown) => console.warn("Matkalaisparia ei voitu tuoda polulle", error));
-}
-
-function face(person: Person, target: number, dt: number) {
-  const offset = wrapAngle(target - person.root.rotation.y);
-  person.root.rotation.y = wrapAngle(person.root.rotation.y + THREE.MathUtils.clamp(offset, -TURN_RATE * dt, TURN_RATE * dt));
-}
-
-function play(person: Person, next: THREE.AnimationAction) {
-  if (next === person.action) return;
-  next.reset().play().crossFadeFrom(person.action, 0.3, false);
-  person.action = next;
-}
-
-/** Suunta, josta uhka tulee: elävien soturien keskipiste, muuten polun etupää. */
-function threatYaw(person: Person) {
-  if (g.enemies.length === 0) return Math.PI;
-  let x = 0, z = 0;
-  for (const enemy of g.enemies) { x += enemy.pos.x; z += enemy.pos.z; }
-  x /= g.enemies.length;
-  z /= g.enemies.length;
-  return Math.atan2(x - person.x, z - person.z);
+  mind = freshMind();
+  man = spawnPerson("matkamies", -SIDE_OFFSET);
+  woman = spawnPerson("matkanainen", SIDE_OFFSET);
+  post = man.pos.clone();
 }
 
 function center() {
+  const people = [living(man), living(woman)].filter((a): a is Actor => a !== null);
+  if (people.length === 0) return { x: post.x, z: post.z };
   let x = 0, z = 0;
-  for (const person of people) { x += person.x; z += person.z; }
+  for (const a of people) { x += a.pos.x; z += a.pos.z; }
   return { x: x / people.length, z: z / people.length };
 }
 
-/** Perääntyy askeleen polkua pitkin sankaria kohti; palauttaa true, jos hahmo liikkui. */
-function backAway(person: Person, dt: number): boolean {
-  const player = g.player.pos;
-  const ahead = player.z - person.z;
-  const distance = Math.hypot(player.x - person.x, ahead);
-  // Pari ei kulje sankarin ohi: se pysähtyy hänen eteensä.
-  if (ahead < STOP_AHEAD || distance < STOP_DISTANCE) return false;
-  const step = BACK_SPEED * dt;
-  const targetZ = person.z + step * 4;
-  const heading = Math.atan2(pathX(targetZ) + person.side - person.x, targetZ - person.z);
-  person.collider.blocksMovement = false;
-  const moved = world.collision.moveDisc(person.x, person.z, Math.sin(heading) * step, Math.cos(heading) * step, RADIUS);
-  person.collider.blocksMovement = true;
-  const travelled = Math.hypot(moved.x - person.x, moved.z - person.z);
-  if (travelled < 1e-4) return false;
-  person.x = person.collider.x = moved.x;
-  person.z = person.collider.z = moved.z;
-  person.root.position.set(moved.x, groundHeight(moved.x, moved.z), moved.z);
-  // Takaperin kävely: leike soi negatiivisella nopeudella liikkeen mukaan.
-  person.walk.setEffectiveTimeScale(-(travelled / dt) / MODELS[person.id].kavelynopeus);
-  return true;
-}
-
+/** Kohtauksen kulku: herätys, puolustajan miekka esiin ja puhuttelu, kun soturit ovat kaatuneet. */
 export function updateCouple(dt: number) {
-  if (!active || people.length === 0 || dt <= 0) return;
+  if (!active || dt <= 0 || (!man && !woman)) return;
   if (phase === "waiting") {
     waited += dt;
     if (rescueNoticed(layout, center(), waited)) {
-      phase = "backing";
+      phase = "fighting";
+      mind.strikeAt = g.gameTime + COUPLE_AI.strikeMin;
+      // Puolustaja vetää tikarin heti; pakeneva vasta kiinni jäädessään.
+      if (variant === "defend") living(man)?.fighter.setEquipmentCarry(true, false, false);
       wakeWarriors();
-      showMsg(t("couple.helpTitle"), t("couple.helpSub"), 3);
+      showMsg(t("couple.helpTitle"), t(variant === "defend" ? "couple.helpSubDefend" : "couple.helpSub"), 3);
     }
   }
   if (phase !== "safe" && g.enemies.length === 0) {
     phase = "safe";
-    const woman = people.find((person) => person.id === "matkanainen");
-    if (woman) addTalkable({ id: woman.id, name: t("couple.womanName"), x: woman.x, z: woman.z });
-  }
-  for (const person of people) {
-    if (phase === "safe") attendPlayer(person, dt);
-    else {
-      face(person, threatYaw(person), dt);
-      const moving = phase === "backing" && backAway(person, dt);
-      play(person, moving ? person.walk : person.idle);
+    living(man)?.fighter.setEquipmentCarry(false, false, false);
+    const speaker = living(woman) ?? living(man);
+    if (speaker) {
+      const id = speaker === woman ? (living(man) ? WOMAN_NPC_ID : WIDOW_NPC_ID) : MAN_NPC_ID;
+      talkable = { id, name: speaker.name, x: speaker.pos.x, z: speaker.pos.z };
+      addTalkable(talkable);
     }
-    person.mixer.update(dt);
   }
+  const speaker = talkable && (talkable.id === MAN_NPC_ID ? living(man) : living(woman));
+  if (talkable && speaker) Object.assign(talkable, { x: speaker.pos.x, z: speaker.pos.z });
 }
 
-/** Vaara on ohi: käännytään sankariin päin ja jäädään odottamaan puhetta. */
-function attendPlayer(person: Person, dt: number) {
-  face(person, Math.atan2(g.player.pos.x - person.x, g.player.pos.z - person.z), dt);
-  play(person, person.idle);
+function attendPlayer(a: Actor, dt: number) {
+  a.yaw = turnToward(a.yaw, bearing(a.pos, g.player.pos), a.stats.turnSpeed * DEG * 0.7 * dt);
 }
 
-/** Peli pysähtyy keskustelun ajaksi. Pari katsoo sankaria ja hengittää silti. */
+/** Peli pysähtyy keskustelun ajaksi, mutta elossa olevat kääntyvät silti sankariin. */
 export function updateCoupleDialogue(dt: number) {
   if (!active || phase !== "safe") return;
-  for (const person of people) {
-    attendPlayer(person, dt);
-    person.mixer.update(dt);
+  for (const a of [living(man), living(woman)]) if (a) attendPlayer(a, dt);
+}
+
+/** Pakoaskel sankaria kohti; pysähtyy hänen eteensä. Palauttaa true, jos liikkui. */
+function fleeTowardHero(a: Actor, dt: number): boolean {
+  const to = g.player.pos.clone().sub(a.pos).setY(0);
+  if (g.player.state === "dead" || to.length() <= COUPLE_AI.stopNearHero) return false;
+  moveActor(a, to.normalize(), COUPLE_AI.fleeSpeed, dt);
+  a.yaw = turnToward(a.yaw, Math.atan2(to.x, to.z), a.stats.turnSpeed * DEG * dt);
+  return true;
+}
+
+/** Kasvot lähintä soturia kohti. */
+function faceThreat(a: Actor, dt: number) {
+  const e = nearestEnemy(a.pos);
+  if (e) a.yaw = turnToward(a.yaw, bearing(a.pos, e.pos), a.stats.turnSpeed * DEG * dt);
+}
+
+/** Nainen ei taistele: hän juoksee sankaria kohti ja jää hänen taakseen soturit silmissään. */
+function updateWoman(a: Actor, dt: number) {
+  a.moveSpeed = 0;
+  if (a.state === "dead") return;
+  if (phase === "safe") { attendPlayer(a, dt); return; }
+  if (phase === "waiting") { faceThreat(a, dt); return; }
+  if (a.state !== "idle") return;
+  if (!fleeTowardHero(a, dt)) faceThreat(a, dt);
+}
+
+/** Lähin soturi, joka on juuri lyömässä miestä. */
+function incoming(a: Actor): Actor | null {
+  let best: Actor | null = null, soonest = Infinity;
+  for (const e of g.enemies) {
+    if (foeOf(e) !== a || (e.state !== "windup" && e.state !== "release")) continue;
+    if (e.pos.distanceTo(a.pos) > e.attack.range + 1.2) continue;
+    const left = timeToImpact(e.stateTime, e.timing);
+    if (left < soonest) { best = e; soonest = left; }
   }
+  return best;
+}
+
+/** Onko soturi saanut pakenevan parin kiinni. */
+function caught(a: Actor): boolean {
+  const her = living(woman);
+  return g.enemies.some((e) => e.pos.distanceTo(a.pos) < COUPLE_AI.caught
+    || (her !== null && foeOf(e) === her && e.pos.distanceTo(her.pos) < COUPLE_AI.caught));
+}
+
+/** Mies: puolustaa paikallaan tai pakenee, kunnes jää kiinni. Taistellessa hän torjuu tikarilla ja lyö väleissä. */
+function updateMan(a: Actor, dt: number) {
+  a.moveSpeed = 0;
+  if (a.state === "dead") return;
+  if (phase === "safe") { attendPlayer(a, dt); return; }
+  if (phase === "waiting") { faceThreat(a, dt); return; }
+  if (variant === "flee" && !mind.standing) {
+    if (a.state === "idle" && caught(a)) {
+      mind.standing = true;
+      a.fighter.setEquipmentCarry(true, false, false);
+    } else {
+      if (a.state === "idle" && !fleeTowardHero(a, dt)) faceThreat(a, dt);
+      return;
+    }
+  }
+  fight(a, dt);
+}
+
+function fight(a: Actor, dt: number) {
+  const threat = incoming(a), target = threat ?? nearestEnemy(a.pos);
+  if (!target) return;
+  const busy = a.state === "windup" || a.state === "release" || a.state === "recovery" || a.state === "stagger";
+  if (a.state !== "rooted") a.yaw = turnToward(a.yaw, bearing(a.pos, target.pos), a.stats.turnSpeed * DEG * (busy ? 0.35 : 1) * dt);
+
+  if (a.state === "block") {
+    if ((!threat && a.stateTime > 0.3) || exhausted(a.stamina)) setState(a, "idle");
+    return;
+  }
+  if (a.state !== "idle") { mind.blockAt = -1; return; }
+
+  // Jokaista iskua harkitaan kerran. Hidas reaktio myöhästyy nopeasta iskusta, ja suunnan voi arvata väärin.
+  for (const e of g.enemies) {
+    if (foeOf(e) !== a || e.state !== "windup" || mind.seen.get(e) === e.attackId) continue;
+    if (e.pos.distanceTo(a.pos) > e.attack.range + 1.2) continue;
+    mind.seen.set(e, e.attackId);
+    if (Math.random() >= COUPLE_AI.blockChance) continue;
+    const delay = ALLY_AI.reactMin + Math.random() * ALLY_AI.reactRandom;
+    if (delay > timeToImpact(e.stateTime, e.timing) - BLOCK_RAISE.sword - 0.03) continue;
+    const real: StrikeStyle = e.attack.kind === "bash" ? "slash" : e.attack.kind;
+    const wrong = STYLES.filter((st) => st !== real);
+    mind.blockStance = Math.random() < COUPLE_AI.readChance ? real : wrong[Math.floor(Math.random() * wrong.length)];
+    const at = g.gameTime + delay;
+    mind.blockAt = mind.blockAt < 0 ? at : Math.min(mind.blockAt, at);
+  }
+  if (mind.blockAt >= 0 && g.gameTime >= mind.blockAt) {
+    mind.blockAt = -1;
+    if (threat && !exhausted(a.stamina)) {
+      setState(a, "block");
+      a.stance = mind.blockStance;
+      a.blockStart = -99; // ei täydellisiä torjuntoja
+      return;
+    }
+  }
+
+  const to = target.pos.clone().sub(a.pos).setY(0);
+  const distance = to.length();
+  const reach = a.attack.range > 0 ? Math.min(a.attack.range, 1.6) : 1.4;
+  const facing = Math.abs(angleBetween(a.yaw, bearing(a.pos, target.pos))) < 0.35;
+  // Kahden soturin puristuksessa oma isku jättäisi kyljen auki toiselle: silloin vain torjutaan.
+  const pressed = g.enemies.filter((e) => foeOf(e) === a && e.pos.distanceTo(a.pos) < COUPLE_AI.pressedRange).length >= COUPLE_AI.pressedBy;
+  if (!threat && !pressed && mind.blockAt < 0 && g.gameTime >= mind.strikeAt && a.stamina > COUPLE_AI.reserve && distance < reach && facing) {
+    const style = STYLES[Math.floor(Math.random() * STYLES.length)];
+    startAttack(a, style, Math.random() < COUPLE_AI.heavyShare ? "heavy" : "light");
+    mind.strikeAt = g.gameTime + COUPLE_AI.strikeMin + Math.random() * COUPLE_AI.strikeRandom;
+    return;
+  }
+  // Lyhyellä terällä on mentävä lähelle, mutta puolustaja ei jätä paikkaansa.
+  const tethered = variant === "defend" && a.pos.distanceTo(post) > COUPLE_AI.tether;
+  if (distance > reach - 0.2 && !tethered) moveActor(a, to.normalize(), a.stats.moveSpeed * 0.6, dt);
+  else if (tethered) moveActor(a, post.clone().sub(a.pos).setY(0).normalize(), a.stats.moveSpeed * 0.6, dt);
+  else if (distance < 0.9) moveActor(a, to.normalize().negate(), a.stats.moveSpeed * 0.5, dt);
 }
 
 export function coupleDebug() {
-  return active ? {
-    phase,
-    people: people.map((person) => ({ id: person.id, x: person.x, z: person.z, yaw: person.root.rotation.y, walking: person.action === person.walk })),
+  if (!active) return null;
+  const who = (a: Actor | null) => a && { alive: isAlly(a), hp: a.hp, state: a.state, x: a.pos.x, z: a.pos.z };
+  return {
+    phase, variant, standing: mind.standing, man: who(man), woman: who(woman), talk: talkable?.id ?? null,
+    foes: g.enemies.map((e) => { const f = foeOf(e); return f === man ? "mies" : f === woman ? "nainen" : "sankari"; }),
     layout: { meetZ: layout.meetZ, warriorZ: layout.warriorZ, noticeRange: layout.noticeRange },
-  } : null;
+  };
 }

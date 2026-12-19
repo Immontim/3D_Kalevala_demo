@@ -6,6 +6,7 @@ import villagersFUrl from "../assets/villagers_f.glb?url";
 import pohjaTanakkaUrl from "../assets/pohja_tanakka.glb?url";
 import pohjaHoikkaUrl from "../assets/pohja_hoikka.glb?url";
 import kirveetUrl from "../assets/kirveet.glb?url";
+import tikariUrl from "../assets/tikari.glb?url";
 import glovesUrl from "../assets/gloves.glb?url";
 import shoesUrl from "../assets/shoes.glb?url";
 import { FINGER_OPEN, loadGltf } from "./folk";
@@ -307,7 +308,7 @@ function mirrorArms(p: Pose): Pose {
   return o;
 }
 
-export type CharacterId = "hero" | "urho" | "pohja" | "kulkukauppias";
+export type CharacterId = "hero" | "urho" | "pohja" | "kulkukauppias" | "matkamies" | "matkanainen";
 /** Matkaväen hahmo (docs/TRAVELLERS_INTEGRATION.md) taistelijana: oma malli, jonka osat ja värit valitsee `dress`. */
 export interface TravellerBody {
   url: string;
@@ -335,8 +336,15 @@ export interface FighterLook {
   tunic?: PohjaTunic;
   /** Yhden käden ase on kirves miekan sijaan (varustus "sword" tai "sword_shield"); keihään kanssa ei vaikuta. */
   axe?: AxeModel;
-  /** Matkalainen, joka taistelee kävelysauvalla keihään ottein (varustus "spear"). */
+  /**
+   * Matkaväen vartalo (matkavaki.json). Varustuksella "spear" hän taistelee kävelysauvalla keihään ottein,
+   * muuten sauva jätetään pois ja käteen tulee tikari (`dagger`) tai ei mitään (`unarmed`).
+   */
   traveller?: TravellerBody;
+  /** Pitkä puukko eli tikari (assets/tikari.glb) miekan tilalla; miekan kehys ja liikkeet. */
+  dagger?: boolean;
+  /** Ei asetta lainkaan (matkalaisparin nainen). */
+  unarmed?: boolean;
   /** Naissankari: vartalo on jousineito (assets/villagers_f.glb) ilman jousta; aseet ja kypärä tulevat characters.glb:stä. */
   female?: boolean;
   /** Miekka on taivaanrautamiekka: oma Blender-malli, vanhoilla asseteilla värjätty varamalli. */
@@ -630,16 +638,20 @@ export class Fighter {
     this.body.add(this.weapon);
     const spear = look.loadout === "spear";
     const axe = !spear && !!look.axe;
-    // Iskun vana: miekalla koko terä, kirveellä vain pää (0,6 m otteesta), keihäällä kärki.
-    this.bladeBase.position.z = look.traveller ? 0.85 : spear ? 1.22 + SPEAR_SLIDE : axe ? 0.45 : 0.12;
-    this.bladeTip.position.z = look.traveller ? STAFF_TIP : spear ? 1.52 + SPEAR_SLIDE : axe ? 0.69 : 0.8;
+    const dagger = !spear && !axe && !!look.dagger;
+    const staff = spear && !!look.traveller;
+    // Iskun vana: miekalla koko terä, kirveellä vain pää (0,6 m otteesta), keihäällä kärki, tikarilla lyhyt terä.
+    this.bladeBase.position.z = staff ? 0.85 : spear ? 1.22 + SPEAR_SLIDE : axe ? 0.45 : dagger ? DAGGER_BLADE[0] : 0.12;
+    this.bladeTip.position.z = staff ? STAFF_TIP : spear ? 1.52 + SPEAR_SLIDE : axe ? 0.69 : dagger ? DAGGER_BLADE[1] : 0.8;
     this.weapon.add(this.bladeBase, this.bladeTip);
     // Vartalo voi tulla omasta tiedostostaan (naissankari, Pohjan tanakka ja hoikka); aseet ja kilvet
     // tulevat aina characters.glb:stä ja kirveet kirveet.glb:stä.
     const bodyUrl = look.traveller?.url ?? (look.female ? villagersFUrl : look.character === "pohja" && look.build ? POHJA_URLS[look.build] : null);
     // Sankarin nahkakengät tulevat omasta tiedostostaan (shoes.glb: kengat_hero / kengat_f).
     const shoes = look.character === "hero" && look.shoes !== false;
-    Promise.all([characterAssets, bodyUrl ? loadGltf(bodyUrl) : null, axe ? loadGltf(kirveetUrl) : null,
+    // Kirveet ja tikari tulevat omista tiedostoistaan samaan kohtaan (yhden käden aseen malli).
+    const handWeaponUrl = axe ? kirveetUrl : dagger ? tikariUrl : null;
+    Promise.all([characterAssets, bodyUrl ? loadGltf(bodyUrl) : null, handWeaponUrl ? loadGltf(handWeaponUrl) : null,
       look.gloves ? loadGltf(glovesUrl) : null, shoes ? loadGltf(shoesUrl).catch(() => null) : null])
       .then(([male, body, axes, gloves, shoeFile]) => {
         if (this.disposed) return;
@@ -805,8 +817,13 @@ export class Fighter {
       axeModel.add(axeHead);
       this.axeRoll = axeModel;
     }
-    const staffModel = traveller ? this.prepareStaff(clone) : undefined;
-    const weaponModel = axeModel ?? staffModel ?? equip[weaponName] ?? equip[this.look.loadout === "spear" ? "spear" : "sword"];
+    const staffModel = traveller && this.look.loadout === "spear" ? this.prepareStaff(clone) : undefined;
+    // Muu matkalainen ei kanna sauvaa taistelussa: se jäisi jalkoihin, kun kiinnitystä ei tehdä.
+    if (traveller && !staffModel) clone.getObjectByName("kavelysauva")?.removeFromParent();
+    // Tikarilla on miekan kehys (ote origossa, terä +z), joten se vaihtuu suoraan miekan tilalle.
+    const daggerModel = this.look.dagger && this.look.loadout !== "spear" ? axeSource?.getObjectByName("tikari")?.clone(true) : undefined;
+    const weaponModel = this.look.unarmed ? undefined
+      : axeModel ?? staffModel ?? daggerModel ?? equip[weaponName] ?? equip[this.look.loadout === "spear" ? "spear" : "sword"];
     const skyIronFallback = this.look.skyIron && weaponName !== weaponModel?.name;
     if (weaponModel) {
       if (!staffModel) weaponModel.position.set(0, 0, this.look.loadout === "spear" ? SPEAR_SLIDE : 0);
@@ -1925,6 +1942,8 @@ const FOREARM_TWIST = 0.85;
 // sormet on muotoiltu varren ympärille. d osoittaa peukalon puolelle eli keihään kärkeen päin.
 /** Kuinka paljon keihästä on työnnetty otteessa eteenpäin (m): takakäden taakse jää noin 0,3 m vartta. */
 const SPEAR_SLIDE = 0.3;
+/** Tikarin terä otteesta (m): alku ja kärki iskun vanaa varten (assets/tikari.glb: terä 0,064–0,300). */
+const DAGGER_BLADE = [0.07, 0.3] as const;
 /** Kävelysauvan liuku taistelussa (m): malli ulottuu otteesta 0,97 m alas ja 0,51 m ylös. */
 const STAFF_SLIDE = 0.57;
 const STAFF_TIP = 0.51 + STAFF_SLIDE;

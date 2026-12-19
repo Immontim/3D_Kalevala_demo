@@ -15,8 +15,8 @@ export const sfx = new Sfx();
 export const g = {
   /** Sankari. Luodaan käynnistyksessä (spawnHero) ennen kuin mikään muu käyttää tilaa. */
   player: null as unknown as Actor,
-  /** Kohtauksen liittolainen, joka taistelee itse (väijytetty kulkukauppias), tai null. Kaatunut siirtyy listaan corpses. */
-  ally: null as Actor | null,
+  /** Kohtauksen liittolaiset, jotka taistelevat itse (allies.ts). Kaatunut siirtyy listaan corpses. */
+  allies: [] as Actor[],
   /** Elossa olevat vastustajat. Kaatunut siirtyy heti listaan corpses. */
   enemies: [] as Actor[],
   /** Käynnissä oleva kohtaus: se päättää, keitä kentälle tuodaan ja milloin. Oletus on tyhjä kohtaus. */

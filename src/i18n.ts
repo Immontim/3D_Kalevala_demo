@@ -566,6 +566,7 @@ const FI = {
   "map.item.bow": "Jousi",
   "map.item.arrow": "Nuolet",
   "map.item.brokenSword": "Murtunut miekka",
+  "map.item.dagger": "Tikari",
   "map.item.brokenAxe": "Murtunut kirves",
   "map.item.brokenSpear": "Katkennut keihäs",
   "map.item.ironHelmet": "Rautakypärä",
@@ -664,6 +665,7 @@ const FI = {
   "weapon.sword": "Miekka",
   "weapon.spear": "Keihäs",
   "weapon.staff": "Kävelysauva",
+  "weapon.dagger": "Tikari",
 
   "pause.title": "Tauko",
   "pause.subtitle": "Peli on pysähdyksissä. Näppäimet voi vaihtaa tästä. Ikkunan voi raahata sivuun; Esc jatkaa peliä.",
@@ -1587,6 +1589,7 @@ const EN = {
   "map.item.bow": "Bow",
   "map.item.arrow": "Arrows",
   "map.item.brokenSword": "Broken sword",
+  "map.item.dagger": "Dagger",
   "map.item.brokenAxe": "Broken axe",
   "map.item.brokenSpear": "Broken spear",
   "map.item.ironHelmet": "Iron helmet",
@@ -1685,6 +1688,7 @@ const EN = {
   "weapon.sword": "Sword",
   "weapon.spear": "Spear",
   "weapon.staff": "Walking staff",
+  "weapon.dagger": "Dagger",
 
   "pause.title": "Paused",
   "pause.subtitle": "The game is paused. Controls can be changed here. Drag this window aside; Esc resumes the game.",

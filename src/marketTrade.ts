@@ -28,7 +28,8 @@ const MERCHANT_BUY_VALUES: Partial<Record<ItemId, number>> = {
 const FOOD_VALUES = { hare_meat: 8, boar_meat: 10, moose_meat: 10, dried_fish: 5, barley_flatbread: 3 };
 const SMITH_VALUES = {
   ...BRONZE_VALUES, ...FOOD_VALUES, bronze_spiral_clasp: 55, salt_pouch: 50,
-  sword: 60, broken_sword: 35, axe: 80, broken_axe: 40, spear: 45, broken_spear: 20, round_shield: 45,
+  // Matkamiehen tikari on vähän miekkaa halvempi (omistaja 2026-12-18).
+  sword: 60, dagger: 50, broken_sword: 35, axe: 80, broken_axe: 40, spear: 45, broken_spear: 20, round_shield: 45,
   // Sarvi kahvoiksi ja nahka palkeisiin ja hihnoihin.
   ...HUNT_TROPHY_VALUES, moose_antlers: 30,
 };

@@ -3,7 +3,7 @@
 import type { TextKey } from "../i18n";
 import { marketTradeLineKeys, type MarketTradeSpeaker } from "../marketTradeLines";
 import { COUNTERS, FLAGS } from "./registry";
-import { COUPLE_DIALOGUE, COUPLE_NEW_MEETING } from "./coupleDialogue";
+import { COUPLE_DIALOGUE, COUPLE_MAN_DIALOGUE, COUPLE_NEW_MEETING, WIDOW_DIALOGUE } from "./coupleDialogue";
 import { TRADER_DIALOGUE, TRADER_NEW_MEETING } from "./traderDialogue";
 import { MERCHANT_DIALOGUES } from "./merchantDialogue";
 import { withUrhoGift } from "./urhoGift";
@@ -1221,6 +1221,8 @@ export const GAME_WORLD: WorldData = {
     ...MARKET_DIALOGUES,
     ...MERCHANT_DIALOGUES,
     COUPLE_DIALOGUE,
+    WIDOW_DIALOGUE,
+    COUPLE_MAN_DIALOGUE,
     TRADER_DIALOGUE,
   ],
 };

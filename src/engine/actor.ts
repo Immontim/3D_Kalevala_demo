@@ -1,6 +1,7 @@
 // Taistelija pelitilanteessa: sankari tai vastustaja.
 import * as THREE from "three";
 import type { Ai } from "./ai";
+import type { AllyMind } from "./allies";
 import { ActionState, Armour, AttackDef, AttackTiming, COMBAT, Loadout, SHIELDS, STAFF_GUARD, ShieldDef, StrikeChain, StrikeStyle, WEAPONS, WeaponDef, makeAttack, styleFor, weaponOf } from "../combat";
 import { CharacterId, Fighter, FighterLook, SwordTrail } from "../fighter";
 import { Modifier, Stats, baseStats, effectiveStats } from "../stats";
@@ -10,6 +11,8 @@ import { scene } from "./view";
 
 export interface Actor {
   fighter: Fighter;
+  /** Liittolaisen oma tekoäly (allies.ts); vain kohtauksen liittolaisilla. */
+  allyMind?: AllyMind;
   trail: SwordTrail;
   pos: THREE.Vector3;
   /** Vartalon säde XZ-tason törmäyksissä. Sama rajapinta sopii myöhemmin eläimille. */
@@ -92,9 +95,10 @@ export function makeActor(look: FighterLook, pos: THREE.Vector3, level: number, 
   const fighter = new Fighter(look);
   const trail = new SwordTrail(trailColor);
   scene.add(fighter.root, trail.mesh);
-  const weapon = look.traveller ? WEAPONS.staff : weaponOf(look.loadout, !!look.skyIron, !!look.axe);
+  const staff = !!look.traveller && look.loadout === "spear";
+  const weapon = staff ? WEAPONS.staff : look.dagger || look.unarmed ? WEAPONS.dagger : weaponOf(look.loadout, !!look.skyIron, !!look.axe);
   // Matkalaisen poikittain nostettu sauva torjuu kuin kilpi.
-  const shield = look.traveller ? STAFF_GUARD : look.loadout === "sword_shield" ? SHIELDS.round : null;
+  const shield = staff ? STAFF_GUARD : look.loadout === "sword_shield" ? SHIELDS.round : null;
   const base = baseStats(look.character, level);
   const stats = effectiveStats(base, [], 0);
   return {

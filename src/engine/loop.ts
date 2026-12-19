@@ -29,7 +29,7 @@ import { updateSceneItemFocus } from "./sceneItems";
 import { closeDialogue, dialogueOpen } from "./dialogue";
 import { updateMerchantDialogue } from "./merchant";
 import { updateCoupleDialogue } from "./couple";
-import { updateTrader, updateTraderDialogue } from "./trader";
+import { updateTraderDialogue } from "./trader";
 import { closeLoot, lootOpen } from "./loot";
 import { updateExit } from "./exit";
 import { postLeftBehind, returnToMap } from "./leave";
@@ -146,11 +146,11 @@ export function simulate(realDt: number) {
       updateAi(e, enemyDt);
       updateCombatant(e, enemyDt);
     }
-    if (g.ally) {
-      updateTrader(g.ally, dt);
-      if (g.ally) updateCombatant(g.ally, dt);
+    for (const a of [...g.allies]) {
+      a.allyMind?.update(a, dt);
+      if (g.allies.includes(a)) updateCombatant(a, dt);
     }
-    const fighters = [g.player, ...(g.ally ? [g.ally] : []), ...g.enemies];
+    const fighters = [g.player, ...g.allies, ...g.enemies];
     keepApartAndInside(fighters);
     updateHazards(fighters, dt);
     g.encounter.update(dt, realDt);
@@ -165,7 +165,7 @@ export function simulate(realDt: number) {
   // Laulaja liikkuu omassa ajassaan, vaikka maailma on hidastettu.
   syncVisual(g.player, (songState || choosing || talking) && !paused ? realDt : dt);
   for (const e of g.enemies) syncVisual(e, dt * (g.gameTime < e.tempoUntil ? e.tempoScale : 1));
-  if (g.ally) syncVisual(g.ally, talking ? realDt : dt);
+  for (const a of g.allies) syncVisual(a, talking ? realDt : dt);
   for (const c of g.corpses) syncVisual(c.actor, dt);
   if (advanceWorld) {
     updateHunt(dt);

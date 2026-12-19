@@ -169,6 +169,11 @@ export function fallenTraderLootFromRolls(primaryRoll: number, detailRoll: numbe
   return FALLEN_TRADER_GOODS[Math.min(FALLEN_TRADER_GOODS.length - 1, Math.floor(detailRoll * FALLEN_TRADER_GOODS.length))];
 }
 
+/** Pelastuskohtauksen kaatuneen liittolaisen saalisarvo 0..1 omalta arvontakanavaltaan (indeksi 100 tai yli). */
+export function rescueLootRoll(seed: number, index: number): number {
+  return seededRandom(ambushLootSeed(seed >>> 0, index))();
+}
+
 /** Väijytyssiemenestä, joten uusi yritys samassa kohtaamisessa ei arvo saalista uudelleen. */
 export function fallenTraderLoot(seed: number): FallenTraderLoot | null {
   const random = seededRandom(ambushLootSeed(seed >>> 0, FALLEN_TRADER_LOOT_INDEX));

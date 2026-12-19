@@ -18,6 +18,7 @@ import { onPlayerDeath } from "./loop";
 import { foeOf } from "./foe";
 import { allyDown, enemyDown, lockTarget } from "./enemies";
 import { interruptSong, songState } from "./song";
+import { isAlly } from "./allies";
 import { fx, g, sfx } from "./state";
 import { scene, world } from "./view";
 import { takeLockedSceneItem } from "./sceneItems";
@@ -122,14 +123,14 @@ function resolveEnvironmentStrike(att: Actor, def: Actor | null) {
   if (g.events.length > 30) g.events.shift();
   emitSparks(contact, atk.weight === "heavy" ? 30 : 20, 3.5, "environment");
   sfx.hit();
-  if (foeOf(att) !== g.player || att === g.ally) return true;
+  if (foeOf(att) !== g.player || isAlly(att)) return true;
   fx.hitstop = Math.max(fx.hitstop, 0.05);
   fx.shake = Math.max(fx.shake, 0.05);
   return true;
 }
 
 /** Taistelijan nimi tapahtumalokissa (savutestit). */
-function actorTag(a: Actor) { return a === g.player ? "pelaaja" : a === g.ally ? "kauppias" : "vihollinen"; }
+function actorTag(a: Actor) { return a === g.player ? "pelaaja" : a.allyMind?.tag ?? "vihollinen"; }
 
 /** Kauppiaan ja soturin välinen isku näkyy ja kuuluu, mutta ei pysäytä ruutua eikä puhu sankarille. */
 export function resolveStrike(att: Actor, def: Actor) {
@@ -165,7 +166,7 @@ export function resolveStrike(att: Actor, def: Actor) {
   if (isPlayer && def.ai && res !== "miss" && res !== "dodged") def.ai.playerHitAt = g.gameTime;
   const heavy = atk.weight === "heavy";
   const lightAgainstUnshielded = isPlayer && !def.shield && !def.ai?.bow?.active && atk.kind !== "bash" && !heavy;
-  const staggerFreeUntil = hitsPlayer || def === g.ally || lightAgainstUnshielded ? def.staggerFreeUntil : -1;
+  const staggerFreeUntil = hitsPlayer || isAlly(def) || lightAgainstUnshielded ? def.staggerFreeUntil : -1;
   // Suojan aikana ja kesken horjahduksen jatko-osuma tekee vain vahingon.
   const staggers = hitStaggers(atk.kind, res, defState, g.gameTime, staggerFreeUntil);
   const contact = att.pos.clone().lerp(def.pos, 0.55).setY(groundHeight(def.pos.x, def.pos.z) + 1.3);
@@ -194,7 +195,7 @@ export function resolveStrike(att: Actor, def: Actor) {
     def.hp -= damage;
     if (def.hp < hpBefore) sfx.pain();
   }
-  g.events.push(`${actorTag(att)}${def === g.ally ? ">kauppias" : ""}:${atk.kind}/${atk.weight}:${res}${graced ? "+suoja" : ""}${helmetSaved ? "+kypärä" : ""}`);
+  g.events.push(`${actorTag(att)}${isAlly(def) ? `>${actorTag(def)}` : ""}:${atk.kind}/${atk.weight}:${res}${graced ? "+suoja" : ""}${helmetSaved ? "+kypärä" : ""}`);
   if (g.events.length > 30) g.events.shift();
   // Kilpi kuluu torjutuista iskuista: puolivälissä siihen tulee lovi, lopussa se hajoaa.
   const shieldBroke = wearShield(def, shieldWear(atk, res, defender));
@@ -307,7 +308,7 @@ export function killActor(a: Actor, fromBehind = false) {
   setState(a, "dead");
   fallDown(a, fromBehind);
   if (a === g.player) onPlayerDeath();
-  else if (a === g.ally) allyDown(a);
+  else if (isAlly(a)) allyDown(a);
   else enemyDown(a);
 }
 
@@ -327,9 +328,13 @@ function strikeTarget(att: Actor): Actor | null {
     const to = e.pos.clone().sub(att.pos);
     return inStrikeZone({ distance: e.pos.distanceTo(att.stepFrom), angleToDefender: angleBetween(att.yaw, Math.atan2(to.x, to.z)) }, att.attack);
   };
-  if (att !== g.player && att !== g.ally) {
-    const foe = foeOf(att), other = foe === g.player ? g.ally : g.player;
-    if (other && other.state !== "dead" && !inZone(foe) && inZone(other)) return other;
+  if (att !== g.player && !isAlly(att)) {
+    const foe = foeOf(att);
+    if (!inZone(foe)) {
+      // Kohde väisti ulottuvilta: isku osuu toiseen, joka on juuri iskun tiellä (sankari tai liittolainen).
+      const other = [g.player, ...g.allies].find((o) => o !== foe && o.state !== "dead" && inZone(o));
+      if (other) return other;
+    }
     return foe.state === "dead" ? null : foe;
   }
   const locked = att === g.player ? lockTarget() : null;
@@ -405,7 +410,7 @@ export function updateCombatant(a: Actor, dt: number) {
   } else if (a.state === "stagger") {
     if (a.stateTime >= COMBAT.staggerTime) {
       // Usea lyöjä ei saa pitää sankaria horjahdusketjussa: hetken rauha ennen seuraavaa horjahdusta.
-      if (a === g.player || a === g.ally) a.staggerFreeUntil = g.gameTime + COMBAT.staggerImmunity;
+      if (a === g.player || isAlly(a)) a.staggerFreeUntil = g.gameTime + COMBAT.staggerImmunity;
       else if (a.staggeredByLight) a.staggerFreeUntil = g.gameTime + COMBAT.lightStaggerImmunity;
       setState(a, "idle");
     }

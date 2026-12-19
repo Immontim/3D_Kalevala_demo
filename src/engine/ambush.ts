@@ -12,6 +12,7 @@ import {
   fallenTraderLoot,
   FALLEN_TRADER_LOOT_INDEX,
   type FallenTraderLoot,
+  rescueLootRoll,
   RESCUE_WARRIORS,
   warriorNameKey,
 } from "../ambush";
@@ -28,7 +29,8 @@ import type { Encounter } from "./encounter";
 import { showMsg } from "./hud";
 import type { Pickable } from "./sceneItems";
 import { g } from "./state";
-import { configureCouple, coupleActive, coupleCanThank, setCoupleWarriorWake, startCouple, updateCouple } from "./couple";
+import { FALLEN_MAN_LOOT_INDEX, FALLEN_WOMAN_LOOT_INDEX, fallenManLootFromRoll, fallenWomanLootFromRoll, type CoupleLoot } from "../coupleCombat";
+import { configureCouple, coupleActive, coupleCanThank, coupleWomanAlive, setCoupleWarriorWake, startCouple, updateCouple } from "./couple";
 import { rescueSceneFor, rescueWarriorSpots } from "./rescueScene";
 import { campaignStore } from "./store";
 import { configureTrader, setTraderWarriorWake, spawnTrader, traderCanThank, updateTraderScene } from "./trader";
@@ -75,7 +77,7 @@ export function ambushExitMapDir(exit: SceneExit): MapDir | null {
 let deathReturn: { at: number; go: () => void } | null = null;
 
 /** Väijyjän saalis tai kaatuneen kauppiaan kontin tavara. */
-type RolledAmbushLoot = ReturnType<typeof ambushLoot> | FallenTraderLoot | null;
+type RolledAmbushLoot = ReturnType<typeof ambushLoot> | FallenTraderLoot | CoupleLoot | null;
 
 interface AmbushCorpse {
   actor: Actor;
@@ -195,13 +197,20 @@ export const ambush: Encounter = {
       return;
     }
     ambushState.cleared = true;
-    showMsg(t("ambush.cleared"), t(coupleCanThank() ? "couple.clearedSub" : traderCanThank() ? "trader.clearedSub" : "ambush.clearedSub"), 3.2);
+    const sub = coupleCanThank() ? (coupleWomanAlive() ? "couple.clearedSub" : "couple.clearedSubMan")
+      : traderCanThank() ? "trader.clearedSub" : "ambush.clearedSub";
+    showMsg(t("ambush.cleared"), t(sub), 3.2);
   },
-  onAllyDown(trader) {
-    // Kaatuneen kauppiaan kontin voi tutkia, kun soturit ovat kaatuneet; kolmasosassa siinä on jotain.
-    const loot = fallenTraderLoot(ambushState.seed);
-    corpses.set(trader, { actor: trader, spawnIndex: FALLEN_TRADER_LOOT_INDEX, loot, fallen: true, resolved: false });
-    showMsg(t("trader.downTitle"), t("trader.downSub"), 3);
+  onAllyDown(ally) {
+    // Kaatuneen liittolaisen voi tutkia, kun soturit ovat kaatuneet. Saalis tulee väijytyssiemenestä.
+    const seed = ambushState.seed;
+    const fallen: { index: number; loot: RolledAmbushLoot; msg: "couple.manDown" | "couple.womanDown" | "trader.down" } = ally.character === "matkamies"
+      ? { index: FALLEN_MAN_LOOT_INDEX, loot: fallenManLootFromRoll(rescueLootRoll(seed, FALLEN_MAN_LOOT_INDEX)), msg: "couple.manDown" }
+      : ally.character === "matkanainen"
+        ? { index: FALLEN_WOMAN_LOOT_INDEX, loot: fallenWomanLootFromRoll(rescueLootRoll(seed, FALLEN_WOMAN_LOOT_INDEX)), msg: "couple.womanDown" }
+        : { index: FALLEN_TRADER_LOOT_INDEX, loot: fallenTraderLoot(seed), msg: "trader.down" };
+    corpses.set(ally, { actor: ally, spawnIndex: fallen.index, loot: fallen.loot, fallen: true, resolved: false });
+    showMsg(t(`${fallen.msg}Title`), t(`${fallen.msg}Sub`), 3);
   },
   onPlayerDeath(goToMap) {
     // Väijyjät vievät kaikki ruoat (omistaja 2026-11-26). Epäonnistunut tallennus jättää ruoat; paluu tapahtuu silti.
