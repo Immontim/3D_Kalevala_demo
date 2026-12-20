@@ -259,7 +259,8 @@ describe("aseet ja iskut parametreina", () => {
   it("vahinko on lyöjän voima × ase × isku", () => {
     expect(strikeDamage(20, slash, "hit", "idle")).toBeCloseTo(20);
     expect(strikeDamage(20, heavySlash, "hit", "idle")).toBeCloseTo(34);
-    expect(strikeDamage(20, slash, "hit", "rooted")).toBeCloseTo(40);
+    expect(strikeDamage(20, slash, "hit", "rooted")).toBeCloseTo(20);
+    expect(strikeDamage(14, heavySlash, "hit", "rooted")).toBeCloseTo(14 * 1.7);
     expect(strikeDamage(20, slash, "blocked", "block")).toBe(0);
     // Kilpityöntö: kiinteä 1 HP voimasta ja juuttumisesta riippumatta, myös torjunnan murtaessaan.
     expect(strikeDamage(20, BASH, "guardbreak", "block")).toBe(1);
@@ -337,8 +338,8 @@ describe("ajoitukset", () => {
     expect(chargeLevel(heavySlash.timing.windup / 2, heavySlash)).toBeCloseTo(0.5);
     expect(chargeLevel(5, heavySlash)).toBe(1);
   });
-  it("suohon laulettu ottaa tuplavahingon", () => {
-    expect(damageFor(20, "rooted")).toBe(40);
+  it("suohon laulettu ottaa normaalin asevahingon", () => {
+    expect(damageFor(20, "rooted")).toBe(20);
     expect(damageFor(20, "rooted", 1)).toBe(20); // Louhen suo ei tuplaa vartijoiden iskuja
     expect(damageFor(20, "idle")).toBe(20);
   });
