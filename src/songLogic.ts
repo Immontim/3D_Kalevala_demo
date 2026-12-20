@@ -50,7 +50,7 @@ export const SONG = {
   sleepSlowScale: 0.5,
   sleepSlowSeconds: 6,
   /** Säekaarten hiipumisaika laulun päätyttyä, laulukohtaisesti (sekunteja, reaaliaikaa). */
-  fade: { bog: 1.2, heal: 1.2, sleep: 1.6, strength: 1.2 },
+  fade: { bog: 3, heal: 3, sleep: 3, strength: 3 },
 };
 
 /** Pienin osuus pairPause-maksimista, jonka arvottu tauko saa: tauon pitää aina erottua. */

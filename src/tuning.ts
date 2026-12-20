@@ -54,7 +54,15 @@ function numberLeaves(tree: Tree, prefix = "", out = new Map<string, number>()):
 }
 
 /** Oletusarvot: taulukoiden sisältö sellaisena kuin koodi ne määrittelee. */
-export const DEFAULTS: ReadonlyMap<string, number> = numberLeaves(ROOTS);
+const defaults = numberLeaves(ROOTS);
+// Luokat ja kiinteä aaltolista ohittavat nämä vanhat säädöt myös JSON-tuonnissa.
+for (const path of defaults.keys()) {
+  if (/^characters\.(urho|pohja)\.(hp|stamina|power)$/.test(path)
+    || /^waves\.(hpPerWave|powerPerWave|twoFrom|threeFrom|hpScaleTwo|hpScaleThree)$/.test(path)) {
+    defaults.delete(path);
+  }
+}
+export const DEFAULTS: ReadonlyMap<string, number> = defaults;
 
 export function getValue(path: string): number | undefined {
   let node: unknown = ROOTS;
@@ -82,41 +90,38 @@ export interface Field {
   step: number;
 }
 
-const character = (group: string, id: string): Field[] => [
-  { group, label: t("tune.field.hp"), path: `characters.${id}.hp`, min: 1, max: 1000, step: 5 },
-  { group, label: t("tune.field.stamina"), path: `characters.${id}.stamina`, min: 1, max: 1000, step: 5 },
-  { group, label: t("tune.field.staminaRegen"), path: `characters.${id}.staminaRegen`, min: 0, max: 50, step: 0.5 },
-  { group, label: t("tune.field.power"), path: `characters.${id}.power`, min: 0, max: 200, step: 1 },
-  { group, label: t("tune.field.turnSpeed"), path: `characters.${id}.turnSpeed`, min: 10, max: 1440, step: 5 },
-];
-const reaction = (group: string, id: string): Field =>
-  ({ group, label: t("tune.field.reaction"), path: `characters.${id}.reaction`, min: 0, max: 3, step: 0.05 });
+const character = (group: string, id: "hero" | "urho" | "pohja"): Field[] => {
+  const fields: Field[] = [
+    { group, label: t("tune.field.hp"), path: `characters.${id}.hp`, min: 1, max: 1000, step: 5 },
+    { group, label: t("tune.field.stamina"), path: `characters.${id}.stamina`, min: 1, max: 1000, step: 5 },
+    { group, label: t("tune.field.staminaRegen"), path: `characters.${id}.staminaRegen`, min: 0, max: 50, step: 0.5 },
+    { group, label: t("tune.field.power"), path: `characters.${id}.power`, min: 0, max: 200, step: 1 },
+    { group, label: t("tune.field.turnSpeed"), path: `characters.${id}.turnSpeed`, min: 10, max: 1440, step: 5 },
+    { group, label: t("tune.field.reaction"), path: `characters.${id}.reaction`, min: 0, max: 3, step: 0.05 },
+  ];
+  // Soturiluokka määrää vihollisen elämän, kestävyyden ja voiman myös aalloissa.
+  return fields.filter(f => DEFAULTS.has(f.path) && f.path !== "characters.hero.reaction");
+};
 
 /** Säätövälilehden kentät ryhmittäin. Rajat koskevat myös JSON-tekstistä luettuja arvoja. */
 export const FIELDS: readonly Field[] = [
   ...character(t("tune.group.hero"), "hero"),
-  ...character(t("tune.group.urho"), "urho"), reaction(t("tune.group.urho"), "urho"),
-  ...character(t("tune.group.pohja"), "pohja"), reaction(t("tune.group.pohja"), "pohja"),
+  ...character(t("tune.group.urho"), "urho"),
+  ...character(t("tune.group.pohja"), "pohja"),
   { group: t("tune.group.controls"), label: t("tune.field.mouseSens"), path: "controls.mouseSens", min: 0.01, max: 1, step: 0.01 },
-  { group: t("tune.group.controls"), label: t("tune.field.attackTurn"), path: "enemyAi.attackTurnScale", min: 0, max: 1, step: 0.05 },
-  { group: t("tune.group.controls"), label: t("tune.field.advanceChance"), path: "enemyAi.advanceChance", min: 0, max: 1, step: 0.05 },
-  { group: t("tune.group.controls"), label: t("tune.field.advanceScale"), path: "enemyAi.advanceScale", min: 0, max: 1.5, step: 0.05 },
-  { group: t("tune.group.waves"), label: t("tune.field.hpPerWave"), path: "waves.hpPerWave", min: 0, max: 200, step: 5 },
-  { group: t("tune.group.waves"), label: t("tune.field.powerPerWave"), path: "waves.powerPerWave", min: 0, max: 20, step: 0.5 },
+  { group: t("tune.group.ai"), label: t("tune.field.attackTurn"), path: "enemyAi.attackTurnScale", min: 0, max: 1, step: 0.05 },
+  { group: t("tune.group.ai"), label: t("tune.field.advanceChance"), path: "enemyAi.advanceChance", min: 0, max: 1, step: 0.05 },
+  { group: t("tune.group.ai"), label: t("tune.field.advanceScale"), path: "enemyAi.advanceScale", min: 0, max: 1.5, step: 0.05 },
+  { group: t("tune.group.ai"), label: t("tune.field.maxAttackers"), path: "enemyAi.maxAttackers", min: 1, max: 4, step: 1 },
+  { group: t("tune.group.ai"), label: t("tune.field.waitBack"), path: "enemyAi.waitBack", min: 0, max: 5, step: 0.1 },
+  { group: t("tune.group.ai"), label: t("tune.field.spread"), path: "enemyAi.spread", min: 0, max: 8, step: 0.1 },
+  { group: t("tune.group.ai"), label: t("tune.field.flankMax"), path: "enemyAi.flankMax", min: 30, max: 180, step: 5 },
+  { group: t("tune.group.guard"), label: t("tune.field.graceBlock"), path: "combat.graceBlock", min: 0, max: 5, step: 0.05 },
+  { group: t("tune.group.guard"), label: t("tune.field.graceParry"), path: "combat.graceParry", min: 0, max: 5, step: 0.05 },
+  { group: t("tune.group.guard"), label: t("tune.field.graceArc"), path: "combat.graceArc", min: 0, max: 180, step: 5 },
+  { group: t("tune.group.guard"), label: t("tune.field.staggerImmunity"), path: "combat.staggerImmunity", min: 0, max: 2, step: 0.05 },
   { group: t("tune.group.waves"), label: t("tune.field.restHp"), path: "waves.restHp", min: 0, max: 1000, step: 5 },
   { group: t("tune.group.waves"), label: t("tune.field.restStamina"), path: "waves.restStamina", min: 0, max: 1000, step: 5 },
-  { group: t("tune.group.waves"), label: t("tune.field.twoFrom"), path: "waves.twoFrom", min: 1, max: 99, step: 1 },
-  { group: t("tune.group.waves"), label: t("tune.field.threeFrom"), path: "waves.threeFrom", min: 1, max: 99, step: 1 },
-  { group: t("tune.group.waves"), label: t("tune.field.hpScaleTwo"), path: "waves.hpScaleTwo", min: 0.1, max: 2, step: 0.05 },
-  { group: t("tune.group.waves"), label: t("tune.field.hpScaleThree"), path: "waves.hpScaleThree", min: 0.1, max: 2, step: 0.05 },
-  { group: t("tune.group.waves"), label: t("tune.field.maxAttackers"), path: "enemyAi.maxAttackers", min: 1, max: 4, step: 1 },
-  { group: t("tune.group.waves"), label: t("tune.field.waitBack"), path: "enemyAi.waitBack", min: 0, max: 5, step: 0.1 },
-  { group: t("tune.group.waves"), label: t("tune.field.spread"), path: "enemyAi.spread", min: 0, max: 8, step: 0.1 },
-  { group: t("tune.group.waves"), label: t("tune.field.flankMax"), path: "enemyAi.flankMax", min: 30, max: 180, step: 5 },
-  { group: t("tune.group.waves"), label: t("tune.field.graceBlock"), path: "combat.graceBlock", min: 0, max: 5, step: 0.05 },
-  { group: t("tune.group.waves"), label: t("tune.field.graceParry"), path: "combat.graceParry", min: 0, max: 5, step: 0.05 },
-  { group: t("tune.group.waves"), label: t("tune.field.graceArc"), path: "combat.graceArc", min: 0, max: 180, step: 5 },
-  { group: t("tune.group.waves"), label: t("tune.field.staggerImmunity"), path: "combat.staggerImmunity", min: 0, max: 2, step: 0.05 },
   { group: t("tune.group.stamina"), label: t("tune.field.lightCost"), path: "stamina.light", min: 0, max: 100, step: 1 },
   { group: t("tune.group.stamina"), label: t("tune.field.heavyCost"), path: "stamina.heavy", min: 0, max: 100, step: 1 },
   { group: t("tune.group.stamina"), label: t("tune.field.blockHit"), path: "stamina.blockHit", min: 0, max: 100, step: 1 },

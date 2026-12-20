@@ -33,6 +33,11 @@ export function validProgression(value: Record<string, unknown>): boolean {
     && Array.isArray(discoveries) && discoveries.every(id => typeof id === "string");
 }
 
+/** Säätövalikon 100 on neutraali kaikilla tasoilla. */
+export function tunedMaximum(levelValue: number, setting: number) {
+  return Math.max(1, levelValue + setting - 100);
+}
+
 export function heroStats(player: Progression) {
   const level = heroLevel(player);
   const start = LEVEL_XP[level - 1];

@@ -76,7 +76,7 @@ export const COMBAT = {
   /** Liikenopeuden kerroin torjunnan, noston ja palautumisen aikana. */
   guardMoveScale: 0.41,
   /** Suohon laulettu ottaa vahingon tällä kertoimella. */
-  rootedDamage: 2,
+  rootedDamage: 1,
   /** Laulun voiman kertyminen osumasta ja täydellisestä torjunnasta, ja mittarin koko. */
   songGainHit: 16,
   songGainParry: 32,

@@ -50,6 +50,11 @@ describe("säädettävät arvot", () => {
     }
     expect(new Set(FIELDS.map((f) => f.path)).size).toBe(FIELDS.length);
   });
+  it("luokkien ja kiinteiden aaltojen korvaamat säädöt eivät näy aktiivisina", () => {
+    const old = ["characters.urho.hp", "characters.pohja.power", "waves.twoFrom", "waves.hpPerWave"];
+    expect(parseChanges(Object.fromEntries(old.map(path => [path, 3]))).rejected).toEqual(old);
+    expect(FIELDS.filter(f => f.path.startsWith("waves.")).map(f => f.path)).toEqual(["waves.restHp", "waves.restStamina"]);
+  });
   it("muutos vaikuttaa pelin taulukoihin ja palautuu oletuksiin", () => {
     applyTuning({ characters: { hero: { hp: 150 } }, song: { speed: 1.75 }, weapons: { spear: { reach: 1.4 } } });
     expect(CHARACTERS.hero.hp).toBe(150);
@@ -81,16 +86,16 @@ describe("säädettävät arvot", () => {
     expect(clampValue("enemyAi.blockSpearBonus", -0.3)).toBe(-0.3);
   });
   it("vienti sisältää version ja vain muutetut arvot, ja sen voi lukea takaisin", () => {
-    applyTuning({ "characters.urho.stamina": 75, waves: { restHp: 50 } });
+    applyTuning({ "characters.urho.turnSpeed": 75, waves: { restHp: 50 } });
     const text = exportTuning("v00.00.00");
     expect(JSON.parse(text)).toEqual({
       peli: "Laulun miekka", versio: "v00.00.00",
-      muutokset: { characters: { urho: { stamina: 75 } }, waves: { restHp: 50 } },
+      muutokset: { characters: { urho: { turnSpeed: 75 } }, waves: { restHp: 50 } },
     });
     resetTuning();
     const back = parseTuningText(text);
     expect("error" in back).toBe(false);
-    if (!("error" in back)) expect([...back.values]).toEqual([["characters.urho.stamina", 75], ["waves.restHp", 50]]);
+    if (!("error" in back)) expect([...back.values]).toEqual([["characters.urho.turnSpeed", 75], ["waves.restHp", 50]]);
   });
   it("virheellinen teksti ei muuta mitään", () => {
     expect(parseTuningText("{ rikki")).toHaveProperty("error");
