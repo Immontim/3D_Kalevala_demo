@@ -162,13 +162,21 @@ function updateRearWarn() {
   el.style.transform = `translate(${-Math.sin(rel) * r}px, ${-Math.cos(rel) * r}px) rotate(${-rel}rad)`;
 }
 
+/** Eläinvastustaja (karhu) vastustajan mittarissa: vain elämä, ei kestävyyttä eikä kilpeä. */
+export interface CreatureMeter { name: string; hp: number; maxHp: number }
+let creatureMeter: (() => CreatureMeter | null) | null = null;
+/** Kohtaus asettaa eläimen mittarin (null poistaa). Taistelija menee aina eläimen edelle. */
+export function setCreatureMeter(fn: (() => CreatureMeter | null) | null) { creatureMeter = fn; }
+
 export function updateHud() {
   const foe = shownEnemy();
+  const creature = foe ? null : creatureMeter?.() ?? null;
   // Ilman vastustajaa mittari on piilossa; tauolla se näkyy, jotta sen voi raahata paikalleen.
-  $("meterEnemy").style.visibility = foe || paused ? "" : "hidden";
-  $("ename").textContent = foe ? foe.name : "";
+  $("meterEnemy").style.visibility = foe || creature || paused ? "" : "hidden";
+  $("ename").textContent = foe ? foe.name : creature ? creature.name : "";
   $("php").style.width = `${(Math.max(0, g.player.hp) / g.player.stats.maxHp) * 100}%`;
-  $("ehp").style.width = foe ? `${(Math.max(0, foe.hp) / foe.stats.maxHp) * 100}%` : "0%";
+  const eHp = foe ? foe.hp / foe.stats.maxHp : creature ? creature.hp / creature.maxHp : 0;
+  $("ehp").style.width = `${Math.max(0, eHp) * 100}%`;
   pulseOnDot($("ehp").parentElement!, foe);
   // Lukuarvot: elämä pyöristetään ylöspäin (1 = vielä hengissä), kestävyys alaspäin (käytettävissä oleva).
   const num = (v: number, max: number, up: boolean) => `${up ? Math.ceil(Math.max(0, v)) : Math.floor(Math.max(0, v))} / ${Math.round(max)}`;
@@ -182,7 +190,7 @@ export function updateHud() {
     mark.classList.toggle("hidden", !show);
     if (show) { mark.style.left = `${((p.x + 1) / 2) * innerWidth}px`; mark.style.top = `${((1 - p.y) / 2) * innerHeight}px`; }
   } else mark.classList.add("hidden");
-  $("ehpNum").textContent = foe ? num(foe.hp, foe.stats.maxHp, true) : "";
+  $("ehpNum").textContent = foe ? num(foe.hp, foe.stats.maxHp, true) : creature ? num(creature.hp, creature.maxHp, true) : "";
   updateFoeBars(locked);
   updateRearWarn();
   const staminaBar = (id: string, a: Actor | null) => {
@@ -192,6 +200,8 @@ export function updateHud() {
   };
   staminaBar("psta", g.player);
   staminaBar("esta", foe);
+  // Eläimen kestävyys on loputon: palkkia ei näytetä.
+  $("esta").parentElement!.style.visibility = creature ? "hidden" : "";
   const s = $("psong");
   s.style.width = `${(g.songPower / COMBAT.songMax) * 100}%`;
   s.classList.toggle("full", g.songPower >= COMBAT.songMax);

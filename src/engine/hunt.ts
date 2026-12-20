@@ -641,7 +641,7 @@ function updateGame(dt: number) {
   const heard = sounds.flatMap((s) => (s.kind === "sound" ? [{ x: s.x, z: s.z, loudness: s.loudness }] : []));
   updateBoars(dt, heard);
   updateMoose(dt, heard);
-  if (ROTKO_BEAR) updateBearScene(dt);
+  if (ROTKO_BEAR) updateBearScene(dt, heard);
   sounds = [];
   const env = {
     rng,

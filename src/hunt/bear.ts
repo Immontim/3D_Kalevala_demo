@@ -22,6 +22,8 @@ export const BEAR = {
   /** Herääminen: sankari näin lähellä pesää (m), hiipien puolet. */
   wakeRange: 12,
   wakeRangeSneak: 6,
+  /** Kuulo: nuolen tai muun äänen osuma näin monen äänekkyysyksikön päässä herättää (villisika 1,2). */
+  hearing: 1.2,
   /** Nousu makuulta (s). */
   wakeTime: 2.4,
   /** Rynnäkkö sankarin etäisyydellä (m) ja rynnäköiden väli (s). */
@@ -40,6 +42,11 @@ export const BEAR = {
   contactRange: 1.6,
   contactArc: 0.85,
   chargeDamage: 30,
+  /** Keihään vastaanotto (omistaja 2026-12-20: keihäs on karhuase): torjunta-asennossa karhuun päin pidetty
+   *  keihäs ottaa rynnäkön vastaan kärjellään tällä etäisyydellä (m). Karhu keihästää itsensä: iso vahinko
+   *  ja pitkä pökerrys, sankari vain työntyy taaksepäin. */
+  braceRange: 2.8,
+  braceDamage: 5,
   recoverTime: 1.4,
   /** Kiveen tai seinään päättynyt rynnäkkö: karhu on pökerryksissä pidempään. */
   rammedTime: 2.2,
@@ -102,7 +109,13 @@ export interface BearEnv {
   escapeZ: number;
 }
 
-export interface BearHero { x: number; z: number; alive: boolean; hittable: boolean; sneaking?: boolean }
+export interface BearHero {
+  x: number; z: number; alive: boolean; hittable: boolean; sneaking?: boolean;
+  /** Keihäs torjunta-asennossa karhuun päin (engine/bear.ts). */
+  braced?: boolean;
+}
+/** Ääni kohtauksessa, esim. ohi mennyt nuoli (archery.impactLoudness). */
+export interface BearSound { x: number; z: number; loudness: number }
 
 export type BearEvent =
   | { kind: "woke" }
@@ -110,6 +123,7 @@ export type BearEvent =
   | { kind: "charge" }
   | { kind: "contact"; dirX: number; dirZ: number }
   | { kind: "rammed" }
+  | { kind: "impaled"; dead: boolean; dirX: number; dirZ: number }
   | { kind: "pawStart"; paw: PawKind }
   | { kind: "paw"; paw: PawKind; dirX: number; dirZ: number }
   | { kind: "whiff"; paw: PawKind }
@@ -156,8 +170,11 @@ export function bearDangerous(b: Bear): boolean {
 /** Osumapallot maailmassa (nuolet ja sankarin isku). */
 export function bearHitSpheres(b: Bear, ground: number): { x: number; y: number; z: number; r: number }[] {
   const sx = Math.sin(b.yaw), sz = Math.cos(b.yaw);
-  const low = b.state === "sleep" || b.state === "dead" ? 0.55 : 1;
-  return BEAR.hitSpheres.map((s) => ({ x: b.x + sx * s.along, y: ground + s.y * low, z: b.z + sz * s.along, r: s.r }));
+  // Makaava karhu on matala ja leveä (kyljellään): pallot alempana ja vähän isompina, jotta kaukaa ja
+  // ylhäältä tähdätty nuoli ei mene maahan karhun eteen.
+  const lying = b.state === "sleep" || b.state === "dead";
+  const low = lying ? 0.5 : 1, grow = lying ? 1.25 : 1;
+  return BEAR.hitSpheres.map((s) => ({ x: b.x + sx * s.along, y: ground + s.y * low, z: b.z + sz * s.along, r: s.r * grow }));
 }
 
 /**
@@ -176,7 +193,9 @@ export function damageBear(b: Bear, amount: number, heavy: boolean): "dead" | "h
   }
   if (b.state === "sleep") enter(b, "wake");
   else if (b.state === "return") { enter(b, "idle"); b.pauseLeft = 0.2; }
-  else if (heavy && (b.state === "idle" || b.state === "approach" || b.state === "recover")) enter(b, "flinch");
+  // Pökerryksessä (keihäs, törmäys) karhu ei horjahda: horjahdus lyhentäisi pökerrystä, ja ohje käskee pistämään.
+  else if (heavy && (b.state === "idle" || b.state === "approach"
+    || (b.state === "recover" && b.pauseLeft - b.stateTime <= BEAR.flinchTime))) enter(b, "flinch");
   return "hurt";
 }
 
@@ -194,7 +213,7 @@ function readyCharge(b: Bear, env: BearEnv) {
 }
 
 /** Yksi päivitysaskel. Palauttaa tapahtumat, jotka 3D-kerros näyttää ja joiden vahingon se laskee. */
-export function updateBear(b: Bear, dt: number, hero: BearHero, env: BearEnv): BearEvent[] {
+export function updateBear(b: Bear, dt: number, hero: BearHero, env: BearEnv, sounds: readonly BearSound[] = []): BearEvent[] {
   const events: BearEvent[] = [];
   if (b.state === "dead") return events;
   b.clock += dt;
@@ -218,7 +237,8 @@ export function updateBear(b: Bear, dt: number, hero: BearHero, env: BearEnv): B
   switch (b.state) {
     case "sleep": {
       const range = hero.sneaking ? BEAR.wakeRangeSneak : BEAR.wakeRange;
-      if (hero.alive && dist < range && hero.z < env.escapeZ) { enter(b, "wake"); events.push({ kind: "woke" }); }
+      const heard = sounds.some((n) => Math.hypot(n.x - b.x, n.z - b.z) <= n.loudness * BEAR.hearing);
+      if (heard || (hero.alive && dist < range && hero.z < env.escapeZ)) { enter(b, "wake"); events.push({ kind: "woke" }); }
       break;
     }
     case "wake":
@@ -265,6 +285,19 @@ export function updateBear(b: Bear, dt: number, hero: BearHero, env: BearEnv): B
         turnToward(b, hero.x, hero.z, BEAR.chargeTurn, dt);
         // Ohitettu: sankari jäi karhun taakse (sivuaskel).
         if (facing > Math.PI / 2 && dist < 4) b.passed = true;
+      }
+      // Keihään kärki on sankarin edessä: vastaanotto ratkeaa ennen rynnäkön osumaa.
+      if (!b.chargeHit && hero.braced && hero.alive && dist < BEAR.braceRange && facing < BEAR.contactArc) {
+        b.chargeHit = true;
+        b.hp = Math.max(0, b.hp - BEAR.braceDamage);
+        b.angry = true;
+        const dead = b.hp <= 0;
+        events.push({ kind: "impaled", dead, dirX: Math.sin(b.yaw), dirZ: Math.cos(b.yaw) });
+        if (dead) { enter(b, "dead"); b.speed = 0; return events; }
+        enter(b, "recover");
+        b.pauseLeft = BEAR.rammedTime;
+        readyCharge(b, env);
+        break;
       }
       const want = BEAR.chargeSpeed * dt;
       const moved = step(b, env, BEAR.chargeSpeed, dt);
