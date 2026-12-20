@@ -6,19 +6,20 @@ Säännöt: `AGENTS.md`, kohta "Handoff: kontekstiin mahtuva, ei hautausmaa".
 
 ## Nykytila
 
-Päivitetty 2026-12-19 (Codex, pohja `origin/main` `aa08e74`, `codex/tuning-scope`, tämän handoffin commit, tarkista merge-tila).
+Päivitetty 2026-12-20 (Claude, pohja `origin/main` `aa08e74`, branch `claude/rotko-fix`, tarkista merge-tila).
 
-- **v10.01.01** Koodi valmis, ei deployattu. `bun install --frozen-lockfile`, `bun run test --maxWorkers=4`
-  (1006), `bunx tsc --noEmit`, `bun run lint`, `bun run build` OK (suuri 3D-paketti).
-  Käsin IAB erämaa 59–60 FPS, ei konsolivirheitä. Tyhjä XP-ilmoitus, neljä 3 s kenttää ja
-  Säätö 110/110 → tasolla 1 esikatselu ja HUD 90/85, palautus 80/75. Suoiskuja ja hiipumista ei pelattu.
-  `tunedMaximum` säilyttää eron sataan kaikilla tasoilla. Luokka ohittaa HP/STA/voiman myös aalloissa.
-- **Rotkolaakso ja karhu.** `rotkoLayout.ts`, `world.ts` (`placeRotko`, `clearRotkoCamera`),
-  `hunt/bear.ts`, `engine/bear.ts`. Kartan `cave-rock` vain noin 2 %:lla kartoista, testaa kohtausoikotiestä.
-  `HUNTING`, `setCreatureStrike`, `g.danger`, `rotko.bearSlain`, kätkö `rotko-cache:<siemen>:loot:<i>`.
-  `fine_ring_mail` kerroin 0,82, 3D:ssä tavallinen paita. Debug `__game.bear`, `hurtBear`, `resetBear`.
-  Omistajan pelitesti avoinna, ks. `docs/ROTKO_INTEGRATION.md`.
-- **Kehitys.** `progression.ts` johtaa XP:stä tasot 1–8 ja vapaat pisteet.
+- **Rotkolaakso ja karhu v10.02.00** (korjauskierros omistajan testin jälkeen). Koodi valmis, ei deployattu, korjauksia
+  ei omistajan pelitestissä. `rotkoLayout.ts` (puhdas: pohja, seinät, lippa, maasto), `world.ts`
+  `ROTKO`/`placeRotko`/`clearRotkoCamera`, `hunt/bear.ts` (käytös), `engine/bear.ts` (malli, osumat, kilpi, keihäs,
+  kätkö), `engine/clipPlayer.ts` ja `bearClips.ts` (leikkeet), `rockSurface.ts` (kallion pinta pelin shaderissa). Kartan
+  `cave-rock`-erikoisuus avaa rotkon (vain noin 2 %:lla kartoista; testaa kohtausoikotiestä). Karhu käyttää metsästyksen
+  nuoli- ja kuolemapolkua, `setCreatureStrike`, `setCreatureMeter` ja `g.danger`. Kaato: lippu `rotko.bearSlain`,
+  120 XP. Kätkö `rotko-cache:<siemen>:loot:<i>`. Debug `__game.bear` (myös `stray`: vanhat leikkeet painoineen),
+  `hurtBear`, `resetBear`. Selaimessa ajettu: leikkeet häipyvät nollaan, HP-palkki, keihään vastaanotto keihäs
+  pikanäppäimessä (12 → 7, sankarille ei vahinkoa), nuolen lentoradat 6–20 m:stä, aloitus 12 m sisällä ilman
+  polkuvihjettä, seinät ja kielekekasvit. `renderBench` 1630×1309 tällä koneella 177–288 FPS, 1,76 milj. kolmiota
+  varjoineen; vanhalla läppärillä mittaamatta. Linjaus, luvut ja avoimet asiat `docs/ROTKO_INTEGRATION.md`.
+- **v10.00.00** Koodi valmis, ei deployattu. `progression.ts` johtaa XP:stä tasot 1–8 ja vapaat pisteet.
   Alku 80 HP / 75 STA, nousu +6/+5 ja yksi säästettävä piste. Vahvistettu jako on pysyvä.
   Taistelun alussa 5 × Tahto (5–40). Debug `__map.raiseLevel`, `__game.raiseLevel`. Ei reload-estoa.
   Testattu käsin kartalla ja previewssä (neljä ensikäyntiä → taso 2). Koko matkan rytmi ja Louhi testaamatta.
@@ -229,7 +230,7 @@ Pelitestaa kehitystahti uudella matkalla ja kirjaa taso pelastuksissa sekä Louh
 - Kylä ja vihollisten pako. Muut riistalajit ja ruoanlaitto. Hirven
   osumakohtien painotus ja heittokeihäs vasta harjun pelitestin jälkeen.
 - Aseiden laatuerot ja vahingon hajonta.
-- Keihään vastaanotto karhun rynnäkköön, karhun saalis ja Otson synnyt ennen rotkon pelitestiä.
+- Karhun saalis ja Otson synnyt ennen rotkon v10.02.00-pelitestiä.
 
 ## Pysyvät päätökset
 

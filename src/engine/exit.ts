@@ -20,7 +20,9 @@ export function setExitMapDir(fn: (exit: SceneExit) => MapDir | null) { resolveM
 let fade = 0;
 let active: SceneExit | null = null;
 let finished = false;
-let hintShown = false;
+// Sankari aloittaa polunsuun sisäpuolelta (sceneLayout.ENTRY_INSET): vihje tulee vasta, kun hän on käynyt
+// kauempana (HINT_RESET) ja palaa polunsuulle, ei heti kohtauksen alussa.
+let hintShown = true;
 let overlay: HTMLElement | null = null;
 
 function fadeEl(): HTMLElement | null {

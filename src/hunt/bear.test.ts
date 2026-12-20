@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { BEAR, bearDangerous, damageBear, spawnBear, updateBear, type Bear, type BearEnv, type BearEvent, type BearHero } from "./bear";
+import { BEAR, bearDangerous, bearHitSpheres, damageBear, spawnBear, updateBear, type Bear, type BearEnv, type BearEvent, type BearHero } from "./bear";
 
 const env: BearEnv = { rng: () => 0.5, escapeZ: 100, move: (x, z, dx, dz) => ({ x: x + dx, z: z + dz }) };
 const hero = (x: number, z: number, over: Partial<BearHero> = {}): BearHero => ({ x, z, alive: true, hittable: true, ...over });
@@ -90,5 +90,51 @@ describe("rotkon karhu", () => {
     expect(run(c, hero(0, 200), 60).map((e) => e.kind)).toContain("home");
     expect(c.state).toBe("sleep");
     expect(Math.hypot(c.x, c.z)).toBeLessThan(BEAR.homeRadius);
+  });
+  it("keihään vastaanotto: rynnäkkö päättyy kärkeen ennen osumaa, karhu haavoittuu ja pökertyy", () => {
+    const b = spawnBear({ x: 0, z: 0, yaw: 0 });
+    const events = run(b, hero(0, 10, { braced: true }), BEAR.wakeTime + BEAR.threatTime + 1.5);
+    const kinds = events.map((e) => e.kind);
+    expect(kinds).toContain("impaled");
+    expect(kinds).not.toContain("contact");
+    expect(b.hp).toBe(BEAR.maxHp - BEAR.braceDamage);
+    expect(b.state).toBe("recover");
+  });
+
+  it("vastaanotto ei pysäytä rynnäkköä, jos keihäs osoittaa sivuun (ei braced)", () => {
+    const b = spawnBear({ x: 0, z: 0, yaw: 0 });
+    const kinds = run(b, hero(0, 10), BEAR.wakeTime + BEAR.threatTime + 1.5).map((e) => e.kind);
+    expect(kinds).not.toContain("impaled");
+    expect(b.hp).toBe(BEAR.maxHp);
+  });
+
+  it("vastaanotto voi kaataa haavoittuneen karhun", () => {
+    const b = spawnBear({ x: 0, z: 0, yaw: 0 });
+    b.hp = BEAR.braceDamage - 1;
+    const events = run(b, hero(0, 10, { braced: true }), BEAR.wakeTime + BEAR.threatTime + 1.5);
+    expect(events).toContainEqual(expect.objectContaining({ kind: "impaled", dead: true }));
+    expect(b.state).toBe("dead");
+  });
+
+  it("herää viereen osuvan nuolen ääneen, ei kaukaiseen", () => {
+    const b = spawnBear({ x: 0, z: 0, yaw: 0 });
+    const far = hero(0, 40);
+    updateBear(b, 1 / 60, far, env, [{ x: 10, z: 0, loudness: 5 }]);
+    expect(b.state).toBe("sleep");
+    expect(updateBear(b, 1 / 60, far, env, [{ x: 2, z: 1, loudness: 5 }]).map((e) => e.kind)).toContain("woke");
+  });
+
+  it("makaavan karhun osumapallot ovat matalalla mutta peittävät rungon", () => {
+    const b = spawnBear({ x: 0, z: 0, yaw: 0 });
+    const lying = bearHitSpheres(b, 0);
+    expect(Math.max(...lying.map((s) => s.y + s.r))).toBeGreaterThan(0.8);
+    expect(Math.min(...lying.map((s) => s.y - s.r))).toBeLessThan(0.1);
+  });
+  it("pökerrystä ei lyhennä raskas isku tai keihäspisto", () => {
+    const b = spawnBear({ x: 0, z: 0, yaw: 0 });
+    run(b, hero(0, 10, { braced: true }), BEAR.wakeTime + BEAR.threatTime + 1.5);
+    expect(b.state).toBe("recover");
+    damageBear(b, 1.25, true);
+    expect(b.state).toBe("recover");
   });
 });

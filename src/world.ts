@@ -65,6 +65,7 @@ import { Forest, ScatterField, placeForestWall, type ScatterItem, type TreeSpot 
 import { createBirds, type BirdsView } from "./engine/birds";
 import { loadBirdGeometries } from "./engine/birdModels";
 import { addFoliageFade } from "./engine/foliageFade";
+import { addRockVariation } from "./rockSurface";
 import { AMBUSH_RX, AMBUSH_RZ, ambushRim, ambushShape, clampToWalkable, entrySpawn, sceneLayout, walkableDepth } from "./sceneLayout";
 import { SMITHY_TRADE_SPOTS, planSmithyLife, type SmithyLifePlan } from "./smithyLife";
 import { bellowsMotion, hammerMotion } from "./smithyMotion";
@@ -86,7 +87,7 @@ import { SageRite, riteStations } from "./sageRite";
 import { buildSummerSky, summerLighting } from "./summerLighting";
 import {
   LIPPA_SHELTER_HALF, ROTKO_BOULDERS, ROTKO_FLOOR_SPRUCES, ROTKO_HEAD_Z, ROTKO_LIPPA, ROTKO_MOUTH_FACES, ROTKO_MOUTH_Z, ROTKO_SCREES,
-  ROTKO_WALL_PLACEMENTS, lippaCeiling, lippaLocal, rotkoCenter, rotkoEdge, rotkoFloor, rotkoHalfWidth, rotkoHeight,
+  ROTKO_WALL_PLACEMENTS, ROTKO_WALLS, lippaCeiling, lippaLocal, rotkoCenter, rotkoEdge, rotkoFloor, rotkoHalfWidth, rotkoHeight,
 } from "./rotkoLayout";
 import { buildSummerRain, planSummerPuddles, puddleDepression, type SummerPuddle } from "./summerRain";
 import type { SummerEnvironment } from "./world/summer";
@@ -707,6 +708,33 @@ function propRelief(parts: Proto | undefined): ReliefMap | null {
   return buildReliefMap(tris, RELIEF_STEP);
 }
 
+/**
+ * Kallioseinän kielekkeet: ylöspäin katsovat kolmiot (normaalin pystykomponentti ≥ minUp) korkeudella minY…maxY mallin omassa
+ * koordinaatistossa. Palauttaa satunnaispisteitä pinta-alan mukaan (tiheys kpl/m²), joihin saniaiset kasvavat.
+ */
+function wallLedges(parts: Proto | undefined, minY: number, maxY: number, density: number, r: () => number, minUp = 0.72): THREE.Vector3[] {
+  const out: THREE.Vector3[] = [];
+  if (!parts?.length) return out;
+  const a = new THREE.Vector3(), b = new THREE.Vector3(), c = new THREE.Vector3(), n = new THREE.Vector3(), e = new THREE.Vector3();
+  for (const { geometry } of parts) {
+    const pos = geometry.getAttribute("position"), index = geometry.getIndex();
+    const count = index ? index.count : pos.count;
+    for (let i = 0; i + 2 < count; i += 3) {
+      const at = (k: number) => (index ? index.getX(i + k) : i + k);
+      a.fromBufferAttribute(pos, at(0)); b.fromBufferAttribute(pos, at(1)); c.fromBufferAttribute(pos, at(2));
+      n.subVectors(b, a).cross(e.subVectors(c, a));
+      const area = n.length() / 2;
+      if (area < 0.02 || n.y / (2 * area) < minUp) continue;
+      const cy = (a.y + b.y + c.y) / 3;
+      if (cy < minY || cy > maxY || r() >= area * density) continue;
+      let u = r(), v = r();
+      if (u + v > 1) { u = 1 - u; v = 1 - v; }
+      out.push(new THREE.Vector3().copy(a).addScaledVector(e.subVectors(b, a), u).addScaledVector(n.subVectors(c, a), v));
+    }
+  }
+  return out;
+}
+
 function addPropCollider(
   collision: CollisionWorld,
   id: string,
@@ -977,6 +1005,8 @@ export const SPAWN = CAIRN ? { x: -0.6, z: -9.5, yaw: 0.1 }
   : LAKESIDE ? (() => { const e = entrySpawn(LAYOUT); return { ...e, yaw: Math.atan2(LAKE_FIRE.x - e.x, LAKE_FIRE.z - e.z) }; })()
   // Pihalla portti on aidan kohdalla ja kamera pysyy aidan sisällä (camMaxR): aloitus syvemmällä portista.
   : HAS_YARD ? entrySpawn(LAYOUT, 6.4)
+  // Rotkossa aloitus seinien välissä puronuomalla, katse kohti lippaa: polunsuu jää selän taakse.
+  : ROTKO ? entrySpawn(LAYOUT, 12)
   : entrySpawn(LAYOUT);
 
 /** Korkeus, jolla hahmot kävelevät: maasto, ja laiturin päällä sen kansi. */
@@ -1705,7 +1735,11 @@ function prepareMaterials(protos: Map<string, Proto>, maxAniso: number) {
         m.metalness = 0;
         m.roughness = 1;
         // Kapeassa rotkossa on vähän suoraa valoa: vaaleampi kallio erottaa karhun ja lipan varjosta.
-        if (m.name === "M_RotkoKallio") m.color.multiplyScalar(1.35);
+        if (m.name === "M_RotkoKallio") {
+          m.color.multiplyScalar(1.35);
+          // Sävyläiskät, valumajuovat, jäkälä ja sammal (rockSurface.ts): seinä ei näytä louhitulta.
+          addRockVariation(m as THREE.MeshStandardMaterial);
+        }
       }
       if (/^M_HH_/.test(m.name)) {
         // Talousesineet: mattapintaisia; punokset, oljet ja tuohi ovat ohuita pintoja.
@@ -1870,7 +1904,7 @@ function populate(
   // Erämaa sijoittelee omat puunsa, kivensä ja kelonsa; alla olevat aukion kehät ohitetaan (0 kierrosta).
   if (WILDS) placeWilds(put, protos);
   if (ESKER) placeEsker(put);
-  if (ROTKO) placeRotko(put, collision);
+  if (ROTKO) placeRotko(put, collision, protos);
   if (WIDE_LAND) placeWideAmbush(put, WIDE_LAND, protos);
   // Väijytyksessä kehä kiertää soikiota (pidempi kehä, enemmän puita).
   const ringCount = OWN_PLACEMENT ? 0 : AMBUSH ? 40 : 26;
@@ -2532,20 +2566,41 @@ function rotkoInward(side: -1 | 1, z: number) {
  * Rotkolaakso (rotkoLayout.ts, rotko.glb): seinämoduulit pohjan kummallekin laidalle, lippa perälle, louhikot
  * seinien juurelle, lohkareet ja aarniokuuset pohjalle sekä järeä kuusikko tasangoille ja polunsuulle.
  */
-function placeRotko(put: PutFn, collision: CollisionWorld) {
+function placeRotko(put: PutFn, collision: CollisionWorld, protos: Map<string, Proto>) {
   const r = rand(4711);
   const floorY = (z: number) => rotkoFloor(z) - 0.05;
   for (const w of [...ROTKO_WALL_PLACEMENTS, ...ROTKO_MOUTH_FACES]) put(`${w.key}@near`, w.x, w.z, 1, w.yaw, 0, 0, { y: floorY(w.z), solid: false });
+  // Kielekkeiden saniaiset (omistaja 2026-12-20, Orinoron ja Kolvananuuron kuvat): seinän hyllyille ja raoille.
+  const ledges = new Map<string, THREE.Vector3[]>();
+  for (const w of [...ROTKO_WALL_PLACEMENTS, ...ROTKO_MOUTH_FACES]) {
+    if (!ledges.has(w.key)) ledges.set(w.key, wallLedges(protos.get(w.key), 1.2, ROTKO_WALLS[w.key].rim - 1.2, 1.2, rand(911), 0.45));
+    const cs = Math.cos(w.yaw), sn = Math.sin(w.yaw), y0 = floorY(w.z);
+    for (const l of ledges.get(w.key)!) {
+      if (r() > 0.6) continue;
+      const x = w.x + l.x * cs + l.z * sn, z = w.z - l.x * sn + l.z * cs;
+      const kind = r() < 0.8 ? (r() < 0.5 ? "fern_a" : "fern_b") : r() < 0.5 ? "bilberry_patch" : "grass_b";
+      put(kind, x, z, 0.95 + r() * 0.7, r() * 6.28, 0, 0, { y: y0 + l.y - 0.05, wetOk: true, solid: false });
+    }
+  }
   put("rotko_lippa@near", ROTKO_LIPPA.x, ROTKO_LIPPA.z, 1, ROTKO_LIPPA.yaw, 0, 0, { y: floorY(ROTKO_LIPPA.z), solid: false });
+  const screeRelief = propRelief(protos.get("louhikko_a"));
   ROTKO_SCREES.forEach(({ side, z }, i) => {
     const { nx, nz } = rotkoInward(side, z);
     const x = rotkoEdge(side, z) - nx * 0.3, zz = z - nz * 0.3, yaw = Math.atan2(nx, nz);
     put("louhikko_a@near", x, zz, 1, yaw, 0, 0, { y: floorY(z), solid: false });
-    // Louhikko ulottuu 5 m seinästä eteen; sen päälle ei kiivetä.
+    // Louhikko ulottuu 5 m seinästä eteen; sen päälle ei kiivetä. Nuolille mallin todellinen pinta (korkeuskartta,
+    // origo mallin takareunassa): laatikon tasakatto pysäytti nuolen ilmaan tai päästi sen kiven läpi.
     collision.add({
       id: `rotko:louhikko:${i}`, kind: "box", x: x + nx * 2.4, z: zz + nz * 2.4, yaw, halfX: 5.4, halfZ: 2.2,
-      blocksMovement: true, blocksMelee: true, projectileSurface: "stone", top: floorY(z) + 2.0,
+      blocksMovement: true, blocksMelee: true, projectileSurface: "stone", top: floorY(z) + 0.05,
     });
+    if (screeRelief) {
+      collision.add({
+        id: `rotko:louhikko:${i}:pinta`, kind: "box", x, z: zz, yaw, halfX: 6.5, halfZ: 5.6,
+        blocksMovement: false, blocksMelee: true, projectileSurface: "stone",
+        relief: { map: screeRelief, base: floorY(z), yaw, scale: 1 },
+      });
+    }
   });
   for (const b of ROTKO_BOULDERS) put(`${b.key}@near`, b.x, b.z, b.scale, b.yaw, 0.05);
   for (const t of ROTKO_FLOOR_SPRUCES) put(`${t.key}@near`, t.x, t.z, t.scale, r() * 6.28, 0.1);

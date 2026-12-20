@@ -8,7 +8,7 @@ import { angleBetween, damageAfterArmour, hitStaggers, inStrikeZone, type Weapon
 import { loadGltf } from "../folk";
 import type { ArrowBody, Vec3 } from "../hunt/archery";
 import {
-  BEAR, type Bear, type BearEvent, type PawKind, bearDangerous, bearHitSpheres, damageBear, spawnBear,
+  BEAR, type Bear, type BearEvent, type BearSound, type PawKind, bearDangerous, bearHitSpheres, damageBear, spawnBear,
   updateBear as stepBear,
 } from "../hunt/bear";
 import { arrowDamage, meleeBoarDamage } from "../hunt/boar";
@@ -20,8 +20,10 @@ import { ROTKO_CACHE, ROTKO_DEN, ROTKO_MOUTH_Z } from "../rotkoLayout";
 import { clampToWalkable } from "../sceneLayout";
 import { groundHeight, LAYOUT } from "../world";
 import { type Actor, setState } from "./actor";
+import { chooseBearClip } from "./bearClips";
+import { playClip, strayClipWeights } from "./clipPlayer";
 import { emitBlood } from "./effects";
-import { flash, showMsg } from "./hud";
+import { type CreatureMeter, flash, setCreatureMeter, showMsg } from "./hud";
 import { meleeWeaponReady } from "./hero";
 import { openAmbushLoot } from "./loot";
 import { killActor, setCreatureStrike, spendOnBlock, wearShield } from "./melee";
@@ -42,15 +44,6 @@ const CACHE_ITEMS: readonly { itemId: ItemId; quantity: number }[] = [
   { itemId: "bronze_ring", quantity: 1 },
   { itemId: "fine_ring_mail", quantity: 1 },
 ];
-/** Leikkeiden alkukohta ja nopeus: lyöntien osumaruutu (karhu.py) osuu BEAR.swipeWindup-hetkeen. */
-const PAW_CLIP: Record<PawKind, { clip: string; from: number; rate: number }> = {
-  high: { clip: "swipe", from: 0.45, rate: 1.26 },     // osuma leikkeessä 1,08 s → 0,5 s
-  low: { clip: "swipeLow", from: 0.3, rate: 1.3 },     // osuma 0,79 s → 0,38 s
-};
-/** Liikeleikkeiden oma nopeus (m/s, karhu.py mittaus mittakaavassa 0,75). */
-const WALK_CLIP_SPEED = 0.79;
-const TROT_CLIP_SPEED = 3.69;
-const SPRINT_CLIP_SPEED = 10.55;
 /** Karhun keskipisteen ja sankarin vähimmäisväli (m): karhun pää ja rintakehä eivät mene sankarin sisään. */
 const HERO_GAP = 1.2;
 /** Turkin sävy pelin valossa: mallin tekstuuri on aurinkoisessa rotkossa liian vaalea. */
@@ -79,6 +72,7 @@ function cacheKey() { return `rotko-cache:${campaignStore().get().world.worldSee
 /** Karhu pesäänsä (ellei se ole jo kaatunut tällä matkalla) ja sankarin iskut karhuun. */
 export function initBear() {
   setCreatureStrike(heroStrikesBear);
+  setCreatureMeter(bearMeter);
   cacheResolved = false;
   view = null;
   if (campaignStore().get().engine.flags[BEAR_SLAIN_FLAG] === true) return;
@@ -118,22 +112,16 @@ export function addBear(): Bear {
   return bear;
 }
 
-function play(v: BearView, name: string, fade = 0.25, loop = true, rate = 1, from = 0): boolean {
-  const a = v.actions.get(name);
-  if (!a) return false;
-  a.timeScale = rate;
-  if (v.clip === name) return true;
-  const prev = v.actions.get(v.clip);
-  a.reset();
-  a.time = from;
-  a.setLoop(loop ? THREE.LoopRepeat : THREE.LoopOnce, Infinity);
-  a.clampWhenFinished = !loop;
-  a.setEffectiveWeight(1);
-  if (fade > 0) a.fadeIn(fade);
-  a.play();
-  if (prev && prev !== a) { if (fade > 0) prev.fadeOut(fade); else prev.stop(); }
-  v.clip = name;
-  return true;
+/** Vastustajan mittari: hereillä oleva tai haavoittunut karhu (ei nukkuvaa eikä kaatunutta). */
+function bearMeter(): CreatureMeter | null {
+  const b = view?.bear;
+  if (!b || b.state === "dead" || b.state === "sleep" || (b.state === "return" && b.hp >= BEAR.maxHp)) return null;
+  if (heroDistance(b) > BEAR.leash + 10) return null;
+  return { name: t("bear.name"), hp: b.hp, maxHp: BEAR.maxHp };
+}
+
+function play(v: BearView, name: string, fade = 0.25, loop = true, rate = 1, from = 0, restart = false): boolean {
+  return playClip(v, name, { fade, loop, rate, from, restart });
 }
 
 function heroDistance(b: Bear) { return Math.hypot(b.x - g.player.pos.x, b.z - g.player.pos.z); }
@@ -143,6 +131,16 @@ function heroBlocks(b: Bear): boolean {
   const p = g.player;
   if (p.state !== "block") return false;
   return Math.abs(angleBetween(p.yaw, Math.atan2(b.x - p.pos.x, b.z - p.pos.z))) < Math.PI / 3;
+}
+
+/** Keihään vastaanotto vaatii ajoituksen: torjunta-asento on nostettu enintään näin kauan sitten (s). */
+const BRACE_WINDOW = 1.2;
+
+/** Keihään vastaanotto: keihäs käsissä, juuri nostettu torjunta-asento ja kärki karhua kohti (45°). */
+function heroBraces(b: Bear): boolean {
+  const p = g.player;
+  if (p.state !== "block" || p.weapon.id !== "spear" || p.stateTime > BRACE_WINDOW) return false;
+  return Math.abs(angleBetween(p.yaw, Math.atan2(b.x - p.pos.x, b.z - p.pos.z))) < Math.PI / 4;
 }
 
 function hurtHero(amount: number, dirX: number, dirZ: number, push: number, stagger: boolean, text: string) {
@@ -158,7 +156,7 @@ function hurtHero(amount: number, dirX: number, dirZ: number, push: number, stag
   fx.shake = Math.max(fx.shake, 0.35);
   flash("#b33a2e", 0.45);
   g.events.push(`karhu:osui:${dmg.toFixed(1)}`);
-  if (g.events.length > 30) g.events.shift();
+  while (g.events.length > 30) g.events.shift();
   if (songState) interruptSong();
   if (p.hp <= 0) { p.hp = 0; killActor(p, false); return; }
   if (stagger && hitStaggers("bash", "hit", p.state, g.gameTime, p.staggerFreeUntil)) setState(p, "stagger");
@@ -198,15 +196,35 @@ function handleEvent(v: BearView, e: BearEvent) {
   switch (e.kind) {
     case "woke":
       sfx.bearGrowl(0.8, 1.2, near);
-      showMsg(t("bear.wakes"), t(meleeWeaponReady() ? "bear.wakesSub" : "bear.wakesUnarmed"), 3.6);
+      showMsg(t("bear.wakes"), t(!meleeWeaponReady() ? "bear.wakesUnarmed" : g.player.weapon.id === "spear" ? "bear.wakesSpear" : "bear.wakesSub"), 3.6);
       break;
     case "threat": sfx.bearGrowl(1, 0.9, near); break;
     case "charge": sfx.bearGrowl(0.6, 0.5, near); break;
     case "contact":
-      if (play(v, "charge", 0.08, false, 1.3, 1.3)) v.oneShot = 0.4;
+      if (play(v, "charge", 0.08, false, 1.3, 1.3, true)) v.oneShot = 0.4;
       // Rynnäkköä ei torjuta: kilpi vain vähentää vahinkoa.
       hurtHero(heroBlocks(b) ? BEAR.chargeDamage * 0.6 : BEAR.chargeDamage, e.dirX, e.dirZ, CHARGE_PUSH, true, t("bear.charge"));
       break;
+    case "impaled": {
+      // Karhu juoksi keihään kärkeen: iso vahinko sille, sankari vain työntyy taaksepäin ja kestävyys kuluu.
+      const p = g.player;
+      const head = bearHitSpheres(b, groundHeight(b.x, b.z))[0];
+      emitBlood(new THREE.Vector3(head.x, head.y, head.z), 34, 3);
+      sfx.hit();
+      sfx.impactThud(true);
+      sfx.bearGrowl(1, 1.1, near);
+      fx.hitstop = Math.max(fx.hitstop, 0.14);
+      fx.shake = Math.max(fx.shake, 0.3);
+      spendOnBlock(p);
+      spendOnBlock(p);
+      p.bashPushDir.set(e.dirX, 0, e.dirZ).normalize();
+      p.bashPushLeft = Math.max(p.bashPushLeft, 0.9);
+      if (play(v, "hit", 0.08, false, 1.2, 0.1, true)) v.oneShot = 0.5;
+      g.events.push(`pelaaja:keihäs:karhu:${e.dead ? "dead" : "hurt"}`);
+      if (e.dead) afterHurt(v, "dead");
+      else showMsg(t("bear.impaled"), t("bear.impaledSub"), 2.2);
+      break;
+    }
     case "rammed":
       sfx.impactThud(true);
       fx.shake = Math.max(fx.shake, 0.12);
@@ -218,16 +236,19 @@ function handleEvent(v: BearView, e: BearEvent) {
     case "home": break;
   }
   g.events.push(`karhu:${e.kind}`);
-  if (g.events.length > 30) g.events.shift();
+  while (g.events.length > 30) g.events.shift();
 }
 
 /** Päivitys joka ruudulla (hunt.ts). Asettaa `g.danger`in, kun karhu on hereillä. */
-export function updateBearScene(dt: number) {
+export function updateBearScene(dt: number, heard: readonly BearSound[] = []) {
   const v = view;
   if (!v) return;
   const p = g.player;
   const alive = p.state !== "dead";
-  const hero = { x: p.pos.x, z: p.pos.z, alive, hittable: alive && p.state !== "dodge", sneaking: isPlayerSneaking() };
+  const hero = {
+    x: p.pos.x, z: p.pos.z, alive, hittable: alive && p.state !== "dodge", sneaking: isPlayerSneaking(),
+    braced: alive && heroBraces(v.bear),
+  };
   const env = {
     rng: Math.random,
     escapeZ: ROTKO_MOUTH_Z - 5,
@@ -239,7 +260,7 @@ export function updateBearScene(dt: number) {
       return alive && after < HERO_GAP && after < before ? { x, z } : c;
     },
   };
-  for (const e of stepBear(v.bear, dt, hero, env)) handleEvent(v, e);
+  for (const e of stepBear(v.bear, dt, hero, env, heard)) handleEvent(v, e);
   if (bearDangerous(v.bear) && alive) {
     g.danger = true;
     if ((v.growlTimer -= dt) <= 0) {
@@ -259,31 +280,12 @@ function animate(v: BearView, dt: number, force: boolean) {
   v.root.rotation.y = v.yawVis;
   if (!v.mixer) return;
   v.mixer.update(dt);
+  // Kertaleike (rynnäkön törmäys) soi loppuun; sen aikana alkanut tila saa leikkeensä heti perään.
+  if (v.oneShot > 0 && b.state !== "dead") { v.oneShot -= dt; return; }
   const entered = b.state !== v.lastState || force;
   v.lastState = b.state;
-  if (v.oneShot > 0 && b.state !== "dead") { v.oneShot -= dt; return; }
-  switch (b.state) {
-    case "dead": play(v, "death", 0.2, false); return;
-    case "sleep": play(v, "lie", force ? 0 : 0.6); return;
-    case "wake": if (entered) { v.clip = ""; play(v, "wake", 0.3, false, 4.0 / BEAR.wakeTime / 1.05); } return;
-    case "threat": if (entered) play(v, "angryIn", 0.15, false, 2.4); return;
-    case "flinch": if (entered) { v.clip = ""; play(v, "hit", 0.1, false, 1.6, 0.15); } return;
-    case "swipe":
-    case "swipeLow": {
-      if (!entered) return;
-      const c = PAW_CLIP[b.state === "swipe" ? "high" : "low"];
-      v.clip = "";
-      play(v, c.clip, 0.12, false, c.rate, c.from);
-      return;
-    }
-    case "recover": if (b.speed < 1) { play(v, "angry", 0.3); return; } break;
-    case "idle": if (b.speed < 0.2) { play(v, "angry", 0.3); return; } break;
-  }
-  const speed = b.speed;
-  if (speed > 6) play(v, "sprint", 0.15, true, Math.max(0.7, speed / SPRINT_CLIP_SPEED));
-  else if (speed > 1.6) play(v, "trot", 0.2, true, Math.max(0.6, speed / TROT_CLIP_SPEED));
-  else if (speed > 0.15) play(v, "walk", 0.25, true, Math.max(0.6, speed / WALK_CLIP_SPEED));
-  else play(v, b.state === "return" ? "idle" : "angry", 0.3);
+  const c = chooseBearClip(b.state, b.speed, entered, v.clip, force);
+  if (c) playClip(v, c.name, c);
 }
 
 /** Sankarin isku osuu karhuun, jos karhu on iskun kaaressa (melee.ts kutsuu). */
@@ -310,7 +312,7 @@ function heroStrikesBear(att: Actor): boolean {
   fx.hitstop = Math.max(fx.hitstop, heavy ? 0.1 : 0.06);
   fx.shake = Math.max(fx.shake, heavy ? 0.2 : 0.12);
   g.events.push(`pelaaja:${att.attack.kind}/${att.attack.weight}:karhu:${result}`);
-  if (g.events.length > 30) g.events.shift();
+  while (g.events.length > 30) g.events.shift();
   afterHurt(v, result);
   return true;
 }
@@ -387,6 +389,7 @@ export function bearDebug() {
   return {
     state: b.state, hp: +b.hp.toFixed(2), x: +b.x.toFixed(1), z: +b.z.toFixed(1), yaw: +b.yaw.toFixed(2),
     speed: +b.speed.toFixed(1), clip: v.clip, loaded: !!v.mixer, hero: +heroDistance(b).toFixed(1),
+    stray: strayClipWeights(v),
   };
 }
 
