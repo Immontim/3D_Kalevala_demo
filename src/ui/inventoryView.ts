@@ -72,7 +72,8 @@ export interface InventoryViewModel {
 
 export function inventoryViewModel(state: CampaignState): InventoryViewModel {
   const { equipment, inventory } = state.player;
-  const stats = effectiveStats(baseStats("hero"), campaignStatModifiers(state), 0);
+  const base = baseStats("hero");
+  const stats = effectiveStats(base, campaignStatModifiers(state, base), 0);
   const weapon = equipment.mainHand ? WEAPONS[equipment.mainHand] : null;
   const extraCapacity = inventoryCapacity(inventory) - BASE_INVENTORY_CAPACITY;
   // V6-migraation ylivuoto näytetään häviöttömästi, vaikka aktiivista repputilaa ei olisi.

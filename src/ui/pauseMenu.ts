@@ -6,6 +6,7 @@ import { getLanguage, t } from "../i18n";
 import { paused, restart, resume } from "../engine/loop";
 import { bindUi } from "../engine/state";
 import { DEFAULTS, FIELDS, TUNE_STORE, applyChanges, changedValues, exportTuning, parseTuningText } from "../tuning";
+import { heroStats, tunedMaximum } from "../progression";
 import { VERSION } from "../version";
 import { audioControls } from "./audioControls";
 import { mountInventoryView, type InventoryView } from "./inventoryView";
@@ -56,11 +57,14 @@ export function endCapture(next: Bindings | null, note = "") {
 // ---------- Säätövälilehti ----------
 // Luonnos on polku → arvo ja sisältää vain oletuksista poikkeavat arvot. Kentät ja tekstialue
 // näyttävät saman luonnoksen. Mikään ei muutu pelissä ennen kuin luonnos otetaan käyttöön;
-// silloin se tallennetaan selaimen muistiin ja peli alkaa alusta.
+// silloin se tallennetaan selaimen muistiin ja kohtaus alkaa alusta.
 export let tuneDraft = new Map<string, number>();
 export const tuneInputs = new Map<string, HTMLInputElement>();
 export const tuneText = $("tuneJson") as HTMLTextAreaElement;
 export const fmtValue = (v: number) => String(+v.toFixed(4));
+
+const preview = document.createElement("output");
+const levelOne = heroStats({ xp: 0, attributes: { strength: 1, resilience: 1, will: 1 }, discoveries: [] });
 
 export function buildTuneFields() {
   const rootEl = $("tuneFields");
@@ -71,6 +75,13 @@ export function buildTuneFields() {
       const h = document.createElement("h3");
       h.textContent = group;
       rootEl.appendChild(h);
+      if (group === t("tune.group.hero") || group === t("tune.group.urho")) {
+        const hero = group === t("tune.group.hero");
+        const hint = document.createElement("p");
+        hint.textContent = t(hero ? "tune.heroHint" : "tune.ranks");
+        rootEl.appendChild(hint);
+        if (hero) rootEl.appendChild(preview);
+      }
     }
     const def = DEFAULTS.get(f.path)!;
     const row = document.createElement("label");
@@ -111,6 +122,11 @@ export function refreshTune(skip?: HTMLInputElement | HTMLTextAreaElement, note 
     if (input !== skip) input.value = fmtValue(tuneDraft.get(path) ?? DEFAULTS.get(path)!);
     input.classList.toggle("changed", tuneDraft.has(path));
   }
+  const draft = (path: string) => tuneDraft.get(path) ?? DEFAULTS.get(path)!;
+  preview.value = t("tune.preview", {
+    hp: fmtValue(tunedMaximum(levelOne.hp, draft("characters.hero.hp"))),
+    stamina: fmtValue(tunedMaximum(levelOne.stamina, draft("characters.hero.stamina"))),
+  });
   if (skip !== tuneText) tuneText.value = exportTuning(VERSION, tuneDraft);
   const pending = !sameDraft(tuneDraft, changedValues());
   $("tuneApply").classList.toggle("pending", pending);

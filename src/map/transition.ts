@@ -6,7 +6,7 @@ import { effectiveStats, withModifier, type Modifier, type Stats } from "../stat
 import { LONG_EFFECT_MOD_PREFIX, longEffectModifiers } from "./longEffects";
 import type { Armour } from "../combat";
 import type { CampaignState, Equipment } from "./campaign";
-import { heroStats } from "../progression";
+import { heroStats, tunedMaximum } from "../progression";
 
 /** Inventaario ja 3D-taistelu lukevat saman suojan myös varusteille, joilla ei ole mallia. */
 export function campaignArmour(equipment: Equipment): Armour {
@@ -193,8 +193,8 @@ export function campaignStatModifiers(state: Pick<CampaignState, "player" | "wor
   const hero = heroStats(state.player);
   return [
     // Säätövalikon 100/100 on vertailutaso. Myös kokeelliset muutokset säilyvät tasoa vaihtaessa.
-    { id: "campaign:hp", stat: "maxHp", add: Math.max(1 - base.maxHp, hero.hp - 100) },
-    { id: "campaign:stamina", stat: "maxStamina", add: Math.max(1 - base.maxStamina, hero.stamina - 100) },
+    { id: "campaign:hp", stat: "maxHp", add: tunedMaximum(hero.hp, base.maxHp) - base.maxHp },
+    { id: "campaign:stamina", stat: "maxStamina", add: tunedMaximum(hero.stamina, base.maxStamina) - base.maxStamina },
     { id: "campaign:regen", stat: "staminaRegen", mul: hero.regenMultiplier },
     { id: "campaign:weapon", stat: "damageDealt", mul: hero.weaponMultiplier },
     { id: `${CAMPAIGN_MOD_PREFIX}satiety-power`, stat: "power", mul: powerScale },
