@@ -250,6 +250,15 @@ describe("kampanjatila", () => {
     expect(state.player.equipment.mainHand).toBe("sword");
   });
 
+  it("hienon rengaspaidan voi pukea paidaksi, ja tallennus säilyttää sen", () => {
+    const state = createCampaign();
+    state.player.inventory = tryAddItem(state.player.inventory, "fine_ring_mail", 1)!;
+    const result = tryEquipItem(state, "fine_ring_mail");
+    expect(result.status).toBe("equipped");
+    expect(result.state.player.equipment.torso).toBe("fine_ring_mail");
+    expect(parseCampaign(serializeCampaign(result.state))?.player.equipment.torso).toBe("fine_ring_mail");
+  });
+
   it("liittää omistetun aseen pikavalintaan siirtämättä sitä ja vaihtaa aseen atomisesti", () => {
     const state = createCampaign();
     state.player.inventory = tryAddItem(state.player.inventory, "spear", 1)!;

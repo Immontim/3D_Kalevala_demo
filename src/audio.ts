@@ -613,6 +613,42 @@ export class Sfx {
     n.start();
   }
 
+  /** Karhun murina: matala, pitkä ja karhea (strength 0..1, kesto s). Etäisyys hiljentää. */
+  bearGrowl(strength: number, duration = 0.8, distance = 0) {
+    if (!this.ctx) return;
+    const ctx = this.ctx, now = ctx.currentTime;
+    const near = Math.max(0.15, 1 - distance / 45);
+    const o = ctx.createOscillator();
+    o.type = "sawtooth";
+    o.frequency.setValueAtTime(62 + 26 * strength, now);
+    o.frequency.linearRampToValueAtTime(78 + 30 * strength, now + duration * 0.35);
+    o.frequency.exponentialRampToValueAtTime(42, now + duration);
+    const wobble = ctx.createOscillator();
+    wobble.frequency.value = 17;
+    const wobbleGain = ctx.createGain();
+    wobbleGain.gain.value = 9;
+    wobble.connect(wobbleGain).connect(o.frequency);
+    const f = ctx.createBiquadFilter();
+    f.type = "lowpass";
+    f.frequency.value = 320 + 380 * strength;
+    const g = ctx.createGain();
+    this.env(g, (0.22 + 0.3 * strength) * near, 0.06, duration);
+    o.connect(f).connect(g).connect(this.channels.effects);
+    o.start();
+    wobble.start();
+    o.stop(now + duration + 0.1);
+    wobble.stop(now + duration + 0.1);
+    const n = this.noise(duration);
+    const nf = ctx.createBiquadFilter();
+    nf.type = "bandpass";
+    nf.frequency.value = 230;
+    nf.Q.value = 1.2;
+    const g2 = ctx.createGain();
+    this.env(g2, (0.16 + 0.2 * strength) * near, 0.05, duration);
+    n.connect(nf).connect(g2).connect(this.channels.effects);
+    n.start();
+  }
+
   /** Nuoli ja keihäs käyttävät eri tilanteissa vuorottelevia vingahduksia. */
   boarSqueal(distance?: number) {
     if (!this.ctx) return;

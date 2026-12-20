@@ -7,6 +7,7 @@ import { ESKER_PATHS } from "./esker";
 import { MARKET_SQUARE } from "./marketLayout";
 import { noise2 } from "./noise";
 import { SAGE_TRAILS } from "./sageHomeLayout";
+import { ROTKO_HEAD_Z, rotkoCenter } from "./rotkoLayout";
 import { AMBUSH_RZ, sceneLayout, type SceneExit, type Vec2 } from "./sceneLayout";
 
 export const MARKET_TRAIL_BOULDER = { x: -8.4, z: -11.7, scale: 2.4, yaw: 0.9 };
@@ -96,6 +97,12 @@ export function sceneTrails(scene: SceneId, ambush: AmbushVariant | boolean = fa
     ], 56)];
   }
   if (scene === "ambush" && ambushOnEsker) return [AMBUSH_ESKER_PATH];
+  if (scene === "rotko") {
+    // Kuivunut puronuoma mutkittelee rotkon pohjaa pitkin polunsuulta lipan eteen.
+    const pts: Vec2[] = [];
+    for (let z = 118; z >= ROTKO_HEAD_Z + 3; z -= 6) pts.push({ x: rotkoCenter(z) + 1.5 * Math.sin(z * 0.11 + 0.7), z });
+    return [curve(pts, 90)];
+  }
   return [
     ...(scene === "ambush" ? [[
       { x: 0, z: AMBUSH_RZ + 2 }, { x: 0.6, z: 11 }, { x: -0.8, z: 3 },

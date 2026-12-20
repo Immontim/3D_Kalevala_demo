@@ -58,6 +58,7 @@ export const FLAGS: Record<string, FlagDef> = {
   "campaign.endSeen": { label: "pelaaja on nähnyt loppuruudun" },
   "archer.healed": { label: "jousineito on parannettu laululla ja nousee seisomaan" },
   "archer.gaveSword": { label: "jousineito on antanut taivaanrautamiekan" },
+  "rotko.bearSlain": { label: "pelaaja on kaatanut rotkolaakson karhun, eikä pesässä ole enää karhua" },
   "archer.dead": { label: "jousineito kuoli, koska häntä ei parannettu ajoissa" },
   "archer.arrowsGiven": { label: "jousineito on antanut viisi nuolta ja käskenyt ostamaan nuolet jatkossa sepältä" },
   "archer.toldSmithy": { label: "jousineito on kertonut, missä sepän paja on" },

@@ -14,6 +14,7 @@ import { ARROW_LEN, buildArrow, buildBow, type BowModel } from "../hunt/models";
 import { SPECIES, type Prey, type Stimulus, killPrey, meatToTake, spawnPrey, updatePrey } from "../hunt/prey";
 import { pickEskerHareSpots, pickHareSpots, rollHuntRoster } from "../hunt/spawns";
 import { boarArrowHit, boarBodies, boarPickables, boarRoot, initBoars, isBoarBody, updateBoars } from "./boars";
+import { bearArrowHit, bearBodies, bearRoot, initBear, isBearBody, updateBearScene } from "./bear";
 import { initMoose, isMooseBody, mooseArrowHit, mooseArrowHost, mooseBodies, mooseDebug, moosePickables, updateMoose } from "./moose";
 import { ITEMS, addUpTo, itemCount, tryAddItem, tryRemoveItem } from "../map/campaign";
 import { t } from "../i18n";
@@ -33,8 +34,12 @@ import { TensionHold } from "./tension";
 import { campaignStore, isCampaignVisit } from "./store";
 import { camera, scene, world } from "./view";
 
-/** Metsästyskohtaukset: jänisapajan erämaa ja hirviapajan harju. */
-export const HUNTING = ARENA === "wilds" || ARENA === "esker";
+/** Metsästyskohtaukset: jänisapajan erämaa ja hirviapajan harju. Rotkon karhu käyttää samaa nuoli- ja kuolemapolkua. */
+export const HUNTING = ARENA === "wilds" || ARENA === "esker" || ARENA === "rotko";
+const ROTKO_BEAR = ARENA === "rotko";
+
+/** Kuoleman otsikko metsästyskohtauksessa: rotkossa karhu, muualla villisika. */
+export function huntDeathTitleKey() { return ROTKO_BEAR ? "bear.deathTitle" as const : "hunt.deathTitle" as const; }
 
 /** Jänikset eivät synny näin lähelle saapumispaikkaa (m): muuten ensimmäinen pakenisi heti. */
 const HARE_AVOID_SPAWN = 22;
@@ -254,6 +259,7 @@ export function initHunt() {
   nocked.visible = false;
   scene.add(nocked);
   if (!HUNTING) return;
+  if (ROTKO_BEAR) { initBear(); return; }
   const esker = ARENA === "esker";
   const healing = esker && new URLSearchParams(location.search).get("site") === "hunt-healing";
   const roster = rollHuntRoster(esker, healing, Math.random);
@@ -357,7 +363,7 @@ function preyBodies() {
     const yaw = e.view.root.rotation.y, side = dead ? DEAD_HARE_SIDE : 0;
     const x = e.prey.x + Math.cos(yaw) * side, z = e.prey.z - Math.sin(yaw) * side;
     return { id: e.prey.id, x, y: groundHeight(x, z) + (dead ? 0.1 : def.hitHeight), z, radius: dead ? 0.18 : def.hitRadius };
-  }), ...boarBodies(true), ...mooseBodies(true)];
+  }), ...boarBodies(true), ...mooseBodies(true), ...bearBodies()];
 }
 
 /**
@@ -559,14 +565,18 @@ function settleArrow(f: FlyingArrow, hit: ProjectileContact) {
   const boar = hit.kind === "body" && isBoarBody(hit.id) ? boarRoot(hit.id!) : null;
   // Hirvi: nuoli kiinnittyy osumaa lähimpään luuhun, jolloin se seuraa ravia ja kaatumista.
   const moose = hit.kind === "body" && isMooseBody(hit.id) ? mooseArrowHost(hit.id!, hit) : null;
-  const e = hit.kind === "body" && !boar && !moose ? game.find((x) => x.prey.id === hit.id) ?? null : null;
-  stickArrow(f, hit, e, boar ?? (moose ? { id: moose.id, root: moose.host } : null));
+  const bear = hit.kind === "body" && isBearBody(hit.id) ? bearRoot() : null;
+  const e = hit.kind === "body" && !boar && !moose && !bear ? game.find((x) => x.prey.id === hit.id) ?? null : null;
+  stickArrow(f, hit, e, boar ?? bear ?? (moose ? { id: moose.id, root: moose.host } : null));
   sfx.arrowImpact(hit.kind === "static" ? hit.surface ?? "wood" : hit.kind);
   if (moose) {
     // Hirvi kaatuu arvotulla 3–5 osumalla ruhoon tai päähän (moose.ts); jalat eivät ole osuma-aluetta.
     const result = mooseArrowHit(hit.id!, hit, f.from);
     if (result === "dead") hunt.bag++;
     g.events.push(`pelaaja:nuoli:hirvi:${result}`);
+  } else if (bear) {
+    const result = bearArrowHit(f.draw, hit);
+    g.events.push(`pelaaja:nuoli:karhu:${result}`);
   } else if (boar) {
     const result = boarArrowHit(hit.id!, f.draw, hit, f.from);
     if (result === "dead") hunt.bag++;
@@ -631,6 +641,7 @@ function updateGame(dt: number) {
   const heard = sounds.flatMap((s) => (s.kind === "sound" ? [{ x: s.x, z: s.z, loudness: s.loudness }] : []));
   updateBoars(dt, heard);
   updateMoose(dt, heard);
+  if (ROTKO_BEAR) updateBearScene(dt);
   sounds = [];
   const env = {
     rng,

@@ -132,6 +132,11 @@ const ZONES: Partial<Record<SceneId, readonly Zone[]>> = {
     { plant: "spruce", count: 60, half: [96, 96], gap: 2.5, where: (x, z, env) => edge(Infinity, 0)(x, z, env) && env.bog(x, z) < 0.05 && env.burn(x, z) < 0.1 },
     { plant: "birch", count: 40, half: [96, 96], gap: 2.5, where: (x, z, env) => edge(Infinity, 0)(x, z, env) && env.bog(x, z) < 0.5 },
   ],
+  // Rotko: kuusentaimia seinien juurella ja lehtipensaita polunsuun laidoilla; kulkuväylä pysyy auki.
+  rotko: [
+    { plant: "leaf", count: 10, half: [22, 72], gap: 5, pair: 0.35, where: (x, z, env) => edge(-0.9, 7)(x, z, env) && z > 52 },
+    { plant: "spruce", count: 8, half: [16, 58], gap: 3, where: (x, z, env) => edge(0.45, 0.6)(x, z, env) && z > -40 },
+  ],
   // Harju korvaa osan omista taimistaan pensailla (esker.ts). Tästä tulee vain lisäkatajia tiheään kuusikkoon.
   esker: [
     { plant: "juniper", count: 18, half: [94, 94], gap: 7, pair: 0.35, where: (x, z, env) => edge(Infinity, 0)(x, z, env) && env.eskerPart(x, z) === "spruce" },

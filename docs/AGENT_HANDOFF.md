@@ -6,16 +6,22 @@ Säännöt: `AGENTS.md`, kohta "Handoff: kontekstiin mahtuva, ei hautausmaa".
 
 ## Nykytila
 
-Päivitetty 2026-12-19 (Codex, pohja `origin/main` `996808a`, `codex/hero-progression`, tämän handoffin commit, tarkista merge-tila).
+Päivitetty 2026-12-19 (Claude, pohja `origin/main` `3192aa9`, branch `claude/rotko-scene`, tarkista merge-tila).
 
+- **Rotkolaakso ja karhu v10.01.00.** Koodi valmis, ei deployattu, ei omistajan pelitestiä. `rotkoLayout.ts` (puhdas:
+  pohja, seinien ja lipan paikat, maasto, kuljettava alue), `world.ts` `ROTKO`/`placeRotko`/`clearRotkoCamera` (kamera
+  pysyy pohjan yllä ja lipan katon alla), `hunt/bear.ts` (käytös), `engine/bear.ts` (malli, osumat, kilpi, kätkö).
+  Kartan `cave-rock`-erikoisuus avaa rotkon (`app.ts` `onCaveFeature`); erikoisuus on vain noin 2 %:lla kartoista, joten
+  testaa asetusten kohtausoikotiestä. Karhu käyttää metsästyksen nuoli- ja kuolemapolkua (`HUNTING` sisältää rotkon),
+  `setCreatureStrike` ja `g.danger`. Kaato: lippu `rotko.bearSlain` ja 120 XP. Kätkö `rotko-cache:<siemen>:loot:<i>`
+  (`loot.ts` tukee useaa esinettä ja omaa otsikkoa). `fine_ring_mail`: `ARMOUR.fineMailDamage` 0,82, 3D:ssä tavallinen
+  paita. Debug `__game.bear`, `hurtBear`, `resetBear`. Selaimessa ajettu herääminen, rynnäkkö, lyönnit, sankarin iskut,
+  nuoli, kaato, kätkö, tallennus ja kartan sisäänmeno ja paluu. `renderBench` 1024×768 tällä koneella 195 FPS
+  (1,7 milj. kolmiota varjoineen); vanhalla läppärillä mittaamatta. Linjaus ja avoimet asiat `docs/ROTKO_INTEGRATION.md`.
 - **v10.00.00** Koodi valmis, ei deployattu. `progression.ts` johtaa XP:stä tasot 1–8 ja vapaat pisteet.
   Alku 80 HP / 75 STA, nousu +6/+5 ja yksi säästettävä piste. Vahvistettu jako on pysyvä.
   Taistelun alussa 5 × Tahto (5–40). Debug `__map.raiseLevel`, `__game.raiseLevel`. Ei reload-estoa.
-  `bun install --frozen-lockfile`, `bun run test --maxWorkers=4` (989), `bunx tsc --noEmit`, `bun run lint`,
-  `bun run build` OK (suuri 3D-paketti). Gauntletissa korjattiin mm. suolaulun tappohyvitys ja alun varustearvonta.
-  Käsin IAB 1280×720 kartta, neljä ensikäyntiä → taso 2, Tahto 2 → seuraava taistelu 10, parin soturit 55/55.
-  HUD 60 FPS (autotauko mahdollinen). Previewssä uuden matkan arvot OK. Ei konsolivirheitä.
-  Simulaatio tasoilla 1/4/8 kattoi pelastuspalkkioita ja ääriarvoja. Koko matkan rytmi ja Louhi testaamatta.
+  Testattu käsin kartalla ja previewssä (neljä ensikäyntiä → taso 2). Koko matkan rytmi ja Louhi testaamatta.
 
 - **Tietäjät ja urhon miekkalahja v09.33.00.** Ensimmäinen tietäjäkäynti lukitsee `healing.assigned` /
   `healing.lakesideSalt` (toinen pyytää sarvet, toinen `salt_pouch`in); maksut `sage.healPaid` / `sagehome.healPaid`,
@@ -35,8 +41,6 @@ Päivitetty 2026-12-19 (Codex, pohja `origin/main` `996808a`, `codex/hero-progre
   - `travellers.goodwill` (+5 %-yksikköä tinkimiseen) ei kasaudu. Debug `__game.couple`, `__game.trader`,
     `?scene=ambush&site=couple-7-n` (puolustus), `couple-2-n` (pako), `trader-19-n`.
     Lataa mallit ennen simulaatiota. Yksin jääneen puhe ja tikarin ote liikkeessä testaamatta.
-- **Sankarin kengät.** `fighter.ts` `attachPart` käyttää `shoes.glb`:n mies- ja naismalleja sekä vanhaa
-  jalkinemeshiä varalla. Naissankarin kengät liikkeessä odottavat pelitestiä.
 - **Kesäsää.** `world/summer.ts` johtaa sään, märkyyden ja kellon kampanjasta. `summerLighting.ts` ja
   `summerRain.ts` piirtävät 3D:n. Sateen kuuntelutesti ja pitkä matka pelaajan koneella avoinna.
   Testiosoite `?scene=yard&weather=rain&hour=14`, lisävalinnat `mist=1`, `wet=1`, `shade=0..1`.
@@ -61,7 +65,6 @@ Päivitetty 2026-12-19 (Codex, pohja `origin/main` `996808a`, `codex/hero-progre
   3D:n kohdepainike käyttää tavallista lähtösääntöä. Se voi tappaa parantamatta jätetyn jousineidon.
 
 - **Naissankarin selkäviini:** `char_jousineito_viini` näkyy vain, kun kilpi ei ole selässä (`applyEquipmentCarry`).
-- **Äänet:** Puukilven osumaäänten tasapaino muun taistelun seassa odottaa kuuntelutestiä.
 - **Kypärä** (`ARMOUR.helmetBreak`, `breakPlayerHelmet`). Hajoamista ei pelattu. Debug `__game.breakHelmet()`.
 - **Koira ja possu.** `dogLife.ts`: piha `companion`, paja `runner`, ranta ja markkinat `loafer`.
   `pigLife.ts`, `animalMove.ts`. Koiran este ja puhuteltava liikkuvat (`walkerPresence`, `animal: true`).
@@ -226,6 +229,7 @@ Pelitestaa kehitystahti uudella matkalla ja kirjaa taso pelastuksissa sekä Louh
 - Kylä ja vihollisten pako. Muut riistalajit ja ruoanlaitto. Hirven
   osumakohtien painotus ja heittokeihäs vasta harjun pelitestin jälkeen.
 - Aseiden laatuerot ja vahingon hajonta.
+- Keihään vastaanotto karhun rynnäkköön, karhun saalis ja Otson synnyt ennen rotkon pelitestiä.
 
 ## Pysyvät päätökset
 
