@@ -1,6 +1,6 @@
 import type { CampaignState } from "./map/campaign";
 
-export const LEVEL_XP = [0, 100, 240, 420, 650, 930, 1250, 1620] as const;
+export const LEVEL_XP = [0, 200, 480, 840, 1300, 1860, 2500, 3240] as const;
 export interface Attributes {
   strength: number;
   resilience: number;
@@ -42,7 +42,7 @@ export function heroStats(player: Progression) {
   const level = heroLevel(player);
   const start = LEVEL_XP[level - 1];
   const { strength, resilience, will } = player.attributes;
-  const hpMultiplier = 1 + 0.015 * (resilience - 1);
+  const hpMultiplier = 1 + 0.03 * (resilience - 1);
   return {
     level,
     freePoints: level - 1 - (total(player.attributes) - 3),
@@ -51,10 +51,10 @@ export function heroStats(player: Progression) {
     hpMultiplier,
     hp: Math.round((80 + 6 * (level - 1)) * hpMultiplier),
     stamina: 75 + 5 * (level - 1),
-    weaponMultiplier: 1 + 0.02 * (strength - 1),
-    regenMultiplier: 1 + 0.02 * (resilience - 1),
-    songGainMultiplier: 1 + 0.04 * (will - 1),
-    songEffectMultiplier: 1 + 0.02 * (will - 1),
+    weaponMultiplier: 1 + 0.04 * (strength - 1),
+    regenMultiplier: 1 + 0.04 * (resilience - 1),
+    songGainMultiplier: 1 + 0.08 * (will - 1),
+    songEffectMultiplier: 1 + 0.04 * (will - 1),
     initialSongPower: 5 * will,
   };
 }

@@ -6,7 +6,7 @@ Säännöt: `AGENTS.md`, kohta "Handoff: kontekstiin mahtuva, ei hautausmaa".
 
 ## Nykytila
 
-Päivitetty 2026-12-20 (Claude, pohja `origin/main` `aa08e74`, branch `claude/rotko-fix`, tarkista merge-tila).
+Päivitetty 2026-12-21 (Codex, pohja `origin/main` `d0f485e`, `codex/progression-balance`, tämän handoffin commit, tarkista merge-tila).
 
 - **Rotkolaakso ja karhu v10.02.00** (korjauskierros omistajan testin jälkeen). Koodi valmis, ei deployattu, korjauksia
   ei omistajan pelitestissä. `rotkoLayout.ts` (puhdas: pohja, seinät, lippa, maasto), `world.ts`
@@ -15,14 +15,13 @@ Päivitetty 2026-12-20 (Claude, pohja `origin/main` `aa08e74`, branch `claude/ro
   `cave-rock`-erikoisuus avaa rotkon (vain noin 2 %:lla kartoista; testaa kohtausoikotiestä). Karhu käyttää metsästyksen
   nuoli- ja kuolemapolkua, `setCreatureStrike`, `setCreatureMeter` ja `g.danger`. Kaato: lippu `rotko.bearSlain`,
   120 XP. Kätkö `rotko-cache:<siemen>:loot:<i>`. Debug `__game.bear` (myös `stray`: vanhat leikkeet painoineen),
-  `hurtBear`, `resetBear`. Selaimessa ajettu: leikkeet häipyvät nollaan, HP-palkki, keihään vastaanotto keihäs
-  pikanäppäimessä (12 → 7, sankarille ei vahinkoa), nuolen lentoradat 6–20 m:stä, aloitus 12 m sisällä ilman
-  polkuvihjettä, seinät ja kielekekasvit. `renderBench` 1630×1309 tällä koneella 177–288 FPS, 1,76 milj. kolmiota
-  varjoineen; vanhalla läppärillä mittaamatta. Linjaus, luvut ja avoimet asiat `docs/ROTKO_INTEGRATION.md`.
-- **v10.00.00** Koodi valmis, ei deployattu. `progression.ts` johtaa XP:stä tasot 1–8 ja vapaat pisteet.
+  `hurtBear`, `resetBear`. Vanhan läppärin FPS mittaamatta. Katso `docs/ROTKO_INTEGRATION.md`.
+- **Kehitys v10.02.01** Koodi valmis, ei deployattu. `progression.ts` johtaa XP:stä tasot 1–8 ja vapaat pisteet.
   Alku 80 HP / 75 STA, nousu +6/+5 ja yksi säästettävä piste. Vahvistettu jako on pysyvä.
   Taistelun alussa 5 × Tahto (5–40). Debug `__map.raiseLevel`, `__game.raiseLevel`. Ei reload-estoa.
-  Testattu käsin kartalla ja previewssä (neljä ensikäyntiä → taso 2). Koko matkan rytmi ja Louhi testaamatta.
+  `bun run test --maxWorkers=4` (1020), `bunx tsc --noEmit`, `bun run lint`, `bun run build` OK (suuri 3D-paketti).
+  Käsin IAB preview, I-näppäin, 0/200 XP ja alun 5 laulupistettä, ei konsolivirheitä.
+  Vanhat pelit ja 3D-paluut testattu automaattisesti. Koko matkan rytmi ja Louhi testaamatta.
 
 - **Tietäjät ja urhon miekkalahja v09.33.00.** Ensimmäinen tietäjäkäynti lukitsee `healing.assigned` /
   `healing.lakesideSalt` (toinen pyytää sarvet, toinen `salt_pouch`in); maksut `sage.healPaid` / `sagehome.healPaid`,
@@ -143,11 +142,11 @@ Päivitetty 2026-12-20 (Claude, pohja `origin/main` `aa08e74`, branch `claude/ro
   säekaarten `verseGlow` (CSS `drop-shadow`). Opetuksen kaaripolku on tarkistettu vain koodina.
 - **Kartta:** `generateMap` välimuistittaa 16 siementä. `?scene=<id>&return=map` lataa `scene3d.ts`:n.
 
-- **Kampanjatallennus** (`campaign.ts`, `storage.ts`): `campaign.v13` hyväksyy vain
-  `kalevala-generated-30-v2`-kartan. Vanhat ohitetaan hiljaa. Viallinen v13 kopioidaan `campaign.rejected`-avaimeen.
+- **Kampanjatallennus** (`campaign.ts`, `storage.ts`): `campaign.v14` hyväksyy vain
+  `kalevala-generated-30-v2`-kartan. Vanhat ohitetaan hiljaa. Viallinen v14 kopioidaan `campaign.rejected`-avaimeen.
 - **2D↔3D-sillat.** `transition.ts` vähentää nälkäisessä taistelussa HP- ja staminakattoa 20 %,
   nääntyneenä 40 % ennen pitkävaikutuksia. Vaikutus on idempotentti eikä koske ystävällisiä kohtauksia. Paluukuorma
-  `laulun-miekka.scene-return.v2` kulutetaan kerran. Valikko, polunsuu ja voitto välittävät
+  `laulun-miekka.scene-return.v3` kulutetaan kerran. Valikko, polunsuu ja voitto välittävät
   `revealedSiteIds`-listan käynnin tunnetuista uusista paikoista. `rewards` on tyhjä varaus.
 - **Taistelun kestävyys:** kevyt isku 6, raskas 12, torjunta 4 ja torjunta-asento 1,5/s. Peruspalautuminen 1/s.
   Pelaajan lisähinta koskee myös ohilyöntejä, raskaita iskuja ja kilpityöntöjä. Tauko lasketaan viime iskun

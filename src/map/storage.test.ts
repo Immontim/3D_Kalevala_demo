@@ -52,12 +52,15 @@ describe("30×30-kampanjan selainvarasto", () => {
     const storage = memoryStorage();
     const old = newCampaign(7);
     old.world.worldMinutes = 999;
-    storage.data.set(PREVIOUS_CAMPAIGN_STORE, serializeCampaign(old));
+    old.player.xp = 100;
+    old.player.attributes.strength = 2;
+    storage.data.set("laulun-miekka.campaign.v13", serializeCampaign(old));
     const original = console.error;
     console.error = () => undefined;
     let report;
     try { report = loadCampaignReport(storage); } finally { console.error = original; }
     expect(report!.rejected).toBe(false);
+    expect(report!.campaign.player).toMatchObject({ xp: 0, attributes: { strength: 1, resilience: 1, will: 1 } });
     expect(report!.campaign.world.worldMinutes).toBe(0);
     expect(report!.campaign.world.worldSeed).not.toBe(7);
     expect(storage.data.has(REJECTED_CAMPAIGN_STORE)).toBe(false);

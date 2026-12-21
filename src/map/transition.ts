@@ -61,7 +61,7 @@ export interface SceneToMapTransition {
   focusSiteId?: string;
 }
 
-export const SCENE_RETURN_STORAGE_KEY = "laulun-miekka.scene-return.v2";
+export const SCENE_RETURN_STORAGE_KEY = "laulun-miekka.scene-return.v3";
 
 export interface TransitionStorage {
   getItem(key: string): string | null;
