@@ -32,6 +32,8 @@ export interface Encounter {
   peaceful?: boolean;
   /** Kaatuneet jäävät maahan koko kohtauksen ajaksi (muuten ne poistuvat WAVES.corpseTime-ajan jälkeen). */
   keepCorpses?: boolean;
+  /** Kilpi ei palaudu kohtauksen aikana, vaikka kentällä ei olisi vastustajia (aaltojen välit). Lähtiessä palautuu. */
+  noShieldRest?: boolean;
   /** Sankari kaatui. true = kohtaus hoitaa kuoleman itse (oma viesti ja paluu `goToMap`illa viiveellä). */
   onPlayerDeath?(goToMap: () => void): boolean;
   /** Kohtauksen oma kuolemanjälkeinen paluu on kesken: uutta yritystä (R) ei sallita. */

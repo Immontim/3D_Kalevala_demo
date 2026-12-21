@@ -10,7 +10,6 @@ import { approachSpawns, clampToWalkable, walkableDepth } from "../sceneLayout";
 import { $ } from "./dom";
 import { addEnemy, clearEnemies } from "./enemies";
 import { Encounter } from "./encounter";
-import { renewPlayerShield } from "./hero";
 import { showMsg } from "./hud";
 import { g } from "./state";
 import { world } from "./view";
@@ -69,6 +68,8 @@ function nextWave() {
 }
 
 export const skirmish: Encounter = {
+  noShieldRest: true,
+
   start() {
     wave = 0;
     nextWaveAt = -1;
@@ -84,11 +85,10 @@ export const skirmish: Encounter = {
     }
     if (nextWaveAt < 0 || g.gameTime < nextWaveAt) return;
     nextWaveAt = -1;
-    // Hengähdys aaltojen välissä: elämää ja kestävyyttä takaisin ja uusi ehjä kilpi.
+    // Hengähdys aaltojen välissä: vähän elämää ja kestävyyttä takaisin. Kilpi ei parane.
     const p = g.player;
     p.hp = Math.min(p.stats.maxHp, p.hp + WAVES.restHp);
     p.stamina = Math.min(p.stats.maxStamina, p.stamina + WAVES.restStamina);
-    renewPlayerShield();
     nextWave();
   },
   onEnemyDown() {
@@ -115,6 +115,5 @@ export function skipToWave(n: number) {
   wave = Math.max(0, Math.min(FINAL_WAVE, Math.round(n)) - 1);
   nextWaveAt = -1;
   victoryAt = -1;
-  renewPlayerShield();
   nextWave();
 }
