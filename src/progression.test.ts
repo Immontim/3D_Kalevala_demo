@@ -6,7 +6,9 @@ import { allocatePoints, gainXp, heroStats, LEVEL_XP, rewardOnce, visitSite } fr
 
 describe("Sankarin kehitys", () => {
   it("antaa tason rajalla aina yhden uuden pisteen ja säilyttää ylijäämän", () => {
+    expect(LEVEL_XP).toEqual([0, 200, 480, 840, 1300, 1860, 2500, 3240]);
     for (const [index, threshold] of LEVEL_XP.entries()) {
+      if (index > 0) expect(heroStats(gainXp(createCampaign(), threshold - 1).player).level).toBe(index);
       const { player } = gainXp(createCampaign(), threshold + 7);
       expect(heroStats(player)).toMatchObject({
         level: index + 1, hp: 80 + index * 6, stamina: 75 + index * 5,
@@ -17,9 +19,9 @@ describe("Sankarin kehitys", () => {
   });
 
   it("lukitsee vahvistetun osan ja antaa käyttää loput myöhemmällä käynnillä", () => {
-    const state = allocatePoints(gainXp(createCampaign(), 650), { strength: 1, resilience: 1, will: 0 });
+    const state = allocatePoints(gainXp(createCampaign(), 1300), { strength: 1, resilience: 1, will: 0 });
     const loaded = parseCampaign(serializeCampaign(state))!;
-    expect(heroStats(loaded.player)).toMatchObject({ freePoints: 2, hp: 106, weaponMultiplier: 1.02 });
+    expect(heroStats(loaded.player)).toMatchObject({ freePoints: 2, hp: 107, weaponMultiplier: 1.04 });
     for (const strength of [-1, 0.5, 3, NaN]) {
       expect(allocatePoints(loaded, { strength, resilience: 0, will: 0 })).toBe(loaded);
     }
@@ -30,15 +32,15 @@ describe("Sankarin kehitys", () => {
   });
 
   it("pitää kaikki kolme erikoistumista sovituissa rajoissa", () => {
-    const max = gainXp(createCampaign(), 1620);
+    const max = gainXp(createCampaign(), 3240);
     const build = (strength: number, resilience: number, will: number) =>
       heroStats(allocatePoints(max, { strength, resilience, will }).player);
-    expect(build(7, 0, 0).weaponMultiplier).toBeCloseTo(1.14);
-    expect(build(0, 7, 0).hp).toBe(135);
-    expect(build(0, 7, 0).regenMultiplier).toBeCloseTo(1.14);
+    expect(build(7, 0, 0).weaponMultiplier).toBeCloseTo(1.28);
+    expect(build(0, 7, 0).hp).toBe(148);
+    expect(build(0, 7, 0).regenMultiplier).toBeCloseTo(1.28);
     expect(build(0, 0, 7).initialSongPower).toBe(40);
-    expect(build(0, 0, 7).songEffectMultiplier).toBeCloseTo(1.14);
-    expect(build(0, 0, 7).songGainMultiplier).toBeCloseTo(1.28);
+    expect(build(0, 0, 7).songEffectMultiplier).toBeCloseTo(1.28);
+    expect(build(0, 0, 7).songGainMultiplier).toBeCloseTo(1.56);
   });
 
   it("palkitsee erilliset pihat ja vain ensimmäisen apajan lajeittain", () => {

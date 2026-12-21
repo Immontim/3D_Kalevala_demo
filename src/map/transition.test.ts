@@ -6,6 +6,7 @@ import { createCampaign } from "./campaign";
 import { allocatePoints, gainXp } from "../progression";
 import { addCurse } from "./longEffects";
 import {
+  SCENE_RETURN_STORAGE_KEY,
   applyCampaignStatModifiers,
   applyMapToSceneTransition,
   campaignSatiety,
@@ -88,23 +89,23 @@ describe("2D- ja 3D-kohtauksen siirtymä", () => {
     expect(hero.stats).toMatchObject({ maxHp: 64, maxStamina: 60 });
     hero.hp = 34;
     hero.stamina = 10;
-    const advanced = allocatePoints(gainXp(start, 1620), { strength: 0, resilience: 7, will: 0 });
+    const advanced = allocatePoints(gainXp(start, 3240), { strength: 0, resilience: 7, will: 0 });
     applyCampaignStatModifiers(hero, advanced);
     applyCampaignStatModifiers(hero, advanced);
-    expect(hero.stats).toMatchObject({ maxHp: 108, maxStamina: 88 });
-    expect(hero.stats.staminaRegen).toBeCloseTo(1.14);
-    expect(hero.hp).toBe(78);
+    expect(hero.stats).toMatchObject({ maxHp: 118, maxStamina: 88 });
+    expect(hero.stats.staminaRegen).toBeCloseTo(1.28);
+    expect(hero.hp).toBe(88);
     expect(hero.stamina).toBe(38);
   });
 
   it("yhdistää aseiden vahingon kiroukseen kerran ja soveltaa nälän voimakerrointa vain lähitaisteluun", () => {
     const hero = actor();
-    const state = allocatePoints(gainXp(createCampaign(), 1620), { strength: 7, resilience: 0, will: 0 });
+    const state = allocatePoints(gainXp(createCampaign(), 3240), { strength: 7, resilience: 0, will: 0 });
     state.player.satiety = 0;
     const cursed = addCurse(state, "pohja_breath");
     applyCampaignStatModifiers(hero, cursed);
     applyCampaignStatModifiers(hero, cursed);
-    expect(hero.stats.damageDealt).toBeCloseTo(1.14 * 0.8);
+    expect(hero.stats.damageDealt).toBeCloseTo(1.28 * 0.8);
     expect(hero.stats.power).toBe(12);
   });
 
@@ -114,6 +115,12 @@ describe("2D- ja 3D-kohtauksen siirtymä", () => {
       scene: "clearing",
       rewards: [],
     });
+  });
+
+  it("ohittaa edellisen matkan 3D-paluun uusilla XP-rajoilla", () => {
+    const storage = memoryStorage();
+    storage.setItem("laulun-miekka.scene-return.v2", JSON.stringify(createSceneReturn("clearing")));
+    expect(consumeSceneReturn(storage)).toBeNull();
   });
 
   it("kuljettaa tyhjän paluukuorman sivunlatauksen yli ja kuluttaa sen kerran", () => {
@@ -126,20 +133,20 @@ describe("2D- ja 3D-kohtauksen siirtymä", () => {
 
   it("hylkää ja kuluttaa rikkinäisen paluukuorman", () => {
     const storage = memoryStorage();
-    storage.setItem("laulun-miekka.scene-return.v2", "{rikki");
+    storage.setItem(SCENE_RETURN_STORAGE_KEY, "{rikki");
     expect(consumeSceneReturn(storage)).toBeNull();
     expect(consumeSceneReturn(storage)).toBeNull();
   });
 
   it("hylkää väärän skeeman ja epäkelvon palkinnon", () => {
     const wrongSchema = memoryStorage();
-    wrongSchema.setItem("laulun-miekka.scene-return.v2", JSON.stringify({
+    wrongSchema.setItem(SCENE_RETURN_STORAGE_KEY, JSON.stringify({
       schemaVersion: 2, scene: "clearing", rewards: [],
     }));
     expect(consumeSceneReturn(wrongSchema)).toBeNull();
 
     const badReward = memoryStorage();
-    badReward.setItem("laulun-miekka.scene-return.v2", JSON.stringify({
+    badReward.setItem(SCENE_RETURN_STORAGE_KEY, JSON.stringify({
       schemaVersion: 1, scene: "clearing", rewards: [{ itemId: "food", quantity: 0 }],
     }));
     expect(consumeSceneReturn(badReward)).toBeNull();

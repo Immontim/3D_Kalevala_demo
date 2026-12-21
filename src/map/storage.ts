@@ -5,9 +5,9 @@ import { completeSiteInstances, newSiteInstances } from "./siteInstances";
 import { VERSION } from "../version";
 import { restoreStoryKnowledge } from "../world/progress";
 
-/** Hahmonkehitys aloittaa tarkoituksella uuden tallennussukupolven. */
-export const CAMPAIGN_STORE = "laulun-miekka.campaign.v13";
-export const PREVIOUS_CAMPAIGN_STORE = "laulun-miekka.campaign.v12";
+/** Uudet XP-rajat aloittavat uuden matkan ilman vanhojen pisteiden muuntamista. */
+export const CAMPAIGN_STORE = "laulun-miekka.campaign.v14";
+export const PREVIOUS_CAMPAIGN_STORE = "laulun-miekka.campaign.v13";
 export const VERSION10_CAMPAIGN_STORE = "laulun-miekka.campaign.v10";
 export const VERSION9_CAMPAIGN_STORE = "laulun-miekka.campaign.v9";
 export const VERSION8_CAMPAIGN_STORE = "laulun-miekka.campaign.v8";
@@ -127,6 +127,7 @@ export function clearCampaign(storage?: CampaignStorage): boolean {
     const target = storage ?? localStorage;
     target.removeItem(CAMPAIGN_STORE);
     target.removeItem(PREVIOUS_CAMPAIGN_STORE);
+    target.removeItem("laulun-miekka.campaign.v12");
     target.removeItem("laulun-miekka.campaign.v11");
     target.removeItem(VERSION10_CAMPAIGN_STORE);
     target.removeItem(VERSION9_CAMPAIGN_STORE);
