@@ -3,9 +3,9 @@ import { parseCampaign, serializeCampaign } from "./campaign";
 import { featureBlockers, placeMapFeature } from "./features";
 import { generateMap } from "./generator";
 import {
-  CAMP_INSTANCE_ID, MARKET_INSTANCE_ID, SAGE_HOME_INSTANCE_ID, SMITHY_INSTANCE_ID, YARD_INSTANCE_IDS,
+  CAMP_INSTANCE_ID, LAKE_FARM_INSTANCE_ID, MARKET_INSTANCE_ID, SAGE_HOME_INSTANCE_ID, SMITHY_INSTANCE_ID, YARD_INSTANCE_IDS,
   chebyshev, isSeaShoreCell, rngStream, validateCampPlacement, validateMarketPlacement,
-  validateSageHomePlacement, validateShorePlacement, validateSmithyPlacement, validateYardPlacement,
+  validateLakeFarmPlacement, validateSageHomePlacement, validateShorePlacement, validateSmithyPlacement, validateYardPlacement,
 } from "./placement";
 import { completeSiteInstances, newSiteInstances, placementContext, placementWith } from "./siteInstances";
 import { SHORE_SITE_IDS } from "./sites";
@@ -13,13 +13,13 @@ import { newCampaign } from "./storage";
 import { yardMeadowMap } from "./yardMeadows";
 
 describe("generoidun kartan paikkasijoittelu", () => {
-  it("arpoo kaikki yhdeksän pysyvää paikkaa omiin sääntöihinsä", () => {
+  it("arpoo kaikki kymmenen pysyvää paikkaa omiin sääntöihinsä", () => {
     const seed = 42;
     const generated = generateMap(seed);
     const context = placementContext(generated.map, generated.start);
     const sites = newSiteInstances(seed, generated.map, generated.start);
     expect(sites.map(({ id }) => id)).toEqual([
-      MARKET_INSTANCE_ID, ...SHORE_SITE_IDS, ...YARD_INSTANCE_IDS, SMITHY_INSTANCE_ID, CAMP_INSTANCE_ID, SAGE_HOME_INSTANCE_ID,
+      MARKET_INSTANCE_ID, ...SHORE_SITE_IDS, ...YARD_INSTANCE_IDS, SMITHY_INSTANCE_ID, CAMP_INSTANCE_ID, SAGE_HOME_INSTANCE_ID, LAKE_FARM_INSTANCE_ID,
     ]);
 
     const market = sites.find(({ id }) => id === MARKET_INSTANCE_ID)!;
@@ -64,7 +64,7 @@ describe("generoidun kartan paikkasijoittelu", () => {
     const incomplete = { ...state, world: { ...state.world, siteInstances: hunts } };
     const completed = completeSiteInstances(incomplete, 999);
     expect(completed.world.worldSeed).toBe(31);
-    expect(completed.world.siteInstances.filter(({ kind }) => kind !== "hunt" && kind !== "esker")).toHaveLength(9);
+    expect(completed.world.siteInstances.filter(({ kind }) => kind !== "hunt" && kind !== "esker")).toHaveLength(10);
     expect(completed.world.siteInstances.filter(({ kind }) => kind === "hunt" || kind === "esker")).toEqual(hunts);
   });
 
@@ -82,6 +82,22 @@ describe("generoidun kartan paikkasijoittelu", () => {
       expect(home.x === old.world.x && home.y === old.world.y).toBe(false);
       const feature = placeMapFeature(seed, generated.map, featureBlockers(old.world.siteInstances));
       expect(placeMapFeature(seed, generated.map, featureBlockers(sites))).toEqual(feature);
+      expect(yardMeadowMap(generated.map, seed, sites)).toEqual(yardMeadowMap(generated.map, seed, old.world.siteInstances));
+    }
+  }, 15_000);
+
+  it("lisää Koivurannan keskeneräiseen matkaan siirtämättä muita paikkoja, niittyjä tai karttaerikoisuutta", () => {
+    for (let seed = 1; seed <= 60; seed++) {
+      const fresh = newCampaign(seed);
+      const old = { ...fresh, world: { ...fresh.world, siteInstances: fresh.world.siteInstances.filter(({ kind }) => kind !== "lakefarm") } };
+      const sites = completeSiteInstances(old, 999).world.siteInstances;
+      expect(sites.filter(({ kind }) => kind !== "lakefarm"), `siemen ${seed}`).toEqual(old.world.siteInstances);
+      const farm = sites.find(({ kind }) => kind === "lakefarm")!;
+      const generated = generateMap(seed);
+      expect(validateLakeFarmPlacement(farm, placementContext(generated.map, generated.start), sites), `siemen ${seed}`).toEqual([]);
+      expect(farm.x === old.world.x && farm.y === old.world.y).toBe(false);
+      expect(placeMapFeature(seed, generated.map, featureBlockers(sites)))
+        .toEqual(placeMapFeature(seed, generated.map, featureBlockers(old.world.siteInstances)));
       expect(yardMeadowMap(generated.map, seed, sites)).toEqual(yardMeadowMap(generated.map, seed, old.world.siteInstances));
     }
   }, 15_000);

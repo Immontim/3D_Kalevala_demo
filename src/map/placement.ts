@@ -30,6 +30,7 @@ export const SMITHY_INSTANCE_ID = "smithy";
 export const CAMP_INSTANCE_ID = "camp";
 export const MARKET_INSTANCE_ID = "market";
 export const SAGE_HOME_INSTANCE_ID = "sagehome";
+export const LAKE_FARM_INSTANCE_ID = "lakefarm";
 
 /**
  * Sepän paja on tavallisella kulkukelpoisella pihamaalla, kohtuullisen matkan päässä alusta ja
@@ -541,7 +542,7 @@ export function validateSageHomePlacement(
   const cost = travelMinutes(context.map, context.start)[mapIndex(context.map, site.x, site.y)];
   if (!(cost <= rules.maxStartMinutes)) problems.push(`${label}: ei saavuteta kohtuullisessa ajassa`);
   for (const other of others) {
-    if (other.kind === "sagehome") continue;
+    if (other.kind === "sagehome" || other.kind === "lakefarm") continue;
     const transient = other.kind === "hunt" || other.kind === "esker" || other.kind === "raiderCamp";
     if (chebyshev(site, other) < (transient ? rules.minTransientDistance : rules.minOtherDistance)) problems.push(`${label}: liian lähellä paikkaa ${other.id}`);
   }
@@ -570,4 +571,69 @@ export function placeSageHomeInstance(
   if (candidates.length === 0) return null;
   const pick = candidates[Math.floor(rngStream(seed, "sagehome")() * candidates.length)];
   return { id: SAGE_HOME_INSTANCE_ID, kind: "sagehome", x: pick.x, y: pick.y, archer: false };
+}
+
+/** Koivuranta: järven tai meren rannalla, koivikkoon sopivassa maastossa ja erillään muista taloista. */
+export const LAKE_FARM_PLACEMENT = {
+  terrains: ["meadow", "forest"] as readonly TerrainId[],
+  minStartDistance: 3,
+  maxStartMinutes: 600,
+  /** Pihaniitty ulottuu kahden ruudun päähän talosta, joten kolme ruutua ei muuta valmiita niittyjä. */
+  minOtherDistance: 3,
+  minTransientDistance: 2,
+  /** Talot ovat harvassa: ehdokkaista otetaan tämä osuus, jossa lähin toinen talo on kauimpana. */
+  farShare: 0.5,
+} as const;
+
+/** Koivurannan sijoittelun rikkomukset (tyhjä = kelpaa). `avoid` = karttaerikoisuuden ruudut. */
+export function validateLakeFarmPlacement(
+  site: MapPosition,
+  context: PlacementContext,
+  others: readonly SiteInstance[],
+  avoid: readonly MapPosition[] = [],
+): string[] {
+  const rules = LAKE_FARM_PLACEMENT;
+  const problems: string[] = [];
+  const label = `Koivuranta (${site.x},${site.y})`;
+  const cell = mapCell(context.map, site.x, site.y);
+  if (!cell) return [`${label}: ruutu on kartan ulkopuolella`];
+  if (!rules.terrains.includes(cell.terrainId) || cell.crossingId || cell.siteId) problems.push(`${label}: maasto ${cell.terrainId} ei kelpaa`);
+  if (!isShoreCell(context.map, site.x, site.y)) problems.push(`${label}: ei ole rannalla`);
+  if (chebyshev(site, context.start) < rules.minStartDistance) problems.push(`${label}: liian lähellä aloitusta`);
+  const cost = travelMinutes(context.map, context.start)[mapIndex(context.map, site.x, site.y)];
+  if (!(cost <= rules.maxStartMinutes)) problems.push(`${label}: ei saavuteta kohtuullisessa ajassa`);
+  for (const other of others) {
+    if (other.kind === "lakefarm") continue;
+    const transient = other.kind === "hunt" || other.kind === "esker" || other.kind === "raiderCamp";
+    if (chebyshev(site, other) < (transient ? rules.minTransientDistance : rules.minOtherDistance)) problems.push(`${label}: liian lähellä paikkaa ${other.id}`);
+  }
+  for (const p of [...context.fixedSites, ...avoid]) {
+    if (chebyshev(site, p) < rules.minTransientDistance) problems.push(`${label}: liian lähellä varattua ruutua (${p.x},${p.y})`);
+  }
+  return problems;
+}
+
+/**
+ * Arpoo Koivurannan viimeisenä omasta virrastaan, joten se ei siirrä muita paikkoja ja sen voi lisätä myös
+ * keskeneräiseen matkaan. Suosii rantoja, jotka ovat kaukana muista taloista. Null, jos kartalla ei ole tilaa.
+ */
+export function placeLakeFarmInstance(
+  seed: number,
+  context: PlacementContext,
+  others: readonly SiteInstance[],
+  avoid: readonly MapPosition[] = [],
+): SiteInstance | null {
+  const farms = others.filter(({ kind }) => kind === "yard" || kind === "smithy");
+  const candidates: { x: number; y: number; gap: number }[] = [];
+  for (let y = 0; y < context.map.height; y++) {
+    for (let x = 0; x < context.map.width; x++) {
+      if (validateLakeFarmPlacement({ x, y }, context, others, avoid).length > 0) continue;
+      candidates.push({ x, y, gap: Math.min(99, ...farms.map((farm) => chebyshev(farm, { x, y }))) });
+    }
+  }
+  if (candidates.length === 0) return null;
+  candidates.sort((a, b) => b.gap - a.gap || a.y - b.y || a.x - b.x);
+  const count = Math.max(1, Math.ceil(candidates.length * LAKE_FARM_PLACEMENT.farShare));
+  const pick = candidates[Math.floor(rngStream(seed, "lakefarm")() * count)];
+  return { id: LAKE_FARM_INSTANCE_ID, kind: "lakefarm", x: pick.x, y: pick.y, archer: false };
 }

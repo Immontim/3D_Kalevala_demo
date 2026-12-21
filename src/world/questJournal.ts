@@ -1,10 +1,11 @@
 import type { Language } from "../i18n";
 import { itemCount, type CampaignState, type SiteInstance } from "../map/campaign";
 import { HEALING_ESKER_ID } from "../map/huntGrounds";
-import { LOUHI_CAIRN_ID, OFFERING_CAIRN_ID, SAGE_SITE_ID, instanceSiteDefinition, siteUnlocked } from "../map/sites";
+import { LAKE_FARM_SITE_ID, LOUHI_CAIRN_ID, OFFERING_CAIRN_ID, SAGE_SITE_ID, instanceSiteDefinition, siteUnlocked } from "../map/sites";
 import { FIRST_RAIDER_CAMP_ID, SECOND_RAIDER_CAMP_ID, raiderCharmTaken } from "../map/storySites";
 import { resolveSiteId } from "./instances";
 import { counterValue } from "./state";
+import { LAKE_FARM_HIDES } from "./lakeFarmDialogue";
 
 export interface QuestJournalEntry {
   id: string;
@@ -52,6 +53,11 @@ function healingLessonStep({ state, has, knows }: QuestContext, forest: boolean)
     fi: teacher + " pyysi hirvaansarvet verenseisautuslaulusta. Vie sarvet hänelle.",
     en: teacherEn + " asked for moose antlers for the blood-staunching song. Bring them the antlers.",
     siteId,
+  };
+  if (has("lakefarm.antlersAsked") && !has("lakefarm.antlersSold")) return {
+    fi: teacher + " pyysi hirvaansarvet. Koivurannan isäntä myy sarvensa pronssista tai lihasta.",
+    en: teacherEn + " asked for moose antlers. The farmer at Birch Shore will sell a pair for bronze or meat.",
+    siteId: LAKE_FARM_SITE_ID,
   };
   return knows(HEALING_ESKER_ID) ? {
     fi: teacher + " pyysi hirvaansarvet ja neuvoi urosapajalle harjulle. Hanki sarvet sieltä.",
@@ -244,6 +250,33 @@ const QUESTS: Readonly<Record<string, (context: QuestContext) => QuestStep | und
       fi: "Rannan tietäjä antoi luvan ottaa tuohikontin mökistä.",
       en: "The lakeside sage gave me permission to take the birch-bark pack from the cottage.",
       siteId: SAGE_SITE_ID,
+    };
+  },
+  "birch-shore-salt": ({ state, has }) => {
+    if (has("lakefarm.saltPaid")) {
+      if (counterValue(state.engine, "lakefarm.hidesTaken") >= LAKE_FARM_HIDES) return;
+      return {
+        fi: "Koivurannan emäntä sai suolansa. Lupaamiaan hirvenvuotia on vielä noutamatta.",
+        en: "The housewife at Birch Shore has her salt. Some of the promised moose hides are still waiting.",
+        siteId: LAKE_FARM_SITE_ID,
+      };
+    }
+    if (!has("lakefarm.saltAsked")) return;
+    return itemCount(state.player.inventory, "salt_pouch") ? {
+      fi: "Koivurannan emäntä lupasi kolme hirvenvuotaa suolanassakasta. Vie suola hänelle.",
+      en: "The housewife at Birch Shore promised three moose hides for a pouch of salt. Bring her the salt.",
+      siteId: LAKE_FARM_SITE_ID,
+    } : {
+      fi: "Koivurannasta on suola lopussa. Hanki nassakka rantamarkkinoiden vierasmaalaiselta kauppiaalta.",
+      en: "Birch Shore is out of salt. Get a pouch from the foreign trader at the shore market.",
+      siteId: "market",
+    };
+  },
+  "birch-shore-amends": ({ has }) => {
+    if (has("lakefarm.robbed")) return {
+      fi: "Koivurannan emäntä haluaa lihapalan hyvitykseksi pöydältä viedystä ruoasta.",
+      en: "The housewife at Birch Shore wants a piece of meat to make amends for the stolen food.",
+      siteId: LAKE_FARM_SITE_ID,
     };
   },
   "archer-house-amends": ({ has }) => {

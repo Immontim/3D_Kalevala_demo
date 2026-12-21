@@ -56,6 +56,7 @@ function siteName(site: SiteInstance): string {
     case "cairn": return site.id === LOUHI_CAIRN_ID ? t("arena.cairnfield.name") : text.offering;
     case "market": return t("arena.market.name");
     case "sagehome": return t("arena.sagehome.name");
+    case "lakefarm": return t("arena.lakefarm.name");
   }
 }
 
@@ -74,11 +75,12 @@ function siteIcon(site: SiteInstance): HTMLElement {
     cairn: site.id === LOUHI_CAIRN_ID ? cairnSiteUrl : cairnSiteEmptyUrl,
     market: marketSiteUrl,
     sagehome: sageHomeSiteUrl,
+    lakefarm: atlasUrl,
   } satisfies Record<SiteInstance["kind"], string>;
   icon.style.backgroundImage = `url("${urls[site.kind]}")`;
-  if (site.kind === "yard" || site.kind === "lakeside") {
+  if (site.kind === "yard" || site.kind === "lakefarm" || site.kind === "lakeside") {
     icon.style.backgroundSize = "800% 400%";
-    icon.style.backgroundPosition = site.kind === "yard" ? "calc(200% / 7) calc(100% / 3)" : "calc(300% / 7) calc(100% / 3)";
+    icon.style.backgroundPosition = site.kind !== "lakeside" ? "calc(200% / 7) calc(100% / 3)" : "calc(300% / 7) calc(100% / 3)";
   }
   return icon;
 }

@@ -6,20 +6,20 @@ Säännöt: `AGENTS.md`, kohta "Handoff: kontekstiin mahtuva, ei hautausmaa".
 
 ## Nykytila
 
-Päivitetty 2026-12-22 (Claude, pohja `origin/main` `759fb78`, `claude/hp-tick`, tämän handoffin commit, tarkista merge-tila).
+Päivitetty 2026-12-22 (Claude, pohja `origin/main` `a6fab67`, `claude/third-farm`, tämän handoffin commit, tarkista merge-tila).
 
-- **Palautuminen v10.03.00** Koodi valmis, ei deployattu, omistaja ei testannut. `combat.ts` `hpTick`, `COMBAT.hpRegen` 1/s ja
-  `hpRegenDelay` 3 s, `Actor.calmTime`; vain sankari. `Encounter.noShieldRest` estää kilven palautumisen aaltojen välissä.
-  Testit (1022), tsc, lint, build ja selainkoe OK. Riski: viimeistä vihollista kiertämällä voi kerätä elämää.
-
-- **Rotkolaakso ja karhu v10.02.00** (korjauskierros omistajan testin jälkeen). Koodi valmis, ei deployattu, korjauksia
-  ei omistajan pelitestissä. `rotkoLayout.ts` (puhdas: pohja, seinät, lippa, maasto), `world.ts`
-  `ROTKO`/`placeRotko`/`clearRotkoCamera`, `hunt/bear.ts` (käytös), `engine/bear.ts` (malli, osumat, kilpi, keihäs,
-  kätkö), `engine/clipPlayer.ts` ja `bearClips.ts` (leikkeet), `rockSurface.ts` (kallion pinta pelin shaderissa). Kartan
-  `cave-rock`-erikoisuus avaa rotkon (vain noin 2 %:lla kartoista; testaa kohtausoikotiestä). Karhu käyttää metsästyksen
-  nuoli- ja kuolemapolkua, `setCreatureStrike`, `setCreatureMeter` ja `g.danger`. Kaato: lippu `rotko.bearSlain`,
-  120 XP. Kätkö `rotko-cache:<siemen>:loot:<i>`. Debug `__game.bear` (myös `stray`: vanhat leikkeet painoineen),
-  `hurtBear`, `resetBear`. Vanhan läppärin FPS mittaamatta. Katso `docs/ROTKO_INTEGRATION.md`.
+- **Koivuranta v10.04.00** (`?scene=lakefarm`). Koodi valmis, ei deployattu, omistaja ei testannut. `lakeFarmLayout.ts`
+  (puhdas: paikat, aitaus, askareet), `lakeFarmProps.ts` (koodilla tehdyt orsi, verkko, kaukalo; kannettavat), `folkOutfit.ts`
+  (`VillagerDef.outfit`: matkaväen osat ja värit), `world.ts` `FARM`/`placeLakeFarm`/`populateLakeFarmLife`,
+  `world/lakeFarmDialogue.ts`, liput `lakefarm.*`. `placeLakeFarmInstance` viimeisenä omasta virrastaan, myös vanhaan matkaan.
+  Selainkoe: askareet, dialogin avaus, esteet, kartalta tulo ja paluu; 4–8 ms/ruutu kehityskoneella (2,2 milj. kolmiota),
+  vanhalla läppärillä mittaamatta. Sarville ei ole 3D-mallia. Kaupat vain testeissä, ei pelattu.
+- **Palautuminen v10.03.00.** Omistaja ei testannut. `combat.ts` `hpTick`, `COMBAT.hpRegen`, `hpRegenDelay`, `Actor.calmTime`;
+  vain sankari. `Encounter.noShieldRest`. Riski: viimeistä vihollista kiertämällä voi kerätä elämää.
+- **Rotkolaakso ja karhu v10.02.00.** Korjaukset ilman omistajan pelitestiä. `rotkoLayout.ts`, `world.ts` `ROTKO`,
+  `hunt/bear.ts` (käytös), `engine/bear.ts`, `clipPlayer.ts`, `bearClips.ts`, `rockSurface.ts`. `cave-rock` avaa rotkon
+  (noin 2 % kartoista; testaa oikotiestä). Lippu `rotko.bearSlain`, 120 XP. Debug `__game.bear`, `hurtBear`, `resetBear`.
+  Vanhan läppärin FPS mittaamatta. Katso `docs/ROTKO_INTEGRATION.md`.
 - **Kehitys v10.02.01** Koodi valmis, ei deployattu. `progression.ts` johtaa XP:stä tasot 1–8 ja vapaat pisteet.
   Alku 80 HP / 75 STA, nousu +6/+5 ja yksi säästettävä piste. Vahvistettu jako on pysyvä.
   Taistelun alussa 5 × Tahto (5–40). Debug `__map.raiseLevel`, `__game.raiseLevel`. Ei reload-estoa.
@@ -29,7 +29,6 @@ Päivitetty 2026-12-22 (Claude, pohja `origin/main` `759fb78`, `claude/hp-tick`,
   `healing.lakesideSalt` (toinen pyytää sarvet, toinen `salt_pouch`in); maksut `sage.healPaid` / `sagehome.healPaid`,
   `song.heal.learned` yhteinen. Haavakysymys vaatii haavan ja `archer.helpHeard` / `emanta.healerDirected`.
   `urho.swordGiven`: kerran ylimääräinen tavallinen miekka; vihje sagehome → market → smithy (`folk.ts`).
-  Raskaat testit (huntGrounds, yardMeadows, birds) voivat aikakatkaista: `--maxWorkers=1 --testTimeout=60000`.
   Juonikaavio `docs/QUEST_JOURNAL.md`. Rytmiharjoitusta tai koko juonta ei pelattu käsin.
 - **Pelastuskohtaamiset** 35 % vihamielisistä, pari ja kauppias tasan. `engine/rescueScene.ts`,
   aina kaksi soturia. Havainto 20 m (laaja 34 m), vähintään 2,2 s. `engine/allies.ts`, `AllyMind`,
@@ -211,7 +210,8 @@ Päivitetty 2026-12-22 (Claude, pohja `origin/main` `759fb78`, `claude/hp-tick`,
 
 ## Seuraava tehtävä
 
-Pelitestaa kehitystahti uudella matkalla ja kirjaa taso pelastuksissa sekä Louhen luona.
+Omistajan pelitesti Koivurannasta (suola, sarvet, paikkavihjeet) uudella matkalla. Kirjaa samalla kehitystahti:
+taso pelastuksissa sekä Louhen luona.
 
 ## Ei vielä aloiteta
 

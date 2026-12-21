@@ -30,7 +30,8 @@ export function initStartMenu(options: { returnToMap?: boolean; scene?: SceneId;
     // Napin teksti paikan mukaan: ranta rannalle, kalmisto kalmistolle, Erämaa metsään, muut pihalle.
     const enter = options.scene === "lakeside" || options.scene === "lakeruin" ? "map.enterLakeside"
       : options.scene === "cairnfield" ? "map.enterCairnfield" : options.scene === "wilds" ? "map.enterWilds"
-      : options.scene === "esker" ? "map.enterEsker" : options.scene === "rotko" ? "map.enterRotko" : options.scene === "sagehome" ? "map.enterSagehome" : "map.enterYard";
+      : options.scene === "esker" ? "map.enterEsker" : options.scene === "rotko" ? "map.enterRotko" : options.scene === "sagehome" ? "map.enterSagehome"
+      : options.scene === "lakefarm" ? "map.enterLakefarm" : "map.enterYard";
     startButton.textContent = merchant ? t("merchant.enter") : friendly ? t(enter) : t("map.enterBattle");
     startButton.removeAttribute("data-i18n");
     $("menuBtn").textContent = t("map.return");

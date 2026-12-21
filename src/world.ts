@@ -48,6 +48,8 @@ import { BUSH_RADIUS, pickPlant, planUndergrowth, plantRadius } from "./undergro
 import { TRAIL_MASK_SIZE, TRAIL_MASK_SPAN, rasterizeTrails } from "./trailMask";
 import { MARKET_TRAIL_BOULDER, sceneTrails } from "./sceneTrails";
 import kirveetUrl from "../assets/kirveet.glb?url";
+import matkamiesUrl from "../assets/matkamies.glb?url";
+import matkanainenUrl from "../assets/matkanainen.glb?url";
 import { animalDebug, animalPose, dogGreetNext, folkBody, folkDebug, folkPath, equipVillagerSword, loadGltf, setFolkNav, spawnAnimal, spawnVillager, updateFolk, vanishVillager, villagerWorkState, type VillagerDef } from "./folk";
 import type { ClipSet } from "./clipVillager";
 import type { DogConfig, DogPlace } from "./dogLife";
@@ -84,6 +86,12 @@ import {
   SAGE_TABLE, SAGE_TABLE_BENCH, SAGE_TREES, sageHillMix,
 } from "./sageHomeLayout";
 import { SageRite, riteStations } from "./sageRite";
+import {
+  FARM_BOAT_X, FARM_CHILD_SPOTS, FARM_COOP, FARM_DOG_SPOTS, FARM_FIRE, FARM_FISH_RACK, FARM_FISH_TABLE, FARM_GOODS, FARM_HENS,
+  FARM_HIDES, FARM_HOUSE, FARM_MASTER_SPOTS, FARM_MISTRESS_SPOTS, FARM_NET, FARM_PANEL_SCALE, FARM_PEN, FARM_PIGS, FARM_PIG_SHED, FARM_SAUNA, FARM_SEATS,
+  FARM_SHORE_SHIFT, FARM_SLOPE, FARM_TABLE, FARM_TODDLER_SPOTS, FARM_TREES, FARM_TROUGH, farmLocal, penPanels, type Place,
+} from "./lakeFarmLayout";
+import { FishDrying, PigFeeding, buildNet, buildTrough, withoutFirewood } from "./lakeFarmProps";
 import { buildSummerSky, summerLighting } from "./summerLighting";
 import {
   LIPPA_SHELTER_HALF, ROTKO_BOULDERS, ROTKO_FLOOR_SPRUCES, ROTKO_HEAD_Z, ROTKO_LIPPA, ROTKO_MOUTH_FACES, ROTKO_MOUTH_Z, ROTKO_SCREES,
@@ -114,6 +122,7 @@ export const ARENAS: Record<ArenaId, { name: string; desc: string }> = {
   ambush: { name: t("arena.ambush.name"), desc: t("arena.ambush.desc") },
   market: { name: t("arena.market.name"), desc: t("arena.market.desc") },
   sagehome: { name: t("arena.sagehome.name"), desc: t("arena.sagehome.desc") },
+  lakefarm: { name: t("arena.lakefarm.name"), desc: t("arena.lakefarm.desc") },
   rotko: { name: t("arena.rotko.name"), desc: t("arena.rotko.desc") },
 };
 const ARENA_STORE = "laulun-miekka.arena.v1";
@@ -254,8 +263,10 @@ const LAKESIDE = ARENA === "lakeside" || ARENA === "lakeruin";
 const CAIRN = ARENA === "cairnfield";
 /** Rantamarkkinat: kauppalaiva rantaan vedettynä, kojut rantaniityllä (marketLayout.ts). */
 const MARKET = ARENA === "market";
-/** Järvi ja kaukoranta: sama vesi ja maastonmuoto rantakohtauksilla, kalmistolla ja markkinoilla. */
-export const LAKE = LAKESIDE || CAIRN || MARKET;
+/** Koivuranta (lakeFarmLayout.ts): kolmas talo koivikossa rinteen ja järven välissä. */
+const FARM = ARENA === "lakefarm";
+/** Järvi ja kaukoranta: sama vesi ja maastonmuoto rantakohtauksilla, kalmistolla, markkinoilla ja Koivurannassa. */
+export const LAKE = LAKESIDE || CAIRN || MARKET || FARM;
 /** Sama ranta tuhon jälkeen (lakeruin.glb): mökki poltettu, tietäjä kuollut, vene ja koira poissa, tulet sammuneet. */
 const RUIN = ARENA === "lakeruin";
 /** Erämaa: laaja (200 x 200 m) metsä, jonka keskellä suoniitty ja reunalla paloaukea; ei rakennuksia eikä tulta. */
@@ -416,6 +427,7 @@ export const WATER_LEVEL = -0.42;
 function shoreZ(x: number) {
   if (MARKET) return marketShoreZ(x);
   const base = 3.6 + Math.sin(x * 0.22 + 0.6) * 0.9 + Math.sin(x * 0.07 + 2.0) * 1.5;
+  if (FARM) return base + FARM_SHORE_SHIFT;
   // Kalmisto on niemi: ranta on kauempana ja vetäytyy sivuille päin, joten järvi näkyy kumpareen takana ja sivuilla.
   return CAIRN ? base + 17.5 - 9 * THREE.MathUtils.smoothstep(Math.abs(x), 7, 28) : base;
 }
@@ -426,7 +438,8 @@ function bayHalf(d: number, side: number) {
   const k = side < 0 ? 0.78 : 1.1;
   // Markkinarannalla lahdenpohja on leveä: rantaniitty jatkuu koko kuljettavan alueen leveydeltä.
   if (MARKET) return 36 + dd * k + (noise2(dd * 0.045 + side * 7.3, 3.1) - 0.5) * 9 * Math.min(1, dd / 12);
-  return 21 + dd * k + (noise2(dd * 0.045 + side * 7.3, 3.1) - 0.5) * 9 * Math.min(1, dd / 12);
+  // Koivurannan piha on rantaniittyä koko leveydeltään.
+  return (FARM ? 30 : 21) + dd * k + (noise2(dd * 0.045 + side * 7.3, 3.1) - 0.5) * 9 * Math.min(1, dd / 12);
 }
 /** Järven vaikutus 0..1: alkaa rantakaistalta, ja lahti aukeaa sivuille päin. Kaukana (r > 125) maa vajoaa
  *  veteen, jotta maaston reuna ei jää näkyviin; vastaranta on erillinen kaukainen harju (buildFarShore). */
@@ -586,6 +599,19 @@ const SITES: Record<ArenaId, Site> = {
       { x: SAGE_TABLE_BENCH.x, z: SAGE_TABLE_BENCH.z, r: 2.0 },
       { x: SAGE_BENCH.x, z: SAGE_BENCH.z, r: 1.7 },
       ...COURT_STONES.map((s) => ({ x: s.x, z: s.z, r: 0.75 })),
+    ],
+  },
+  lakefarm: {
+    // Avoin rantapiha: talo rinteen juurella, sika-aitaus lännessä ja sauna idässä. Metsä alkaa kuljettavan
+    // alueen takaa (puut karsitaan populatessa).
+    fire: FARM_FIRE, fireScale: 0.58, flat0: 19, flat1: 36, rough: 0.03,
+    treeMin: 13, shrub0: 18, shrub1: 27, dirtR: 5, camMaxR: Infinity,
+    footprints: [FARM_HOUSE, FARM_SAUNA, FARM_PIG_SHED],
+    circles: [
+      { x: FARM_FIRE.x, z: FARM_FIRE.z, r: 1.6 }, { x: FARM_TABLE.x, z: FARM_TABLE.z, r: 1.7 },
+      { x: FARM_FISH_TABLE.x, z: FARM_FISH_TABLE.z, r: 1.5 }, { x: FARM_COOP.x, z: FARM_COOP.z, r: 1.5 },
+      { x: FARM_HIDES.x, z: FARM_HIDES.z, r: 1.7 }, { x: FARM_FISH_RACK.x, z: FARM_FISH_RACK.z, r: 1.2 },
+      ...FARM_TREES.map((p) => ({ x: p.x, z: p.z, r: 0.8 })),
     ],
   },
   rotko: {
@@ -857,6 +883,11 @@ function blocked(x: number, z: number, pad: number) {
     const { u, s } = shipLocal(x, z);
     if (Math.abs(u) < 2.4 + pad && s > -SHIP.bow - 0.6 - pad && s < SHIP.stern + 0.6 + pad) return true;
   }
+  if (FARM) {
+    // Sikojen tonkima aitaus on paljasta maata, ja veneen ympärys pysyy vapaana.
+    if (x > FARM_PEN.x0 - 0.2 - pad && x < FARM_PEN.x1 + 0.2 + pad && z > FARM_PEN.z0 - 0.2 - pad && z < FARM_PEN.z1 + 0.2 + pad) return true;
+    if (Math.hypot(x - BOAT_AT.x, z - BOAT_AT.z) < 2.0 + pad) return true;
+  }
   if (LAKESIDE) {
     if (Math.abs(x - JETTY_AT.x) < 1.3 + pad && z > JETTY_AT.z - 1.2 - pad && z < JETTY_AT.z + JETTY.len + 0.8 + pad) return true;
     if (Math.hypot(x - BOAT_AT.x, z - BOAT_AT.z) < 2.3 + pad) return true;
@@ -869,6 +900,17 @@ function blocked(x: number, z: number, pad: number) {
     if (Math.abs(lx) < f.hx + pad && lz < f.front + pad && lz > -f.back - pad) return true;
   }
   return false;
+}
+
+/** Koivurannan tallatut kulkureitit: keskipihalta polunsuulle, talolle, rantaan, aitaukselle ja saunalle. */
+const FARM_WALKS = ([
+  [{ x: 11, z: -8.6 }, { x: 5.5, z: -2.4 }], [{ x: 5.5, z: -2.4 }, { x: 0, z: 0.6 }], [{ x: 0, z: 0.6 }, { x: -4.4, z: -6 }],
+  [{ x: 0, z: 0.6 }, { x: 0.4, z: 11 }], [{ x: 0, z: 0.6 }, { x: -8, z: 2 }], [{ x: 0, z: 0.6 }, { x: 9, z: 4.8 }],
+] as const);
+function segmentDist(x: number, z: number, a: Point, b: Point) {
+  const vx = b.x - a.x, vz = b.z - a.z;
+  const k = THREE.MathUtils.clamp(((x - a.x) * vx + (z - a.z) * vz) / (vx * vx + vz * vz), 0, 1);
+  return Math.hypot(x - a.x - vx * k, z - a.z - vz * k);
 }
 
 // ---------- Polut ja erämaa ----------
@@ -950,6 +992,8 @@ function baseTerrainHeight(x: number, z: number): number {
   }
   // Markkinoilla maa nousee loivasti pohjoiseen metsän reunaa kohti: polulta näkee torin ja laivan.
   if (MARKET) h += 1.3 * THREE.MathUtils.smoothstep(-z, 8, 28) + 0.5 * THREE.MathUtils.smoothstep(Math.abs(x), 22, 40);
+  // Koivurannan rinne nousee heti talon takaa ja loivemmin pihan sivuilla.
+  if (FARM) h += FARM_SLOPE.height * THREE.MathUtils.smoothstep(-z, FARM_SLOPE.from, FARM_SLOPE.to) + 1.2 * THREE.MathUtils.smoothstep(Math.abs(x), 20, 40);
   if (SAGE_HOME) h += SAGE_HILL.height * sageHillMix(x, z);
   if (scenery?.bogMix) {
     // Mättäät ovat matalia ja suo laskee pehmeästi polun länsipuolelle.
@@ -986,9 +1030,9 @@ const JETTY_AT = LAKESIDE
   : { x: 0, z: 0, y: 0, top: 0 };
 
 /** Vene vedetty rantaan laiturin viereen, keula järvelle. */
-const BOAT_AT = LAKESIDE
+const BOAT_AT = LAKESIDE || FARM
   ? (() => {
-    const x = JETTY.x + 3.7, z = waterlineZ(x) - 0.3;
+    const x = FARM ? FARM_BOAT_X : JETTY.x + 3.7, z = waterlineZ(x) - 0.3;
     return { x, z, y: terrainHeight(x, z) + 0.08, yaw: -0.12 };
   })()
   : { x: 0, z: 0, y: 0, yaw: 0 };
@@ -1125,6 +1169,13 @@ function buildGround(
       const slip = Math.max(Math.abs(u) - SHIP.halfWidth - 0.4, -s - SHIP.bow - 1.2) + (noise2(x * 0.8, z * 0.8) - 0.5) * 0.9;
       dirt = Math.max(dirt, (1 - THREE.MathUtils.smoothstep(slip, 0, 1.4)) * 0.9);
     }
+    if (FARM) {
+      // Aitauksen maa on tongittua; kotipolku kulkee polunsuulta talolle, rantaan ja aitaukselle.
+      const out = Math.max(FARM_PEN.x0 - x, x - FARM_PEN.x1, FARM_PEN.z0 - z, z - FARM_PEN.z1) + (noise2(x * 0.8, z * 0.8) - 0.5) * 0.9;
+      dirt = Math.max(dirt, (1 - THREE.MathUtils.smoothstep(out, 0, 1.1)) * 0.95);
+      const line = Math.min(...FARM_WALKS.map(([a, b]) => segmentDist(x, z, a, b))) + (noise2(x * 0.7, z * 0.7) - 0.5) * 0.8;
+      dirt = Math.max(dirt, (1 - THREE.MathUtils.smoothstep(line, 0.3, 1.3)) * 0.75);
+    }
     if (LAKE) dirt = Math.max(dirt, (1 - THREE.MathUtils.smoothstep(pos.getY(i), WATER_LEVEL - 0.15, WATER_LEVEL + 0.3)) * 0.95);   // rantahiekka ja pohja
     if (WILDS) {
       // Erämaassa ei ole tallattua aukiota; suolla sammal, paloaukealla hiiltynyt maa.
@@ -1135,9 +1186,9 @@ function buildGround(
     dirt = THREE.MathUtils.clamp(dirt, 0, 1);
     const m = moisture(x, z) + (noise2(x * 0.9, z * 0.9) - 0.5) * 0.25;
     // Kalmisto on sammaleista ja jäkäläistä kalliokangasta: sammal alkaa heti ja havunneulaset jäävät vähäisiksi.
-    const mossLo = CAIRN ? 0.28 : MARKET ? 0.05 : 0.42, mossHi = CAIRN ? 0.5 : MARKET ? 0.4 : 0.62;
+    const mossLo = CAIRN ? 0.28 : MARKET || FARM ? 0.05 : 0.42, mossHi = CAIRN ? 0.5 : MARKET || FARM ? 0.4 : 0.62;
     // Markkinoiden rantaniitty on vihreä myös keskeltä (muualla aukion keskus on neulasmaata).
-    const mossEdge = MARKET ? 1 : THREE.MathUtils.smoothstep(r, SITE.shrub0 - 0.5, SITE.shrub1);
+    const mossEdge = MARKET || FARM ? 1 : THREE.MathUtils.smoothstep(r, SITE.shrub0 - 0.5, SITE.shrub1);
     let moss = THREE.MathUtils.smoothstep(m, mossLo, mossHi) * mossEdge * (1 - dirt);
     if (WILDS) moss = Math.max(moss, bogMix(x, z) * (1 - dirt));
     // Käräjäkivimäki on sammaleinen ja heinittynyt, pihan laidat laikukkaat.
@@ -1533,6 +1584,7 @@ const FIRE_PITS: Partial<Record<ArenaId, { model: string; w: number; h: number; 
   market: { model: "nuotio_tahti", w: 0.95, h: 0.62, lift: 0, r: 0.8 },
   // Sepän emännän keittotuli: pata tulikivillä, liekki nuoleskelee padan kylkiä.
   smithy: { model: "keittotuli", w: 1.5, h: 0.37, lift: 0, r: 0.55, embers: 24 },
+  lakefarm: { model: "keittotuli", w: 1.5, h: 0.37, lift: 0, r: 0.55, embers: 24 },
 };
 const FIRE_PIT = FIRE_PITS[ARENA];
 
@@ -1873,6 +1925,8 @@ function populate(
     if (trees.some((t) => Math.hypot(t.x - x, t.z - z) < 2.6)) return;
     // Markkinoilla rantaniitty ja polun alku pysyvät avoimina: metsä alkaa kuljettavan alueen takaa.
     if (MARKET && walkableDepth(LAYOUT, x, z) > -2.5) return;
+    // Koivurannan piha on avoin: metsä alkaa heti sen takaa, pihakoivut ovat käsin sijoitettuja (FARM_TREES).
+    if (FARM && walkableDepth(LAYOUT, x, z) > -1.2) return;
     // Tietäjän pihalla kulkualueen puut ovat käsin sijoitettuja (SAGE_TREES).
     if (SAGE_HOME && (walkableDepth(LAYOUT, x, z) > -0.8 || SAGE_TREES.some((t) => Math.hypot(t.x - x, t.z - z) < 2.6))) return;
     // Kalmisto: näkymä järvelle jää auki, mäntymetsä on harvaa ja kumpareen ympärillä on tilaa.
@@ -1893,6 +1947,8 @@ function populate(
       else type = k < 0.5 ? "spruce_a" : k < 0.82 ? "spruce_b" : "spruce_young";
     }
     else if (CAIRN) type = k < 0.4 ? (r() < 0.5 ? "birch_a" : "birch_b") : k < 0.46 ? ["spruce_a", "spruce_b"][Math.floor(r() * 2)] : ["pine_a", "pine_b", "pine_c"][Math.floor(r() * 3)];
+    // Koivikko: neljä viidestä koivuja, seassa kuusentaimia ja rinteen mäntyjä.
+    else if (FARM) type = k < 0.8 ? (r() < 0.55 ? "birch_a" : "birch_b") : k < 0.9 ? "spruce_young" : k < 0.95 ? "spruce_a" : "pine_a";
     else if (LAKESIDE) type = k < 0.06 ? (r() < 0.5 ? "birch_a" : "birch_b") : k < 0.84 ? ["spruce_a", "spruce_b", "spruce_a", "spruce_young"][Math.floor(r() * 4)] : ["pine_a", "pine_b", "pine_c"][Math.floor(r() * 3)];
     else if (k < 0.1) type = r() < 0.5 ? "birch_a" : "birch_b";
     else if (k < 0.1 + 0.42 * THREE.MathUtils.smoothstep(m, 0.38, 0.62) + 0.06) type = ["spruce_a", "spruce_b", "spruce_young"][Math.floor(r() * 3)];
@@ -1924,6 +1980,7 @@ function populate(
     const d = SITE.treeMin - 2.2 + (i < 9 ? 0.6 + r() * 2 : 3 + r() * 38);      // treeMin - 2,2 = aukion reuna
     const x = Math.cos(a) * d, z = Math.sin(a) * d;
     if (blocked(x, z, 0.5)) continue;
+    if (FARM && walkableDepth(LAYOUT, x, z) > -0.5) continue;
     // Metsäpolulla aukion keskiosa pysyy vapaana: kiviä vain metsän reunassa (alle 1,5 m reunasta).
     if (AMBUSH && (insideAmbush(x, z, -1.5) || (AMBUSH_SCENE_SCENERY?.bogMix?.(x, z) ?? 0) > 0.25 ||
       (AMBUSH_SCENE_SCENERY?.eskerSourceX && pathDist(x, z) < 2.3))) continue;
@@ -1940,12 +1997,13 @@ function populate(
   // Maaston käsin sijoitetut puut ja siirtolohkareet.
   for (const p of AMBUSH_SCENE_SCENERY?.props ?? []) put(`${p.key}@near`, p.x, p.z, p.s, p.yaw, p.key === "rock_3" ? 0.7 : 0.05);
   if (LAKESIDE) put("istuinhirsi@near", FIRE.x - 1.75, FIRE.z + 0.35, 1, Math.PI / 2 + 0.2, 0.02);     // istuinhirsi keittotulella
+  else if (FARM) for (const s of FARM_SEATS) put("istuinhirsi@near", s.x, s.z, 1, s.yaw, 0.02);
   else if (!NO_FIRE) put("log@near", FIRE.x + 1.9, FIRE.z + 1.3, 0.75, 2.2, 0.02);       // istuinpuu nuotiolla
   for (let i = 0; i < (OWN_PLACEMENT ? 0 : 7); i++) {
     const a = r() * 6.28, d = SITE.treeMin + 0.8 + r() * 26;
     const x = Math.cos(a) * d, z = Math.sin(a) * d;
     if (AMBUSH && (insideAmbush(x, z, 0.5) || pathDist(x, z) < 1.5 || (AMBUSH_SCENE_SCENERY?.bogMix?.(x, z) ?? 0) > 0.25)) continue;
-    if (SAGE_HOME && walkableDepth(LAYOUT, x, z) > -1.5) continue;
+    if ((SAGE_HOME || FARM) && walkableDepth(LAYOUT, x, z) > -1.5) continue;
     put("log@near", x, z, 0.7 + r() * 0.5, r() * 6.28, 0.04, 0.1);
   }
   for (let i = 0; i < (OWN_PLACEMENT ? 0 : 110); i++) {
@@ -1976,16 +2034,16 @@ function populate(
     put(key, x, z, 0.8 + r() * 0.6, r() * 6.28, 0.01, 0.15);
   }
   // Heinätupsut aukion laidoilla ja valoisissa kohdissa, saniaisia kosteissa painanteissa.
-  for (let i = 0; i < (OWN_PLACEMENT ? 0 : MARKET ? 6500 : 3200); i++) {
+  for (let i = 0; i < (OWN_PLACEMENT ? 0 : MARKET ? 6500 : FARM ? 5200 : 3200); i++) {
     const a = r() * 6.28, d = 3.5 + Math.pow(r(), 0.8) * 26;
     const x = Math.cos(a) * d, z = Math.sin(a) * d;
     if (blocked(x, z, ARENA === "clearing" ? -0.4 : 0.4)) continue;
     const scenery = AMBUSH_SCENE_SCENERY;
     if ((scenery?.bogMix || scenery?.eskerSourceX) && pathDist(x, z) < 0.85) continue;
-    if (MARKET ? Math.hypot(x - MARKET_SQUARE.x, z - MARKET_SQUARE.z) < 6 && r() > 0.2 : d < ARENA_RADIUS - 1 && r() > (SAGE_HOME ? 0.3 + 0.6 * sageHillMix(x, z) : 0.25)) continue;   // aukion (torin) keskusta on tallattu
+    if (MARKET ? Math.hypot(x - MARKET_SQUARE.x, z - MARKET_SQUARE.z) < 6 && r() > 0.2 : FARM ? farmTrodden(x, z) && r() > 0.12 : d < ARENA_RADIUS - 1 && r() > (SAGE_HOME ? 0.3 + 0.6 * sageHillMix(x, z) : 0.25)) continue;   // aukion (torin) keskusta on tallattu
     if (CAIRN && r() < 0.6) continue;                        // kalliokangas: harvaa heinää, enemmän sammalta ja kiveä
     // Markkinoiden rantaniityllä kasvaa korkeaa heinää, ei aukioiden matalaa tallattua tupasta.
-    const grass = MARKET ? `grass_${"abc"[Math.floor(r() * 3)]}` : d < ARENA_RADIUS ? "grass_d" : `grass_${"abcd"[Math.floor(r() * 4)]}`;
+    const grass = MARKET || (FARM && d > 9) ? `grass_${"abc"[Math.floor(r() * 3)]}` : d < ARENA_RADIUS ? "grass_d" : `grass_${"abcd"[Math.floor(r() * 4)]}`;
     put(grass, x, z, 0.8 + r() * 0.7, r() * 6.28, 0.01);
   }
   for (let i = 0; i < (OWN_PLACEMENT ? 0 : 140); i++) {
@@ -2057,6 +2115,16 @@ function populate(
         const px = ox + (chest.x - ox) * k + Math.sin(i * 2.1) * 0.25, pz = oz + (chest.z - oz) * k + Math.cos(i * 1.7) * 0.25;
         put("verilammikko_pieni@near", px, pz, 0.8 + 0.2 * (i % 2), i * 1.9, -0.03);
       });
+    }
+  } else if (FARM) {
+    placeLakeFarm(place, put, putSceneItem);
+    // Harva ruovikko rannan laidoilla; veneen ja kalapaikan edusta on avovettä.
+    for (let i = 0; i < 90; i++) {
+      const x = -44 + r() * 88, k = r(), off = r() * 1.7, s = r(), yaw = r() * 6.28;
+      if (x > -9 && x < 9.5) continue;
+      const zw = waterlineZ(x);
+      if (zw > shoreZ(x) + 69) continue;
+      put(k < 0.45 ? "ruoko_a@near" : k < 0.75 ? "ruoko_b@near" : "kaisla@near", x, zw + 0.1 + off, 0.8 + s * 0.5, yaw, 0.02, 0.1, { wetOk: true });
     }
   } else if (MARKET) {
     // Kojut, pöytä ja turkisteline instansseina; aseteline ja laiva rakentuvat installMarketVisualsissa
@@ -2220,6 +2288,55 @@ function populate(
     stats: { trees: treeSpots.length, tris: Math.round(tris + dynamicTris), sceneItems: sceneItems.size, walls },
     forest, scatter, props, treeSpots,
   };
+}
+
+type PlaceFn = (key: string, f: Footprint, sink?: number) => void;
+
+/** Onko piste Koivurannan tallatulla kulkureitillä (heinä kasvaa muualla). */
+function farmTrodden(x: number, z: number) {
+  return Math.hypot(x - 0.5, z) < 4 || FARM_WALKS.some(([a, b]) => segmentDist(x, z, a, b) < 0.9);
+}
+
+/** Koivurannan rakennukset, aitaus ja tavarat (lakeFarmLayout.ts). Ei pihan kehäaitaa, halkopinoa eikä hakkuupölkkyä. */
+function placeLakeFarm(place: PlaceFn, put: PutFn, putSceneItem: (def: SceneItemPlacement) => void) {
+  place("talo_seppa@near", FARM_HOUSE);
+  place("mokki@near", FARM_SAUNA, 0.04);
+  place("katos@near", FARM_PIG_SHED, 0.02);
+  for (const p of penPanels()) put("aita@near", p.x, p.z, FARM_PANEL_SCALE, p.yaw + Math.sin(p.x * 3 + p.z) * 0.02, 0.02);
+  for (const z of [FARM_PEN.z0, FARM_PEN.z1]) for (const x of [FARM_PEN.x0, FARM_PEN.x1]) put("portinpieli@near", x, z, 0.55, 0, 0);
+  for (const [i, p] of [{ x: -15.3, z: -1.7 }, { x: -15.5, z: -0.2 }].entries()) put("lyhde@near", p.x, p.z, 0.8, i * 2.1, 0.12, 0.3, { solid: false });
+  for (const p of FARM_TREES) put(`${p.key}@near`, p.x, p.z, p.s, p.yaw, 0.05);
+  for (const g of FARM_GOODS) put(`${g.model}@near`, g.x, g.z, g.scale ?? 1, g.yaw, 0.005);
+  put("kanakoppi@near", FARM_COOP.x, FARM_COOP.z, 1, FARM_COOP.yaw, 0.02);
+  put("turkisteline@near", FARM_HIDES.x, FARM_HIDES.z, 1, FARM_HIDES.yaw, 0.01);
+  put("vene@near", BOAT_AT.x, BOAT_AT.z, 1, BOAT_AT.yaw, 0, 0, { y: BOAT_AT.y, wetOk: true });
+  put("mela@near", BOAT_AT.x, BOAT_AT.z, 1, BOAT_AT.yaw, 0, 0, { y: BOAT_AT.y + 0.38, wetOk: true });
+
+  // Ruokapöytä talon edessä: kattaus, jossa on rieskaa. Kalapöytä rannassa: kulho, kuivakalat ja kori.
+  for (const s of [FARM_TABLE, FARM_FISH_TABLE]) put("pukkipoyta@near", s.x, s.z, 1, s.yaw, 0.01);
+  const bench = farmLocal(FARM_TABLE, 0, -0.8);
+  put("penkki@near", bench.x, bench.z, 1, FARM_TABLE.yaw, 0.01);
+  const on = (table: Place, key: string, lx: number, lz: number, yaw = 0, lift = 0) => {
+    const p = farmLocal(table, lx, lz);
+    put(`${key}@near`, p.x, p.z, 1, table.yaw + yaw, 0, 0, { y: groundHeight(table.x, table.z) + 0.75 + lift });
+  };
+  on(FARM_TABLE, "kulho", 0.62, -0.05, 0.4);
+  on(FARM_TABLE, "nauriit", 0.62, -0.05, 1.0, 0.035);
+  on(FARM_TABLE, "lautanen", -0.1, -0.1);
+  for (const [lx, lz, yaw] of [[0.95, 0.2, 0.3], [0.2, 0.24, 2], [-0.75, 0.2, 4]] as const) on(FARM_TABLE, "kuppi", lx, lz, yaw);
+  on(FARM_TABLE, "kauha", -0.95, -0.15, 1.2);
+  on(FARM_FISH_TABLE, "kulho", 0.75, 0.05);
+  on(FARM_FISH_TABLE, "kori", -0.8, 0, 0.3);
+  const table = (model: string, itemId: string, at: Place, lx: number, lz: number, quantity: number, radius: number) => {
+    const p = farmLocal(at, lx, lz);
+    putSceneItem({
+      id: `lakefarm.${model === "rieska" ? "table-flatbread" : "table-dried-fish"}`, siteId: "lakefarm", itemId, model, quantity,
+      takeMode: "theft", ownerId: "rantaemanta",
+      x: p.x, y: groundHeight(at.x, at.z) + 0.762, z: p.z, yaw: at.yaw, focusY: 0.05, focusRadius: radius,
+    });
+  };
+  table("rieska", "barley_flatbread", FARM_TABLE, -0.1, -0.1, 2, 0.28);
+  table("kuivakalat", "dried_fish", FARM_FISH_TABLE, 0.1, 0.05, 3, 0.29);
 }
 
 type WallPoint = { x: number; z: number; y: number; yaw: number; scale: number };
@@ -3198,6 +3315,126 @@ function populateYardLife(scene: THREE.Scene, collision: CollisionWorld) {
   return Promise.all(jobs).then(() => undefined);
 }
 
+/** Koivurannan esteet, joita mallien omat törmäykset eivät kata: kuivausorsi ja verkkotanko. */
+function addLakeFarmColliders(collision: CollisionWorld) {
+  for (const [id, r] of [["fish", FARM_FISH_RACK], ["net", FARM_NET]] as const) {
+    collision.add({
+      id: `farm:${id}`, kind: "box", x: r.x, z: r.z, yaw: r.yaw, halfX: r.half + 0.1, halfZ: 0.12, blocksMovement: true, blocksMelee: false,
+      top: groundHeight(r.x, r.z) + r.height,
+    });
+  }
+}
+
+/**
+ * Koivurannan väki: isäntä ja emäntä ovat matkaväen hahmoja kotiasuissa (ei kantamuksia, eri värit ja tukka),
+ * ja lapset sepän pajan lapsen malleja kahdessa koossa. Isäntä kuivattaa kalaa, emäntä ruokkii siat.
+ */
+function populateLakeFarmLife(scene: THREE.Scene, collision: CollisionWorld, protos: Map<string, Proto>) {
+  installFolkNav(collision, { minX: -17, maxX: 18, minZ: -13, maxZ: 15 });
+  const jobs: Promise<void>[] = [];
+  const spawn = (id: string, spots: Record<string, Place>, start: string, stations: Station[], def: Omit<VillagerDef, "id" | "x" | "y" | "z" | "yaw">, radius: number) => {
+    const at = spots[start];
+    const free = freeNear(collision, at.x, at.z);
+    jobs.push(spawnVillager(scene, {
+      ...def, id, x: free.x, y: groundHeight(free.x, free.z), z: free.z, yaw: at.yaw, ground: groundHeight,
+      routine: new Routine(stations, start), follow: walkerPresence(collision, id, id, free.x, free.z, radius, folkName(id)),
+    }));
+  };
+  const station = (spots: Record<string, Place>, key: string, extra: Partial<Station> = {}) => {
+    const p = spots[key], free = freeNear(collision, p.x, p.z);
+    return stationAt(key, free.x, free.z, p.yaw, extra);
+  };
+  const pick = (keys: readonly string[]) => keys[Math.floor(Math.random() * keys.length)];
+  const relaxed: VillagerDef["armL"] = { upper: [0.14, -1, 0.04], fore: [0.1, -0.8, 0.45] };
+  const folded: VillagerDef["armL"] = { upper: [0.1, -1, 0.1], fore: [-0.25, -0.75, 0.6] };
+
+  const ground = groundHeight(FARM_FISH_RACK.x, FARM_FISH_RACK.z);
+  const barAim = { ...farmLocal(FARM_FISH_RACK, 0.14, 0), y: ground + FARM_FISH_RACK.height - 0.12 };
+  const netAim = { ...farmLocal(FARM_NET, 0.5, 0), y: groundHeight(FARM_NET.x, FARM_NET.z) + 1.25 };
+  const drying = new FishDrying(scene, protos.get("kuivakala_nippu") ?? [], groundHeight);
+  buildNet(scene, groundHeight);
+  buildTrough(scene, groundHeight);
+  spawn("rantaisanta", FARM_MASTER_SPOTS, pick(["fish", "fish", "net", "sauna", "pen"]), [
+    station(FARM_MASTER_SPOTS, "fish", { weight: 3, activity: "bend", dwell: [5, 9], next: "hang", onLeave: "takeFish" }),
+    station(FARM_MASTER_SPOTS, "hang", { weight: 0, activity: "present", aim: barAim, dwell: [2.2, 3], onLeave: "hangFish" }),
+    station(FARM_MASTER_SPOTS, "net", { weight: 1.6, activity: "present", aim: netAim, dwell: [14, 24] }),
+    station(FARM_MASTER_SPOTS, "sauna", { dwell: [10, 20] }),
+    station(FARM_MASTER_SPOTS, "pen", { dwell: [10, 20] }),
+  ], {
+    url: matkamiesUrl, character: "matkamies", armL: relaxed, armR: relaxed, onEvent: (name, v) => drying.onEvent(name, v),
+    outfit: {
+      hide: ["kontti", "lakki", "jalat", "veri", "tukka_a", "tukka_c", "parta_a", "pussit"], ribbon: 3,
+      colors: { V_Paita: "#bfb195", V_Paallys: "#7c95a3", V_Housut: "#a28e55", V_Kaareet: "#95938b", V_Hius: "#8c7a62", V_Iho: "#cfa386" },
+    },
+  }, 0.38);
+
+  const jarAt = { x: FARM_MISTRESS_SPOTS.pot.x - 0.25, z: FARM_MISTRESS_SPOTS.pot.z - 0.75 };
+  const feeding = new PigFeeding(scene, protos.get("ruukku") ?? [], { ...jarAt, y: groundHeight(jarAt.x, jarAt.z) });
+  const mistress = FARM_MISTRESS_SPOTS;
+  spawn("rantaemanta", mistress, pick(["pot", "pot", "table", "coop", "hides"]), [
+    station(mistress, "pot", { weight: 2.6, activity: "bend", dwell: [7, 13], next: "feed", onLeave: "takeJar" }),
+    station(mistress, "feed", { weight: 0, activity: "bend", dwell: [4, 6], next: "back" }),
+    { ...station(mistress, "pot", { weight: 0, activity: "bend", dwell: [1.3, 1.6], onLeave: "dropJar" }), key: "back" },
+    station(mistress, "table", { dwell: [12, 24] }),
+    station(mistress, "coop", { activity: "bend", dwell: [5, 9] }),
+    station(mistress, "hides", { activity: "present", dwell: [8, 14], aim: { x: FARM_HIDES.x + 0.5, z: FARM_HIDES.z, y: groundHeight(FARM_HIDES.x, FARM_HIDES.z) + 1.2 } }),
+  ], {
+    url: matkanainenUrl, character: "matkanainen", armL: folded, armR: folded, onEvent: (name, v) => feeding.onEvent(name, v),
+    outfit: {
+      hide: ["nyytti", "lakki", "jalat", "veri", "tukka_a", "tukka_b", "pussit", "korut"], ribbon: 2,
+      colors: { V_Paita: "#ddd1ba", V_Paallys: "#c0705a", V_Kaareet: "#95938b", V_Hius: "#7a5f49", V_Iho: "#e0bba2" },
+    },
+  }, 0.35);
+
+  const dogAt = FARM_DOG_SPOTS[Math.floor(Math.random() * FARM_DOG_SPOTS.length)];
+  spawn("talonlapsi", FARM_CHILD_SPOTS, pick(["yard", "shore", "hens", "pigs"]), [
+    petStation(collision, "talonlapsi", dogAt),
+    station(FARM_CHILD_SPOTS, "shore", { dwell: [8, 16], activity: "bend", run: true }),
+    station(FARM_CHILD_SPOTS, "hens", { dwell: [6, 10], activity: "bend" }),
+    station(FARM_CHILD_SPOTS, "pigs", { dwell: [8, 14] }),
+    station(FARM_CHILD_SPOTS, "yard", { dwell: [5, 9], run: true }),
+  ], {
+    url: smithfolkChildUrl, character: "lapsi", scale: 1.04,
+    outfit: { colors: { C_Wool: [2.2, 3.2, 2.4], C_Hair: [2.2, 1.8, 1.4] } },
+  }, 0.3);
+  spawn("talonlapsi_b", FARM_TODDLER_SPOTS, pick(["pigs", "pigs", "hens", "table", "fish"]), [
+    station(FARM_TODDLER_SPOTS, "pigs", { weight: 2.5, dwell: [14, 26] }),
+    station(FARM_TODDLER_SPOTS, "hens", { dwell: [8, 14], run: true }),
+    station(FARM_TODDLER_SPOTS, "table", { dwell: [8, 14] }),
+    station(FARM_TODDLER_SPOTS, "fish", { dwell: [8, 14] }),
+  ], {
+    url: smithfolkChildUrl, character: "lapsi", scale: 0.8, pace: 0.85,
+    outfit: { colors: { C_Wool: [5, 2.6, 1.5], C_Hair: [2.2, 3.6, 5.5] } },
+  }, 0.26);
+
+  jobs.push(spawnDog(scene, collision, dogAt, { style: "companion", spots: [...FARM_DOG_SPOTS] }, {
+    leader: "rantaisanta", petter: { id: "talonlapsi", station: "dog" },
+  }));
+  for (const zone of FARM_PIGS) {
+    const center = { x: (zone.x0 + zone.x1) / 2, z: (zone.z0 + zone.z1) / 2 };
+    const inside = (x: number, z: number, pad = 0) => x > zone.x0 - pad && x < zone.x1 + pad && z > zone.z0 - pad && z < zone.z1 + pad;
+    const pen: PigPen = {
+      center, r: Math.min(2.6, Math.max(zone.x1 - zone.x0, zone.z1 - zone.z0) / 2),
+      inside: (x, z) => inside(x, z),
+      snoutOk: (x, z) => inside(x, z, 0.3) && !(Math.abs(x - FARM_TROUGH.x) < FARM_TROUGH.halfX + 0.05 && Math.abs(z - FARM_TROUGH.z) < FARM_TROUGH.halfZ),
+    };
+    jobs.push(spawnAnimal(scene, {
+      url: pigUrl, id: zone.id, ...center, y: groundHeight(center.x, center.z), yaw: Math.random() * Math.PI * 2, scale: zone.scale,
+      behavior: "pig", pen, ground: groundHeight,
+    }));
+  }
+  FARM_HENS.forEach((hen, i) => {
+    const id = i === 0 ? "kana" : `kana_${i + 1}`;
+    jobs.push(spawnAnimal(scene, { url: henUrl, x: hen.x, y: groundHeight(hen.x, hen.z), z: hen.z, yaw: hen.yaw, behavior: "idle", clip: "olo" }));
+    collision.add({ id: `folk:${id}`, kind: "circle", x: hen.x, z: hen.z, radius: 0.18, blocksMovement: true, blocksMelee: false });
+    addTalkable({ id, x: hen.x, z: hen.z, name: folkName(id), animal: true });
+  });
+  const roost = COOP_ROOST.roof;
+  const [rx, rz] = fromLocal({ ...FARM_COOP, hx: 0, front: 0, back: 0 }, roost.lx, roost.lz);
+  jobs.push(spawnAnimal(scene, { url: fowlUrl, node: "kukko", x: rx, y: groundHeight(FARM_COOP.x, FARM_COOP.z) - 0.02 + roost.y, z: rz, yaw: FARM_COOP.yaw + 0.5 }));
+  return Promise.all(jobs).then(() => undefined);
+}
+
 /** Savutesteille: tämän käynnin arvottu eläinten ja väen sijoittelu (`__world.yard`). */
 export const yardDebug: {
   animals: YardAnimals | null;
@@ -3896,7 +4133,7 @@ export function buildWorld(scene: THREE.Scene, renderer: THREE.WebGLRenderer, en
   const roofs = SITE.footprints.filter((building) => building !== RACK && building !== STY).map((building) => ({
     building,
     top: baseTerrainHeight(building.x, building.z)
-      + (building === HOUSE || building === SMITH_HOUSE ? 5 : building === SMITHY || building === SHED ? 3 : 3.5),
+      + (building === HOUSE || building === SMITH_HOUSE || building === FARM_HOUSE ? 5 : building === SMITHY || building === SHED || building === FARM_PIG_SHED ? 3 : 3.5),
   }));
   const sheltered = (x: number, z: number, y = -Infinity) => roofs.some(({ building, top }) => {
     if (y > top) return false;
@@ -3960,6 +4197,7 @@ export function buildWorld(scene: THREE.Scene, renderer: THREE.WebGLRenderer, en
   if (HAS_WATER) addLakeColliders(collision);
   if (BOG_POOLS) addBogPoolColliders(collision);
   if (MARKET) addMarketColliders(collision);
+  if (FARM) addLakeFarmColliders(collision);
 
   // Talon savu nousee päädyn savuaukosta (pihapiiri) tai mökin kattoluukusta (ranta).
   let houseSmoke: ((dt: number) => void) | null = null;
@@ -3970,6 +4208,15 @@ export function buildWorld(scene: THREE.Scene, renderer: THREE.WebGLRenderer, en
     scene.add(g);
     // Tuhon jälkeen raunio kytee: hidas, tumma savupatsas hiiltyneiden hirsien keskeltä.
     houseSmoke = RUIN ? makeSmoke(g, 20, 11, 0.8, 3.2, 0.2, [0.3, 0.29, 0.28]) : makeSmoke(g, 12, 7, 3.5, 1.8, 0.09);
+  } else if (FARM) {
+    // Talon savuaukko päädyssä ja lämpiävä sauna.
+    const smokes = ([[...fromLocal(FARM_HOUSE, 4.4, 0), 4.3, 2.6], [...fromLocal(FARM_SAUNA, -0.9, -0.44), 3.5, 1.8]] as const).map(([x, z, y, rise]) => {
+      const g = new THREE.Group();
+      g.position.set(x, groundHeight(x, z), z);
+      scene.add(g);
+      return makeSmoke(g, 13, 7.5, y, rise, 0.1);
+    });
+    houseSmoke = (dt) => { for (const smoke of smokes) smoke(dt); };
   } else if (HAS_YARD || SMITHY_SITE) {
     const house = SMITHY_SITE ? SMITH_HOUSE : HOUSE;
     const [sx, sz] = fromLocal(house, 5.0, 0);
@@ -3984,6 +4231,7 @@ export function buildWorld(scene: THREE.Scene, renderer: THREE.WebGLRenderer, en
     : SMITHY_SITE ? [forestUrl, homesteadUrl, householdUrl, smithyUrl, charactersUrl]
     : CAIRN ? [forestUrl, cairnfieldUrl]
     : SAGE_HOME ? [forestUrl, sagehomeUrl]
+    : FARM ? [forestUrl, homesteadUrl, householdUrl, yardUrl, lakesideUrl, marketUrl, marketGoodsUrl]
     : ROTKO ? [forestUrl, rotkoUrl]
     : MARKET ? [forestUrl, homesteadUrl, householdUrl, marketUrl, marketGoodsUrl, largePackUrl, marketBoatUrl, charactersUrl, kirveetUrl]
     : LAKESIDE ? [forestUrl, homesteadUrl, householdUrl, lakesideUrl, ...(RUIN ? [lakeruinUrl] : [])]
@@ -4001,6 +4249,7 @@ export function buildWorld(scene: THREE.Scene, renderer: THREE.WebGLRenderer, en
       }
     }
     prepareMaterials(protos, maxAniso);
+    if (FARM) protos.set("katos", withoutFirewood(protos.get("katos") ?? []));
     if (SMITHY_SITE) {
       const smithyGltf = gltfs[files.indexOf(smithyUrl)];
       const charactersGltf = gltfs[files.indexOf(charactersUrl)];
@@ -4042,6 +4291,7 @@ export function buildWorld(scene: THREE.Scene, renderer: THREE.WebGLRenderer, en
     if (LAKESIDE) return populateLakeLife(scene, collision);
     if (MARKET) return populateMarketLife(scene, collision);
     if (SAGE_HOME) return populateSageLife(scene, collision, protos);
+    if (FARM) return populateLakeFarmLife(scene, collision, protos);
   });
   ready.catch((e) => console.error("Maailman mallien lataus epäonnistui", e));
 

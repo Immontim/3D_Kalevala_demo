@@ -114,11 +114,11 @@ export function mapFeatureCandidates(
 }
 
 /**
- * Paikat, joita erikoisuus väistää. Apajat ja vihjeleirit tulevat ja menevät, ja tietäjän koju sijoitetaan vasta
+ * Paikat, joita erikoisuus väistää. Apajat ja vihjeleirit tulevat ja menevät, ja tietäjän koju ja Koivuranta sijoitetaan vasta
  * erikoisuuden jälkeen (myös keskeneräiseen matkaan): mikään niistä ei saa siirtää erikoisuutta.
  */
 export function featureBlockers<T extends { kind: string }>(sites: readonly T[]): T[] {
-  return sites.filter(({ kind }) => kind !== "hunt" && kind !== "esker" && kind !== "raiderCamp" && kind !== "sagehome");
+  return sites.filter(({ kind }) => kind !== "hunt" && kind !== "esker" && kind !== "raiderCamp" && kind !== "sagehome" && kind !== "lakefarm");
 }
 
 /** Arpoo enintään yhden passiivisen erikoisuuden; kaikki viisi lajia ovat täsmälleen yhtä todennäköisiä. */

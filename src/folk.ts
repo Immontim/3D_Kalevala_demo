@@ -19,6 +19,7 @@ import { SeatPose, type SeatDef } from "./folkSeat";
 import { DogBrain, type DogConfig, type DogPlace, type DogSenses, type Walker } from "./dogLife";
 import { PigBrain, type PigPen } from "./pigLife";
 import { ClipVillager, type ClipSet } from "./clipVillager";
+import { applyOutfit, wornPart, type FolkOutfit } from "./folkOutfit";
 
 const loader = new GLTFLoader();
 const cache = new Map<string, Promise<GLTF>>();
@@ -54,6 +55,8 @@ export interface VillagerDef {
   character: string;
   x: number; y: number; z: number; yaw: number;
   scale?: number;
+  /** Osista koottu hahmo (matkaväki) tai väritetty kyläläinen. */
+  outfit?: FolkOutfit;
   armL?: ArmPose; armR?: ArmPose;
   /** Makaa selällään maassa (kuollut): käsivarret asetetaan ensin pystyasennossa, sitten koko hahmo kaadetaan. Jalkaterien kohta on juuri, vartalo ulottuu juuren -z-suuntaan. */
   lying?: boolean;
@@ -548,13 +551,14 @@ class Villager implements Living, FolkBody, VillagerHandle {
     let prop: THREE.Object3D | null = null;
     const seatProp = def.seat ? clone.getObjectByName(def.seat.prop.node) ?? null : null;
     for (const child of [...clone.children, ...rig.children]) {
-      if (child.name.startsWith("char_") && child.name !== `char_${def.character}`) child.removeFromParent();
+      if (child.name.startsWith("char_") && !wornPart(child.name, def.character, def.outfit)) child.removeFromParent();
       else if (child !== rig && !(child as THREE.Bone).isBone && !child.name.startsWith("char_")) {
         if (def.prop && child.name === def.prop.name) prop = child;
         child.removeFromParent();
       }
     }
     prepareMeshes(clone);
+    if (def.outfit) applyOutfit(clone, def.outfit);
     // Marketfolk jakaa materiaalit. Värjää vain tämän sepän villavaatteet ja parta.
     if (def.character === "seppa_markkina") {
       clone.traverse((part) => {

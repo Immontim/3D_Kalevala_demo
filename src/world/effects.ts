@@ -34,6 +34,7 @@ const REVEALED_SITE_NAME: Record<SiteInstanceKind, TextKey> = {
   cairn: "arena.cairnfield.name",
   market: "arena.market.name",
   sagehome: "arena.sagehome.name",
+  lakefarm: "arena.lakefarm.name",
 };
 
 function revealedSiteMessages(before: CampaignState, after: CampaignState): OutMessage[] {

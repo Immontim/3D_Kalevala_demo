@@ -53,7 +53,7 @@ import { questJournalEntries } from "../world/questJournal";
 const TILE = 48;
 const VIEW_COLS = 17;
 const VIEW_ROWS = 13;
-const SCENE_SHORTCUTS = ["yard", "smithy", "lakeside", "lakeruin", "cairnfield", "clearing", "homestead", "wilds", "esker", "ambush", "market", "sagehome", "rotko"] as const satisfies readonly SceneId[];
+const SCENE_SHORTCUTS = ["yard", "smithy", "lakeside", "lakeruin", "cairnfield", "clearing", "homestead", "wilds", "esker", "ambush", "market", "sagehome", "lakefarm", "rotko"] as const satisfies readonly SceneId[];
 
 const HERO_FRAME: Record<MapDirection, [number, number]> = {
   up: [0, 2], right: [1, 2], down: [2, 2], left: [3, 2],
@@ -258,7 +258,7 @@ function renderMapReviewPreview() {
   }
   for (const site of campaign.world.siteInstances) {
     const px = site.x * TILE, py = site.y * TILE;
-    if (site.kind === "yard") sprite(ctx, [2, 1], px, py);
+    if (site.kind === "yard" || site.kind === "lakefarm") sprite(ctx, [2, 1], px, py);
     else if (site.kind === "smithy") imageTile(ctx, smithySite, px, py);
     else if (site.kind === "lakeside") sprite(ctx, [3, 1], px, py);
     else if (site.kind === "camp" || site.kind === "raiderCamp") drawRedHand(ctx, px, py);
@@ -390,6 +390,7 @@ function siteMessage(siteId: string | undefined, fallback: string) {
   if (scene === "cairnfield") return t("map.cairnfieldFound");
   if (scene === "market") return t("map.marketFound");
   if (scene === "sagehome") return t("map.sagehomeFound");
+  if (scene === "lakefarm") return t("map.lakefarmFound");
   if (scene === "wilds") return t("map.huntFound");
   if (scene === "esker") return t("map.eskerFound");
   return fallback;
@@ -862,7 +863,7 @@ function renderMap() {
       }, campaign.world.siteInstances, campaign.engine.flags);
       if (siteDisplay !== "hidden") {
         const sceneId = mapSiteDefinition(siteId, campaign.world.siteInstances)?.sceneId;
-        if (sceneId === "yard") sprite(ctx, [2, 1], px, py);
+        if (sceneId === "yard" || sceneId === "lakefarm") sprite(ctx, [2, 1], px, py);
         if (sceneId === "smithy") imageTile(ctx, smithySite, px, py);
         if (sceneId === "lakeside") sprite(ctx, [3, 1], px, py);
         if (sceneId === "clearing") drawRedHand(ctx, px, py);

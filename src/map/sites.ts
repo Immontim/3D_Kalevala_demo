@@ -12,6 +12,7 @@ export const LOUHI_CAIRN_ID = "cairnfield";
 export const OFFERING_CAIRN_ID = "cairn-b";
 export const SHORE_SITE_IDS = [SAGE_SITE_ID, LOUHI_CAIRN_ID, OFFERING_CAIRN_ID] as const;
 export const MARKET_SITE_ID = "market";
+export const LAKE_FARM_SITE_ID = "lakefarm";
 /** @deprecated 20×20-prototyypin koordinaatti; generoitu peli käyttää market-instanssia. */
 export const MARKET_POSITION = { x: 1, y: 13 } as const satisfies MapPosition;
 export type MapSiteMovement = "fixed" | "mobile";
@@ -71,6 +72,7 @@ const SITE_KIND_RULES: Record<SiteInstanceKind, {
   cairn: { sceneId: "cairnfield", lifetime: "persistent" },
   market: { sceneId: "market", lifetime: "persistent" },
   sagehome: { sceneId: "sagehome", lifetime: "persistent" },
+  lakefarm: { sceneId: "lakefarm", lifetime: "persistent" },
 };
 
 /**
