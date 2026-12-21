@@ -6,23 +6,19 @@ Kanoninen Blender-mallien ja asset-putkien nykytila. Työtavat ovat `docs/BLENDE
 
 ## Nykytila
 
-Päivitetty 2026-12-19 (Claude, pohja `origin/main` `3192aa9`, branch `claude/rotko-scene`: tarkista merge-tila).
+Päivitetty 2026-12-22 (Codex, pohja `origin/main` `a6fab67`, `codex/hero-shield`, tämän handoffin commit, tarkista merge-tila).
 
-- **Rotkolaakso** (`rotko.glb`, 4,3 Mt; `rotko.py`, taustalla noin 2 min; pelissä v10.01.00:sta, sijoittelu
-  `src/rotkoLayout.ts`, linjaus `docs/ROTKO_INTEGRATION.md`). `rotko_seina_a|b|c` (pilarikallio 18 m, laattakallio 15 m, matala 11 m;
-  16 m + päät 1,5 m, 4 500–5 800 kolmiota), `rotko_lippa` (Pirunkirkon kaltainen kalteva lippa, suoja 5 m syvä,
-  räystäs 6,5 m, 8 200), `lohkare_a–d` (1 020), `louhikko_a` (97 kiveä, 9 300) ja `aarniokuusi_a/b` (27 / 22 m,
-  4 500–5 500; trees.py:n kuusiputki, oksat lähes maahan). Kasvot −Y, avoimet levyt ilman takapintaa; normaalit
-  mitattu GLB:stä (kasvot −Y, harjat ylös, lipan katto alas). Lipan kolo on tummennettu verteksiväreillä.
-  Pelissä katsottu: seinät, lippa ja suun jyrkänne istuvat; kallio on pelin valossa tumma (peli vaalentaa `M_RotkoKallio`
-  1,35×). Riskit: kallion tekstuuri toistuu 2,2 m:n välein, lipan laatta on hieman pullea, moduulien päät näkyvät
-  ylhäältä erillisinä, GLB:ssä oma kopio oksakorttiatlaksesta.
-- **Karhu** (`animals/karhu.glb`, 2,0 Mt; `karhu.py` ladatusta Sketchfab-mallista, CC-BY, lähde `assets-src/_downloads`,
-  ei Gitissä). Ylin solmu skaalattu 0,75 (pituus 1,9 m), 24 leikettä lyhyillä nimillä (`idle`, `walk`, `trot`, `sprint`,
-  `charge`, `angryIn`, `angry`, `swipe`, `swipeLow`, `rearUp`, `rear`, `hit`, `death`, `lie`, `wake` ...). Juuriluun
-  (`RigRoot_01`) siirtymä poistettu liikkumisleikkeistä; nopeudet 0,75-mittakaavassa: walk 0,79, trot 3,7, run 6,1,
-  sprint 10,6 m/s. Osumahetket: `swipe` 1,08 s, `swipeLow` 0,79 s, `charge` 1,71 s. Karheus 0,88. Turkki näyttää
-  pelin auringossa vaalealta; peli tummentaa sen (0,72). Olkapäitä ei ole katsottu lähikuvassa.
+- **Hero 2.0** `hero_shield.py` → `assets-src/hero_shield.blend` (paikallinen) ja `assets/hero_shield.glb`
+  (1,50 Mt). `shield_hero`, Ø 760 mm, etu −Y, ote (0, 30, 0) mm Blenderissä. `hero_surfaces.py` tekee
+  puun, raudan ja nahan kartat. Aja Blenderissä `--background --factory-startup --python-exit-code 1
+  --python assets-src/blender/hero_shield.py -- preview`. Valmis, ei deployattu. Uudelleentuonti ja neljä
+  kuvakulmaa OK. Käsitesti, riskit ja jatko [Hero-handoffissa](HERO_2_HANDOFF.md).
+- **Rotkolaakso** `rotko.py` → `rotko.glb` (4,3 Mt). `rotko_seina_a|b|c`, `rotko_lippa`, `lohkare_a–d`,
+  `louhikko_a`, `aarniokuusi_a/b`. Avoimet levyt, kasvot −Y. Tummennus verteksiväreillä, kallion toisto
+  2,2 m välein, reunat näkyvät ylhäältä. Oma oksakorttiatlas. Sijoittelu [rotko-ohjeessa](ROTKO_INTEGRATION.md).
+- **Karhu** `karhu.py` → `animals/karhu.glb` (2,0 Mt, Sketchfab CC-BY, lähde paikallinen `assets-src/_downloads`).
+  Skaala 0,75, pituus 1,9 m. 24 leikettä. `RigRoot_01` ei siirry liikkeissä, walk 0,79, trot 3,7, run 6,1,
+  sprint 10,6 m/s. Osumat swipe 1,08 s, swipeLow 0,79 s, charge 1,71 s. Olkapäät katsomatta lähikuvassa.
 
 - **Matkamiehen tikari** (`tikari.glb`, 19 kt; `tikari.py` tyhjästä; pelissä v09.36.00:sta). Puukko 0,377 m, 506 kolmiota,
   `K_Rauta` (metallic 1), `K_Puu`, `K_Nahka`. Solmu `tikari` kirveiden kehyksessä: ote origossa, terä −Y (glTF +Z), särmä +X.

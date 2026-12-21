@@ -1,6 +1,6 @@
 # Roadmap — 3D Kalevala
 
-Päivitetty: 2026-11-20 (Claude; pohja `origin/main` `a9b4818`, koodiversio v04.06.00 branchilla `claude/victory-screen`).
+Hero 2.0 päivitetty 2026-12-22 (Codex, pohja `a6fab67`). Muu tiekartta 2026-11-20 (Claude, `a9b4818`).
 
 Tämä on **suunta ja päätökset**, ei tehtävälista. Nykytila ja yksi seuraava
 tehtävä ovat `docs/AGENT_HANDOFF.md`:ssä, mallien ja assettien tila
@@ -11,6 +11,20 @@ yhteen riviin.
 Prosessi: kyseessä on keskeneräinen harjoitus- ja kokeiluprojekti, ja se pysyy
 sellaisena pitkään. **Tärkeintä on aito pelattava MVP**, ei koko pääjuonen,
 sivutehtävien tai moottorin täydellinen toteutus.
+
+## Hero 2.0
+
+[Hankkeen handoff](HERO_2_HANDOFF.md) kokoaa pilotin vertailut ja jatkokriteerit.
+Etene varuste kerrallaan. Kilven jälkeen ehdotettu järjestys on miekka, huotra ja vyö, sitten vaatetus ja vartalo,
+kasvot ja hiukset sekä lopuksi koko sankarin liikkeet. Säilytä alkuperäinen vertailukohtana.
+
+**Myöhempi pelinsisäinen studio** avataan pyynnöstä uutena erillisenä instanssina. Samasta lähtötilasta voi
+toistaa asennot ja animaatiot eri kuvakulmista, hidastaa ja pysäyttää sekä verrata referenssiin.
+Kaikki pelin laulut ovat valittavissa ja toistettavissa rajattomasti yksittäin tai silmukassa, myös ennen niiden
+oppimista kampanjassa. Mukaan tulevat oikeat lauluraidat ja niiden ajoituksen vertailu hahmon liikkeeseen.
+Studiossa ei kulu laulupisteitä eikä synny kampanjan vaikutuksia tai tallennuksia. Hyväksymiskokeessa vaihdetaan
+laulua kesken toiston, suljetaan ja avataan instanssi uudelleen. Äänet eivät jää päälle tai kerrostu ja kampanja
+jatkuu muuttumattomana. Studio on oma myöhempi työ.
 
 ## MVP
 

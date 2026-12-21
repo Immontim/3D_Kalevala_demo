@@ -1,4 +1,4 @@
-import { Matrix4, Mesh, Object3D, Quaternion, Raycaster, Vector3 } from "three";
+import { Box3, Matrix4, Mesh, Object3D, Quaternion, Raycaster, Vector3 } from "three";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { Fighter, POSES, type FighterLook } from "./fighter";
 import { ARROW_COMBAT, arrowDamage } from "./projectileDamage";
@@ -101,6 +101,45 @@ describe("taistelunuolten osuma-alueet", () => {
     // Romukin kilpi on vielä enimmäkseen kilpi.
     expect(holes / 4000).toBeGreaterThan(0.03);
     expect(holes / 4000).toBeLessThan(0.2);
+  });
+
+  it("Hero 2.0 vaihtaa vain miessankarin kilven pyöreäksi ja säilyttää selkäkiinnityksen sekä osumat", async () => {
+    const look = { character: "hero", loadout: "sword_shield" } as const;
+    for (const options of [{}, { heroShield2: true, female: true }, { heroShield2: true }]) {
+      const fighter = await readyLook({ ...look, ...options });
+      const shield = fighter.root.getObjectByName("shield_hero")!;
+      const bounds = new Box3();
+      shield.traverse((node) => {
+        if (!(node instanceof Mesh)) return;
+        node.geometry.computeBoundingBox();
+        bounds.union(node.geometry.boundingBox!);
+      });
+      const size = bounds.getSize(new Vector3());
+      if (!options.heroShield2 || options.female) {
+        expect(size.y - size.x).toBeGreaterThan(0.1);
+        continue;
+      }
+      expect(size.x).toBeCloseTo(0.76, 3);
+      // Tarkista myös lankkusaumat. Oikea läpireikä kupuran alla ei saa vuotaa.
+      for (let k = -3; k < 3; k++) {
+        const x = (k + 0.5) * 0.76 / 7;
+        const origin = shield.localToWorld(new Vector3(x, 0, 1));
+        const direction = shield.localToWorld(new Vector3(x, 0, 0)).sub(origin).normalize();
+        expect(new Raycaster(origin, direction).intersectObject(shield).length).toBeGreaterThan(0);
+      }
+      expect(size.x).toBeCloseTo(size.y, 2);
+      fighter.setEquipmentCarry(false, false, false);
+      expect(shield.parent?.name).toBe("shield-back-carrier");
+      fighter.setEquipmentCarry(true, true, true);
+      fighter.setShieldWear(3);
+      fighter.animate(POSES.block, 50, 0.3, 0);
+      fighter.root.updateMatrixWorld(true);
+      const from = shield.localToWorld(new Vector3(0, 0, 1));
+      const to = shield.localToWorld(new Vector3(0, 0, -1));
+      expect(fighter.traceProjectile(from, to, true)?.kind).toBe("shield");
+      fighter.breakShield()!.dispose();
+      expect(fighter.traceProjectile(from, to, true)?.kind).not.toBe("shield");
+    }
   });
 
   it("pysähtyy nostetun kilven malliin ja seuraa sirpaletta, jos kilpi hajoaa", async () => {
