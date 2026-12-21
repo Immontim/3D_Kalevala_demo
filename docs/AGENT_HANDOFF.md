@@ -6,7 +6,11 @@ Säännöt: `AGENTS.md`, kohta "Handoff: kontekstiin mahtuva, ei hautausmaa".
 
 ## Nykytila
 
-Päivitetty 2026-12-21 (Codex, pohja `origin/main` `d0f485e`, `codex/progression-balance`, tämän handoffin commit, tarkista merge-tila).
+Päivitetty 2026-12-22 (Claude, pohja `origin/main` `759fb78`, `claude/hp-tick`, tämän handoffin commit, tarkista merge-tila).
+
+- **Palautuminen v10.03.00** Koodi valmis, ei deployattu, omistaja ei testannut. `combat.ts` `hpTick`, `COMBAT.hpRegen` 1/s ja
+  `hpRegenDelay` 3 s, `Actor.calmTime`; vain sankari. `Encounter.noShieldRest` estää kilven palautumisen aaltojen välissä.
+  Testit (1022), tsc, lint, build ja selainkoe OK. Riski: viimeistä vihollista kiertämällä voi kerätä elämää.
 
 - **Rotkolaakso ja karhu v10.02.00** (korjauskierros omistajan testin jälkeen). Koodi valmis, ei deployattu, korjauksia
   ei omistajan pelitestissä. `rotkoLayout.ts` (puhdas: pohja, seinät, lippa, maasto), `world.ts`
@@ -19,9 +23,7 @@ Päivitetty 2026-12-21 (Codex, pohja `origin/main` `d0f485e`, `codex/progression
 - **Kehitys v10.02.01** Koodi valmis, ei deployattu. `progression.ts` johtaa XP:stä tasot 1–8 ja vapaat pisteet.
   Alku 80 HP / 75 STA, nousu +6/+5 ja yksi säästettävä piste. Vahvistettu jako on pysyvä.
   Taistelun alussa 5 × Tahto (5–40). Debug `__map.raiseLevel`, `__game.raiseLevel`. Ei reload-estoa.
-  `bun run test --maxWorkers=4` (1020), `bunx tsc --noEmit`, `bun run lint`, `bun run build` OK (suuri 3D-paketti).
-  Käsin IAB preview, I-näppäin, 0/200 XP ja alun 5 laulupistettä, ei konsolivirheitä.
-  Vanhat pelit ja 3D-paluut testattu automaattisesti. Koko matkan rytmi ja Louhi testaamatta.
+  Koko matkan rytmi ja Louhi testaamatta.
 
 - **Tietäjät ja urhon miekkalahja v09.33.00.** Ensimmäinen tietäjäkäynti lukitsee `healing.assigned` /
   `healing.lakesideSalt` (toinen pyytää sarvet, toinen `salt_pouch`in); maksut `sage.healPaid` / `sagehome.healPaid`,
@@ -151,7 +153,8 @@ Päivitetty 2026-12-21 (Codex, pohja `origin/main` `d0f485e`, `codex/progression
 - **Taistelun kestävyys:** kevyt isku 6, raskas 12, torjunta 4 ja torjunta-asento 1,5/s. Peruspalautuminen 1/s.
   Pelaajan lisähinta koskee myös ohilyöntejä, raskaita iskuja ja kilpityöntöjä. Tauko lasketaan viime iskun
   laukeamisesta. Jos kestävyys ei riitä lisähinnalliseen kevyeen iskuun, pelaaja lyö heikon iskun.
-- **Riippuvuustarkistus:** 2026-12-14: Vite 8.4.3 (`claude/vite-8.4.3`, tarkista merge-tila), `bun audit` puhdas, mitään ei odota.
+- **Riippuvuustarkistus:** 2026-12-22: `bun audit` puhdas. Odottaa omistajan lupaa: TypeScript 7.1.2, Vite 8.4.5.
+  Rajojen ulkopuolella: three ja @types/three 0.188 (vaatii oman renderöintitestin).
 - Debug: kartalla `window.__map` (tila, `move`, `enterSite`, paluukuorma),
   3D:ssä `window.__game`. Selainpaneelin fokus voi pysäyttää 3D-pelin.
 
@@ -235,8 +238,8 @@ Pelitestaa kehitystahti uudella matkalla ja kirjaa taso pelastuksissa sekä Louh
 
 - Puhutut repliikit (2026-12-19): tiedosto `assets/voice/<kieli>/<tekstiavain>.mp3`, tekstiavain on repliikin
   pysyvä tunniste. Älä nimeä uudelleen avainta, jolla on puhetiedosto. Ohje `docs/VOICE_LINES.md`.
-- Kilpi kuluu pysyvästi (omistaja 2026-12-12): taistelun ja aallon jälkeen palautuu 80 % sen aikana kärsitystä
-  vahingosta. Alle 50 %:n kilpeä ei oteta vaihtokaupassa, ja samasta rajasta kilpeen tulee iso lovi.
+- Kilpi kuluu pysyvästi (omistaja 2026-12-12): taistelun jälkeen palautuu 80 % sen aikana kärsitystä vahingosta.
+  Lopputaistelun aaltojen välissä kilpi ei parane, ja elämää ja kestävyyttä palautuu vain 10 (omistaja 2026-12-22). Alle 50 %:n kilpeä ei oteta vaihtokaupassa, ja samasta rajasta kilpeen tulee iso lovi.
   Hajonnut kilpi menetetään. Kilpiä voi kantaa useita, eivätkä ne pinoudu.
 - Kypärä (omistaja 2026-12-12): sankarin päästä irronnut kypärä hajoaa 25 %:n todennäköisyydellä ja menetetään
   pysyvästi. Vihollisten kypärät eivät hajoa.

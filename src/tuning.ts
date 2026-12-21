@@ -120,6 +120,8 @@ export const FIELDS: readonly Field[] = [
   { group: t("tune.group.guard"), label: t("tune.field.graceParry"), path: "combat.graceParry", min: 0, max: 5, step: 0.05 },
   { group: t("tune.group.guard"), label: t("tune.field.graceArc"), path: "combat.graceArc", min: 0, max: 180, step: 5 },
   { group: t("tune.group.guard"), label: t("tune.field.staggerImmunity"), path: "combat.staggerImmunity", min: 0, max: 2, step: 0.05 },
+  { group: t("tune.group.hero"), label: t("tune.field.hpRegen"), path: "combat.hpRegen", min: 0, max: 20, step: 0.5 },
+  { group: t("tune.group.hero"), label: t("tune.field.hpRegenDelay"), path: "combat.hpRegenDelay", min: 0, max: 30, step: 0.5 },
   { group: t("tune.group.waves"), label: t("tune.field.restHp"), path: "waves.restHp", min: 0, max: 1000, step: 5 },
   { group: t("tune.group.waves"), label: t("tune.field.restStamina"), path: "waves.restStamina", min: 0, max: 1000, step: 5 },
   { group: t("tune.group.stamina"), label: t("tune.field.lightCost"), path: "stamina.light", min: 0, max: 100, step: 1 },

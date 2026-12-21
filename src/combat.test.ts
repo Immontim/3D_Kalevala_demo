@@ -32,6 +32,7 @@ import {
   exhausted,
   staminaAfterBlock,
   staminaTick,
+  hpTick,
   strikeCost,
   strikeSurcharge,
   extendStrikeChain,
@@ -122,6 +123,16 @@ describe("kestävyys", () => {
     expect(staminaTick(10, 100, 1, false, 2)).toBeCloseTo(12);
     expect(staminaTick(10, 100, 1, true, 2)).toBeCloseTo(9);
     expect(staminaTick(99.5, 100, 1, false, 2)).toBe(100);
+  });
+  it("elämä palautuu 1/s vasta 3 s viime lyönnistä tai torjunnasta", () => {
+    expect(hpTick(50, 100, 2.9, 0.5)).toBe(50);
+    expect(hpTick(50, 100, 3.2, 0.5)).toBeCloseTo(50.2);
+    expect(hpTick(50, 100, 10, 2)).toBeCloseTo(52);
+    expect(hpTick(99.5, 100, 10, 2)).toBe(100);
+    expect(hpTick(0, 100, 10, 2)).toBe(0);
+  });
+  it("aaltojen välissä palautuu 10 elämää ja 10 kestävyyttä", () => {
+    expect([WAVES.restHp, WAVES.restStamina]).toEqual([10, 10]);
   });
   it("hahmon oma palautumisnopeus ratkaisee", () => {
     expect(staminaTick(10, 100, 3, false, 2)).toBeCloseTo(16);
