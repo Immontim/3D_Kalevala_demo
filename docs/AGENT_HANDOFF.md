@@ -153,7 +153,7 @@ Päivitetty 2026-12-22 (Claude, pohja `origin/main` `759fb78`, `claude/hp-tick`,
 - **Taistelun kestävyys:** kevyt isku 6, raskas 12, torjunta 4 ja torjunta-asento 1,5/s. Peruspalautuminen 1/s.
   Pelaajan lisähinta koskee myös ohilyöntejä, raskaita iskuja ja kilpityöntöjä. Tauko lasketaan viime iskun
   laukeamisesta. Jos kestävyys ei riitä lisähinnalliseen kevyeen iskuun, pelaaja lyö heikon iskun.
-- **Riippuvuustarkistus:** 2026-12-22: `bun audit` puhdas. Odottaa omistajan lupaa: TypeScript 7.1.2, Vite 8.4.5.
+- **Riippuvuustarkistus:** 2026-12-22: TypeScript 7.1.2 ja Vite 8.4.5 päivitetty, `bun audit` puhdas.
   Rajojen ulkopuolella: three ja @types/three 0.188 (vaatii oman renderöintitestin).
 - Debug: kartalla `window.__map` (tila, `move`, `enterSite`, paluukuorma),
   3D:ssä `window.__game`. Selainpaneelin fokus voi pysäyttää 3D-pelin.
