@@ -1,6 +1,6 @@
 // Lähitaistelu: iskun kulku, osuman seuraukset ja törmäykset.
 import * as THREE from "three";
-import { ActionState, BASH, COMBAT, StrikeStyle, StrikeWeight, angleBetween, bashPushStep, damageAfterArmour, graceAfter, graceCovers, helmetAbsorbsOverhead, helmetBreaks, hitStaggers, inStrikeZone, attackPhase, enemyAttackTiming, extendStrikeChain, lungeProgress, makeAttack, resolveHit, shieldWear, staminaAfterBlock, staminaTick, strikeCost, strikeDamage, strikeLands, strikeSurcharge, strikeTier, styleFor, weakened } from "../combat";
+import { ActionState, BASH, COMBAT, StrikeStyle, StrikeWeight, angleBetween, bashPushStep, damageAfterArmour, graceAfter, graceCovers, helmetAbsorbsOverhead, helmetBreaks, hitStaggers, hpTick, inStrikeZone, attackPhase, enemyAttackTiming, extendStrikeChain, lungeProgress, makeAttack, resolveHit, shieldWear, staminaAfterBlock, staminaTick, strikeCost, strikeDamage, strikeLands, strikeSurcharge, strikeTier, styleFor, weakened } from "../combat";
 import { FALLEN, GESTURE_TIME, Gesture } from "../fighter";
 import { t } from "../i18n";
 import { effectiveStats } from "../stats";
@@ -85,6 +85,7 @@ export function wearShield(a: Actor, wear: number) {
 
 export function spendOnBlock(a: Actor) {
   a.stamina = staminaAfterBlock(a.stamina);
+  a.calmTime = 0;
   a.strikeChain = null;
 }
 
@@ -273,6 +274,7 @@ export function resolveStrike(att: Actor, def: Actor) {
 
 /** Lyönti laukeaa: kestävyys ratkaisee, onko se raskas, kevyt vai uupuneen heikko, ja hinta maksetaan. */
 export function spendOnStrike(a: Actor) {
+  a.calmTime = 0;
   const surcharge = strikeSurcharge(a.strikeChain, g.gameTime);
   const tier = strikeTier(a.stamina, a.attack.weight, surcharge);
   if (tier !== "heavy" && a.attack.weight === "heavy" && a.attack.kind !== "bash") a.attack = makeAttack(a.weapon, a.attack.kind, "light");
@@ -351,6 +353,9 @@ export function updateCombatant(a: Actor, dt: number) {
   if (a.state !== "dead") {
     a.hp = Math.min(a.hp, a.stats.maxHp);
     a.stamina = staminaTick(a.stamina, a.stats.maxStamina, a.exerting ? 0 : a.stats.staminaRegen, a.state === "block", dt);
+    // Torjunta-asento ja jousen jännitys pitävät tauon nollassa.
+    a.calmTime = a.state === "block" || a.exerting ? 0 : a.calmTime + dt;
+    if (a === g.player) a.hp = hpTick(a.hp, a.stats.maxHp, a.calmTime, dt);
   }
   a.dodgeCd -= dt;
   if (a.state === "rooted") {

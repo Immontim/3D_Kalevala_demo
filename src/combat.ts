@@ -73,6 +73,9 @@ export const COMBAT = {
   windupScale: 1,
   /** Kaikkien lyöntien palautumisajan kerroin (1 = taulukon ajat). */
   recoveryScale: 1,
+  /** Sankarin elämän palautuminen sekunnissa, kun viime lyönnistä tai torjunnasta on kulunut `hpRegenDelay` sekuntia. */
+  hpRegen: 1,
+  hpRegenDelay: 3,
   /** Liikenopeuden kerroin torjunnan, noston ja palautumisen aikana. */
   guardMoveScale: 0.41,
   /** Suohon laulettu ottaa vahingon tällä kertoimella. */
@@ -179,8 +182,8 @@ export const WAVES = {
   hpPerWave: 20,
   powerPerWave: 1,
   /** Pelaajan palautuminen aaltojen välissä. */
-  restHp: 35,
-  restStamina: 35,
+  restHp: 10,
+  restStamina: 10,
   /** Aallosta twoFrom alkaen vastustajia on kaksi, aallosta threeFrom alkaen kolme. */
   twoFrom: 4,
   threeFrom: 6,
@@ -584,6 +587,13 @@ export function weakened(a: AttackDef): AttackDef {
 export function staminaTick(stamina: number, max: number, regen: number, blocking: boolean, dt: number): number {
   const rate = regen - (blocking ? STAMINA.blockHold : 0);
   return Math.max(0, Math.min(max, stamina + rate * dt));
+}
+
+/** Elämä dt sekunnin kuluttua. `calm` = sekunteja viime lyönnistä tai torjunnasta askeleen lopussa. */
+export function hpTick(hp: number, max: number, calm: number, dt: number): number {
+  if (hp <= 0) return hp;
+  const healing = Math.max(0, Math.min(dt, calm - COMBAT.hpRegenDelay));
+  return Math.min(max, hp + COMBAT.hpRegen * healing);
 }
 
 /** Kestävyys toteutuneen torjunnan jälkeen. */

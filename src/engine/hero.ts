@@ -89,7 +89,7 @@ export function savePlayerShield() {
 }
 
 /**
- * Hengähdys taistelun tai aallon jälkeen: kilpeen palautuu 80 % edellisen hengähdyksen jälkeen
+ * Hengähdys taistelun jälkeen (ei aaltojen välissä, `Encounter.noShieldRest`): kilpeen palautuu 80 % edellisen hengähdyksen jälkeen
  * kärsitystä vahingosta. Loput jää pysyväksi kulumaksi.
  */
 export function recoverPlayerShield() {
@@ -115,18 +115,6 @@ export function setPlayerShieldCondition(condition: number) {
   showShieldWear(g.player);
   savePlayerShield();
   return g.player.fighter.shieldWearStage;
-}
-
-/**
- * Aaltojen välissä. Kampanjan kilpi palautuu osittain (`recoverPlayerShield`). Aloitusvalikon
- * harjoitusvalinnan kilpi (kampanjassa ei kilpeä) on edelleen uusi ja ehjä joka aallossa.
- */
-export function renewPlayerShield() {
-  if (campaignShieldEquipped || PLAYER_LOOK.loadout !== "sword_shield") { recoverPlayerShield(); return; }
-  g.player.shield = SHIELDS.round;
-  g.player.shieldHp = g.player.shield.durability;
-  g.player.loadout = "sword_shield";
-  g.player.fighter.restoreShield();
 }
 
 /** Luo sankarin aloituspaikalleen. Vanha sankari on poistettava ensin (removeActor). */
@@ -236,7 +224,7 @@ export function updatePlayer(dt: number) {
   const p = g.player;
   if (p.state === "dead") return;
   // Taistelu ohi (ei eläviä vastustajia eikä vaarallista eläintä): kilpi palautuu osittain.
-  if (g.enemies.length === 0 && !g.danger) recoverPlayerShield();
+  if (g.enemies.length === 0 && !g.danger && !g.encounter.noShieldRest) recoverPlayerShield();
   const calm = heroAtPeace();
   syncEquipmentCarry(calm);
   if (inputs.sneakQueued && !songState && (p.state === "idle" || p.state === "weapon-switch")) {
