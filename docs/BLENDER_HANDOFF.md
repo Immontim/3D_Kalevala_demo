@@ -42,7 +42,8 @@ Päivitetty 2026-12-22 (Codex, pohja `origin/main` `f84f938`, `codex/hero-body`,
   XYZ 0,453 × 0,657 × 0,389 m, pohja y=0, läppä +Z. Sovitukset on mitoitettu nykyiselle lähteelle.
 - **Rantapolku** (`shore.glb`, `shore.py`, v09.24). `rantamanty_a/b` ja `rantakoivu_a` kallistuvat
   veden puolelle (−Y), juuret olettavat törmän reunan 0,4 m eteen. `rantatorma_a/b` (3,0 / 2,5 m)
-  ovat avoimia levyjä z=0…−1,8 m, limitys 0,25–0,4 m. Katsottu vain kaukaa.
+  ovat avoimia levyjä z=0…−1,8 m, peli rivittää 2,45 m:n välein. `rantatorma_paa_o/v` sulkee penkan pään:
+  origo avoimessa alkupäässä, kaartuu ±X:stä maalle ja painuu maan sisään.
 - **Nuotiot** (`fires.glb`, `fires.py`): `nuotio_keko|ristikko|tahti`, `keittotuli` (pata, suu 0,48 m); liekki on koodia.
 
 - **Kyläläisten yhteiset leikkeet** (`folk_clips_m.glb`, `folk_clips_f.glb`). Peli ei vielä käytä.

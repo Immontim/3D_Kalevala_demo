@@ -345,7 +345,7 @@ kangassimulaatio ja leikkeet. Nauhakuviot on piirretty itse kansanomaisten kirjo
 
 ## `shore.glb`
 
-Rantapolun kallistuneet männyt ja koivu, rantatörmän reunapalat sekä ruoko ja kaisla. Geometria itse tehty Blenderissä
+Rantapolun kallistuneet männyt ja koivu, rantatörmän reuna- ja päätypalat sekä ruoko ja kaisla. Geometria itse tehty Blenderissä
 (skripti `assets-src/blender/shore.py`, lukee `trees.py`:n ja `lakeside.py`:n). Kaarna `pine_bark` (Poly Haven, CC0) ja
 oma koivunkaarna, oksakorttiatlas (`assets-src/cards`, oma), törmän maapinta `forest_ground_04` ja sammal kuten
 `ground/`-kansiossa (Poly Haven, CC0). Ei uusia ulkopuolisia lähteitä.

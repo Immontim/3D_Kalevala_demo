@@ -41,7 +41,7 @@ import dirtNorUrl from "../assets/ground/dirt_nor.webp";
 import { buildReliefMap, COLLISION, CollisionWorld, type ReliefMap } from "./collision";
 import { noise2, rand } from "./noise";
 import { ambushVariantForSite, isWideAmbushTerrain } from "./ambushTerrain";
-import { WIDE_HALF, wideLand } from "./ambushWide";
+import { wideLand } from "./ambushWide";
 import { AMBUSH_BOG_POOLS, ambushBogMix, ambushBogPool, ambushEskerHeight, ambushEskerSourceX, ambushLayout } from "./ambushLandscape";
 import { ESKER_BROWSE, eskerHeight, eskerSlope, kettleMix, ridgeMix, ridgeOffset, ridgeX } from "./esker";
 import { BUSH_RADIUS, pickPlant, planUndergrowth, plantRadius } from "./undergrowth";
@@ -2545,31 +2545,41 @@ function placeWideAmbush(put: PutFn, land: NonNullable<typeof WIDE_LAND>, protos
   }
   if (shore) {
     // Penkan reuna: törmäpalat vierekkäin, ja joka toisen–kolmannen kohdalla kallistunut puu veden yllä.
+    // Poukaman puolella penkka päättyy maalle kaartuvaan päätypalaan; polunsuiden takana se jatkuu sumuun.
     const leaners = ["rantamanty_a", "rantakoivu_a", "rantamanty_b"].filter(has);
-    let lastLeaner = -9;
-    land.bankEdge.forEach((p, i, edge) => {
-      if (Math.abs(p.z) > WIDE_HALF + 12) return;
-      // Törmäpala kohtisuoraan rantaviivaa vasten: normaali naapuripisteistä veden puolelle.
-      const a = edge[Math.max(0, i - 1)], b = edge[Math.min(edge.length - 1, i + 1)];
+    /** Paikka rantaviivalla: suunta veteen naapuripisteistä ja penkan yläpinta. */
+    const bankAt = (p: { x: number; z: number }, a: { x: number; z: number }, b: { x: number; z: number }) => {
       let nx = b.z - a.z, nz = -(b.x - a.x);
       if (Math.sign(nx) !== land.waterDir) { nx = -nx; nz = -nz; }
       const nl = Math.hypot(nx, nz) || 1;
       nx /= nl; nz /= nl;
-      const face = Math.atan2(nx, nz);
-      // Pala vesirajan kohdalle laen korkeudelle: sen pinta peittää maaston jyrkän penkan.
-      const px = p.x + nx * 0.15, pz = p.z + nz * 0.15;
-      const top = groundHeight(p.x - nx * 0.5, p.z - nz * 0.5);
-      if (has("rantatorma_a")) {
-        put(i % 3 === 1 ? "rantatorma_b@near" : "rantatorma_a@near", px, pz, 1, face + (r() - 0.5) * 0.12, 0, 0, { y: top, wetOk: true, solid: false });
-      }
-      // Kallistuneita puita harvakseltaan, ei kahta peräkkäin.
-      if (pathDist(p.x, p.z) < 2.5 || r() > 0.3 || i === lastLeaner + 1) return;
-      lastLeaner = i;
-      // Puun juuret on mallinnettu 0,4 m penkan reunan taakse.
-      const tx = px - nx * 0.4, tz = pz - nz * 0.4;
-      if (leaners.length) put(`${leaners[i % leaners.length]}@near`, tx, tz, 0.9 + r() * 0.2, face + (r() - 0.5) * 0.6, 0, 0, { y: top - 0.02 });
-      else put(i % 2 ? "pine_b" : "birch_b", tx, tz, 0.85, face, 0.05, 0);
-    });
+      return { nx, nz, face: Math.atan2(nx, nz), px: p.x + nx * 0.15, pz: p.z + nz * 0.15, top: groundHeight(p.x - nx * 0.5, p.z - nz * 0.5) };
+    };
+    for (const { end, points } of land.banks) {
+      const e = bankAt(end, end, points[0]);
+      // Mallin +X on pelissä (cos face, −sin face): päätypala kaartuu poispäin penkasta.
+      const right = (end.x - points[0].x) * Math.cos(e.face) - (end.z - points[0].z) * Math.sin(e.face) > 0;
+      const cap = right ? "rantatorma_paa_o" : "rantatorma_paa_v";
+      if (has(cap)) put(`${cap}@near`, e.px, e.pz, 1, e.face, 0, 0, { y: e.top, wetOk: true, solid: false });
+      // Kärjen juurella siirtolohkare puoliksi maan sisällä, osin vedessä.
+      const ex = end.x - points[0].x, ez = end.z - points[0].z, el = Math.hypot(ex, ez);
+      put("rock_3@near", e.px + ex / el * 1.9 - e.nx * 0.45, e.pz + ez / el * 1.9 - e.nz * 0.45, 1.0, e.face + (right ? 0.6 : 2.4), 0, 0, { y: WATER_LEVEL - 0.4, wetOk: true });
+      let lastLeaner = -9;
+      points.forEach((p, i) => {
+        const { nx, nz, face, px, pz, top } = bankAt(p, points[i - 1] ?? end, points[i + 1] ?? p);
+        // Pala vesirajan kohdalle laen korkeudelle: sen pinta peittää maaston jyrkän penkan.
+        if (has("rantatorma_a")) {
+          put(i % 3 === 1 ? "rantatorma_b@near" : "rantatorma_a@near", px, pz, 1, face + (r() - 0.5) * 0.08, 0, 0, { y: top, wetOk: true, solid: false });
+        }
+        // Kallistuneita puita harvakseltaan, ei kahta peräkkäin eikä aivan penkan päässä.
+        if (i < 1 || pathDist(p.x, p.z) < 2.5 || r() > 0.3 || i === lastLeaner + 1) return;
+        lastLeaner = i;
+        // Puun juuret on mallinnettu 0,4 m penkan reunan taakse.
+        const tx = px - nx * 0.4, tz = pz - nz * 0.4;
+        if (leaners.length) put(`${leaners[i % leaners.length]}@near`, tx, tz, 0.9 + r() * 0.2, face + (r() - 0.5) * 0.6, 0, 0, { y: top - 0.02 });
+        else put(i % 2 ? "pine_b" : "birch_b", tx, tz, 0.85, face, 0.05, 0);
+      });
+    }
     // Poukama: kivi tai kaksi vesirajassa, veteen kaatunut puu ja ruovikko poukaman suojaisassa päässä.
     const coveX = (z: number) => { let x = land.meet.x; for (let i = 0; i < 40 && land.shoreDepth(x, z) > 0; i++) x += land.waterDir * 0.5; return x; };
     for (const [dz, dw, s] of [[-7, 1.2, 1.1], [6, -0.5, 0.7], [-15, 2.2, 0.55]] as const) {
@@ -2589,7 +2599,7 @@ function placeWideAmbush(put: PutFn, land: NonNullable<typeof WIDE_LAND>, protos
       }
     }
     // Penkan juurella vedessä pieniä kiviä.
-    for (const p of land.bankEdge) {
+    for (const p of land.banks.flatMap((b) => b.points)) {
       if (r() > 0.25) continue;
       const x = p.x + land.waterDir * (1.2 + r() * 1.5);
       put(`rock_${1 + Math.floor(r() * 6)}@near`, x, p.z + (r() - 0.5) * 2, 0.3 + r() * 0.4, r() * 6.28, 0.15, 0.3, { wetOk: true });
@@ -2652,6 +2662,8 @@ function wideCover(tx: number, tz: number, size: number): ScatterItem[] {
       if (k < 0.05) add(grass(s), x, z, 0.7 + s * 0.5, 0);
       continue;
     }
+    // Jyrkän penkan reunalla maaston kolmiot laskevat jo veteen: varvut jäisivät leijumaan.
+    if (shore && land.shoreDepth(x, z) < 0.8) continue;
     if (pd < 2.0) {
       if (k < 0.3) add(grass(s), x, z, 0.8 + s * 0.6, 0);
       else if (k < 0.45) add("lingon_patch", x, z, 0.8 + s * 0.5, 0.15);

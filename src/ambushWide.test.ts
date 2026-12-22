@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { AMBUSH_BOG_POOLS, ambushLayout } from "./ambushLandscape";
 import { ambushSpawns } from "./ambush";
-import { WIDE_HALF, wideLand } from "./ambushWide";
+import { WIDE_HALF, WIDE_TRAIL_END, wideLand } from "./ambushWide";
 import { entrySpawn, walkableDepth } from "./sceneLayout";
 
 describe("laajat polkukohtaamiset veden äärellä", () => {
@@ -17,6 +17,12 @@ describe("laajat polkukohtaamiset veden äärellä", () => {
         const entry = entrySpawn(land.layout);
         expect(entry.z).toBeGreaterThan(WIDE_HALF - 5);
         expect(land.layout.exits.map((e) => e.id)).toEqual(["back", "forward"]);
+      });
+      it(`${terrain}/${side}: polku jatkuu kuivalla maalla kauas polunsuiden ohi`, () => {
+        const zs = land.path.map((p) => p.z);
+        expect(Math.min(...zs)).toBeLessThanOrEqual(-WIDE_HALF - 60);
+        expect(Math.max(...zs)).toBeGreaterThanOrEqual(WIDE_HALF + 60);
+        for (const p of land.path) expect(land.height(p.x, p.z), `z ${p.z}`).toBeGreaterThan(0.3);
       });
       it(`${terrain}/${side}: väijyjät ovat kuivalla maalla kohtaamispisteen lähellä`, () => {
         for (const s of ambushSpawns(4, 123, land.spots)) {
@@ -51,6 +57,21 @@ describe("laajat polkukohtaamiset veden äärellä", () => {
     expect(land.height(shoreX(cove) + 2, cove)).toBeGreaterThan(-0.4);
     expect(land.height(shoreX(40) + 1.5, 40)).toBeLessThan(-1);
   });
+});
+
+describe("rantapenkan reunapalat", () => {
+  for (const side of ["l", "r"] as const) {
+    it(`${side}: palat limittyvät yhtenäisesti päätypalasta sumuun asti`, () => {
+      const { banks } = wideLand("shore", side);
+      expect(banks).toHaveLength(2);
+      for (const { end, points } of banks) {
+        const gap = (a: { x: number; z: number }, b: { x: number; z: number }) => Math.hypot(a.x - b.x, a.z - b.z);
+        expect(gap(end, points[0])).toBeLessThan(1.4);
+        for (let i = 1; i < points.length; i++) expect(gap(points[i - 1], points[i])).toBeLessThan(2.6);
+        expect(Math.abs(points[points.length - 1].z)).toBeGreaterThan(WIDE_TRAIL_END - 6);
+      }
+    });
+  }
 });
 
 describe("suopolun laajennus", () => {
