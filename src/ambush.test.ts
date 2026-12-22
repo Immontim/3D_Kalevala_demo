@@ -178,10 +178,10 @@ describe("väijytyksen voittosaalis", () => {
 
 describe("väijyjien joukko", () => {
   const seeds = Array.from({ length: 3000 }, (_, i) => i * 7919 + 13);
-  it("1–3 soturia, enintään yksi kilpi ja yksi keihäs, keihäsmiehellä ei kilpeä", () => {
+  it("2–3 soturia, enintään yksi kilpi ja yksi keihäs, keihäsmiehellä ei kilpeä", () => {
     for (const seed of seeds) {
       const roster = ambushRoster(seed, 8);
-      expect(roster.length).toBeGreaterThanOrEqual(1);
+      expect(roster.length).toBeGreaterThanOrEqual(2);
       expect(roster.length).toBeLessThanOrEqual(3);
       expect(roster.filter((l) => l.loadout === "sword_shield").length).toBeLessThanOrEqual(1);
       expect(roster.filter((l) => l.loadout === "spear").length).toBeLessThanOrEqual(1);
@@ -202,14 +202,13 @@ describe("väijyjien joukko", () => {
       expect(trader.some((l) => l.bowArrows)).toBe(false);
     }
   });
-  it("vain kahden ja kolmen joukossa voi olla yksi panssaripaidaton jousimies tukena", () => {
+  it("joukossa voi olla yksi panssaripaidaton jousimies tukena", () => {
     const groups = [0, 0, 0, 0];
     const withArcher = [0, 0, 0, 0];
     for (const seed of seeds) {
       const roster = ambushRoster(seed, 8);
       const archers = roster.filter((member) => member.bowArrows !== undefined);
       groups[roster.length]++;
-      if (roster.length === 1) expect(archers).toHaveLength(0);
       expect(archers.length).toBeLessThanOrEqual(1);
       if (archers.length === 0) continue;
       withArcher[roster.length]++;
@@ -252,26 +251,26 @@ describe("väijyjien joukko", () => {
   });
   it("arpoo 10 000 siemenellä tason mukaiset ryhmät ja varusteet", () => {
     const expected = [
-      [100, 0, 0, 0, 0, 0, 0],
-      [80, 0, 15, 10, 0, 0, 15],
-      [55, 0, 25, 20, 10, 0, 25],
-      [45, 0, 35, 25, 15, 10, 40],
-      [40, 10, 40, 30, 20, 15, 50],
-      [35, 15, 45, 35, 25, 20, 60],
-      [30, 20, 50, 40, 30, 30, 70],
-      [30, 20, 55, 45, 35, 35, 75],
+      [0, 0, 0, 0, 0, 0],
+      [0, 15, 10, 0, 0, 15],
+      [0, 25, 20, 10, 0, 25],
+      [0, 35, 25, 15, 10, 40],
+      [10, 40, 30, 20, 15, 50],
+      [15, 45, 35, 25, 20, 60],
+      [20, 50, 40, 30, 30, 70],
+      [20, 55, 45, 35, 35, 75],
     ];
     for (let level = 1; level <= 8; level++) {
-      let solo = 0, triples = 0, shields = 0, spears = 0, bows = 0, mail = 0, helmets = 0, count = 0;
+      let triples = 0, shields = 0, spears = 0, bows = 0, mail = 0, helmets = 0, count = 0;
       let invalid = 0;
       for (let seed = 0; seed < 10000; seed++) {
         const roster = ambushRoster(seed, level);
-        if (roster.length === 1) solo++;
+        if (roster.length < 2) invalid++;
         if (roster.length === 3) {
           triples++;
           if (!roster.some((member) => member.rank <= 2)) invalid++;
         }
-        if (level === 2 && roster.length === 2 && !roster.some(m => m.rank === 0)) invalid++;
+        if (level <= 2 && roster.length === 2 && !roster.some(m => m.rank === 0)) invalid++;
         if (roster.filter(m => m.rank === 5).length > 1) invalid++;
         if (level < 7 && roster.filter((member) => member.rank >= 4).length > 1) invalid++;
         if (roster.filter((member) => member.ringMail).length > 1) invalid++;
@@ -286,8 +285,8 @@ describe("väijyjien joukko", () => {
         }
       }
       expect(invalid).toBe(0);
-      const measured = [solo / 100, triples / 100, shields / 100, spears / 100,
-        bows * 100 / Math.max(1, 10000 - solo), mail / 100, helmets * 100 / count];
+      const measured = [triples / 100, shields / 100, spears / 100,
+        bows / 100, mail / 100, helmets * 100 / count];
       measured.forEach((value, i) => expect(Math.abs(value - expected[level - 1][i])).toBeLessThan(2));
     }
   });

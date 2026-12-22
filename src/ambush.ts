@@ -17,16 +17,17 @@ export const WARRIOR_CLASSES = [
   { hp: 110, stamina: 105, power: 17, aiLevel: 3, xp: 65 },
 ];
 
-/** Kokorajat prosentteina, varusteiden osuudet, painotettu luokkavalikoima ja pelastusparin luokat. */
+/** Kahden soturin ryhmien osuus prosentteina (loput ovat kolmen), varusteiden osuudet, painotettu luokkavalikoima
+ * ja pelastusparin luokat. Sankaria väijyy aina vähintään kaksi (omistaja 2026-12-22). */
 const DIFFICULTY = [
-  { solo: 100, duoOrLess: 100, shield: 0, spear: 0, bow: 0, mail: 0, helmet: 0, classes: [0, 0, 1], rescue: [0, 0] },
-  { solo: 80, duoOrLess: 100, shield: 15, spear: 10, bow: 0, mail: 0, helmet: 15, classes: [0, 1, 1], rescue: [0, 1] },
-  { solo: 55, duoOrLess: 100, shield: 25, spear: 20, bow: 10, mail: 0, helmet: 25, classes: [0, 1, 1, 2], rescue: [1, 2] },
-  { solo: 45, duoOrLess: 100, shield: 35, spear: 25, bow: 15, mail: 10, helmet: 40, classes: [1, 1, 2, 2, 3], rescue: [1, 3] },
-  { solo: 40, duoOrLess: 90, shield: 40, spear: 30, bow: 20, mail: 15, helmet: 50, classes: [1, 2, 2, 3, 3, 4], rescue: [2, 3] },
-  { solo: 35, duoOrLess: 85, shield: 45, spear: 35, bow: 25, mail: 20, helmet: 60, classes: [1, 2, 3, 3, 4, 4], rescue: [2, 4] },
-  { solo: 30, duoOrLess: 80, shield: 50, spear: 40, bow: 30, mail: 30, helmet: 70, classes: [1, 2, 3, 3, 4, 4, 4, 5], rescue: [3, 4] },
-  { solo: 30, duoOrLess: 80, shield: 55, spear: 45, bow: 35, mail: 35, helmet: 75, classes: [1, 2, 3, 4, 4, 4, 5, 5], rescue: [3, 4] },
+  { duo: 100, shield: 0, spear: 0, bow: 0, mail: 0, helmet: 0, classes: [0, 0, 1], rescue: [0, 0] },
+  { duo: 100, shield: 15, spear: 10, bow: 0, mail: 0, helmet: 15, classes: [0, 1, 1], rescue: [0, 1] },
+  { duo: 100, shield: 25, spear: 20, bow: 10, mail: 0, helmet: 25, classes: [0, 1, 1, 2], rescue: [1, 2] },
+  { duo: 100, shield: 35, spear: 25, bow: 15, mail: 10, helmet: 40, classes: [1, 1, 2, 2, 3], rescue: [1, 3] },
+  { duo: 90, shield: 40, spear: 30, bow: 20, mail: 15, helmet: 50, classes: [1, 2, 2, 3, 3, 4], rescue: [2, 3] },
+  { duo: 85, shield: 45, spear: 35, bow: 25, mail: 20, helmet: 60, classes: [1, 2, 3, 3, 4, 4], rescue: [2, 4] },
+  { duo: 80, shield: 50, spear: 40, bow: 30, mail: 30, helmet: 70, classes: [1, 2, 3, 3, 4, 4, 4, 5], rescue: [3, 4] },
+  { duo: 80, shield: 55, spear: 45, bow: 35, mail: 35, helmet: 75, classes: [1, 2, 3, 4, 4, 4, 5, 5], rescue: [3, 4] },
 ];
 
 function difficulty(level: number) {
@@ -219,9 +220,7 @@ export function lootAfterFall<T extends { itemId: string }>(loot: T | null, shie
 }
 
 export function ambushSize(roll: number, level: number): number {
-  const { solo, duoOrLess } = difficulty(level);
-  if (roll < solo / 100) return 1;
-  return roll < duoOrLess / 100 ? 2 : 3;
+  return roll < difficulty(level).duo / 100 ? 2 : 3;
 }
 
 export interface AmbushWarrior extends EnemyRosterMember {
@@ -250,7 +249,8 @@ function rollRanks(level: number, size: number, rescue: RescueKind | undefined, 
   let heavy = false;
   for (let i = 0; i < size; i++) {
     let rank = row.classes[Math.floor(rnd() * row.classes.length)];
-    if (level === 2 && size === 2 && i === 0) rank = 0;
+    // Aloittelijaa vastassa olevista kahdesta toinen on aina heikointa luokkaa.
+    if (level <= 2 && size === 2 && i === 0) rank = 0;
     if (rank === 5 && ranks.includes(5)) rank = 4;
     if (size === 3 && i === 0) rank = Math.min(2, rank);
     if (heavy && level < 7) rank = Math.min(3, rank);
@@ -260,14 +260,14 @@ function rollRanks(level: number, size: number, rescue: RescueKind | undefined, 
   return ranks;
 }
 
-/** Kullakin ryhmällä on oma kilpi-, keihäs-, jousi- ja rengaspaita-arpa. Yksinäisellä
+/** Kullakin ryhmällä on oma kilpi-, keihäs-, jousi- ja rengaspaita-arpa. Jousimiehen ainoalla
  * lähitaistelijalla kilpi ja keihäs jakavat arvonnan, jotta molemmat osuudet toteutuvat. */
 export function ambushRoster(seed: number, level: number, rescue?: RescueKind): AmbushWarrior[] {
   const rnd = seededRandom(seed);
   const row = difficulty(rescue && level <= 2 ? 1 : level);
   const size = rescue ? RESCUE_WARRIORS : ambushSize(rnd(), level);
   const ranks = rollRanks(level, size, rescue, rnd);
-  const allowBow = rescue ? rescue === "couple" && level >= 5 : size > 1;
+  const allowBow = !rescue || (rescue === "couple" && level >= 5);
   const archer = allowBow && rnd() * 100 < row.bow ? size - 1 : -1;
   const meleeCount = archer < 0 ? size : size - 1;
   const front = Math.floor(rnd() * meleeCount);

@@ -4,6 +4,7 @@ Pelikoodi ja integraatio. Mallit [Blender-handoffissa](BLENDER_HANDOFF.md).
 
 ## Nykytila
 
+Päivitetty 2026-12-22 (Claude, pohja `origin/main` `8a1053e`, branch `claude/rescue-tuning`, tarkista merge-tila).
 Päivitetty 2026-12-22 (Codex, pohja `origin/main` `8a1053e`, `codex/hero-face`, tämän handoffin commit, tarkista merge-tila).
 
 - **Hero 2.0 v10.08.00** Koodi valmis, ei deployattu. Miessankarin valinnat sisältävät aiemmat vaiheet.
@@ -31,11 +32,13 @@ Päivitetty 2026-12-22 (Codex, pohja `origin/main` `8a1053e`, `codex/hero-face`,
   `song.heal.learned` yhteinen. Haavakysymys vaatii haavan ja `archer.helpHeard` / `emanta.healerDirected`.
   `urho.swordGiven`: kerran ylimääräinen tavallinen miekka; vihje sagehome → market (jos auki ja tiedossa) → smithy.
   Juonikaavio `docs/QUEST_JOURNAL.md`. Rytmiharjoitusta tai koko juonta ei pelattu käsin.
-- **Pelastuskohtaamiset** 35 % vihamielisistä, pari ja kauppias tasan. `engine/rescueScene.ts`,
+- **Pelastuskohtaamiset** v10.08.00. 35 % vihamielisistä, pari ja kauppias tasan. `engine/rescueScene.ts`,
   aina kaksi soturia. Havainto 20 m (laaja 34 m), vähintään 2,2 s. `engine/allies.ts`, `AllyMind`,
   `shouldFightAlly`, `onAllyDown`. Sankarin iskut ja nuolet eivät osu autettaviin.
   - `engine/couple.ts`, `coupleCombat.ts`. Puolustus tai pako siemenestä 50/50. Mies torjuu 95 %,
-    arvaa suunnan 90 %, ei lyö kahden puristuksessa. Eloonjääneiden puhe `COUPLE_DIALOGUE`,
+    arvaa suunnan 90 %, ei lyö kahden puristuksessa. Hän sitoo soturit (`holdsFoes`, alle 5 m): vain sankarin
+    osuma kääntää. Kauppiaalla läheisyys (2,8 m) kääntää yhä. Nainen vetäytyy polkua 10 m miehen taakse
+    (`retreat`), palaa voiton jälkeen. Kiinni jäänyt mies vetää jahtaajat itseensä. Eloonjääneiden puhe `COUPLE_DIALOGUE`,
     `WIDOW_DIALOGUE` tai `COUPLE_MAN_DIALOGUE`. XP +20 kummastakin pelastetusta.
     `rescueLootRoll` 101/102. Tikari ei ole puettava, seppä ostaa 50.
   - `engine/trader.ts`, `allyCombat.ts`, `merchantLook.ts`, `traderDialogue.ts`. Ei jousta.
@@ -69,10 +72,8 @@ Päivitetty 2026-12-22 (Codex, pohja `origin/main` `8a1053e`, `codex/hero-face`,
 - **Koira ja possu.** `dogLife.ts`: piha `companion`, paja `runner`, ranta ja markkinat `loafer`.
   `pigLife.ts`, `animalMove.ts`. Koiran este ja puhuteltava liikkuvat (`walkerPresence`, `animal: true`).
   Pikkusällin silityspaikka seuraa koiraa (`Station.live`, `petStation`). Debug: `__world.animals()`, `__world.dogGreet()`.
-- **Jousiryhmän yhteistyö.** `archerSupport.ts`: 3 laukausta, enintään 10 s, purku lähitaistelijalle
-  5,2 m:stä. `enemyBow.ts` varaa
-  ampumalinjaan tilaa, etsii kuljettavan sivuaskeleen ja tarkistaa liittolaiset uudelleen ennen laukaisua.
-  Lentävä nuoli voi osua liittolaiseen. Tiheiden väijytysmaastojen rytmi odottaa pelitestiä.
+- **Jousiryhmän yhteistyö.** `archerSupport.ts`: 3 laukausta, enintään 10 s, purku lähitaistelijalle 5,2 m:stä.
+  `enemyBow.ts` väistää toverit, mutta lentävä nuoli voi osua heihin. Tiheiden maastojen rytmi odottaa pelitestiä.
 - **Polun kauppias:** `ambush`-maasto `merchant-...`-tunnisteella, väijytysten suojajakso; neidon haavaan lasketaan
   vain vihamieliset. `world/merchantDialogue.ts`, `merchantAdvice.ts`, `merchantTrade.ts` (varasto käyntisiemenestä).
   Savutesti: `?scene=ambush&return=map&site=merchant-42-e-esker`, `__game.merchant`.
@@ -87,7 +88,9 @@ Päivitetty 2026-12-22 (Codex, pohja `origin/main` `8a1053e`, `codex/hero-face`,
   uusi varasto joka markkinalle, pajan nuolet 30 päivän jaksoissa). Tinkimissieto 2 hylkäystä ja porttikielto
   nollautuvat seuraavalla markkinalla. Repliikit `marketTradeLines.ts`. `catalogue` erottaa vanhan valikoiman loppuunmyydystä.
   `smith` vaatii paidasta kaksi ehjää pronssirengasta. `trader` myy suolaa. `folk.ts` värjää markkinasepän villan ja parran.
-- **Väijytykset:** `ambushMapStep` tallentaa `ambush.chanceSteps`- ja `ambush.cooldown`-laskurit.
+- **Väijytykset:** `ambushMapStep` tallentaa `ambush.chanceSteps`- ja `ambush.cooldown`-laskurit, `rollPathEncounter`
+  lajin (lippu `ambush.afterSpecial`). Kahden soturin minimi kaksinkertaisti tason 1 väijytyksen XP:n (30 → 60)
+  ja vastuksen; vaikeutta ja kehitystahtia ei pelattu.
   `ambushTerrain.ts` sisältää maastojen painot ja reittitunnisteen. `world.ts`:n `AMBUSH_SCENERY` liittää
   maaston 3D:hen saman `ambush`-kohtauksen sisällä. Vanha tunniste avaa metsäpolun. Debug `__map.ambushChance`,
   `__map.setAmbushChance(1)`.
@@ -166,21 +169,17 @@ Päivitetty 2026-12-22 (Codex, pohja `origin/main` `8a1053e`, `codex/hero-face`,
 - Emäntien pöytäruoka ei uusiudu (`takenInstanceIds` pysyvä), joten ruokaa saa kerran taloa kohden.
   Kalaonni on siemenestä ja kuunkierrosta, ei käyntikohtainen. Väen paikat on valittu käsin ja
   tarkistettu törmäysmaailmasta; pihan rakennusten siirto vaatii niiden tarkistuksen (`__world.yard.spots`).
-- Paluusillan kuljetus toimii, mutta 3D ei vielä myönnä palkintoja eikä kartta
-  lisää `rewards`-kentän esineitä inventaarioon.
+- Paluusilta ei vielä kuljeta palkintoja (`rewards`) inventaarioon.
 - Varkaudelle reagoi vain tietäjä rannalla. Pudotetun esineen tallennusmuoto on varattu, UI ja 3D-instanssi puuttuvat.
-- Kartta–3D-siirtymä lataa sivun uudelleen. Samassa ajossa mount/dispose
-  vaatisi scene/world-singletonien laajemman elinkaarirefaktoroinnin.
+- Kartta–3D-siirtymä lataa sivun uudelleen; muu vaatisi scene/world-singletonien refaktoroinnin.
 - 3D-taistelun tasapaino (suuntatorjunta, keihään kantama, usean vastustajan rytmi, nuotio) on arviota. Älä palauta
   id- tai järjestyspohjaista vuoroa: omistaja haluaa tilannepohjaisen hyökkäyskaton.
 - Louhen kilpisoturit ovat tarkoituksella vaarallisia; laulun keskeytys ja tasapaino odottavat omistajan
   testiä. Lumihiutalekarkotus puuttuu suunnitellusti.
-- Noitasäe: vartijat kulkevat usein Louhen ja sankarin välissä, joten moni säe parantaa soturia eikä osu
-  sankariin; taistelu on siksi pidempi. Louhi ei kierrä esteitä reitinhaulla (askel liukuu tai pysähtyy) ja kääntyy
+- Noitasäe: vartijat jäävät usein väliin, joten moni säe parantaa soturia. Louhi ei kierrä esteitä ja kääntyy
   paikallaan ilman askelleikettä. Louhen paikka on kuljettavan alueen reunan takana; askel sallitaan alueelle päin.
-- Lähitaistelutorjunta ratkeaa tilan (`block`) eikä asennon mukaan: hetken vielä nouseva asento torjuu. Keihäsmiehen
-  hitaampi torjunta-animaatio (tulossa) tehdään suurentamalla `BLOCK_RAISE.spear`ia, joka hidastaa myös
-  keihästä kantavaa sankaria; jos vain vihollisen pitää hidastua, erota arvot silloin.
+- Lähitaistelutorjunta ratkeaa tilan (`block`) eikä asennon mukaan: hetken vielä nouseva asento torjuu.
+  `BLOCK_RAISE.spear` koskee myös keihästä kantavaa sankaria.
 - Rauhallisen pihan väki ei reagoi taisteluun. Eläinten ja kyläläisten
   mallikohtaiset avoimet asiat ovat `docs/BLENDER_HANDOFF.md`:ssä.
 - Vihollisten kulkua syvän veden reunalla ja kannaksen jyrkillä rinteillä
@@ -204,7 +203,8 @@ Päivitetty 2026-12-22 (Codex, pohja `origin/main` `8a1053e`, `codex/hero-face`,
 ## Seuraava tehtävä
 
 Omistajan pelitesti uudella matkalla: löytyvätkö ensimmäiset markkinat ajoissa ja kantautuuko tieto niistä, sekä
-Koivurannan suola, sarvet ja paikkavihjeet. Kirjaa samalla kehitystahti: taso pelastuksissa sekä Louhen luona.
+Koivurannan suola, sarvet ja paikkavihjeet. Kirjaa samalla kehitystahti (taso pelastuksissa ja Louhen luona) ja
+selviääkö tason 1 sankari kahden soturin väijytyksestä.
 
 ## Ei vielä aloiteta
 
@@ -309,7 +309,8 @@ Koivurannan suola, sarvet ja paikkavihjeet. Kirjaa samalla kehitystahti: taso pe
   ruudussa ei arvota. Kohtaaminen palauttaa mahdollisuuden 1 prosenttiin ja suojaa neljä omaa siirtoa.
   Harju ja suo arvotaan tasan, kallio painottaa harjua ja suo suopolkua kertoimella 1,2. Veden äärellä myös ranta tai
   kannas (2,4; omistaja 2026-12-13).
-  Kohtaamisessa on 1–3 Pohjan soturia tason mukaan (`ambush.ts`), kolme aikaisintaan tasolla 5.
+  Kohtaamisessa on 2–3 Pohjan soturia tason mukaan (`ambush.ts`), kolme aikaisintaan tasolla 5. Kauppiaan ja parin
+  jälkeen tulee aina väijytys sankaria vastaan (omistaja 2026-12-22).
   Pako kumpaa tahansa polkua: eteenpäin jää kohderuutuun, taaksepäin palaa lähtöruutuun (aika kuluu, ei
   uutta arvontaa); väijytykseen ei voi palata. Kuolema palauttaa kartalle ja vie kaikki ruoat (lihat, kalat,
   rieskat). Kaatuneet pysyvät vain kohtauksen ajan; poistuessa nostamaton saalis katoaa. Ruumiskohtainen

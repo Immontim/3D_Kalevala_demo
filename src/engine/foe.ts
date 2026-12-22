@@ -11,6 +11,15 @@ export function foeOf(e: Actor): Actor {
   return living(e.ai?.allyTarget ?? null) ?? g.player;
 }
 
+/** Kääntää vastustajan uuteen kohteeseen (null = sankari). Edelliseen sidotut päätökset raukeavat. */
+export function turnFoe(e: Actor, target: Actor | null) {
+  const ai = e.ai!;
+  if (target === ai.allyTarget) return;
+  ai.allyTarget = target;
+  ai.reactedTo = ai.blockAt = ai.attackAt = -1;
+  ai.counter = false;
+}
+
 /** Päivittää kohteen ennen vastustajan muita päätöksiä. Kaatuneen tilalle valitaan lähin elävä liittolainen. */
 export function updateFoe(e: Actor) {
   const ai = e.ai!;
@@ -21,11 +30,7 @@ export function updateFoe(e: Actor) {
     playerDistance: g.player.state === "dead" ? Infinity : e.pos.distanceTo(g.player.pos),
     allyDistance: e.pos.distanceTo(candidate.pos),
     sincePlayerHit: g.gameTime - ai.playerHitAt,
+    holdsFoes: candidate.allyMind?.holdsFoes,
   });
-  const next = fight ? candidate : null;
-  if (next === ai.allyTarget) return;
-  ai.allyTarget = next;
-  // Edelliseen kohteeseen sidotut päätökset raukeavat.
-  ai.reactedTo = ai.blockAt = ai.attackAt = -1;
-  ai.counter = false;
+  turnFoe(e, fight ? candidate : null);
 }

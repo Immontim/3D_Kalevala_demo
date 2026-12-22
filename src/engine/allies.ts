@@ -11,6 +11,8 @@ export interface AllyMind {
   update(a: Actor, dt: number): void;
   /** Etäisyyden kerroin kohteen valinnassa (oletus 1): suurempi arvo tekee hänestä vähemmän houkuttelevan kohteen. */
   targetWeight?(): number;
+  /** Kimppuun käynyt soturi vaihtaa sankariin vasta sankarin osumasta, ei läheisyydestä (allyCombat.ts). */
+  holdsFoes?: boolean;
 }
 
 export function addAlly(a: Actor, mind: AllyMind) {
