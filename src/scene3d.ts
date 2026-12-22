@@ -62,7 +62,9 @@ export function initScene3d(route: Extract<AppRoute, { mode: "scene" }>) {
   PLAYER_LOOK.loadout = sceneLoadout(loadout);
   PLAYER_LOOK.skyIron = isSkyIron(campaign.player.equipment);
   PLAYER_LOOK.female = campaign.player.gender === "female";
-  PLAYER_LOOK.heroShield2 = new URLSearchParams(location.search).get("heroShield") === "2";
+  const query = new URLSearchParams(location.search);
+  PLAYER_LOOK.heroGear2 = query.get("heroGear") === "2";
+  PLAYER_LOOK.heroShield2 = PLAYER_LOOK.heroGear2 || query.get("heroShield") === "2";
   PLAYER_LOOK.helmet = campaign.player.equipment.head === "iron_helmet";
   PLAYER_LOOK.ringMail = campaign.player.equipment.torso !== null;
   PLAYER_LOOK.greaves = campaign.player.equipment.legs === "iron_greaves";

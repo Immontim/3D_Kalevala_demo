@@ -21,7 +21,7 @@ import { ARCHERY } from "../hunt/archery";
 import { dodgeDirection } from "../sidestep";
 import { SNEAK_MOVE_SCALE } from "./playerSneak";
 import { activateWeaponQuickSlot, combatLoadout, isSkyIron, offHandCondition, setEquipped, withOffHandCondition } from "../map/campaign";
-import { BOW_SLOT, weaponQuickDraw } from "../weaponQuickDraw";
+import { BOW_SLOT, shieldReadyForMelee, weaponQuickDraw } from "../weaponQuickDraw";
 
 // Sankarin varusteet valitaan aloitusikkunassa, ja valinta tallentuu selaimeen.
 export const LOADOUT_STORE = "laulun-miekka.loadout.v1";
@@ -62,7 +62,7 @@ function equippedMeleeSlot() {
 }
 
 function syncEquipmentCarry(calm: boolean) {
-  g.player.fighter.setEquipmentCarry(meleeReady, meleeReady && !calm, !calm);
+  g.player.fighter.setEquipmentCarry(meleeReady, shieldReadyForMelee(g.player.loadout, meleeReady, calm), !calm);
 }
 
 function campaignShieldHp() {

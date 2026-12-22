@@ -16,7 +16,7 @@ vi.mock("three/examples/jsm/loaders/GLTFLoader.js", async (importOriginal) => {
       const bytes = await readFile(new URL(`../assets/${file}`, import.meta.url));
       const jsonLength = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength).getUint32(12, true);
       const gltf = JSON.parse(new TextDecoder().decode(bytes.subarray(20, 20 + jsonLength)));
-      gltf.materials = gltf.materials?.map(() => ({}));
+      gltf.materials = gltf.materials?.map(({ name }: { name: string }) => ({ name }));
       delete gltf.images;
       delete gltf.textures;
       const json = new TextEncoder().encode(JSON.stringify(gltf));
@@ -101,6 +101,40 @@ describe("taistelunuolten osuma-alueet", () => {
     // Romukin kilpi on vielä enimmäkseen kilpi.
     expect(holes / 4000).toBeGreaterThan(0.03);
     expect(holes / 4000).toBeLessThan(0.2);
+  });
+
+  it("Hero 2.0 sitoo vyön lantioon ja siirtää vain miekan käden ja huotran välillä", async () => {
+    const look = { character: "hero", loadout: "sword_shield", heroGear2: true, heroShield2: true } as const;
+    const fighter = await readyLook(look);
+    const root = fighter.root;
+    const sword = root.getObjectByName("hero_sword")!;
+    const sheath = root.getObjectByName("hero_sheath")!;
+    const belt = root.getObjectByName("hero_belt")!;
+    expect(belt.parent?.name).toBe("hips");
+    expect(sheath.parent?.name).toBe("mount_huotra");
+    expect(root.getObjectByName("sword")).toBeUndefined();
+    const old = root.getObjectByName("char_hero_base")!.children.filter((o) =>
+      o instanceof Mesh && ["C_Metal", "C_Leather"].includes(o.material.name));
+    expect(old.map((o) => o.visible)).toEqual([false, false]);
+    const hand = sword.parent;
+    expect(hand?.parent?.name).toBe("hand_R");
+    fighter.setEquipmentCarry(false, false, false);
+    expect(sword.parent).toBe(sheath.parent);
+    fighter.animate(POSES.rest, 50, 0.3, 0);
+    root.updateMatrixWorld(true);
+    expect(sword.matrixWorld.equals(sheath.matrixWorld)).toBe(true);
+    fighter.setEquipmentCarry(true, true, true);
+    expect(sword.parent).toBe(hand);
+    expect(sheath.parent?.name).toBe("mount_huotra");
+    expect(root.getObjectByName("shield_hero")?.parent?.parent?.name).toBe("forearm_L");
+    const sky = await readyLook({ ...look, skyIron: true });
+    expect(sky.root.getObjectByName("sword_sky_iron")).toBeDefined();
+    expect(sky.root.getObjectByName("hero_sword")).toBeUndefined();
+    for (const options of [{ heroGear2: false }, { female: true }]) {
+      const other = await readyLook({ ...look, ...options });
+      expect(other.root.getObjectByName("hero_belt")).toBeUndefined();
+      expect(other.root.getObjectByName("sword")).toBeDefined();
+    }
   });
 
   it("Hero 2.0 vaihtaa vain miessankarin kilven pyöreäksi ja säilyttää selkäkiinnityksen sekä osumat", async () => {
