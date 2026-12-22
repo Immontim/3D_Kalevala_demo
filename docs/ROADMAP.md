@@ -1,6 +1,6 @@
 # Roadmap — 3D Kalevala
 
-Hero 2.0 päivitetty 2026-12-22 (Codex, pohja `9c85861`). Muu tiekartta 2026-11-20 (Claude, `a9b4818`).
+Hero 2.0 päivitetty 2026-12-22 (Codex, pohja `f84f938`). Muu tiekartta 2026-11-20 (Claude, `a9b4818`).
 
 Tämä on **suunta ja päätökset**, ei tehtävälista. Nykytila ja yksi seuraava
 tehtävä ovat `docs/AGENT_HANDOFF.md`:ssä, mallien ja assettien tila
@@ -15,7 +15,7 @@ sivutehtävien tai moottorin täydellinen toteutus.
 ## Hero 2.0
 
 [Hankkeen handoff](HERO_2_HANDOFF.md) kokoaa pilotin vertailut ja jatkokriteerit.
-Kilpi, miekka, huotra ja vyö ovat vertailtavissa. Seuraavaksi ehdolla ovat vaatetus ja vartalo,
+Varusteet, vaatetettu vartalo ja miekkaote ovat vertailtavissa. Seuraavaksi ehdolla ovat
 kasvot ja hiukset sekä lopuksi koko sankarin liikkeet. Säilytä alkuperäinen vertailukohtana.
 
 **Myöhempi pelinsisäinen studio** avataan pyynnöstä uutena erillisenä instanssina. Samasta lähtötilasta voi

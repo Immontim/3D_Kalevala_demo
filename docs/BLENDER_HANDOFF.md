@@ -6,11 +6,13 @@ Kanoninen Blender-mallien ja asset-putkien nykytila. Työtavat ovat `docs/BLENDE
 
 ## Nykytila
 
-Päivitetty 2026-12-22 (Codex, pohja `origin/main` `9c85861`, `codex/hero-gear`, tämän handoffin commit, tarkista merge-tila).
+Päivitetty 2026-12-22 (Codex, pohja `origin/main` `f84f938`, `codex/hero-body`, tämän handoffin commit, tarkista merge-tila).
 
 - **Hero 2.0** Aja `blender --background --factory-startup --python-exit-code 1 --python assets-src/blender/hero_sword.py -- preview`.
   Samoin `hero_belt` ja `hero_shield`. Paikalliset .blend → assets/*.glb. Kilpi Ø760 mm, etu −Y, ote (0,30,0) mm.
   Miekka + huotra 3 848 kolmiota, kärki glTF +Z 805 mm. Vyö 4 004, hips +45 mm. Kiinnitys `attachHeroGear`.
+  Samalla ajolla `hero_wraps` (3 680), `hero_tunic` (21 216 + hihna, tuo hero_wool.py:n ja vaatii vyön)
+  sekä `hero_grip` (18 810, korvaa C_Skinin). Lähde characters.glb, sama lepoasento ja 23 luuta.
   Uudelleentuonti OK, ei deployattu. [Kuvatestit, riskit ja jatko](HERO_2_HANDOFF.md).
 - **Rotkolaakso** `rotko.py` → `rotko.glb` (4,3 Mt). `rotko_seina_a|b|c`, `rotko_lippa`, `lohkare_a–d`,
   `louhikko_a`, `aarniokuusi_a/b`. Avoimet levyt, kasvot −Y. Tummennus verteksiväreillä, kallion toisto

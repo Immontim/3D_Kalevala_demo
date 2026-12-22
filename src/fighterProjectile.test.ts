@@ -1,4 +1,4 @@
-import { Box3, Matrix4, Mesh, Object3D, Quaternion, Raycaster, Vector3 } from "three";
+import { SkinnedMesh, Box3, Matrix4, Mesh, Object3D, Quaternion, Raycaster, Vector3 } from "three";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { Fighter, POSES, type FighterLook } from "./fighter";
 import { ARROW_COMBAT, arrowDamage } from "./projectileDamage";
@@ -73,6 +73,113 @@ function weaponShot(weapon: Object3D, tip: Vector3): { ray: Raycaster; end: Vect
   const from = point.clone().addScaledVector(normal, 0.06);
   return { ray: new Raycaster(from, normal.clone().negate(), 0, 0.12), end: point.addScaledVector(normal, -0.06) };
 }
+
+describe("miekan ote", () => {
+  it("näyttää muotoillun nyrkin vain pilotin paljaassa miekkakädessä", async () => {
+    const look = { character: "hero", heroBody2: true, loadout: "sword" } as const;
+    const fighter = await readyLook(look);
+    const skin = fighter.root.getObjectByName("char_hero_base")!.children.find(o =>
+      o instanceof Mesh && o.name !== "hero_grip" && o.material.name === "C_Skin")!;
+    const fist = fighter.root.getObjectByName("hero_grip")!;
+    const check = (closed: boolean) => {
+      expect(fist.visible).toBe(closed);
+      expect(skin.visible).toBe(!closed);
+    };
+    check(true);
+    fighter.setEquipmentCarry(false, false, false);
+    check(false);
+    fighter.setEquipmentCarry(true, false, false);
+    check(true);
+    fighter.setBowMode(true);
+    check(false);
+    fighter.setBowMode(false);
+    check(true);
+    for (const extra of [{ unarmed: true }, { loadout: "spear" }, { heroBody2: false }] as const) {
+      const other = await readyLook({ ...look, ...extra });
+      expect(other.root.getObjectByName("hero_grip")).toBeUndefined();
+    }
+  });
+
+  it("vie kahvan keihään kanssa samaan nyrkin kanavaan ja pitää särmän eteenpäin valmiudessa", async () => {
+    for (const body of [
+      { character: "hero", heroGear2: true }, { character: "hero", female: true },
+      { character: "pohja" }, { character: "pohja", build: "hoikka" }, { character: "pohja", build: "tanakka" },
+    ] as const) {
+      const sword = await readyLook({ ...body, loadout: "sword" });
+      const spear = await readyLook({ ...body, loadout: "spear" });
+      const holder = sword.bladeTip.parent!, channel = spear.bladeTip.parent!;
+      expect(holder.parent?.name).toBe("hand_R");
+      for (const pose of [POSES.guard, POSES.strike, POSES.slashWindup, POSES.slashStrike, POSES.blockThrust]) {
+        sword.animate(pose, 100, 0.3, 0);
+        const axis = new Vector3(0, 0, 1);
+        expect(holder.position.distanceTo(channel.position)).toBeLessThan(1e-5);
+        expect(axis.clone().applyQuaternion(holder.quaternion).dot(axis.applyQuaternion(channel.quaternion))).toBeGreaterThan(0.999);
+        if (pose === POSES.guard) {
+          const edge = new Vector3(1, 0, 0).applyQuaternion(holder.getWorldQuaternion(new Quaternion()));
+          expect(edge.z).toBeGreaterThan(0.4);
+          expect(edge.y).toBeLessThan(-0.6);
+        }
+      }
+    }
+  });
+});
+
+describe("Hero 2.0 -vaatetus", () => {
+  it("pitää helman selkäkilven takana levossa ja askeleessa", async () => {
+    const fighter = await readyLook({ character: "hero", loadout: "sword_shield", heroBody2: true, heroGear2: true, heroShield2: true });
+    const shield = fighter.root.getObjectByName("shield_hero")!;
+    const wool = fighter.root.getObjectByName("char_hero_base")!.children.find(o =>
+      o instanceof Mesh && o.material.name === "Hero_wool") as SkinnedMesh;
+    fighter.setEquipmentCarry(false, false, false);
+    const point = new Vector3();
+    const rest = wool.geometry.getAttribute("position");
+    let peak = -Infinity;
+    for (let frame = 0; frame < 36; frame++) {
+      fighter.animate(POSES.guard, 50, 1 / 30, frame < 10 ? 0 : 2.5);
+      fighter.root.updateMatrixWorld(true);
+      const local = shield.matrixWorld.clone().invert().multiply(wool.matrixWorld);
+      for (let i = 0; i < rest.count; i++) {
+        if (rest.getY(i) > 0.99 || rest.getZ(i) > 0) continue;
+        wool.getVertexPosition(i, point).applyMatrix4(local);
+        if (point.x ** 2 + point.y ** 2 < 0.38 ** 2) peak = Math.max(peak, point.z);
+      }
+    }
+    // Kilven lankkujen sisäpinta on z=0. Negatiivinen arvo jää selän puolelle.
+    expect(peak).toBeGreaterThan(-0.1);
+    expect(peak).toBeLessThan(0);
+  });
+
+
+  it("jakaa sankarin luut ja säilyttää alkuperäiset alusvaatteet panssarin alla", async () => {
+    const look = { character: "hero", loadout: "sword_shield", heroGear2: true, heroBody2: true } as const;
+    for (const options of [{}, { greaves: true }, { ringMail: true }, { heroBody2: false }]) {
+      const current = { ...look, ...options };
+      const fighter = await readyLook(current);
+      const base = fighter.root.getObjectByName("char_hero_base")!;
+      const surface = (name: string) => base.children.find(o => o instanceof Mesh && o.material.name === name);
+      const tunic = current.heroBody2 && !options.ringMail;
+      const wraps = current.heroBody2 && !options.greaves;
+      expect(surface("C_Linen")?.visible).toBe(!tunic);
+      expect(surface("C_Trim_diamond")?.visible).toBe(!tunic);
+      expect(surface("C_Jersey")?.visible).toBe(!wraps);
+      const strap = fighter.root.getObjectByName(tunic ? "hero_strap" : "char_hero_hihna")!;
+      expect(strap.visible).toBe(false);
+      fighter.setEquipmentCarry(false, false, false);
+      expect(strap.visible).toBe(true);
+      expect(!!surface("Hero_trim")).toBe(tunic);
+      expect(!!surface("Hero_wool")).toBe(tunic);
+      expect(!!surface("Hero_flax")).toBe(wraps);
+      for (const name of ["Hero_wool", "Hero_trim", "Hero_flax"]) {
+        const part = surface(name);
+        if (!part) continue;
+        expect(part).toBeInstanceOf(SkinnedMesh);
+        for (const bone of (part as SkinnedMesh).skeleton.bones) {
+          expect(bone).toBe(fighter.root.getObjectByName(bone.name));
+        }
+      }
+    }
+  });
+});
 
 describe("taistelunuolten osuma-alueet", () => {
   it("osuu myös ellipsoidin läpi yhden lentoaskeleen aikana, kapean sivun ohi kulkee", () => {

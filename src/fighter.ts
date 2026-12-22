@@ -9,7 +9,10 @@ import kirveetUrl from "../assets/kirveet.glb?url";
 import tikariUrl from "../assets/tikari.glb?url";
 import glovesUrl from "../assets/gloves.glb?url";
 import shoesUrl from "../assets/shoes.glb?url";
+import heroTunicUrl from "../assets/hero_tunic.glb?url";
+import heroWrapsUrl from "../assets/hero_wraps.glb?url";
 import heroSwordUrl from "../assets/hero_sword.glb?url";
+import heroGripUrl from "../assets/hero_grip.glb?url";
 import heroBeltUrl from "../assets/hero_belt.glb?url";
 import heroShieldUrl from "../assets/hero_shield.glb?url";
 import { FINGER_OPEN, loadGltf } from "./folk";
@@ -354,6 +357,8 @@ export interface FighterLook {
   heroShield2?: boolean;
   /** Miessankarin varustevertailu. Taivaanrauta säilyttää oman teränsä. */
   heroGear2?: boolean;
+  /** Väljä villatunika ja säärikääreet ilman päälle tulevia panssariosia. */
+  heroBody2?: boolean;
   /** Miekka on taivaanrautamiekka: oma Blender-malli, vanhoilla asseteilla värjätty varamalli. */
   skyIron?: boolean;
   /** Modulaariset varusteet. Rengaspaita ja säärisuojat vaikuttavat myös taistelulaskentaan. */
@@ -392,6 +397,41 @@ const characterAssets = new GLTFLoader().loadAsync(charactersUrl);
 /** Valmistuu, kun hahmomallit on ladattu. */
 export const charactersReady: Promise<void> = characterAssets.then(() => undefined);
 charactersReady.catch((e) => console.error("Hahmomallien lataus epäonnistui", e));
+
+interface HeroClothing {
+  grip?: THREE.Object3D;
+  tunic?: THREE.Object3D;
+  wraps?: THREE.Object3D;
+}
+
+async function loadHeroClothing(look: FighterLook): Promise<HeroClothing> {
+  const part = async (url: string) => {
+    try { return (await loadGltf(url)).scene; }
+    catch (error) {
+      console.warn("Hero 2.0 -vaate ei latautunut, käytetään alkuperäistä.", error);
+      return undefined;
+    }
+  };
+  const [tunic, wraps, grip] = await Promise.all([
+    look.ringMail ? undefined : part(heroTunicUrl),
+    look.greaves ? undefined : part(heroWrapsUrl),
+    look.axe || look.dagger || look.unarmed || look.loadout === "spear" || look.gloves ? undefined : part(heroGripUrl),
+  ]);
+  return { tunic, wraps, grip };
+}
+
+function dressHero(clone: THREE.Object3D, bodyName: string, clothes: HeroClothing) {
+  const parts = clone.getObjectByName(bodyName)?.children ?? [];
+  function replace(source: THREE.Object3D | undefined, part: string, names: string[]) {
+    if (!source) return;
+    const originals = parts.filter(o => o instanceof THREE.Mesh && names.includes(o.material.name));
+    if (originals.length !== names.length || !attachPart(clone, source, part, bodyName)) return false;
+    for (const mesh of originals) mesh.visible = false;
+    return true;
+  }
+  replace(clothes.wraps, "hero_wraps", ["C_Jersey"]);
+  return replace(clothes.tunic, "hero_tunic", ["C_Linen", "C_Trim_diamond"]);
+}
 
 interface HeroGear {
   sword: THREE.Object3D;
@@ -510,6 +550,7 @@ function attachPart(clone: THREE.Object3D, source: THREE.Object3D, partName: str
 const IDENTITY = new THREE.Matrix4();
 
 const DOWN = new THREE.Vector3(0, -1, 0);
+const ORIGIN = new THREE.Vector3();
 
 /**
  * Kävelyn ja paikallaan seisomisen elävyys. Nämä ovat ulkonäköä, eivät pelisääntöjä:
@@ -601,6 +642,9 @@ export class Fighter {
   /** Kirveen ranteenkierto varren ympäri (rad) ja sen ryhmä; null muilla aseilla. */
   private axeRoll: THREE.Group | null = null;
   private axeRollAngle = 0;
+  private swordGrip?: { wrist: THREE.Quaternion; mount: THREE.Quaternion };
+  private swordRoll = -Math.PI / 2;
+  private swordSkin?: { free: THREE.Object3D; closed: THREE.Object3D };
   private mountSheath: THREE.Object3D | null = null;
   private mountBack: THREE.Object3D | null = null;
   /** Kilven kevyt joustava kantoliike; varsinainen Blender-kiinnityspiste säilyy muuttumattomana. */
@@ -702,12 +746,13 @@ export class Fighter {
     Promise.all([characterAssets, bodyUrl ? loadGltf(bodyUrl) : null, handWeaponUrl ? loadGltf(handWeaponUrl) : null,
       look.gloves ? loadGltf(glovesUrl) : null, shoes ? loadGltf(shoesUrl).catch(() => null) : null,
       pilot ? loadGltf(heroShieldUrl).catch(() => null) : null,
-      look.heroGear2 && maleHero ? loadHeroGear() : undefined])
-      .then(([male, body, axes, gloves, shoeFile, shieldFile, heroGear]) => {
+      look.heroGear2 && maleHero ? loadHeroGear() : undefined,
+      look.heroBody2 && maleHero ? loadHeroClothing(look) : undefined])
+      .then(([male, body, axes, gloves, shoeFile, shieldFile, heroGear, clothes]) => {
         if (this.disposed) return;
         const shield = shieldFile?.scene.getObjectByName("shield_hero");
         if (pilot && !shield) console.warn("Hero 2.0 -kilpi puuttuu, käytetään alkuperäistä kilpeä.");
-        this.build(male.scene, body?.scene, axes?.scene, gloves?.scene, shoeFile?.scene, shield, heroGear);
+        this.build(male.scene, body?.scene, axes?.scene, gloves?.scene, shoeFile?.scene, shield, heroGear, clothes);
       })
       .catch((e) => console.error("Hahmomallin lataus epäonnistui", e));
     if (spear) debugSpearFighters.add(this);
@@ -729,7 +774,7 @@ export class Fighter {
   }
 
   private build(source: THREE.Object3D, bodySource?: THREE.Object3D, axeSource?: THREE.Object3D, glovesSource?: THREE.Object3D,
-    shoesSource?: THREE.Object3D, shieldSource?: THREE.Object3D, heroGear?: HeroGear) {
+    shoesSource?: THREE.Object3D, shieldSource?: THREE.Object3D, heroGear?: HeroGear, clothes?: HeroClothing) {
     // Naissankarilla ja Pohjan tanakalla/hoikalla vartalo tulee omasta tiedostostaan, varusteet
     // (aseet, kilvet) miehen tiedostosta. Naisen kypärä tulee miehen tiedostosta, Pohjan vartaloiden omastaan.
     const female = !!(this.look.female && bodySource);
@@ -792,6 +837,15 @@ export class Fighter {
       attachGloves(clone, glovesSource, key, bodyName, this.look.gloves);
     }
     if (shoePart && useModular && !build && this.look.shoes !== false) attachPart(clone, shoesSource!, shoePart, bodyName);
+    const hasTunic = clothes && useModular && dressHero(clone, bodyName, clothes);
+    // Peukalolla ei ole luuta. Miekkakäsi tarvitsee oman, kahvan ympärille veistetyn ihon.
+    if (clothes?.grip && useModular) {
+      const free = clone.getObjectByName(bodyName)?.children.find(o => o instanceof THREE.Mesh && o.material.name === "C_Skin");
+      if (free && attachPart(clone, clothes.grip, "hero_grip", bodyName)) {
+        this.swordSkin = { free, closed: clone.getObjectByName("hero_grip")! };
+        this.syncSwordSkin();
+      }
+    }
     if (heroGear && attachHeroGear(rig, clone.getObjectByName(modularBase), heroGear)) {
       equip.sword = heroGear.sword.clone();
     }
@@ -807,6 +861,13 @@ export class Fighter {
     this.body.add(clone);
     this.rig = rig;
     this.strap = rig.getObjectByName(strapName) ?? null;
+    if (hasTunic && clothes.tunic && this.strap instanceof THREE.Mesh) {
+      const leather = this.strap.material;
+      if (attachPart(clone, clothes.tunic, "hero_strap", bodyName, () => leather)) {
+        this.strap.removeFromParent();
+        this.strap = clone.getObjectByName("hero_strap") ?? null;
+      }
+    }
     // Kiinnityspisteet luiden lapsina (Blender: build_mounts): lapsi nolla-asennossa on huotrassa tai selässä.
     // Naisen luurangolla pisteet ovat mount_huotra_f ja mount_kilpi_selka_f (char_folk.py: build_hero_f_gear).
     const sfx = female ? "_f" : "";
@@ -814,6 +875,11 @@ export class Fighter {
     this.mountSheath = rig.getObjectByName(axe ? "mount_kirves" : `mount_huotra${sfx}`) ?? null;
     this.mountBack = rig.getObjectByName(`mount_kilpi_selka${sfx}`) ?? null;
     if (this.mountBack) {
+      // Laskostettu helma ulottuu selkäkilven alareunaan. Kallista vain kantokiinnitystä.
+      if (hasTunic) {
+        this.mountBack.translateZ(0.023);
+        this.mountBack.rotateX(-0.065);
+      }
       this.shieldBackCarrier = new THREE.Group();
       this.shieldBackCarrier.name = "shield-back-carrier";
       this.mountBack.add(this.shieldBackCarrier);
@@ -858,7 +924,9 @@ export class Fighter {
     const cInv = hand.canon.clone().invert();
     this.weapon.quaternion.copy(cInv).multiply(qA.setFromEuler(eul.set(0, HAND_TWIST, 0)));
     this.weapon.position.copy(vTmp.set(GRIP.x, GRIP.y, GRIP.z).applyQuaternion(cInv));
-    if (this.look.loadout === "spear") this.prepareSpearGrip(clone, build);
+    if (this.look.loadout === "spear" || (!axe && !this.look.dagger && !this.look.unarmed && !traveller)) {
+      this.prepareGrip(clone, build);
+    }
     const weaponName = this.look.loadout === "spear" ? "spear" : this.look.skyIron ? "sword_sky_iron" : "sword";
     // Kirveellä on sama kehys kuin miekalla (ote origossa, varsi +z, terä +x), joten se vaihtuu suoraan
     // miekan tilalle. Ladattu kirvesnäkymä on yhteinen kaikille: kloonataan (geometria ja materiaali jaetaan).
@@ -945,6 +1013,7 @@ export class Fighter {
   /** Jousen näkyvyys ja jousikäden asennot. */
   setBowMode(on: boolean) {
     this.bowMode = on;
+    this.syncSwordSkin();
     if (this.bowHolder) this.bowHolder.visible = on;
   }
 
@@ -1015,7 +1084,14 @@ export class Fighter {
 
   get gestureHand() { return this.meleeReady && !this.bowMode ? "L" : "R"; }
 
+  private syncSwordSkin() {
+    if (!this.swordSkin) return;
+    this.swordSkin.closed.visible = this.meleeReady && !this.bowMode;
+    this.swordSkin.free.visible = !this.swordSkin.closed.visible;
+  }
+
   private applyEquipmentCarry() {
+    this.syncSwordSkin();
     if (!this.rig) return;
     if (this.weaponModel) {
       const mount = this.meleeReady ? this.weapon : this.look.loadout !== "spear" ? this.mountSheath : null;
@@ -1256,10 +1332,9 @@ export class Fighter {
   }
 
   /**
-   * Keihään ote: varsi kulkee nyrkin otekanavan (GRIP_CHANNEL) läpi. Kanava muunnetaan
-   * kummankin käden virtuaalikehykseen, ja keihään tyviote asetetaan oikean käden kanavaan.
+   * Vie miekan tai keihään kahva oikean nyrkin otekanavaan. Keihäs tarvitsee myös vasemman käden kanavan.
    */
-  private prepareSpearGrip(clone: THREE.Object3D, build: PohjaBuild | null) {
+  private prepareGrip(clone: THREE.Object3D, build: PohjaBuild | null) {
     const bodyInv = new THREE.Quaternion().copy(this.body.getWorldQuaternion(new THREE.Quaternion())).invert();
     for (const side of ["R", "L"] as const) {
       const s = side === "R" ? 1 : -1;
@@ -1280,6 +1355,18 @@ export class Fighter {
         const pLoc = b.bone.worldToLocal(pW.clone());
         const dLoc = dW.clone().applyQuaternion(b.bone.getWorldQuaternion(new THREE.Quaternion()).invert()).normalize();
         this.weapon.position.copy(pLoc);
+        if (this.look.loadout !== "spear") {
+          // Ohjaa nyrkin todellinen otekanava poseerauksen +Z-akselille, rystyset ranteen jatkeeksi.
+          // Vastakierto pidikkeessä pitää terän suunnan samana eri vartaloilla.
+          const grip = this.gripV.R;
+          const wrist = new THREE.Quaternion().setFromUnitVectors(grip.d, Z_AXIS);
+          const offset = grip.c.clone().applyQuaternion(wrist);
+          wrist.premultiply(qA.setFromAxisAngle(Z_AXIS, -Math.atan2(offset.x, -offset.y)));
+          const mount = b.canon.clone().invert().multiply(wrist.clone().invert());
+          this.swordGrip = { wrist, mount };
+          this.weapon.quaternion.copy(mount).multiply(qA.setFromAxisAngle(Z_AXIS, this.swordRoll));
+          return;
+        }
         this.weapon.quaternion.setFromUnitVectors(new THREE.Vector3(0, 0, 1), dLoc);
       }
     }
@@ -1601,10 +1688,27 @@ export class Fighter {
 
     const arm = (side: "L" | "R", shX: number, shZ: number, el: number, hand: THREE.Quaternion | null) => {
       const sh = new THREE.Quaternion().copy(S).multiply(qA.setFromEuler(eul.set(shX, 0, shZ)));
-      this.setBone(`upper_arm_${side}`, sh);
       const fo = sh.clone().multiply(qA.setFromEuler(eul.set(el, 0, 0)));
+      const palm = hand ? fo.clone().multiply(hand) : fo;
+      if (hand && side === "R" && this.swordGrip && this.meleeReady && !this.bowMode) {
+        // Pidä miekan liikerata ennallaan. Siirrä rannetta otteen muutoksen verran ja
+        // ratkaise kyynärpää alkuperäisessä taivutustasossa, olkapää origona.
+        const wrist = DOWN.clone().applyQuaternion(sh).multiplyScalar(this.armLen[0])
+          .addScaledVector(vTmp.copy(DOWN).applyQuaternion(fo), this.armLen[1])
+          .add(vTmp.set(GRIP.x, GRIP.y, GRIP.z).applyQuaternion(palm));
+        // Sivalluksen latauksessa ja pistotorjunnassa vanha poseeraus taittaisi ranteen
+        // yli 120°. Kierrä sen sijaan otetta varren ympäri ja jaa kierto käsivarren luille.
+        const roll = -2.1 * THREE.MathUtils.smoothstep(p.rHandX, 1.2, 2.4);
+        palm.multiply(qA.setFromAxisAngle(Z_AXIS, roll)).multiply(this.swordGrip.wrist);
+        this.weapon.quaternion.copy(this.swordGrip.mount).multiply(qA.setFromAxisAngle(Z_AXIS, this.swordRoll - roll));
+        wrist.sub(vTmp.copy(this.gripV.R.c).applyQuaternion(palm));
+        this.twoBone(ORIGIN, wrist, Z_AXIS.clone().negate().applyQuaternion(sh), sh, fo);
+        sh.multiply(qA.setFromAxisAngle(DOWN, roll * 0.35));
+        fo.multiply(qA.setFromAxisAngle(DOWN, roll * 0.8));
+      }
+      this.setBone(`upper_arm_${side}`, sh);
       this.setBone(`forearm_${side}`, fo);
-      this.setBone(`hand_${side}`, hand ? fo.multiply(hand) : fo);
+      this.setBone(`hand_${side}`, palm);
     };
     // Vapaat kädet kävellessä: vasen käsi taakse, kun vasen jalka on edessä, ja päinvastoin.
     // Eteen heilahtava käsi taipuu kyynärpäästä enemmän; hengitys liikuttaa käsiä hiukan.
@@ -1771,6 +1875,11 @@ export class Fighter {
       : spearHeld ? SPEAR.get(target) ?? null
         : this.look.loadout === "sword" ? SWORD_FREE_ARM.get(target) ?? null : null;
     this.shieldHang += ((SHIELD_FRONT.has(target) ? 0 : 1) - this.shieldHang) * k;
+    if (this.swordGrip) {
+      // Valmiudessa ja ylälyönnissä särmä on eteenpäin. Sivalluksessa +X on jo lyönnin suunta.
+      const goal = target === POSES.slashWindup || target === POSES.slashStrike ? 0 : -Math.PI / 2;
+      this.swordRoll += (goal - this.swordRoll) * k;
+    }
     if (this.axeRoll) {
       // Ylälyönnissä miekan kehys liikkuu lappeen suuntaan; kirves kääntyy ranteesta neljänneskierroksen,
       // jotta terä (+x) johtaa. Sivalluksessa terä johtaa jo valmiiksi (mitattu pelissä 2026-11-26).
