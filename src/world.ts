@@ -10,6 +10,9 @@ import yardUrl from "../assets/yard.glb?url";
 import lakesideUrl from "../assets/lakeside.glb?url";
 import shoreUrl from "../assets/shore.glb?url";
 import firesUrl from "../assets/fires.glb?url";
+import kotitaloUrl from "../assets/kotitalo.glb?url";
+import muoriUrl from "../assets/muori.glb?url";
+import muorinkotaUrl from "../assets/muorinkota.glb?url";
 import lakeruinUrl from "../assets/lakeruin.glb?url";
 import cairnfieldUrl from "../assets/cairnfield.glb?url";
 import smithyUrl from "../assets/smithy.glb?url";
@@ -96,7 +99,7 @@ import {
   FARM_SHORE_SHIFT, FARM_SLOPE, FARM_TABLE, FARM_TODDLER_SPOTS, FARM_TREES, FARM_TROUGH, farmLocal, penPanels, type Place,
 } from "./lakeFarmLayout";
 import { HERB_POOLS, HERB_PROPS, HERB_PLANT, VIPER_DEN, herbBogMix, herbHummock, herbRim } from "./herbBogLayout";
-import { MUORI_FIRE, MUORI_HOUSE, MUORI_RACK, MUORI_SEAT, MUORI_SPOTS, MUORI_TABLE, MUORI_TREES } from "./muoriLayout";
+import { MUORI_FIRE, MUORI_HOUSE, MUORI_PORCH, MUORI_RACK, MUORI_SEAT, MUORI_SPOTS, MUORI_TABLE, MUORI_TREES } from "./muoriLayout";
 import { buildCoveredBody, buildFootprints, buildMark, buildWallArrows } from "./homeProps";
 import type { HomeClue } from "./world/homeDialogue";
 import { FishDrying, PigFeeding, buildNet, buildTrough, withoutFirewood } from "./lakeFarmProps";
@@ -495,7 +498,8 @@ export function shoreSoundDistance({ x, z }: { x: number; z: number }): number {
   );
 }
 
-const CABIN: Footprint = { x: -1.6, z: -2.2, yaw: 0.1, hx: 2.5, front: 1.95, back: 1.95 };
+/** Kotirannan päätalo (koti_palanut) on mökkiä leveämpi, mutta ovi ja etuseinä ovat samoissa kohdissa. */
+const CABIN: Footprint = { x: -1.6, z: -2.2, yaw: 0.1, hx: HOME ? 3.4 : 2.5, front: 1.95, back: 1.95 };
 const LAKE_FIRE = { x: 2.7, z: 1.5 };
 /** Laituri: origo maalla, kansi 0,30 m origon yläpuolella, ulottuu +z-suuntaan (lakeside.py). */
 const JETTY = { x: -0.8, len: 3.9, half: 0.55, deck: 0.3 };
@@ -607,7 +611,7 @@ const SITES: Record<ArenaId, Site> = {
     // Metsä tulee aukion reunaan asti; tallattua maata on tulen ja oven välissä.
     fire: MUORI_FIRE, fireScale: 0.58, flat0: 16, flat1: 34, rough: 0.04,
     treeMin: 11.5, shrub0: 5, shrub1: 11, dirtR: 5, camMaxR: Infinity,
-    footprints: [MUORI_HOUSE],
+    footprints: [MUORI_HOUSE, MUORI_PORCH],
     circles: [
       { x: MUORI_FIRE.x, z: MUORI_FIRE.z, r: 1.7 }, { x: MUORI_SEAT.x, z: MUORI_SEAT.z, r: 1.0 },
       { x: MUORI_TABLE.x, z: MUORI_TABLE.z, r: 1.5 }, { x: MUORI_RACK.x, z: MUORI_RACK.z, r: 1.8 },
@@ -2173,8 +2177,7 @@ function populate(
     for (const s of COURT_STONES) put(`${s.model}@near`, s.x, s.z, s.scale, s.yaw, 0.02);
     for (const p of SAGE_TREES) put(`${p.key}@near`, p.x, p.z, p.s, p.yaw, 0.05);
   } else if (MUORI) {
-    // Väliaikainen asumus on tietäjän kojun malli; muorin oma turvekota tulee samaan paikkaan.
-    place("koju@near", MUORI_HOUSE, 0.02);
+    place("muorinkota@near", MUORI_HOUSE, 0.03);
     put("poyta_matala@near", MUORI_TABLE.x, MUORI_TABLE.z, 1, MUORI_TABLE.yaw, 0.01);
     put("lyhde@near", MUORI_TABLE.x, MUORI_TABLE.z, 0.5, 0.7, 0, 0, { y: groundHeight(MUORI_TABLE.x, MUORI_TABLE.z) + 0.62, solid: false });
     put("haasia@near", MUORI_RACK.x, MUORI_RACK.z, 0.6, MUORI_RACK.yaw, 0.02);
@@ -2182,7 +2185,7 @@ function populate(
     for (const p of MUORI_TREES) put(`${p.key}@near`, p.x, p.z, p.s, p.yaw, 0.05);
   } else if (LAKESIDE) {
     // Mökki oven kanssa rantaan päin, laituri, vene ja ruovikko; pihalla halkopino, pölkky, penkki ja kuivausteline.
-    place(RUIN ? "mokki_palanut@near" : "mokki@near", CABIN, 0.04);
+    place(HOME ? "koti_palanut@near" : RUIN ? "mokki_palanut@near" : "mokki@near", CABIN, 0.04);
     put("laituri@near", JETTY_AT.x, JETTY_AT.z, 1, 0, 0, 0, { y: JETTY_AT.y, wetOk: true });
     if (!RUIN || HOME) {   // tuhon jälkeen vene on poissa; kotirannassa se on sankarin oma
       put("vene@near", BOAT_AT.x, BOAT_AT.z, 1, BOAT_AT.yaw, 0, 0, { y: BOAT_AT.y, wetOk: true });
@@ -2197,7 +2200,7 @@ function populate(
       put(k < 0.45 ? "ruoko_a@near" : k < 0.75 ? "ruoko_b@near" : "kaisla@near", x, zw + 0.1 + r() * 1.6, 0.8 + r() * 0.5, r() * 6.28, 0.02, 0.1, { wetOk: true });
     }
     const at = (lx: number, lz: number) => fromLocal(CABIN, lx, lz);
-    const [wx, wz] = at(-3.3, 0.1);
+    const [wx, wz] = at(HOME ? -4.2 : -3.3, 0.1);
     put("pino@near", wx, wz, 1, CABIN.yaw + Math.PI / 2, 0.02);
     put(RUIN ? "haasia_kaatunut@near" : "haasia@near", RACK_LAKE.x, RACK_LAKE.z, 1, RACK_LAKE.yaw, 0.02);
     const [cx, cz] = at(2.3, 2.9);
@@ -3457,13 +3460,10 @@ function populateMuoriLife(scene: THREE.Scene, collision: CollisionWorld) {
   const start = Math.random() < 0.7 ? "pot" : "table";
   const at = MUORI_SPOTS[start], free = freeNear(collision, at.x, at.z);
   return spawnVillager(scene, {
-    id: "muori", x: free.x, y: groundHeight(free.x, free.z), z: free.z, yaw: at.yaw, ground: groundHeight, scale: 0.92,
-    url: matkanainenUrl, character: "matkanainen",
+    id: "muori", x: free.x, y: groundHeight(free.x, free.z), z: free.z, yaw: at.yaw, ground: groundHeight,
+    url: muoriUrl, character: "muori",
     armL: { upper: [0.1, -1, 0.1], fore: [-0.25, -0.75, 0.6] }, armR: { upper: [0.1, -1, 0.1], fore: [-0.25, -0.75, 0.6] },
-    outfit: {
-      hide: ["nyytti", "lakki", "jalat", "veri", "tukka_a", "tukka_b", "korut"], ribbon: 1,
-      colors: { V_Paita: "#b9ac90", V_Paallys: "#5c6b52", V_Kaareet: "#8a8271", V_Hius: "#c9c6bd", V_Iho: "#d3ab90" },
-    },
+    outfit: { hide: ["jalat", "veri"] },
     routine: new Routine([
       station("pot", { weight: 3, activity: "bend", dwell: [12, 22] }),
       station("table", { weight: 1.6, activity: "bend", dwell: [12, 22] }),
@@ -4382,7 +4382,7 @@ export function buildWorld(scene: THREE.Scene, renderer: THREE.WebGLRenderer, en
   // Talon savu nousee päädyn savuaukosta (pihapiiri) tai mökin kattoluukusta (ranta).
   let houseSmoke: ((dt: number) => void) | null = null;
   if (LAKESIDE) {
-    const [sx, sz] = RUIN ? fromLocal(CABIN, 0.4, 0.3) : fromLocal(CABIN, -0.9, -0.44);
+    const [sx, sz] = RUIN ? fromLocal(CABIN, HOME ? -1.2 : 0.4, 0.3) : fromLocal(CABIN, -0.9, -0.44);
     const g = new THREE.Group();
     g.position.set(sx, groundHeight(sx, sz), sz);
     scene.add(g);
@@ -4411,11 +4411,11 @@ export function buildWorld(scene: THREE.Scene, renderer: THREE.WebGLRenderer, en
     : SMITHY_SITE ? [forestUrl, homesteadUrl, householdUrl, smithyUrl, charactersUrl]
     : CAIRN ? [forestUrl, cairnfieldUrl]
     : SAGE_HOME ? [forestUrl, sagehomeUrl]
-    : MUORI ? [forestUrl, homesteadUrl, householdUrl, lakesideUrl, sagehomeUrl]
+    : MUORI ? [forestUrl, homesteadUrl, householdUrl, lakesideUrl, sagehomeUrl, muorinkotaUrl]
     : FARM ? [forestUrl, homesteadUrl, householdUrl, yardUrl, lakesideUrl, marketUrl, marketGoodsUrl]
     : ROTKO ? [forestUrl, rotkoUrl]
     : MARKET ? [forestUrl, homesteadUrl, householdUrl, marketUrl, marketGoodsUrl, largePackUrl, marketBoatUrl, charactersUrl, kirveetUrl]
-    : LAKESIDE ? [forestUrl, homesteadUrl, householdUrl, lakesideUrl, ...(RUIN ? [lakeruinUrl] : [])]
+    : LAKESIDE ? [forestUrl, homesteadUrl, householdUrl, lakesideUrl, ...(RUIN ? [lakeruinUrl] : []), ...(HOME ? [kotitaloUrl] : [])]
       : HAS_YARD ? [forestUrl, homesteadUrl]
       : WIDE_LAND?.terrain === "shore" ? [forestUrl, shoreUrl] : [forestUrl]), ...(FIRE_PIT ? [firesUrl] : [])];
   const ready = Promise.all(files.map((u) => loader.loadAsync(u))).then((gltfs) => {

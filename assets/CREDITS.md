@@ -213,6 +213,12 @@ Ei uusia ulkopuolisia lähteitä.
 
 Itse tehty (skripti `assets-src/blender/suopursu.py`): geometria ja verteksivärit, ei ulkopuolisia lähteitä.
 
+## `kotitalo.glb`, `muorinkota.glb`, `muori.glb`
+
+Uuden matkan alun rakennukset ja rohtomuori. Itse tehty (`assets-src/blender/kotiranta.py`, `char_muori.py`). Rakennusten
+tekstuurit kuten `homestead.glb`:ssä, `household.glb`:ssä ja `lakeruin.glb`:ssä, muorin vartalo (CC0), kankaat ja muut lähteet kuten
+`matkanainen.glb`:ssä. Ei uusia ulkopuolisia lähteitä.
+
 ## `sagehome.glb`
 
 Tietäjän koti metsässä: koju, matala pöytä ja penkki sekä kolme käräjäkiveä. Geometria itse tehty Blenderissä (skripti

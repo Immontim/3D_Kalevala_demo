@@ -4,14 +4,16 @@ Pelikoodi ja integraatio. Mallit [Blender-handoffissa](BLENDER_HANDOFF.md).
 
 ## Nykytila
 
-Päivitetty 2026-12-22 (Claude, pohja `origin/main` `271cfb2`, branchit `claude/kotiranta` ja sen päällä `claude/taustat-ja-suo`, tarkista merge-tila).
+Päivitetty 2026-12-22 (Claude, pohja `origin/main` `271cfb2`, branchit päällekkäin `claude/kotiranta`,
+`claude/taustat-ja-suo`, `claude/kodin-mallit`, tarkista merge-tila).
 
-- **Uuden matkan alku, vaiheet 1–2/4 (v10.09–v10.10).** Koodi valmis, ei deployattu, omistaja ei ole testannut. Paikat
+- **Uuden matkan alku, vaiheet 1–3/4 (v10.09–v10.11).** Koodi valmis, ei deployattu, omistaja ei ole testannut. Paikat
   `home`, `muori` ja `herbbog` vain uudella matkalla (`placement.ts`, `withHome`). `generator.start` on yhä sijoittelun
   ankkuri, mutta sankari aloittaa kotirannasta. Kartalla ensin `map/backgroundChoice.ts`, sitten `map/journeyIntro.ts`.
   - `home` = `RUIN` + `HOME`-erot (`homeProps.ts`), saapuminen veneellä. Jäljet ovat dialogeja (`world/homeDialogue.ts`)
     ja katsekohteita (`engine/homeVisit.ts`). `npc.leftBehind isa` paljastaa muorin. Muori ei nimeä nokimerkin tekijää.
-    `@nearestYard` = muoria lähin vanha talo. Muorin koju ja hahmo ovat väliaikaisia.
+    `@nearestYard` = muoria lähin vanha talo. `CABIN` on kotona leveämpi (`koti_palanut`),
+    muorin kodalla on kaksi estettä (`MUORI_HOUSE`, `MUORI_PORCH`). Piirto 5,7 ja 4,8 ms/kuva (1024 × 768).
   - Taustat `map/background.ts`, tekstit `backgroundText.ts`. Omistajan kuvat `assets/backgrounds/{sage,warrior,hunter}`
     (webp, jpg, png) korvaavat piirrokset ilman koodimuutosta. `hunter_shoes` → `sneakSightScale` 0,55.
   - Suolaulu: `song.bog.unknown` = ei osata; puuttuva lippu = osataan (vanhat matkat). Oppiminen asettaa sen epätodeksi.
@@ -209,7 +211,7 @@ Päivitetty 2026-12-22 (Claude, pohja `origin/main` `271cfb2`, branchit `claude/
 
 ## Seuraava tehtävä
 
-Uuden alun vaiheet 3–4 omissa brancheissaan: lopulliset mallit ja alkuvideo. Sen jälkeen
+Uuden alun vaihe 4 omassa branchissaan: alkuvideo. Sen jälkeen
 omistajan pelitesti uudella matkalla: löytyvätkö ensimmäiset markkinat ajoissa ja kantautuuko tieto niistä, sekä
 Koivurannan suola, sarvet ja paikkavihjeet. Kirjaa samalla kehitystahti (taso pelastuksissa ja Louhen luona) ja
 selviääkö tason 1 sankari kahden soturin väijytyksestä.

@@ -60,13 +60,14 @@ def travel_checks(B, clips=None, step=1):
                         pv = B.waist_z
                         put(f"{k}>{u}", _deep([c for c in skinned(B.objs[k]) if c.z < pv - 0.0], gear[u], 0.03), fr)
             cloth = solid_tree(B, [k for k in ("paita", "liivi") if k in B.objs])
-            pack = "kontti" if "kontti" in B.objs else "nyytti"
-            o = B.objs[pack]
-            gi = o.vertex_groups["reppu"].index
-            body = [v.index for v in o.data.vertices if any(e.group == gi and e.weight > 0.99 for e in v.groups)]
-            pp = skinned(o)
-            put(pack + ">vaate", _deep([pp[i] for i in body], cloth, 0.04), fr)
-            put("paa>" + pack, _deep(skinned(B.objs["lakki"]), gear[pack], 0.03), fr)
+            pack = next((k for k in ("kontti", "nyytti") if k in B.objs), None)
+            if pack:
+                o = B.objs[pack]
+                gi = o.vertex_groups["reppu"].index
+                body = [v.index for v in o.data.vertices if any(e.group == gi and e.weight > 0.99 for e in v.groups)]
+                pp = skinned(o)
+                put(pack + ">vaate", _deep([pp[i] for i in body], cloth, 0.04), fr)
+                put("paa>" + pack, _deep(skinned(B.objs["lakki"]), gear[pack], 0.03), fr)
             for pn, po in B.props.items():
                 if pn == "kavelysauva" and not st:
                     continue
