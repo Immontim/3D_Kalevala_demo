@@ -5,29 +5,21 @@ Pelikoodi ja integraatio. Mallit [Blender-handoffissa](BLENDER_HANDOFF.md).
 ## Nykytila
 
 Päivitetty 2026-12-22 (Claude, pohja `origin/main` `8a1053e`, branch `claude/rescue-tuning`, tarkista merge-tila).
+Päivitetty 2026-12-22 (Codex, pohja `origin/main` `8a1053e`, `codex/hero-face`, tämän handoffin commit, tarkista merge-tila).
 
-- **Rantamarkkinan aikataulu v10.07.00.** Koodi valmis, ei deployattu, omistaja ei testannut. `map/marketSeason.ts`
-  (puhdas: aukiolo, uutisten viiveet, arvat ja kävijät siemenestä), `map/marketSite.ts` (`advanceMarket` siirtää paikan
-  karttasiirron jälkeen; `world.market` = viimeksi sijoitettu kierros ja ruutu), `map/journeyFeature.ts`.
-  - Markkina ei ole pysyvä paikka: `siteInstances`issa vain aukiolon ajan, eikä `REQUIRED_FIXED_IDS`issa.
-    `marketReserve(seed)` varaa yhä vanhan rannan, jotta muut paikat ja karttaerikoisuus eivät siirry. Käytä
-    `journeyFeature`a, älä suoraan `placeMapFeature`a.
-  - Dialogi: `world/marketNews.ts` tekee kysymyksestä neljä versiota (auki, ei kuultu, puoli tai koko kuunkierto),
-    `marketGuestDialogue.ts` kävijät ja kestokysymys (`{days}` sanana `engine/dialogue.ts`:ssä), tekstit `marketNewsText.ts`.
-    Polun kauppias puhuu markkinoista yhä vasta vainolaisleirin voiton jälkeen.
-  - Kävijöiden asut `travellerOutfit.ts`. Testiosoite `?scene=market&guests=all`, kartalla `__map.market`.
-  - Selainkoe: ilmestyminen, löytyminen tutkitulta alueelta, kaikki kävijät ja puheet. Kaikki kävijät 12,3 ms/ruutu,
-    ilman heitä 9,4 ms (kehityskone). Kokonaista kiertoa tai torahammaskauppaa ei pelattu käsin, vain testeissä.
-- **Koivuranta** (`?scene=lakefarm`). Omistaja ei testannut. `lakeFarmLayout.ts`
-  (puhdas: paikat, aitaus, askareet), `lakeFarmProps.ts` (koodilla tehdyt orsi, verkko, kaukalo; kannettavat), `folkOutfit.ts`
-  (`VillagerDef.outfit`: matkaväen osat ja värit), `world.ts` `FARM`/`placeLakeFarm`/`populateLakeFarmLife`,
-  `world/lakeFarmDialogue.ts`, liput `lakefarm.*`. `placeLakeFarmInstance` viimeisenä omasta virrastaan, myös vanhaan matkaan.
-  Sarville ei ole 3D-mallia. Kaupat vain testeissä, ei pelattu.
-- **Hero 2.0.** Miessankari `heroShield=2` kilpi, `heroGear=2`
-  lisäksi vyö, huotra ja miekka, `heroBody=2` myös asu ja paljas miekkanyrkki. Vanha oletus.
-  `fighter.ts` laskee miekkakäden asennon myös vastustajille. Kilpi seuraa miekkaa rauhassa,
-  metsästyksessä jää pois. Leveämpi nuolisuoja, samat lähitorjunnan kulmat. Kädet täynnä ele jää pois.
-  [Käsitesti, riskit ja jatko](HERO_2_HANDOFF.md).
+- **Hero 2.0 v10.08.00** Koodi valmis, ei deployattu. Miessankarin valinnat sisältävät aiemmat vaiheet.
+  `heroShield=2` kilpi, `heroGear=2` vyö ja miekka huotrineen, `heroBody=2` asu ja miekkanyrkki,
+  `heroFace=2` pää. Vanha oletus. `fighter.ts` rajaa kummankin otteen C_Skinin raajoihin
+  (lepoasennon y < 1,2 m) vasta pään kiinnityttyä. Kypärä piilottaa Hero_scalpin.
+  Miekkakäden asento koskee myös vastustajia. Kilpi seuraa miekkaa rauhassa, metsästyksessä jää pois.
+  Leveämpi nuolisuoja, samat lähitorjunnan kulmat. [Selainkoe, riskit ja jatko](HERO_2_HANDOFF.md).
+- **Markkina** `map/marketSeason.ts` arpoo aukiolon, viiveet ja vieraat siemenestä.
+  `marketSite.ts` advanceMarket siirtää karttasiirron jälkeen, world.market säilyttää kierroksen ja ruudun.
+  siteInstances vain auki ollessa. marketReserve varaa vanhan rannan. Käytä journeyFeaturea.
+  `world/marketNews.ts` auki, ei kuultu, puoli tai koko kuunkierto. Polun kauppias vasta leirivoiton jälkeen.
+  marketGuestDialogue, marketNewsText, travellerOutfit, {days} sanana. `?scene=market&guests=all`, __map.market.
+- **Koivuranta** `?scene=lakefarm`, lakeFarmLayout, lakeFarmProps, folkOutfit, lakeFarmDialogue,
+  lakefarm.*. placeLakeFarmInstance viimeisenä omasta virrastaan myös vanhaan matkaan. Sarvet ilman mallia.
 - **Palautuminen** `combat.ts` hpTick 1/s (`COMBAT.hpRegen`, `hpRegenDelay`), viive 3 s, vain sankari. `Encounter.noShieldRest` estää
   kilven palautumisen aaltojen välissä. Viimeistä vihollista kiertämällä voi kerätä elämää.
 - **Rotko ja karhu** [integraatio](ROTKO_INTEGRATION.md). Kartan `cave-rock` on harvinainen (~2 % kartoista),

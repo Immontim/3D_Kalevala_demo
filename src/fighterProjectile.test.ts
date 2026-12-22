@@ -74,6 +74,61 @@ function weaponShot(weapon: Object3D, tip: Vector3): { ray: Raycaster; end: Vect
   return { ray: new Raycaster(from, normal.clone().negate(), 0, 0.12), end: point.addScaledVector(normal, -0.06) };
 }
 
+describe("Hero 2.0 -kasvot", () => {
+  const look = { character: "hero", loadout: "sword_shield", heroFace2: true, heroBody2: true, helmet: true } as const;
+
+  it("pitää yhden pään kummallakin käsiotteella ja peittää päälaen vain kypärän alla", async () => {
+    const fighter = await readyLook(look);
+    const base = fighter.root.getObjectByName("char_hero_base")!;
+    const parts = (name: string) => base.children.filter((o): o is SkinnedMesh =>
+      o instanceof SkinnedMesh && o.material.name === name);
+    const scalp = parts("Hero_scalp")[0];
+    const head = fighter.root.getObjectByName("head");
+    expect(parts("C_Hair")[0].visible).toBe(false);
+    expect(parts("C_Skin")).toHaveLength(2);
+    for (const skin of parts("C_Skin")) {
+      const pos = skin.geometry.getAttribute("position");
+      const indices = skin.geometry.index!;
+      let top = 0;
+      for (let i = 0; i < indices.count; i++) top = Math.max(top, pos.getY(indices.getX(i)));
+      expect(top).toBeGreaterThan(0.9);
+      expect(top).toBeLessThan(1.2);
+    }
+    for (const armed of [true, false, true]) {
+      fighter.setEquipmentCarry(armed, armed, armed);
+      fighter.animate(armed ? POSES.block : POSES.rest, 50, 0.3, 0);
+      expect(parts("C_Skin").filter(o => o.visible)).toHaveLength(1);
+      expect(scalp.visible).toBe(!armed);
+      for (const name of ["Hero_skin", "Hero_eyes", "Hero_locks"]) {
+        const [part] = parts(name);
+        expect(part.visible).toBe(true);
+        expect(part.skeleton.bones).toContain(head);
+      }
+    }
+    expect(fighter.knockHelmet(new Vector3(1, 0, 0))).toBeTruthy();
+    expect(scalp.visible).toBe(true);
+  });
+
+  it("ei muuta jaettua sankarimallia eikä vaihda muiden hahmojen päätä", async () => {
+    const pilot = await readyLook({ ...look, loadout: "spear", helmet: false });
+    expect(pilot.root.getObjectByName("char_hero_base")!.children.some(o =>
+      o instanceof Mesh && o.material.name === "Hero_scalp" && o.visible)).toBe(true);
+    for (const extra of [{ heroFace2: false }, { female: true }, { character: "pohja" }] as const) {
+      const other = await readyLook({ ...look, ...extra });
+      other.root.traverse(o => {
+        if (o instanceof Mesh) expect(o.material.name).not.toBe("Hero_skin");
+      });
+      if ("heroFace2" in extra) {
+        const base = other.root.getObjectByName("char_hero_base")!;
+        expect(base.children.some(o => o instanceof Mesh && o.material.name === "C_Hair" && o.visible)).toBe(true);
+        const skin = base.children.find(o => o instanceof Mesh && o.material.name === "C_Skin") as Mesh;
+        const positions = skin.geometry.getAttribute("position");
+        expect(skin.geometry.index!.array.some(i => positions.getY(i) > 1.6)).toBe(true);
+      }
+    }
+  });
+});
+
 describe("miekan ote", () => {
   it("näyttää muotoillun nyrkin vain pilotin paljaassa miekkakädessä", async () => {
     const look = { character: "hero", heroBody2: true, loadout: "sword" } as const;
