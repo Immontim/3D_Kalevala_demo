@@ -136,6 +136,8 @@ Malliesimerkit `trees.py` ja `bushes.py`: oikeat varret, lehvästö oksakorteist
 
 - Budjetti: hahmo noin 28 000–32 000 kolmiota ja 2–2,5 Mt, tekstuurit 512 (1024 vain tarkalle kuviolle), WebP.
   Jokainen materiaali on oma piirtokutsunsa.
+- Boolean-leikkuri voi lisätä tyhjän materiaalipaikan. Muodosta paikat uudelleen ennen pintaindeksien jakoa.
+  Tarkista GLB:n uudelleentuonnissa myös kunkin materiaalin kartat (esimerkki `hero_check.py`).
 - Vientiin vain omat objektit. Jos tiedostossa on muita luurankoja, ne voivat tulla mukaan tyhjinä juurisolmuina
   (`RIG_F`, `RIG__tmp`); ne ovat harmittomia.
 - Blender 5.4 kirjoitti muotoavaimen kanavan **vain yhteen leikkeeseen** kolmesta ja jätti avaimen oletusarvoksi 1.

@@ -9,6 +9,7 @@ import kirveetUrl from "../assets/kirveet.glb?url";
 import tikariUrl from "../assets/tikari.glb?url";
 import glovesUrl from "../assets/gloves.glb?url";
 import shoesUrl from "../assets/shoes.glb?url";
+import heroShieldUrl from "../assets/hero_shield.glb?url";
 import { FINGER_OPEN, loadGltf } from "./folk";
 import type { Loadout } from "./combat";
 import { SIDESTEP, sidestepPose } from "./sidestep";
@@ -347,6 +348,8 @@ export interface FighterLook {
   unarmed?: boolean;
   /** Naissankari: vartalo on jousineito (assets/villagers_f.glb) ilman jousta; aseet ja kypärä tulevat characters.glb:stä. */
   female?: boolean;
+  /** Hero 2.0 -vertailu vain miessankarin pyöreälle kilvelle. */
+  heroShield2?: boolean;
   /** Miekka on taivaanrautamiekka: oma Blender-malli, vanhoilla asseteilla värjätty varamalli. */
   skyIron?: boolean;
   /** Modulaariset varusteet. Rengaspaita ja säärisuojat vaikuttavat myös taistelulaskentaan. */
@@ -644,18 +647,21 @@ export class Fighter {
     this.bladeBase.position.z = staff ? 0.85 : spear ? 1.22 + SPEAR_SLIDE : axe ? 0.45 : dagger ? DAGGER_BLADE[0] : 0.12;
     this.bladeTip.position.z = staff ? STAFF_TIP : spear ? 1.52 + SPEAR_SLIDE : axe ? 0.69 : dagger ? DAGGER_BLADE[1] : 0.8;
     this.weapon.add(this.bladeBase, this.bladeTip);
-    // Vartalo voi tulla omasta tiedostostaan (naissankari, Pohjan tanakka ja hoikka); aseet ja kilvet
-    // tulevat aina characters.glb:stä ja kirveet kirveet.glb:stä.
+    // Vartalo voi tulla omasta tiedostostaan (naissankari, Pohjan tanakka ja hoikka).
     const bodyUrl = look.traveller?.url ?? (look.female ? villagersFUrl : look.character === "pohja" && look.build ? POHJA_URLS[look.build] : null);
     // Sankarin nahkakengät tulevat omasta tiedostostaan (shoes.glb: kengat_hero / kengat_f).
     const shoes = look.character === "hero" && look.shoes !== false;
     // Kirveet ja tikari tulevat omista tiedostoistaan samaan kohtaan (yhden käden aseen malli).
     const handWeaponUrl = axe ? kirveetUrl : dagger ? tikariUrl : null;
+    const pilot = look.heroShield2 && look.character === "hero" && !look.female && this.hasShield;
     Promise.all([characterAssets, bodyUrl ? loadGltf(bodyUrl) : null, handWeaponUrl ? loadGltf(handWeaponUrl) : null,
-      look.gloves ? loadGltf(glovesUrl) : null, shoes ? loadGltf(shoesUrl).catch(() => null) : null])
-      .then(([male, body, axes, gloves, shoeFile]) => {
+      look.gloves ? loadGltf(glovesUrl) : null, shoes ? loadGltf(shoesUrl).catch(() => null) : null,
+      pilot ? loadGltf(heroShieldUrl).catch(() => null) : null])
+      .then(([male, body, axes, gloves, shoeFile, shieldFile]) => {
         if (this.disposed) return;
-        this.build(male.scene, body?.scene, axes?.scene, gloves?.scene, shoeFile?.scene);
+        const shield = shieldFile?.scene.getObjectByName("shield_hero");
+        if (pilot && !shield) console.warn("Hero 2.0 -kilpi puuttuu, käytetään alkuperäistä kilpeä.");
+        this.build(male.scene, body?.scene, axes?.scene, gloves?.scene, shoeFile?.scene, shield);
       })
       .catch((e) => console.error("Hahmomallin lataus epäonnistui", e));
     if (spear) debugSpearFighters.add(this);
@@ -677,7 +683,7 @@ export class Fighter {
   }
 
   private build(source: THREE.Object3D, bodySource?: THREE.Object3D, axeSource?: THREE.Object3D, glovesSource?: THREE.Object3D,
-    shoesSource?: THREE.Object3D) {
+    shoesSource?: THREE.Object3D, shieldSource?: THREE.Object3D) {
     // Naissankarilla ja Pohjan tanakalla/hoikalla vartalo tulee omasta tiedostostaan, varusteet
     // (aseet, kilvet) miehen tiedostosta. Naisen kypärä tulee miehen tiedostosta, Pohjan vartaloiden omastaan.
     const female = !!(this.look.female && bodySource);
@@ -845,7 +851,7 @@ export class Fighter {
       this.weaponModel = weaponModel;
     }
     if (this.look.loadout === "sword_shield") {
-      const shield = equip[`shield_${this.look.character}`];
+      const shield = shieldSource?.clone() ?? equip[`shield_${this.look.character}`];
       const arm = this.bones.get("forearm_L")!;
       if (shield) {
         const aInv = arm.canon.clone().invert();

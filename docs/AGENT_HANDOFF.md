@@ -24,6 +24,19 @@ Päivitetty 2026-12-22 (Claude, pohja `origin/main` `a6fab67`, `claude/third-far
   Alku 80 HP / 75 STA, nousu +6/+5 ja yksi säästettävä piste. Vahvistettu jako on pysyvä.
   Taistelun alussa 5 × Tahto (5–40). Debug `__map.raiseLevel`, `__game.raiseLevel`. Ei reload-estoa.
   Koko matkan rytmi ja Louhi testaamatta.
+Päivitetty 2026-12-22 (Codex, pohja `origin/main` `a6fab67`, `codex/hero-shield`, tämän handoffin commit, tarkista merge-tila).
+
+- **Hero 2.0 v10.04.00** Koodi valmis, ei deployattu. `scene3d.ts` → `fighter.ts`, `&heroShield=2` lataa
+  `hero_shield.glb`:n vain miessankarin kilpivarustukseen. Oletus ja latausvirheen varamalli ovat vanha kilpi.
+  Nuolisuoja seuraa leveämpää verkkoa, lähitorjunnan kulmat ja kestävyys säilyvät. Käsin kokeiltu selaimessa.
+  Testit ja jatko [Hero-handoffissa](HERO_2_HANDOFF.md).
+- **Palautuminen** `combat.ts` hpTick 1/s, viive 3 s, vain sankari. `Encounter.noShieldRest` estää
+  kilven palautumisen aaltojen välissä. Viimeistä vihollista kiertämällä voi kerätä elämää.
+- **Rotko ja karhu** [integraatio](ROTKO_INTEGRATION.md). Kartan `cave-rock` on harvinainen (~2 % kartoista),
+  kokeile kohtausoikotiestä. Debug `__game.bear`, `hurtBear`, `resetBear`. Korjaukset ja läppärin FPS
+  testaamatta omistajalla. Kätkö `rotko-cache:<siemen>:loot:<i>`, kaato `rotko.bearSlain`, 120 XP.
+- **Kehitys** `progression.ts` johtaa XP:stä tasot 1–8 ja vapaat pisteet. Vahvistettu jako on pysyvä.
+  Debug `__map.raiseLevel`, `__game.raiseLevel`. Ei reload-estoa. Koko matkan rytmi ja Louhi testaamatta.
 
 - **Tietäjät ja urhon miekkalahja v09.33.00.** Ensimmäinen tietäjäkäynti lukitsee `healing.assigned` /
   `healing.lakesideSalt` (toinen pyytää sarvet, toinen `salt_pouch`in); maksut `sage.healPaid` / `sagehome.healPaid`,
