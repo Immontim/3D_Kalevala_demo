@@ -18,6 +18,10 @@ import type { WaterSide, WideAmbushTerrain } from "./ambushTerrain";
 
 /** Polunsuiden etäisyys keskeltä (m): kuljettava alue on noin 116 m pitkä. */
 export const WIDE_HALF = 58;
+/** Polku ja penkka jatkuvat polunsuiden ohi näkyviin tähän asti (m); polkumaski ulottuu 128 metriin. */
+export const WIDE_TRAIL_END = 126;
+/** Penkan reunapalojen väli rantaviivaa pitkin (m): 2,5–3 m:n palat limittyvät. */
+const BANK_STEP = 2.45;
 /** Väijyjät pysyvät paikoillaan, kunnes sankari on tätä lähempänä (m), hyökkää tai ampuu. */
 export const WIDE_LURK_RADIUS = 24;
 
@@ -26,6 +30,9 @@ const smooth = (x: number, a: number, b: number) => {
   return t * t * (3 - 2 * t);
 };
 const lerp = (a: number, b: number, t: number) => a + (b - a) * t;
+
+/** Yhtenäinen penkka poukaman reunasta poispäin: päätypalan paikka ja reunapalojen keskikohdat vesirajassa. */
+export interface BankRun { end: Vec2; points: Vec2[] }
 
 interface Island { x: number; z: number; r: number; h: number }
 
@@ -51,8 +58,8 @@ interface Canon {
   meet: Vec2;
   spots: Vec2[];
   islands: readonly Island[];
-  /** Penkan reuna (vain rantapolku): vesirajan pisteet penkan kohdalla, vesi +x:n suuntaan. */
-  bankEdge: Vec2[];
+  /** Penkat (vain rantapolku) poukaman molemmin puolin, vesi +x:n suuntaan. */
+  banks: BankRun[];
 }
 
 // ---------- Rantapolku ----------
@@ -81,13 +88,21 @@ function shoreCanon(): Canon {
     const edge = smooth(d, lerp(-1.0, -0.3, c), lerp(0.15, 0.6, c));
     return Math.max(lerp(bed, top, edge), islandHeight(islands, x, z));
   };
-  const bankEdge: Vec2[] = [];
-  for (let z = WIDE_HALF + 14; z > -WIDE_HALF - 14; z -= 2.7) {
-    if (cove(z) < 0.3) bankEdge.push({ x: waterX(z), z });
-  }
+  // Penkka alkaa poukaman molemmin puolin siitä, missä rinne jyrkkenee, ja palat asetetaan tasavälein rantaviivaa pitkin.
+  const banks = [1, -1].map((dir): BankRun => {
+    let z = COVE_Z;
+    while (cove(z) >= 0.3) z += dir * 0.1;
+    const walk = (length: number) => {
+      for (let left = length; left > 0; left -= Math.hypot(waterX(z + dir * 0.05) - waterX(z), 0.05), z += dir * 0.05);
+      return { x: waterX(z), z };
+    };
+    const end = { x: waterX(z), z }, points = [walk(1.2)];
+    while (Math.abs(z) < WIDE_TRAIL_END - BANK_STEP) points.push(walk(BANK_STEP));
+    return { end, points };
+  });
   const spot = (z: number, dx: number) => ({ x: pathX(z) + dx, z });
   return {
-    height, pathX, islands, bankEdge,
+    height, pathX, islands, banks,
     shoreDepth: (x, z) => waterX(z) - x,
     sand: (x, z) => {
       const d = waterX(z) - x, c = cove(z);
@@ -133,7 +148,7 @@ function isthmusCanon(): Canon {
     return { x: k === 0 ? pathX(z) : crestX(z) + k * w, z };
   };
   return {
-    height, pathX, islands, bankEdge: [],
+    height, pathX, islands, banks: [],
     shoreDepth: (x, z) => {
       const dx = x - crestX(z);
       return (dx > 0 ? wR(z) : wL(z)) - Math.abs(dx);
@@ -165,7 +180,7 @@ export interface WideLand {
   /** Väijyjien paikat: ensimmäinen polulla, muut sekoitetaan siemenestä (ambush.ts). */
   spots: Vec2[];
   islands: readonly Island[];
-  bankEdge: Vec2[];
+  banks: BankRun[];
 }
 
 const cache = new Map<string, WideLand>();
@@ -178,7 +193,7 @@ export function wideLand(terrain: WideAmbushTerrain, side: WaterSide): WideLand 
   const s: 1 | -1 = side === "r" ? 1 : -1;
   const mirror = (p: Vec2) => ({ x: p.x * s, z: p.z });
   const path: Vec2[] = [];
-  for (let z = WIDE_HALF + 4; z >= -WIDE_HALF - 4; z -= 2) path.push({ x: c.pathX(z) * s, z });
+  for (let z = WIDE_TRAIL_END; z >= -WIDE_TRAIL_END; z -= 2) path.push({ x: c.pathX(z) * s, z });
   // Reuna kiertää samaan suuntaan kuin vanha soikio: +z → +x → −z → −x.
   const east: Vec2[] = [], west: Vec2[] = [];
   for (let z = WIDE_HALF; z >= -WIDE_HALF - 1e-6; z -= 4) {
@@ -206,7 +221,7 @@ export function wideLand(terrain: WideAmbushTerrain, side: WaterSide): WideLand 
     meet: mirror(c.meet),
     spots: c.spots.map(mirror),
     islands: c.islands.map((i) => ({ ...i, x: i.x * s })),
-    bankEdge: c.bankEdge.map(mirror),
+    banks: c.banks.map((b) => ({ end: mirror(b.end), points: b.points.map(mirror) })),
   };
   cache.set(key, land);
   return land;

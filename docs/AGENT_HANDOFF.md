@@ -67,6 +67,7 @@ Päivitetty 2026-12-22 (Claude, pohja `origin/main` `0c58a13`, branch `claude/ma
   Iso kontti korvaa pienen ilman hyvitystä eikä näy selässä.
 - **Ranta ja kannas** `ambushWide.ts`, `ambushLandscape.ts`, `world.ts` → `LAYOUT`. `sideWaterAt`
   huomioi viereiset vedet (ei jokia). `Ai.lurk` 24 m tai sankarin osuma/laukaus.
+  Polku ja penkka (`banks`) jatkuvat `WIDE_TRAIL_END`iin (126 m, polkumaskin raja 128 m), kulkualue 58 m:iin.
   `?scene=ambush&site=ambush-1-n-shore-r` (myös `-isthmus-l`, `-bog`), `__game.placePlayer(x, z)`.
 - **Apajat** (`hunt/spawns.ts`, `hunt/boar.ts`). Koko jahtia ei pelattu.
   Metsä-GLB:n muuttuessa tarkista `birds.ts`:n runkopisteet (`__world.birds.list`).

@@ -34,8 +34,12 @@ Koordinaatit: Z ylös, veden puoli -Y (pelissä +Z), mitat metreinä. Kaikki ori
   (humus, valkea huuhtoutumiskerros, ruskea rikastumiskerros, hiekka) laskee z = -1,6:een,
   kallistuen alaosastaan noin 0,3 m ulospäin; jalka z = -1,8 kohdassa y = -0,6.
   Muutama roikkuva juuri ja kivi. Päissä (0,4 m) ulkonema pienenee ja pinta vetäytyy 7 cm
-  maastoon: palat rivitetään X:n suuntaan 0,25-0,4 m:n limityksellä. Ei törmäystä:
+  maastoon: palat rivitetään X:n suuntaan 0,25-0,6 m:n limityksellä. Ei törmäystä:
   maaston askel ja vesi rajaavat kulun.
+- rantatorma_paa_o ja rantatorma_paa_v: penkan päätypala, sama poikkileikkaus. Origo on palan
+  avoimessa alkupäässä ylälinjalla. Reuna kulkee 0,7 m +X:n (o) tai -X:n (v) suuntaan, kaartuu
+  1,3 m:n säteellä 105 astetta maalle päin (+Y) ja painuu lopuksi 0,5 m maaston sisään. Kolme
+  kiveä nurkan juurella vesirajassa. Alkupää limitetään viimeisen rantatorman kanssa.
 - ruoko_a, ruoko_b ja kaisla: samat kuin lakeside.glb:ssä (lakeside.py:n build_reeds samoilla
   siemenillä), origo tyvellä.
 Materiaalit: M_BarkPine, M_BarkBirch ja M_Foliage (samat nimet ja kuvat kuin forest.glb:ssä),
@@ -454,7 +458,28 @@ def moss_color(sd, dark=1.0):
     return fn
 
 
-def build_torma(col, name, seed, L, slumps, roots, stones):
+def corner_warp(L, side):
+    """Päätypalan taivutus: suoran palan x on matka penkan reunaa pitkin. Reuna kulkee ensin PAA_STRAIGHT
+    suoraan, kaartuu PAA_R-säteellä PAA_ANGLE verran maalle päin (+Y) ja jatkaa sinne suorana. Yläpinta
+    painuu kaarteessa PAA_DROP verran, jolloin palan loppu jää maaston sisään. side = -1 peilaa x:n."""
+    arc = PAA_R * PAA_ANGLE
+
+    def warp(p):
+        s = p.x + L / 2
+        a = max(0.0, min(PAA_ANGLE, (s - PAA_STRAIGHT) / PAA_R))
+        cx, cy = min(s, PAA_STRAIGHT) + PAA_R * math.sin(a), PAA_R * (1 - math.cos(a))
+        t = max(0.0, s - PAA_STRAIGHT - arc)
+        cx, cy = cx + t * math.cos(PAA_ANGLE), cy + t * math.sin(PAA_ANGLE)
+        nx, ny = -math.sin(a), math.cos(a)                 # maalle päin
+        z = p.z - PAA_DROP * smooth01(PAA_STRAIGHT + 0.2, PAA_STRAIGHT + arc * 0.9, s)
+        y = p.y
+        if p.z > -0.15 and y < -0.02:                      # turvereunan ulkonema häipyy kaarteessa penkan pintaan
+            y += (-0.02 - y) * smooth01(PAA_STRAIGHT - 0.2, PAA_STRAIGHT + arc * 0.6, s)
+        return V((side * (cx + nx * y), cy + ny * y, z))
+    return warp
+
+
+def build_torma(col, name, seed, L, slumps, roots, stones, corner=0):
     b = SB(name, seed)
     rng = b.rng
     sd = seed * 0.37
@@ -502,12 +527,25 @@ def build_torma(col, name, seed, L, slumps, roots, stones):
         if z < -1.62:
             y -= 0.2
         rock(b, (x, y, z), R, seed + k * 5.1)
+    if corner:
+        b.quad([B[nu][j] for j in range(nr)], "soil", humus, 1.2)          # maan alle jäävä pää kiinni
+        warp = corner_warp(L, corner)
+        for v in b.bm.verts:
+            v.co = warp(v.co)
+        if corner < 0:
+            bmesh.ops.reverse_faces(b.bm, faces=list(b.bm.faces))
     return b.finish(col)
 
 
+# Päätypala: suora alku, kaarre maalle päin ja maan sisään painuva loppu
+PAA_STRAIGHT, PAA_R, PAA_ANGLE, PAA_DROP, PAA_TAIL = 0.7, 1.3, math.radians(105), 0.5, 0.9
+PAA_L = PAA_STRAIGHT + PAA_R * PAA_ANGLE + PAA_TAIL
+PAA_STONES = [(-0.12, -0.98, 0.40), (0.14, -0.9, 0.27), (-0.42, -1.2, 0.22)]
 TORMAT = [
     ("rantatorma_a", 501, 3.0, [(0.55, 0.3, 0.12)], 4, [(-0.55, -1.7, 0.17), (0.2, -1.75, 0.13), (-0.1, -0.95, 0.14)]),
     ("rantatorma_b", 502, 2.5, [(-0.45, 0.25, 0.1)], 3, [(0.45, -1.72, 0.15), (0.6, -0.7, 0.12)]),
+    ("rantatorma_paa_o", 503, PAA_L, [(-0.3, 0.35, 0.1)], 5, PAA_STONES, 1),
+    ("rantatorma_paa_v", 504, PAA_L, [(-0.5, 0.35, 0.1)], 5, PAA_STONES, -1),
 ]
 
 
@@ -527,8 +565,8 @@ def build_shore(export=True):
         build_shore_pine(T, col, "rantamanty_b", 223, 8.6, 0.23, 56, 3.0, 4.0, 8, crown=0.5, bias=0.6, lscale=0.85, n_hang=5),
         build_shore_birch(T, col, "rantakoivu_a", 233, 10.0, 0.15, 30, 4.0, 5.0, 14, bias=0.35, n_hang=3),
     ]
-    for nm, sd, L, slumps, roots, stones in TORMAT:
-        obs.append(build_torma(col, nm, sd, L, slumps, roots, stones))
+    for nm, sd, L, slumps, roots, stones, *corner in TORMAT:
+        obs.append(build_torma(col, nm, sd, L, slumps, roots, stones, *corner))
     obs.append(build_reeds(col, "ruoko_a", 161, 20, 1.2, 2.0, True))
     obs.append(build_reeds(col, "ruoko_b", 171, 14, 1.0, 1.6, True))
     obs.append(build_reeds(col, "kaisla", 181, 10, 1.2, 1.7, True))
