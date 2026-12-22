@@ -9,6 +9,8 @@ import kirveetUrl from "../assets/kirveet.glb?url";
 import tikariUrl from "../assets/tikari.glb?url";
 import glovesUrl from "../assets/gloves.glb?url";
 import shoesUrl from "../assets/shoes.glb?url";
+import heroSwordUrl from "../assets/hero_sword.glb?url";
+import heroBeltUrl from "../assets/hero_belt.glb?url";
 import heroShieldUrl from "../assets/hero_shield.glb?url";
 import { FINGER_OPEN, loadGltf } from "./folk";
 import type { Loadout } from "./combat";
@@ -350,6 +352,8 @@ export interface FighterLook {
   female?: boolean;
   /** Hero 2.0 -vertailu vain miessankarin pyöreälle kilvelle. */
   heroShield2?: boolean;
+  /** Miessankarin varustevertailu. Taivaanrauta säilyttää oman teränsä. */
+  heroGear2?: boolean;
   /** Miekka on taivaanrautamiekka: oma Blender-malli, vanhoilla asseteilla värjätty varamalli. */
   skyIron?: boolean;
   /** Modulaariset varusteet. Rengaspaita ja säärisuojat vaikuttavat myös taistelulaskentaan. */
@@ -388,6 +392,46 @@ const characterAssets = new GLTFLoader().loadAsync(charactersUrl);
 /** Valmistuu, kun hahmomallit on ladattu. */
 export const charactersReady: Promise<void> = characterAssets.then(() => undefined);
 charactersReady.catch((e) => console.error("Hahmomallien lataus epäonnistui", e));
+
+interface HeroGear {
+  sword: THREE.Object3D;
+  sheath: THREE.Object3D;
+  belt: THREE.Object3D;
+}
+
+async function loadHeroGear(): Promise<HeroGear | undefined> {
+  try {
+    const [weapons, waist] = await Promise.all([loadGltf(heroSwordUrl), loadGltf(heroBeltUrl)]);
+    const sword = weapons.scene.getObjectByName("hero_sword");
+    const sheath = weapons.scene.getObjectByName("hero_sheath");
+    const belt = waist.scene.getObjectByName("hero_belt");
+    if (sword && sheath && belt) return { sword, sheath, belt };
+    throw new Error("Varustesolmu puuttuu");
+  } catch (error) {
+    console.warn("Hero 2.0 -varusteet eivät latautuneet, käytetään alkuperäisiä.", error);
+    return undefined;
+  }
+}
+
+// char_build.py: char_hero_base sisältää vyön ja huotran omina nahka- ja metallipintoinaan.
+// Vaihda koko pari vain, jos kaikki osat ja kiinnityspisteet löytyvät.
+function attachHeroGear(rig: THREE.Object3D, body: THREE.Object3D | undefined, gear: HeroGear) {
+  const hips = rig.getObjectByName("hips");
+  const mount = rig.getObjectByName("mount_huotra");
+  const old = body?.children.filter((o): o is THREE.Mesh =>
+    o instanceof THREE.Mesh && ["C_Leather", "C_Metal"].includes(o.material.name));
+  if (!hips || !mount || old?.length !== 2) {
+    console.warn("Hero 2.0 -kiinnitys epäonnistui, käytetään alkuperäisiä varusteita.");
+    return false;
+  }
+  for (const mesh of old) mesh.visible = false;
+  hips.add(gear.belt.clone());
+  // hero_belt.py:n ripustin. Siirrä myös huotrassa olevaa miekkaa samassa paikalliskehyksessä.
+  mount.position.add(new THREE.Vector3(-0.03846, -0.006715, -0.002628).applyQuaternion(mount.quaternion));
+  mount.rotateZ(Math.PI / 2);
+  mount.add(gear.sheath.clone());
+  return true;
+}
 
 let envMap: THREE.Texture | null = null;
 const envTargets = new Set<THREE.MeshStandardMaterial>();
@@ -653,15 +697,17 @@ export class Fighter {
     const shoes = look.character === "hero" && look.shoes !== false;
     // Kirveet ja tikari tulevat omista tiedostoistaan samaan kohtaan (yhden käden aseen malli).
     const handWeaponUrl = axe ? kirveetUrl : dagger ? tikariUrl : null;
-    const pilot = look.heroShield2 && look.character === "hero" && !look.female && this.hasShield;
+    const maleHero = look.character === "hero" && !look.female && !look.traveller;
+    const pilot = look.heroShield2 && maleHero && this.hasShield;
     Promise.all([characterAssets, bodyUrl ? loadGltf(bodyUrl) : null, handWeaponUrl ? loadGltf(handWeaponUrl) : null,
       look.gloves ? loadGltf(glovesUrl) : null, shoes ? loadGltf(shoesUrl).catch(() => null) : null,
-      pilot ? loadGltf(heroShieldUrl).catch(() => null) : null])
-      .then(([male, body, axes, gloves, shoeFile, shieldFile]) => {
+      pilot ? loadGltf(heroShieldUrl).catch(() => null) : null,
+      look.heroGear2 && maleHero ? loadHeroGear() : undefined])
+      .then(([male, body, axes, gloves, shoeFile, shieldFile, heroGear]) => {
         if (this.disposed) return;
         const shield = shieldFile?.scene.getObjectByName("shield_hero");
         if (pilot && !shield) console.warn("Hero 2.0 -kilpi puuttuu, käytetään alkuperäistä kilpeä.");
-        this.build(male.scene, body?.scene, axes?.scene, gloves?.scene, shoeFile?.scene, shield);
+        this.build(male.scene, body?.scene, axes?.scene, gloves?.scene, shoeFile?.scene, shield, heroGear);
       })
       .catch((e) => console.error("Hahmomallin lataus epäonnistui", e));
     if (spear) debugSpearFighters.add(this);
@@ -683,7 +729,7 @@ export class Fighter {
   }
 
   private build(source: THREE.Object3D, bodySource?: THREE.Object3D, axeSource?: THREE.Object3D, glovesSource?: THREE.Object3D,
-    shoesSource?: THREE.Object3D, shieldSource?: THREE.Object3D) {
+    shoesSource?: THREE.Object3D, shieldSource?: THREE.Object3D, heroGear?: HeroGear) {
     // Naissankarilla ja Pohjan tanakalla/hoikalla vartalo tulee omasta tiedostostaan, varusteet
     // (aseet, kilvet) miehen tiedostosta. Naisen kypärä tulee miehen tiedostosta, Pohjan vartaloiden omastaan.
     const female = !!(this.look.female && bodySource);
@@ -746,6 +792,9 @@ export class Fighter {
       attachGloves(clone, glovesSource, key, bodyName, this.look.gloves);
     }
     if (shoePart && useModular && !build && this.look.shoes !== false) attachPart(clone, shoesSource!, shoePart, bodyName);
+    if (heroGear && attachHeroGear(rig, clone.getObjectByName(modularBase), heroGear)) {
+      equip.sword = heroGear.sword.clone();
+    }
     clone.traverse((o) => {
       const m = o as THREE.Mesh;
       if (!m.isMesh) return;

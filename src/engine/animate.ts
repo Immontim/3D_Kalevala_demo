@@ -26,8 +26,10 @@ export function targetPose(a: Actor) {
     case "recovery": return { pose: POSES.guard, rate: 5 };
     // Nousunopeus tulee varustuksen BLOCK_RAISE-ajasta, jota myös vastustajan torjuntareaktio käyttää.
     case "block": return { pose: a.stance === "slash" ? POSES.blockSide : a.stance === "thrust" ? POSES.blockThrust : POSES.block, rate: blockPoseRate(a.loadout) };
-    // Vilkutus tehdään vapaalla kädellä. Tarttuessa kantokäsi säilyttää otteen.
-    case "talk": case "use": return { pose: gesturePose(a.state, Math.min(a.stateTime, GESTURE_TIME[a.state].total), a.fighter.gestureHand), rate: 16 };
+    case "talk": case "use":
+      // Molemmat kädet varattuina ei vilkuteta kilvellä. Eleen vaikutus ajastetaan silti melee.ts:ssä.
+      if (a.shield && a.fighter.gestureHand === "L") return { pose: POSES.guard, rate: 8 };
+      return { pose: gesturePose(a.state, Math.min(a.stateTime, GESTURE_TIME[a.state].total), a.fighter.gestureHand), rate: 16 };
     case "weapon-switch": return { pose: POSES.weaponSwitch, rate: 12 };
     case "stagger": return { pose: POSES.stagger, rate: 14 };
     case "rooted": return { pose: POSES.rooted, rate: 6 };

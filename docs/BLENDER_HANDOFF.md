@@ -6,13 +6,12 @@ Kanoninen Blender-mallien ja asset-putkien nykytila. Työtavat ovat `docs/BLENDE
 
 ## Nykytila
 
-Päivitetty 2026-12-22 (Codex, pohja `origin/main` `a6fab67`, `codex/hero-shield`, tämän handoffin commit, tarkista merge-tila).
+Päivitetty 2026-12-22 (Codex, pohja `origin/main` `9c85861`, `codex/hero-gear`, tämän handoffin commit, tarkista merge-tila).
 
-- **Hero 2.0** `hero_shield.py` → `assets-src/hero_shield.blend` (paikallinen) ja `assets/hero_shield.glb`
-  (1,50 Mt). `shield_hero`, Ø 760 mm, etu −Y, ote (0, 30, 0) mm Blenderissä. `hero_surfaces.py` tekee
-  puun, raudan ja nahan kartat. Aja Blenderissä `--background --factory-startup --python-exit-code 1
-  --python assets-src/blender/hero_shield.py -- preview`. Valmis, ei deployattu. Uudelleentuonti ja neljä
-  kuvakulmaa OK. Käsitesti, riskit ja jatko [Hero-handoffissa](HERO_2_HANDOFF.md).
+- **Hero 2.0** Aja `blender --background --factory-startup --python-exit-code 1 --python assets-src/blender/hero_sword.py -- preview`.
+  Samoin `hero_belt` ja `hero_shield`. Paikalliset .blend → assets/*.glb. Kilpi Ø760 mm, etu −Y, ote (0,30,0) mm.
+  Miekka + huotra 3 848 kolmiota, kärki glTF +Z 805 mm. Vyö 4 004, hips +45 mm. Kiinnitys `attachHeroGear`.
+  Uudelleentuonti OK, ei deployattu. [Kuvatestit, riskit ja jatko](HERO_2_HANDOFF.md).
 - **Rotkolaakso** `rotko.py` → `rotko.glb` (4,3 Mt). `rotko_seina_a|b|c`, `rotko_lippa`, `lohkare_a–d`,
   `louhikko_a`, `aarniokuusi_a/b`. Avoimet levyt, kasvot −Y. Tummennus verteksiväreillä, kallion toisto
   2,2 m välein, reunat näkyvät ylhäältä. Oma oksakorttiatlas. Sijoittelu [rotko-ohjeessa](ROTKO_INTEGRATION.md).

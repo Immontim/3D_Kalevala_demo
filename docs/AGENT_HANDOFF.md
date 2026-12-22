@@ -1,12 +1,10 @@
 # Agent handoff — 3D Kalevala
 
-Kanoninen pelikoodin ja integraation nykytila. Pidä tämä alle noin
-400 rivin / 30 kt:n. Blender- ja asset-tila on `docs/BLENDER_HANDOFF.md`:ssä.
-Säännöt: `AGENTS.md`, kohta "Handoff: kontekstiin mahtuva, ei hautausmaa".
+Pelikoodi ja integraatio. Mallit [Blender-handoffissa](BLENDER_HANDOFF.md).
 
 ## Nykytila
 
-Päivitetty 2026-12-22 (Claude, pohja `origin/main` `a6fab67`, `claude/third-farm`, tämän handoffin commit, tarkista merge-tila).
+Päivitetty 2026-12-22 (Codex, pohja `origin/main` `9c85861`, `codex/hero-gear`, tämän handoffin commit, tarkista merge-tila).
 
 - **Koivuranta v10.04.00** (`?scene=lakefarm`). Koodi valmis, ei deployattu, omistaja ei testannut. `lakeFarmLayout.ts`
   (puhdas: paikat, aitaus, askareet), `lakeFarmProps.ts` (koodilla tehdyt orsi, verkko, kaukalo; kannettavat), `folkOutfit.ts`
@@ -14,23 +12,12 @@ Päivitetty 2026-12-22 (Claude, pohja `origin/main` `a6fab67`, `claude/third-far
   `world/lakeFarmDialogue.ts`, liput `lakefarm.*`. `placeLakeFarmInstance` viimeisenä omasta virrastaan, myös vanhaan matkaan.
   Selainkoe: askareet, dialogin avaus, esteet, kartalta tulo ja paluu; 4–8 ms/ruutu kehityskoneella (2,2 milj. kolmiota),
   vanhalla läppärillä mittaamatta. Sarville ei ole 3D-mallia. Kaupat vain testeissä, ei pelattu.
-- **Palautuminen v10.03.00.** Omistaja ei testannut. `combat.ts` `hpTick`, `COMBAT.hpRegen`, `hpRegenDelay`, `Actor.calmTime`;
-  vain sankari. `Encounter.noShieldRest`. Riski: viimeistä vihollista kiertämällä voi kerätä elämää.
-- **Rotkolaakso ja karhu v10.02.00.** Korjaukset ilman omistajan pelitestiä. `rotkoLayout.ts`, `world.ts` `ROTKO`,
-  `hunt/bear.ts` (käytös), `engine/bear.ts`, `clipPlayer.ts`, `bearClips.ts`, `rockSurface.ts`. `cave-rock` avaa rotkon
-  (noin 2 % kartoista; testaa oikotiestä). Lippu `rotko.bearSlain`, 120 XP. Debug `__game.bear`, `hurtBear`, `resetBear`.
-  Vanhan läppärin FPS mittaamatta. Katso `docs/ROTKO_INTEGRATION.md`.
-- **Kehitys v10.02.01** Koodi valmis, ei deployattu. `progression.ts` johtaa XP:stä tasot 1–8 ja vapaat pisteet.
-  Alku 80 HP / 75 STA, nousu +6/+5 ja yksi säästettävä piste. Vahvistettu jako on pysyvä.
-  Taistelun alussa 5 × Tahto (5–40). Debug `__map.raiseLevel`, `__game.raiseLevel`. Ei reload-estoa.
-  Koko matkan rytmi ja Louhi testaamatta.
-Päivitetty 2026-12-22 (Codex, pohja `origin/main` `a6fab67`, `codex/hero-shield`, tämän handoffin commit, tarkista merge-tila).
-
-- **Hero 2.0 v10.04.00** Koodi valmis, ei deployattu. `scene3d.ts` → `fighter.ts`, `&heroShield=2` lataa
-  `hero_shield.glb`:n vain miessankarin kilpivarustukseen. Oletus ja latausvirheen varamalli ovat vanha kilpi.
-  Nuolisuoja seuraa leveämpää verkkoa, lähitorjunnan kulmat ja kestävyys säilyvät. Käsin kokeiltu selaimessa.
-  Testit ja jatko [Hero-handoffissa](HERO_2_HANDOFF.md).
-- **Palautuminen** `combat.ts` hpTick 1/s, viive 3 s, vain sankari. `Encounter.noShieldRest` estää
+- **Hero 2.0 v10.05.00** Koodi valmis, ei deployattu. `scene3d.ts` → `fighter.ts`. Miessankarin
+  `heroGear=2` vaihtaa vyön, huotran, tavallisen miekan ja kilven. `heroShield=2` vaihtaa vain kilven.
+  Vanha oletus ja varamalli. Leveämpi nuolisuoja, samat lähitorjunnan kulmat. Molemmat kilvet seuraavat
+  miekkaa myös rauhassa, ellei `sceneLoadout` poista kilpeä. Kädet täynnä ele jää pois, vaikutusaika säilyy.
+  Käsitesti ja jatko [Hero-handoffissa](HERO_2_HANDOFF.md).
+- **Palautuminen** `combat.ts` hpTick 1/s (`COMBAT.hpRegen`, `hpRegenDelay`), viive 3 s, vain sankari. `Encounter.noShieldRest` estää
   kilven palautumisen aaltojen välissä. Viimeistä vihollista kiertämällä voi kerätä elämää.
 - **Rotko ja karhu** [integraatio](ROTKO_INTEGRATION.md). Kartan `cave-rock` on harvinainen (~2 % kartoista),
   kokeile kohtausoikotiestä. Debug `__game.bear`, `hurtBear`, `resetBear`. Korjaukset ja läppärin FPS
