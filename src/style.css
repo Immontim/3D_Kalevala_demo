@@ -403,6 +403,12 @@ body.mode-scene > #mapRoot { display: none !important; }
 @media (max-width: 720px) { .background-cards { grid-template-columns: 1fr; } .background-picture { height: 110px; } }
 .intro-story { max-width: 560px; margin: 0 auto 18px; color: #2a2119; font-size: 18px; line-height: 1.55; text-align: left; }
 .intro-story p { margin: 0 0 12px; }
+.intro-video { position: fixed; z-index: 60; inset: 0; display: grid; place-items: center; background: #000; }
+.intro-video video { width: 100%; height: 100%; object-fit: contain; }
+.intro-video button { position: absolute; padding: 10px 22px; color: #f3e6c4; background: rgba(22, 19, 15, 0.72); border: 1px solid #a16a45; font: inherit; font-size: 18px; cursor: pointer; }
+.intro-video button:hover, .intro-video button:focus-visible { background: #8f2f18; }
+.intro-video button[hidden] { display: none; }
+#introSkip { right: 28px; bottom: 28px; }
 .ending-columns { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; margin: 8px 0 14px; text-align: left; }
 .ending-columns section { padding: 10px 14px; border: 2px solid #a16a45; background: rgba(239, 224, 189, 0.55); box-shadow: inset 0 0 0 3px rgba(112, 71, 39, 0.12); }
 .ending-columns h3 { margin: 0 0 8px; color: #8f2f18; font-weight: normal; text-align: center; letter-spacing: 0.05em; }

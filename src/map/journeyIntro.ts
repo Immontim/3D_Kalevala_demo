@@ -1,6 +1,7 @@
-// Uuden matkan alustus kartan päällä: lyhyt teksti ennen ensimmäistä 3D-kohtausta (kotirantaa).
+// Uuden matkan alustus kartan päällä ennen ensimmäistä 3D-kohtausta (kotirantaa): omistajan video tai lyhyt teksti.
 import { t } from "../i18n";
 import type { CampaignState } from "./campaign";
+import { playIntroVideo } from "./introVideo";
 import { HOME_SITE_ID } from "./sites";
 
 /** Alustus näkyy, kunnes sankari on astunut kotirantaan. Ennen kotirantaa alkaneella matkalla paikkaa ei ole. */
@@ -32,14 +33,24 @@ export function mountJourneyIntro(root: HTMLElement, options: { onStart: () => v
   root.append(modal);
   const start = modal.querySelector<HTMLButtonElement>("#introStart")!;
   start.addEventListener("click", options.onStart);
+  let playing = false;
   const setOpen = (open: boolean) => {
     modal.classList.toggle("hidden", !open);
-    root.querySelectorAll<HTMLElement>(".map-header, .map-layout, .map-footer").forEach((element) => { element.inert = open; });
+    setInert(open);
     if (open) start.focus();
   };
+  const setInert = (on: boolean) => root.querySelectorAll<HTMLElement>(".map-header, .map-layout, .map-footer").forEach((element) => { element.inert = on; });
   return {
-    open: () => setOpen(true),
+    open: () => {
+      if (playing) return;
+      playing = playIntroVideo(root, {
+        onDone: () => { playing = false; setInert(false); options.onStart(); },
+        onFail: () => { playing = false; setOpen(true); },
+      });
+      if (playing) setInert(true);
+      else setOpen(true);
+    },
     close: () => setOpen(false),
-    get isOpen() { return !modal.classList.contains("hidden"); },
+    get isOpen() { return playing || !modal.classList.contains("hidden"); },
   };
 }
