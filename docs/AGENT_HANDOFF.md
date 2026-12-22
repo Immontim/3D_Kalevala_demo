@@ -4,11 +4,12 @@ Pelikoodi ja integraatio. Mallit [Blender-handoffissa](BLENDER_HANDOFF.md).
 
 ## Nykytila
 
-Päivitetty 2026-12-22 (Codex, pohja `origin/main` `8a1053e`, `codex/hero-face`, tämän handoffin commit, tarkista merge-tila).
+Päivitetty 2026-12-22 (Codex, pohja `origin/main` `a32185c`, `codex/hero-default`, tämän handoffin commit, tarkista merge-tila).
 
-- **Hero 2.0 v10.08.00** Koodi valmis, ei deployattu. Miessankarin valinnat sisältävät aiemmat vaiheet.
+- **Hero 2.0 v10.08.01** Koodi valmis, ei deployattu. Miessankarin oletus on koko Hero 2.0.
+  `hero=1` palauttaa alkuperäisen myös muiden valitsimien kanssa. Vaiheet sisältävät edeltävät osat.
   `heroShield=2` kilpi, `heroGear=2` vyö ja miekka huotrineen, `heroBody=2` asu ja miekkanyrkki,
-  `heroFace=2` pää. Vanha oletus. `fighter.ts` rajaa kummankin otteen C_Skinin raajoihin
+  `heroFace=2` pää. `fighter.ts` rajaa kummankin otteen C_Skinin raajoihin
   (lepoasennon y < 1,2 m) vasta pään kiinnityttyä. Kypärä piilottaa Hero_scalpin.
   Miekkakäden asento koskee myös vastustajia. Kilpi seuraa miekkaa rauhassa, metsästyksessä jää pois.
   Leveämpi nuolisuoja, samat lähitorjunnan kulmat. [Selainkoe, riskit ja jatko](HERO_2_HANDOFF.md).

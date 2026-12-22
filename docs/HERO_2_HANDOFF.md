@@ -2,7 +2,7 @@
 
 ## Nykytila
 
-2026-12-22 · pohja `origin/main` `8a1053e` · `codex/hero-face` · v10.08.00.
+2026-12-22 · pohja `origin/main` `a32185c` · `codex/hero-default` · v10.08.01.
 Toteutus on tämän handoffin commit (`git log -1 -- docs/HERO_2_HANDOFF.md`).
 Tarkista merge ennen jatkoa ajamalla `git fetch origin` ja `git merge-base --is-ancestor <commit> origin/main`.
 
@@ -11,12 +11,11 @@ Tarkista merge ennen jatkoa ajamalla `git fetch origin` ja `git merge-base --is-
   piilotetaan yhdessä vain jos molemmat löytyvät. Tarkista tämä riippuvuus ennen vartalon vaihtamista.
 - **Deployattu** ei. Omistaja avaa ja yhdistää PR:n.
 - **Käsin testattu** Codexin sisäisessä selaimessa Windowsissa, omistajan arvio puuttuu.
-  Vertaa miessankaria miekalla ja kilvellä ilman rengaspaitaa, hanskoja ja säärisuojia.
-  `?scene=yard&hour=14&weather=clear&heroBody=2` ja sama viimeisellä parametrilla `heroFace=2`.
-  Paina 1. Kokeile myös `?scene=ambush&heroFace=2`. Vanha vaate jää panssarin alle osakohtaisesti.
-- **Tarkistukset** `bun install --frozen-lockfile`, `bun run test --maxWorkers=4` (1 072/1 072),
+  Kotipiha `?scene=yard` (uusi oletus) ja `?scene=yard&hero=1` (alkuperäinen), asevalinta 1.
+  Molemmat 60 FPS pelin mittarilla. Karttasiirtymät reittitesteissä. Vanha vaate jää panssarin alle osakohtaisesti.
+- **Tarkistukset** `bun run test --maxWorkers=4` (1 079/1 079),
   `bunx tsc --noEmit`, `bun run lint`, `bun run build` OK. Vite varoittaa suuresta 3D-paketista.
-  `bun run dev --host 127.0.0.1 --port 5198`, ei konsolivirheitä. Tilapäisessä Fighter-näkymässä
+  `bun run dev --host 127.0.0.1 --port 5198`, ei konsolivirheitä. Aiemmassa Fighter-näkymässä
   kasvot rinnakkain, kypärä ja rengaspaita. Koko taistelua tai kaikkia varusteyhdistelmiä ei pelattu.
 
 ## Mitä vertailu osoitti
@@ -52,9 +51,9 @@ ovat liikkeen verrokit. Kuvakulmat eivät ole mittapiirustuksia. Referenssejä e
 - Säilytä vertailu. Pisto taivuttaa vielä rannetta, kilpikäsi on vanha. Hihan ja huotran kontakti,
   ääriasennot sekä nopeiden vaihtojen saumat tarkistamatta. Uusi nyrkki ei animoi sormia erikseen.
   Pidä molempien otteiden pää erillään raajoista myös vartalon vaihtuessa.
-- Myöhemmin omaan instanssiin avattava pelinsisäinen hahmo-, animaatio- ja laulustudio. Kaikkia lauluja voi toistaa
+- Myöhemmin omaan instanssiin avattava pelinsisäinen hahmo-, animaatio- ja laulustudio, jossa vanhaa ja uutta sankaria voi verrata rinnakkain. Kaikkia lauluja voi toistaa
   rajattomasti myös tulevilla oikeilla lauluraidoilla. [Tiekartta ja hyväksymiskoe](ROADMAP.md#hero-20).
-- Älä vielä toteuta studiota, uudista muuta hahmoa, vaihda oletuskilpeä tai tilaa uusia maksullisia videoita.
+- Älä vielä toteuta studiota, uudista muuta hahmoa tai tilaa uusia maksullisia videoita.
 
 ## Seuraava tehtävä
 
