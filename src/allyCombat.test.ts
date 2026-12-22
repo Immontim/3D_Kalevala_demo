@@ -17,6 +17,15 @@ describe("väijytetyn kauppiaan taistelu", () => {
     expect(shouldFightAlly({ ...near, onAlly: false, playerDistance: 9 })).toBe(true);
   });
 
+  it("miehen kimpussa oleva soturi vaihtaa sankariin vasta osumasta", () => {
+    const engaged = { onAlly: true, playerDistance: 1.5, allyDistance: 2, sincePlayerHit: 99, holdsFoes: true };
+    expect(shouldFightAlly(engaged)).toBe(true);
+    expect(shouldFightAlly({ ...engaged, sincePlayerHit: 1 })).toBe(false);
+    // Vasta miestä kohti juoksevan soturin tielle voi yhä astua, ja kauppiaan kohdalla läheisyys riittää.
+    expect(shouldFightAlly({ ...engaged, allyDistance: 7 })).toBe(false);
+    expect(shouldFightAlly({ ...engaged, playerDistance: 1, allyDistance: 2, holdsFoes: false })).toBe(false);
+  });
+
   it("poikittain nostettu sauva torjuu edestä kaikki iskusuunnat, mutta ei selkään lyötyä", () => {
     const attacker = { distance: 1.2, angleToDefender: 0 };
     const guard = { state: "block" as const, blockStart: -99, shield: STAFF_GUARD, stance: "overhead" as const, blockArc: WEAPONS.staff.blockArc };

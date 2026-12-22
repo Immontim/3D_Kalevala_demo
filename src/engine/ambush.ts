@@ -178,7 +178,7 @@ export const ambush: Encounter = {
     const count = spawnRoster();
     startCouple();
     spawnTrader();
-    showMsg(t("ambush.title"), count === 1 ? t("ambush.subOne") : t("ambush.subMany", { count }), 2.6);
+    showMsg(t("ambush.title"), t("ambush.subMany", { count }), 2.6);
   },
   update(dt) {
     updateCouple(dt);

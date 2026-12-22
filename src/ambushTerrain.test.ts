@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { ambushSiteId, ambushTerrainForSite, ambushVariantForSite, ambushWaterSide, isCoupleSite, isMerchantSite, isTraderSite, parseAmbushSite, rollAmbushTerrain, rollHostileEncounter, rollMerchantEncounter, sideWaterAt } from "./ambushTerrain";
+import { ambushSiteId, ambushTerrainForSite, ambushVariantForSite, ambushWaterSide, isCoupleSite, isMerchantSite, isTraderSite, parseAmbushSite, rollAmbushTerrain, rollHostileEncounter, rollMerchantEncounter, rollPathEncounter, sideWaterAt } from "./ambushTerrain";
 import { parseAppRoute, sceneKind, sceneUrl } from "./app/route";
 
 describe("väijytyksen maasto", () => {
@@ -38,8 +38,8 @@ describe("väijytyksen maasto", () => {
 
   it("arpoo 30 % kulkukauppiaita ja säilyttää rauhatilan reitissä", () => {
     const site = ambushSiteId(42, "w", "esker", true);
-    expect(rollMerchantEncounter(0.2999)).toBe(true);
-    expect(rollMerchantEncounter(0.30)).toBe(false);
+    expect(rollMerchantEncounter(0.2499)).toBe(true);
+    expect(rollMerchantEncounter(0.25)).toBe(false);
     expect(parseAmbushSite(site)).toEqual({ seed: 42, travel: "w", terrain: "esker", side: "r" });
     expect(sceneKind("ambush", site)).toBe("friendly");
     expect(sceneKind("ambush", ambushSiteId(42, "w", "esker"))).toBe("battle");
@@ -54,6 +54,24 @@ describe("väijytyksen maasto", () => {
     expect(parseAmbushSite(site)).toEqual({ seed: 42, travel: "e", terrain: "isthmus", side: "r" });
     expect([isTraderSite(site), isCoupleSite(site), isMerchantSite(site)]).toEqual([true, false, false]);
     expect(sceneKind("ambush", site)).toBe("battle");
+  });
+
+  it("kauppiaan ja parin jälkeen tulee aina väijytys sankaria vastaan", () => {
+    let seed = 7;
+    const roll = () => (seed = (seed * 48271) % 2147483647) / 2147483647;
+    const counts = { ambush: 0, merchant: 0, couple: 0, trader: 0 };
+    let last: keyof typeof counts = "ambush", repeatedAmbush = false;
+    for (let i = 0; i < 40000; i++) {
+      const kind = rollPathEncounter(last !== "ambush", roll);
+      if (last !== "ambush") expect(kind).toBe("ambush");
+      repeatedAmbush ||= last === "ambush" && kind === "ambush";
+      counts[last = kind]++;
+    }
+    // Väijytyksiä voi tulla useita peräkkäin; osuudet ovat pitkän matkan keskiarvoja säännön kanssa.
+    expect(repeatedAmbush).toBe(true);
+    expect(counts.merchant / 40000).toBeCloseTo(0.165, 1.8);
+    expect(counts.trader / 40000).toBeCloseTo(0.087, 1.8);
+    expect(counts.couple / 40000).toBeCloseTo(0.087, 1.8);
   });
 
   it("pitää matkalaisparin ahdistelun taisteluna", () => {

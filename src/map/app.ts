@@ -35,9 +35,9 @@ import {
   ambushChance,
   ambushMapStep,
 } from "../ambush";
-import { ambushSiteId, ambushWaterSide, rollAmbushTerrain, rollHostileEncounter, rollMerchantEncounter, sideWaterAt } from "../ambushTerrain";
+import { ambushSiteId, ambushWaterSide, rollAmbushTerrain, rollPathEncounter, sideWaterAt } from "../ambushTerrain";
 import { endingSummary, isWon, shouldShowEnding } from "./ending";
-import { counterValue, withFlag } from "../world/state";
+import { counterValue, flagValue, withFlag } from "../world/state";
 import { recordAmbushEncounter } from "../world/progress";
 import { mapCalendarTime, mapCellVisibility, satietyBand } from "./uiState";
 import { summerEnvironment, summerHours } from "../world/summer";
@@ -365,13 +365,12 @@ function move(direction: MapDirection, returnStep = false) {
   persistAndRender();
   if (step.encounter) {
     const seed = Math.floor(Math.random() * 4294967296);
-    const merchant = rollMerchantEncounter(Math.random());
     // Vihamielisistä osa on matkalaisten ahdistelua; se lasketaan väijytykseksi kuten muutkin.
-    const kind = merchant ? "merchant" : rollHostileEncounter(Math.random());
+    const kind = rollPathEncounter(flagValue(step.engine, "ambush.afterSpecial"), Math.random);
     const previous = campaign;
-    campaign = { ...campaign, engine: step.engine };
+    campaign = { ...campaign, engine: withFlag(step.engine, "ambush.afterSpecial", kind !== "ambush") };
     // Vain vihamieliset kohtaamiset vaikuttavat jousineidon juoneen.
-    if (!merchant) campaign = recordAmbushEncounter(campaign);
+    if (kind !== "merchant") campaign = recordAmbushEncounter(campaign);
     // Veden äärellä voi tulla rantapolku (vettä toisella sivulla) tai kannasharju (molemmilla sivuilla).
     const travel = MAP_TO_EXIT_DIR[direction];
     const water = sideWaterAt((x, y) => mapCell(journeyMap, x, y)?.terrainId, result.state.x, result.state.y, travel);

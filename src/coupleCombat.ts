@@ -17,6 +17,14 @@ export const COUPLE_AI = {
   stopNearHero: 3.2,
   /** Pakeneva mies kääntyy taistelemaan, kun soturi on näin lähellä häntä tai naista (m). */
   caught: 3.0,
+  /** Miehen taistellessa nainen vetäytyy polkua pitkin näin kauas hänen taakseen (m) ja pysyy siellä. */
+  retreat: 10,
+  /** Vetäytynyt nainen korjaa paikkaansa vasta, kun se on näin kaukana (m), ettei hän sahaa edestakaisin. */
+  retreatSlack: 1.5,
+  /** Naista jahtaava soturi näin lähellä (m) saa hänet juoksemaan sankarin turviin. */
+  womanChased: 6,
+  /** Vaaran mentyä nainen palaa näin lähelle miestä (m). */
+  reunite: 1.6,
   /** Puolustusversiossa naisen etäisyys kerrotaan tällä, kun soturi valitsee kohdettaan. */
   womanTargetWeight: 3,
   /** Puolustava mies pysyy näin lähellä paikkaansa (m). */
