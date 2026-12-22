@@ -4,14 +4,20 @@ Pelikoodi ja integraatio. Mallit [Blender-handoffissa](BLENDER_HANDOFF.md).
 
 ## Nykytila
 
-Päivitetty 2026-12-22 (Claude, pohja `origin/main` `271cfb2`, branch `claude/kotiranta`, tarkista merge-tila).
+Päivitetty 2026-12-22 (Claude, pohja `origin/main` `271cfb2`, branchit `claude/kotiranta` ja sen päällä `claude/taustat-ja-suo`, tarkista merge-tila).
 
-- **Uuden matkan alku, vaihe 1/4 (v10.09.00).** Koodi valmis, ei deployattu, omistaja ei ole testannut. Paikat `home` ja
-  `muori` vain uudella matkalla (`placement.ts`, `withHome`). `generator.start` on yhä sijoittelun ankkuri, mutta sankari
-  aloittaa kotirannasta. Alustus `map/journeyIntro.ts`, kunnes `home.arrived`. Kohtaus `home` = `RUIN` + `HOME`-erot
-  (`homeProps.ts`, `homeClueSpots`), ensimmäinen saapuminen veneellä (`arriveHomeByBoat`). Tutkittavat jäljet ovat
-  dialogeja (`world/homeDialogue.ts`) ja katsekohteita (`engine/homeVisit.ts`). `npc.leftBehind isa` paljastaa muorin.
-  Muori ei nimeä nokimerkin tekijää. `@nearestYard` = muoria lähin vanha talo. Muorin koju ja hahmo ovat väliaikaisia.
+- **Uuden matkan alku, vaiheet 1–2/4 (v10.09–v10.10).** Koodi valmis, ei deployattu, omistaja ei ole testannut. Paikat
+  `home`, `muori` ja `herbbog` vain uudella matkalla (`placement.ts`, `withHome`). `generator.start` on yhä sijoittelun
+  ankkuri, mutta sankari aloittaa kotirannasta. Kartalla ensin `map/backgroundChoice.ts`, sitten `map/journeyIntro.ts`.
+  - `home` = `RUIN` + `HOME`-erot (`homeProps.ts`), saapuminen veneellä. Jäljet ovat dialogeja (`world/homeDialogue.ts`)
+    ja katsekohteita (`engine/homeVisit.ts`). `npc.leftBehind isa` paljastaa muorin. Muori ei nimeä nokimerkin tekijää.
+    `@nearestYard` = muoria lähin vanha talo. Muorin koju ja hahmo ovat väliaikaisia.
+  - Taustat `map/background.ts`, tekstit `backgroundText.ts`. Omistajan kuvat `assets/backgrounds/{sage,warrior,hunter}`
+    (webp, jpg, png) korvaavat piirrokset ilman koodimuutosta. `hunter_shoes` → `sneakSightScale` 0,55.
+  - Suolaulu: `song.bog.unknown` = ei osata; puuttuva lippu = osataan (vanhat matkat). Oppiminen asettaa sen epätodeksi.
+  - Yrttisuo `?scene=herbbog`: `herbBogLayout.ts`, väijytyssuon maasto (`PATH_SCENERY`, `POOLS`). Kyy `hunt/viper.ts` +
+    `engine/herbBog.ts`, debug `__game.viper`. Rohdot ovat lippuja `herbs.*`, eivät tavaroita. 4,1 ms/kuva (1024 × 768).
+    Kyyn ampuminen, kilven torjunta ja englanninkielinen käyttöliittymä ovat selaimessa kokeilematta.
 - **Hero 2.0 v10.08.01** Koodi valmis, ei deployattu. Miessankarin oletus on koko Hero 2.0.
   `hero=1` palauttaa alkuperäisen myös muiden valitsimien kanssa. Vaiheet sisältävät edeltävät osat.
   `heroShield=2` kilpi, `heroGear=2` vyö ja miekka huotrineen, `heroBody=2` asu ja miekkanyrkki,
@@ -157,15 +163,14 @@ Päivitetty 2026-12-22 (Claude, pohja `origin/main` `271cfb2`, branch `claude/ko
 
 ## Tunnetut rajoitteet ja riskit
 
-- Kilpiä saa sepältä ja saaliina. Kulumisvaiheet 1–2 ovat kaukaa hienovaraisia. Hajoava kypärä
-  lentää päästä kuten ehjä; hajoamisen kertovat viesti ja kipinät.
+- Kilpiä saa sepältä ja saaliina. Kulumisvaiheet 1–2 ovat kaukaa hienovaraisia. Hajoava kypärä lentää päästä
+  kuten ehjä (`__game.breakHelmet()`). Hajoamista ja taistelua nuotion ääressä ei ole pelattu.
 - Sepän työliikkeet ovat koodilla tehtyjä asentoja. Työpäivänä koira on sisällä (repliikki).
 - Generoidut kartat, matkavauhti ja kylläisyys 3,6/päivä kaipaavat pidempää pelitestiä (kerää Esc-valikon arviot).
 - Jokigrafiikassa ei vielä haaroja, koskia, venettä eikä vesianimaatiota; generaattori tukee 1–2 siltaa.
 - Kävely: kävelijät eivät väistä toisiaan eivätkä kanoja (odottavat 2 s ja kulkevat läpi); koira väistää
   itse eikä laukkaa. Vasarapäivänä seppä ojentaa vasemman kätensä. Emännän helma pullistuu askeleessa hieman.
-- Paperinukke ei kerrostu vaatekappaleittain; kengillä ei
-  pelivaikutusta. Rauhassa kypärä on tarkoituksella pois. Naissankari ja pihan jousineito-NPC näyttävät samalta.
+- Paperinukke ei kerrostu vaatekappaleittain; vain metsästäjän tossuilla on pelivaikutus. Iso kontti ei näy selässä. Rauhassa kypärä on tarkoituksella pois. Naissankari ja pihan jousineito-NPC näyttävät samalta.
 - Jousineito: vain polunsuu ja valikon paluu ovat "lähtö" (`npc.leftBehind`); sivun lataus ei. Kuollut neito
   jää vuoteelle silmät auki. `COOP_ROOST` ei seuraa kaltevaa kattoa.
 - Emäntien pöytäruoka ei uusiudu (`takenInstanceIds` pysyvä), joten ruokaa saa kerran taloa kohden.
@@ -204,7 +209,7 @@ Päivitetty 2026-12-22 (Claude, pohja `origin/main` `271cfb2`, branch `claude/ko
 
 ## Seuraava tehtävä
 
-Uuden alun vaiheet 2–4 omissa brancheissaan: taustat ja muorin suolaulu, lopulliset mallit, alkuvideo. Sen jälkeen
+Uuden alun vaiheet 3–4 omissa brancheissaan: lopulliset mallit ja alkuvideo. Sen jälkeen
 omistajan pelitesti uudella matkalla: löytyvätkö ensimmäiset markkinat ajoissa ja kantautuuko tieto niistä, sekä
 Koivurannan suola, sarvet ja paikkavihjeet. Kirjaa samalla kehitystahti (taso pelastuksissa ja Louhen luona) ja
 selviääkö tason 1 sankari kahden soturin väijytyksestä.

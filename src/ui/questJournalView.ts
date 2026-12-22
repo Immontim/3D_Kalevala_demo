@@ -1,6 +1,7 @@
 import atlasUrl from "../../assets/map/kalevala-map-atlas-v2.png?url";
 import cairnSiteUrl from "../../assets/map/cairn-site.png?url";
 import cairnSiteEmptyUrl from "../../assets/map/cairn-site-empty.png?url";
+import herbBogSiteUrl from "../../assets/map/herbbog-site.png?url";
 import homeSiteUrl from "../../assets/map/home-site.png?url";
 import huntSiteUrl from "../../assets/map/hunt-site.png?url";
 import marketSiteUrl from "../../assets/map/market-site.png?url";
@@ -61,6 +62,7 @@ function siteName(site: SiteInstance): string {
     case "lakefarm": return t("arena.lakefarm.name");
     case "home": return t("arena.home.name");
     case "muori": return t("arena.muori.name");
+    case "herbbog": return t("arena.herbbog.name");
   }
 }
 
@@ -82,6 +84,7 @@ function siteIcon(site: SiteInstance): HTMLElement {
     lakefarm: atlasUrl,
     home: homeSiteUrl,
     muori: muoriSiteUrl,
+    herbbog: herbBogSiteUrl,
   } satisfies Record<SiteInstance["kind"], string>;
   icon.style.backgroundImage = `url("${urls[site.kind]}")`;
   if (site.kind === "yard" || site.kind === "lakefarm" || site.kind === "lakeside") {

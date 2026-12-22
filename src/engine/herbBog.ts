@@ -1,0 +1,208 @@
+// Yrttisuo 3D-maailmassa: kalman kyyn malli, isku ja kuolema sekä kaksi poimittavaa, jotka muori pyytää.
+// Kyyn käyttäytyminen on puhtaassa moduulissa hunt/viper.ts ja maasto tiedostossa herbBogLayout.ts.
+import * as THREE from "three";
+import viperUrl from "../../assets/animals/kyy.glb?url";
+import plantUrl from "../../assets/suopursu.glb?url";
+import { angleBetween, damageAfterArmour, inStrikeZone } from "../combat";
+import { loadGltf } from "../folk";
+import { HERB_PLANT, VIPER_DEN } from "../herbBogLayout";
+import type { ArrowBody } from "../hunt/archery";
+import { VIPER, killViper, spawnViper, updateViper, viperDangerous, type Viper } from "../hunt/viper";
+import { t } from "../i18n";
+import { groundHeight } from "../world";
+import { withFlag } from "../world/state";
+import type { Actor } from "./actor";
+import { emitBlood } from "./effects";
+import { makeVisit, type Encounter } from "./encounter";
+import { meleeWeaponReady } from "./hero";
+import { flash, showMsg } from "./hud";
+import { hunt } from "./hunt";
+import { killActor, setCreatureStrike, spendOnBlock, wearShield } from "./melee";
+import type { Pickable } from "./sceneItems";
+import { interruptSong, songState } from "./song";
+import { fx, g, sfx } from "./state";
+import { campaignStore } from "./store";
+import { scene } from "./view";
+
+/** Lipuista puuttuva saalis on yhä suolla; muori lukee samat liput. */
+export const VIPER_FLAG = "herbs.viper";
+export const PLANT_FLAG = "herbs.marshTea";
+/** Kalman kyy on tavallista kyytä isompi, jotta sen erottaa sankarin selän takaa. */
+const VIPER_SCALE = 1.45;
+const VIPER_SLAIN_FLAG = "herbs.viperSlain";
+
+let viper: Viper | null = null;
+let root: THREE.Group | null = null;
+let body: THREE.Mesh | null = null;
+let eyes: THREE.Mesh | null = null;
+let plant: THREE.Object3D | null = null;
+let hissTimer = 0;
+
+const has = (flag: string) => campaignStore().get().engine.flags[flag] === true;
+const setFlag = (flag: string) => campaignStore().update((state) => ({ ...state, engine: withFlag(state.engine, flag, true) })).ok;
+const event = (text: string) => { g.events.push(text); while (g.events.length > 30) g.events.shift(); };
+
+function start() {
+  setCreatureStrike(heroStrikesViper);
+  root?.removeFromParent();
+  root = null;
+  body = eyes = null;
+  viper = null;
+  hissTimer = 0;
+  if (!has(VIPER_FLAG)) {
+    viper = spawnViper(VIPER_DEN);
+    if (has(VIPER_SLAIN_FLAG)) killViper(viper);
+    const group = root = new THREE.Group();
+    group.name = "kalman_kyy";
+    group.position.set(viper.x, groundHeight(viper.x, viper.z) + 0.02, viper.z);
+    group.rotation.y = viper.yaw;
+    scene.add(group);
+    loadGltf(viperUrl).then((gltf) => {
+      if (root !== group) return;
+      const model = gltf.scene.clone(true);
+      model.traverse((o) => {
+        const mesh = o as THREE.Mesh;
+        if (!mesh.isMesh) return;
+        // Kloonit jakavat muotoavainten painot lähteen kanssa ilman omaa taulukkoa.
+        mesh.morphTargetInfluences = [...(mesh.morphTargetInfluences ?? [])];
+        mesh.castShadow = mesh.receiveShadow = true;
+        mesh.frustumCulled = false;
+        if ((mesh.material as THREE.Material).name === "KyySilma") eyes = mesh; else body = mesh;
+      });
+      model.scale.setScalar(VIPER_SCALE);
+      group.add(model);
+      pose(1);
+    }).catch((err) => console.warn("Kyyn malli ei latautunut:", err));
+  }
+  if (!plant && !has(PLANT_FLAG)) {
+    const holder = plant = new THREE.Group();
+    holder.position.set(HERB_PLANT.x, groundHeight(HERB_PLANT.x, HERB_PLANT.z) - 0.02, HERB_PLANT.z);
+    scene.add(holder);
+    loadGltf(plantUrl).then((gltf) => {
+      const model = gltf.scene.clone(true);
+      model.traverse((o) => { o.castShadow = o.receiveShadow = true; });
+      holder.add(model);
+    }).catch((err) => console.warn("Suopursun malli ei latautunut:", err));
+  }
+}
+
+/** Muotoavainten painot tilan mukaan; `k` on osuus, jolla lähestytään kohdetta tällä askeleella. */
+function pose(k: number) {
+  const v = viper;
+  if (!v || !body) return;
+  const names = body.morphTargetDictionary ?? {};
+  const goal: Record<string, number> = {
+    lepo: v.state === "rest" ? 1 : v.state === "windup" ? 0.35 : 0,
+    isku: v.state === "strike" ? 1 : v.state === "recover" ? Math.max(0, 0.6 - v.time * 1.2) : v.state === "windup" ? -0.12 : 0,
+    kuollut: v.state === "dead" ? 1 : 0,
+  };
+  for (const [name, index] of Object.entries(names)) {
+    const weights = body.morphTargetInfluences!;
+    weights[index] += ((goal[name] ?? 0) - weights[index]) * (v.state === "strike" ? Math.min(1, k * 4) : k);
+    if (eyes?.morphTargetInfluences) eyes.morphTargetInfluences[index] = weights[index];
+  }
+}
+
+function bite() {
+  const p = g.player, v = viper!;
+  const dx = p.pos.x - v.x, dz = p.pos.z - v.z;
+  const facing = Math.abs(angleBetween(p.yaw, Math.atan2(-dx, -dz))) < Math.PI / 3;
+  if (p.state === "block" && p.shield && facing) {
+    spendOnBlock(p);
+    sfx.shieldImpact({ axe: false, heavy: false, parry: false });
+    wearShield(p, 3);
+    event("kyy:torjuttu");
+    return;
+  }
+  p.hp -= damageAfterArmour(VIPER.damage * p.stats.damageTaken, p.armour);
+  sfx.pain();
+  sfx.hit();
+  emitBlood(p.pos.clone().setY(groundHeight(p.pos.x, p.pos.z) + 0.4), 8, 1.4);
+  fx.shake = Math.max(fx.shake, 0.18);
+  flash("#5f7a2a", 0.4);
+  event("kyy:osui");
+  if (songState) interruptSong();
+  if (p.hp <= 0) { p.hp = 0; killActor(p, false); return; }
+  showMsg(t("herbbog.bite"), "", 1.1);
+}
+
+function update(dt: number) {
+  const v = viper, p = g.player;
+  g.danger = !!v && viperDangerous(v) && p.state !== "dead";
+  if (!v || !root) return;
+  const alive = p.state !== "dead";
+  for (const e of updateViper(v, dt, { x: p.pos.x, z: p.pos.z, alive, hittable: alive && p.state !== "dodge" })) {
+    if (e === "hiss") { sfx.viperHiss(1); hissTimer = 2.4; showMsg(t("herbbog.hiss"), t(meleeWeaponReady() || hunt.bowOut ? "herbbog.hissSub" : "herbbog.hissUnarmed"), 2.4); }
+    else if (e === "windup") sfx.viperHiss(0.6, 0.35);
+    else if (e === "bite") bite();
+  }
+  if (v.state === "alert" && (hissTimer -= dt) <= 0) { sfx.viperHiss(0.7); hissTimer = 2.2 + Math.random() * 1.6; }
+  // Isku syöksähtää hieman eteenpäin kerältä.
+  const lunge = v.state === "strike" ? 0.35 * Math.min(1, v.time / VIPER.strike) : v.state === "recover" ? 0.35 * Math.max(0, 1 - v.time * 2) : 0;
+  const x = v.x + Math.sin(v.yaw) * lunge, z = v.z + Math.cos(v.yaw) * lunge;
+  root.position.set(x, groundHeight(x, z) + 0.02, z);
+  root.rotation.y = v.yaw;
+  pose(1 - Math.exp(-9 * dt));
+}
+
+function slay(point: { x: number; y: number; z: number }) {
+  if (!viper || !killViper(viper)) return false;
+  g.danger = false;
+  emitBlood(new THREE.Vector3(point.x, point.y, point.z), 10, 1.6);
+  setFlag(VIPER_SLAIN_FLAG);
+  event("pelaaja:kyy:dead");
+  showMsg(t("herbbog.slain"), t("herbbog.slainSub"), 2.8);
+  return true;
+}
+
+function heroStrikesViper(att: Actor): boolean {
+  const v = viper;
+  if (!v || v.state === "dead") return false;
+  const distance = Math.max(0, Math.hypot(v.x - att.stepFrom.x, v.z - att.stepFrom.z) - VIPER.hitRadius);
+  const angleToDefender = angleBetween(att.yaw, Math.atan2(v.x - att.pos.x, v.z - att.pos.z));
+  if (!inStrikeZone({ distance, angleToDefender }, att.attack)) return false;
+  sfx.hit();
+  fx.hitstop = Math.max(fx.hitstop, 0.06);
+  return slay({ x: v.x, y: groundHeight(v.x, v.z) + 0.15, z: v.z });
+}
+
+export function viperBodies(): ArrowBody[] {
+  const v = viper;
+  return v && v.state !== "dead" ? [{ id: "viper", x: v.x, y: groundHeight(v.x, v.z) + 0.12, z: v.z, radius: 0.27 }] : [];
+}
+export const isViperBody = (id: string | undefined) => id === "viper";
+export const viperRoot = () => root && { id: "viper", root };
+export function viperArrowHit(at: { x: number; y: number; z: number }): "dead" | "none" { return slay(at) ? "dead" : "none"; }
+
+function herb(id: string, at: { x: number; z: number }, y: number, label: string, flag: string, taken: () => void): Pickable {
+  return {
+    id, x: at.x, y: groundHeight(at.x, at.z) + y, z: at.z, radius: 0.6, label, prompt: t("herbbog.take", { item: label[0].toLowerCase() + label.slice(1) }),
+    room: () => true, fullText: "",
+    take() {
+      if (!setFlag(flag)) return false;
+      taken();
+      const done = has(VIPER_FLAG) && has(PLANT_FLAG);
+      showMsg(t("herbbog.taken", { item: label }), done ? t("herbbog.bothTaken") : "", 2.6);
+      return true;
+    },
+  };
+}
+
+export function herbBogPickables(): Pickable[] {
+  const out: Pickable[] = [];
+  if (viper?.state === "dead" && !has(VIPER_FLAG)) {
+    out.push(herb("herbbog:viper", viper, 0.1, t("herbbog.viper"), VIPER_FLAG, () => { root?.removeFromParent(); root = null; viper = null; }));
+  }
+  if (!has(PLANT_FLAG)) {
+    out.push(herb("herbbog:plant", HERB_PLANT, 0.45, t("herbbog.plant"), PLANT_FLAG, () => { plant?.removeFromParent(); plant = null; }));
+  }
+  return out;
+}
+
+const visit = makeVisit("herbbog.title", "herbbog.sub");
+export const herbBogVisit: Encounter = { ...visit, start() { visit.start(); start(); }, update };
+
+/** Savutestit. */
+export function viperDebug() {
+  return viper && { ...viper, morphs: body?.morphTargetInfluences?.map((w) => +w.toFixed(2)), loaded: !!body };
+}

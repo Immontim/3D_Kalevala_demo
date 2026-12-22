@@ -38,6 +38,7 @@ export type EquipmentItemId =
   | "leather_gloves_black"
   | "iron_greaves"
   | "leather_shoes"
+  | "hunter_shoes"
   | "sword"
   | "sky_iron_sword"
   | "spear"
@@ -160,6 +161,8 @@ export const ITEMS: Record<ItemId, ItemDefinition> = {
   leather_gloves_black: { id: "leather_gloves_black", nameKey: "map.item.leatherGlovesBlack", stackMax: 1, equipmentSlot: "hands" },
   iron_greaves: { id: "iron_greaves", nameKey: "map.item.ironGreaves", stackMax: 1, equipmentSlot: "legs" },
   leather_shoes: { id: "leather_shoes", nameKey: "map.item.leatherShoes", stackMax: 1, equipmentSlot: "feet" },
+  // Metsästäjän taustan tossut: hiipivä sankari näkyy riistalle vasta lähempää (hunt/senses.ts).
+  hunter_shoes: { id: "hunter_shoes", nameKey: "map.item.hunterShoes", stackMax: 1, equipmentSlot: "feet" },
   sword: { id: "sword", nameKey: "map.item.sword", stackMax: 1, equipmentSlot: "mainHand" },
   sky_iron_sword: { id: "sky_iron_sword", nameKey: "map.item.skyIronSword", stackMax: 1, equipmentSlot: "mainHand" },
   spear: { id: "spear", nameKey: "map.item.spear", stackMax: 1, equipmentSlot: "mainHand" },
@@ -210,7 +213,7 @@ export interface Equipment {
   torso: Extract<EquipmentItemId, "ring_mail" | "fine_ring_mail"> | null;
   hands: Extract<EquipmentItemId, "leather_gloves" | "leather_gloves_black"> | null;
   legs: Extract<EquipmentItemId, "iron_greaves"> | null;
-  feet: Extract<EquipmentItemId, "leather_shoes"> | null;
+  feet: Extract<EquipmentItemId, "leather_shoes" | "hunter_shoes"> | null;
   mainHand: Extract<EquipmentItemId, "sword" | "sky_iron_sword" | "spear"> | null;
   offHand: Extract<EquipmentItemId, "round_shield"> | null;
 }
@@ -284,10 +287,11 @@ export interface SceneItemState {
 /** "market" = rantamarkkina suuren ulkoveden rannalla; kartalla vain markkinan ajan (marketSite.ts). */
 /** "sagehome" = toisen tietäjän koju ja käräjäkivet metsässä. */
 /** "lakefarm" = Koivuranta, kolmas talo järven rannalla (oma kohtaus, ei `yard`-roolia). */
-/** "home" = sankarin poltettu kotiranta, josta uusi matka alkaa. "muori" = äidin äidin siskon asumus metsässä. */
-export type SiteInstanceKind = "yard" | "smithy" | "camp" | "hunt" | "esker" | "lakeside" | "cairn" | "market" | "raiderCamp" | "sagehome" | "lakefarm" | "home" | "muori";
+/** "home" = sankarin poltettu kotiranta, josta uusi matka alkaa. "muori" = äidin äidin siskon asumus metsässä,
+ *  "herbbog" = suo, jolta muori pyytää kyyn ja suopursun. */
+export type SiteInstanceKind = "yard" | "smithy" | "camp" | "hunt" | "esker" | "lakeside" | "cairn" | "market" | "raiderCamp" | "sagehome" | "lakefarm" | "home" | "muori" | "herbbog";
 export const SITE_INSTANCE_KINDS: readonly SiteInstanceKind[] = [
-  "yard", "smithy", "camp", "hunt", "esker", "lakeside", "cairn", "market", "raiderCamp", "sagehome", "lakefarm", "home", "muori",
+  "yard", "smithy", "camp", "hunt", "esker", "lakeside", "cairn", "market", "raiderCamp", "sagehome", "lakefarm", "home", "muori", "herbbog",
 ];
 
 export interface SiteInstance {
@@ -944,7 +948,7 @@ function validEquipment(value: unknown): value is Equipment {
     || !(value.torso === null || value.torso === "ring_mail" || value.torso === "fine_ring_mail")
     || !(value.hands === null || value.hands === "leather_gloves" || value.hands === "leather_gloves_black")
     || !(value.legs === null || value.legs === "iron_greaves")
-    || !(value.feet === null || value.feet === "leather_shoes")) return false;
+    || !(value.feet === null || value.feet === "leather_shoes" || value.feet === "hunter_shoes")) return false;
   if (!(main === null || main === "sword" || main === "sky_iron_sword" || main === "spear")
     || !(off === null || off === "round_shield")) return false;
   return combatLoadout({ mainHand: main, offHand: off }) !== null;
@@ -1006,6 +1010,7 @@ function cloneCampaign(state: ParsedCampaign): CampaignState {
       xp: state.player.xp,
       attributes: { ...state.player.attributes },
       discoveries: [...state.player.discoveries],
+      ...(state.player.background ? { background: state.player.background } : {}),
       gender: state.player.gender,
       satiety: state.player.satiety,
       inventory: { backpack: state.player.inventory.backpack, stacks: state.player.inventory.stacks.map(parseStackCondition) },

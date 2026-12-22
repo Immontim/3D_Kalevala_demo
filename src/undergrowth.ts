@@ -105,6 +105,11 @@ const ZONES: Partial<Record<SceneId, readonly Zone[]>> = {
   lakeside: LAKESHORE,
   lakeruin: LAKESHORE,
   home: LAKESHORE,
+  herbbog: [
+    { plant: "juniper", count: 9, half: [33, 31], gap: 4.5, pair: 0.35, where: (x, z, env) => edge(-0.9, 9)(x, z, env) && env.bog(x, z) < 0.15 },
+    { plant: "leaf", count: 9, half: [31, 29], gap: 4.5, pair: 0.4, where: (x, z, env) => edge(-1.0, 6)(x, z, env) },
+    { plant: "birch", count: 7, half: [33, 31], gap: 2.5, where: edge(0, 8) },
+  ],
   // Muorin asumus: katajaa ja kuusentaimia aukion laidoilla.
   muori: [
     { plant: "juniper", count: 7, half: [26, 26], gap: 4.5, pair: 0.35, where: edge(-0.9, 10) },

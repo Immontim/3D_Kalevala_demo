@@ -3,7 +3,7 @@ import { parseCampaign, serializeCampaign } from "./campaign";
 import { journeyFeature, marketReserve } from "./journeyFeature";
 import { generateMap } from "./generator";
 import {
-  CAMP_INSTANCE_ID, LAKE_FARM_INSTANCE_ID, SAGE_HOME_INSTANCE_ID, HOME_INSTANCE_ID, MUORI_INSTANCE_ID, SMITHY_INSTANCE_ID, YARD_INSTANCE_IDS,
+  CAMP_INSTANCE_ID, LAKE_FARM_INSTANCE_ID, SAGE_HOME_INSTANCE_ID, HOME_INSTANCE_ID, HERB_BOG_INSTANCE_ID, MUORI_INSTANCE_ID, SMITHY_INSTANCE_ID, YARD_INSTANCE_IDS,
   chebyshev, isSeaShoreCell, rngStream, validateCampPlacement, validateMarketPlacement,
   validateLakeFarmPlacement, validateSageHomePlacement, validateShorePlacement, validateSmithyPlacement, validateYardPlacement,
 } from "./placement";
@@ -13,13 +13,13 @@ import { newCampaign } from "./storage";
 import { yardMeadowMap } from "./yardMeadows";
 
 describe("generoidun kartan paikkasijoittelu", () => {
-  it("arpoo kaikki yksitoista pysyvää paikkaa omiin sääntöihinsä", () => {
+  it("arpoo kaikki kaksitoista pysyvää paikkaa omiin sääntöihinsä", () => {
     const seed = 42;
     const generated = generateMap(seed);
     const context = placementContext(generated.map, generated.start);
     const sites = newSiteInstances(seed, generated.map, generated.start);
     expect(sites.map(({ id }) => id)).toEqual([
-      ...SHORE_SITE_IDS, ...YARD_INSTANCE_IDS, SMITHY_INSTANCE_ID, CAMP_INSTANCE_ID, SAGE_HOME_INSTANCE_ID, LAKE_FARM_INSTANCE_ID, HOME_INSTANCE_ID, MUORI_INSTANCE_ID,
+      ...SHORE_SITE_IDS, ...YARD_INSTANCE_IDS, SMITHY_INSTANCE_ID, CAMP_INSTANCE_ID, SAGE_HOME_INSTANCE_ID, LAKE_FARM_INSTANCE_ID, HOME_INSTANCE_ID, MUORI_INSTANCE_ID, HERB_BOG_INSTANCE_ID,
     ]);
 
     const market = marketReserve(seed);
@@ -64,7 +64,7 @@ describe("generoidun kartan paikkasijoittelu", () => {
     const incomplete = { ...state, world: { ...state.world, siteInstances: hunts } };
     const completed = completeSiteInstances(incomplete, 999);
     expect(completed.world.worldSeed).toBe(31);
-    expect(completed.world.siteInstances.filter(({ kind }) => kind !== "hunt" && kind !== "esker")).toHaveLength(11);
+    expect(completed.world.siteInstances.filter(({ kind }) => kind !== "hunt" && kind !== "esker")).toHaveLength(12);
     expect(completed.world.siteInstances.filter(({ kind }) => kind === "hunt" || kind === "esker")).toEqual(hunts);
   });
 

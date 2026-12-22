@@ -613,6 +613,22 @@ export class Sfx {
     n.start();
   }
 
+  /** Kyyn sihinä: korkea, ohut kohina, joka alkaa terävästi ja hiipuu. */
+  viperHiss(strength: number, duration = 0.9) {
+    if (!this.ctx) return;
+    const ctx = this.ctx;
+    const n = this.noise(duration);
+    const f = ctx.createBiquadFilter();
+    f.type = "bandpass";
+    f.frequency.setValueAtTime(5200, ctx.currentTime);
+    f.frequency.linearRampToValueAtTime(3900, ctx.currentTime + duration);
+    f.Q.value = 0.8;
+    const g = ctx.createGain();
+    this.env(g, 0.3 * strength, 0.04, duration);
+    n.connect(f).connect(g).connect(this.channels.effects);
+    n.start();
+  }
+
   /** Karhun murina: matala, pitkä ja karhea (strength 0..1, kesto s). Etäisyys hiljentää. */
   bearGrowl(strength: number, duration = 0.8, distance = 0) {
     if (!this.ctx) return;

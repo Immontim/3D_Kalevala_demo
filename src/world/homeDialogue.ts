@@ -1,8 +1,8 @@
 // Kotiranta ja muori: uuden matkan alku. Pihan jäljet ovat esineitä, joita tutkitaan samalla dialogilla kuin
 // leirin nuotiota. Muori on vapaaehtoinen: pääjuoni alkaa emännästä, vaikka hänen luonaan ei kävisi.
 import type { TextKey } from "../i18n";
-import { MUORI_SITE_ID } from "../map/sites";
-import type { Dialogue, DialogueChoice, DialogueNode, Effect, Rule } from "./types";
+import { HERB_BOG_SITE_ID, MUORI_SITE_ID } from "../map/sites";
+import type { Condition, Dialogue, DialogueChoice, DialogueNode, Effect, Rule } from "./types";
 
 /** Repliikki ja sen kaksi muunnelmaa. */
 const lines = (key: string): readonly TextKey[] => [key, `${key}.2`, `${key}.3`] as TextKey[];
@@ -61,7 +61,29 @@ const CLUE_DIALOGUES: readonly Dialogue[] = [
 ];
 
 const LEAVE: DialogueChoice = { id: "leave", text: lines("dialogue.muori.leave") };
+const SONG_UNKNOWN: Condition = { kind: "flag", flag: "song.bog.unknown" };
+const HERBS_ASKED: Condition = { kind: "flag", flag: "muori.herbsAsked" };
+const HERBS_GIVEN: Condition = { kind: "flag", flag: "muori.herbsGiven" };
+const HERBS_FOUND: Condition = { kind: "all", of: [{ kind: "flag", flag: "herbs.viper" }, { kind: "flag", flag: "herbs.marshTea" }] };
+const all = (...of: Condition[]): Condition => ({ kind: "all", of });
+const not = (of: Condition): Condition => ({ kind: "not", of });
+/** Suolaulu niille, joiden taustaan se ei kuulu: pyyntö, rohdot ja ilmainen harjoitus, kunnes laulu onnistuu. */
+const PRACTICE: DialogueChoice = {
+  id: "practice", text: lines("dialogue.muori.practice"), when: all(SONG_UNKNOWN, HERBS_GIVEN),
+  effects: [{ kind: "startSongLesson", songId: "bog" }],
+};
+const SONG_TOPICS: DialogueChoice[] = [
+  PRACTICE,
+  { id: "give-herbs", text: lines("dialogue.muori.giveHerbs"), when: all(SONG_UNKNOWN, HERBS_ASKED, HERBS_FOUND, not(HERBS_GIVEN)),
+    effects: [flag("muori.herbsGiven"), { kind: "setFlag", flag: "herbs.viper", value: false }, { kind: "setFlag", flag: "herbs.marshTea", value: false }], next: "teach" },
+];
+const ASK_SONG: DialogueChoice[] = [
+  { id: "ask-song", text: lines("dialogue.muori.askSong"), when: all(SONG_UNKNOWN, not(HERBS_ASKED)),
+    effects: [flag("muori.herbsAsked"), { kind: "revealSite", siteId: HERB_BOG_SITE_ID }], next: "song" },
+  { id: "ask-herbs", text: lines("dialogue.muori.askHerbs"), when: all(SONG_UNKNOWN, HERBS_ASKED, not(HERBS_FOUND), not(HERBS_GIVEN)), next: "herbs" },
+];
 const TOPICS: DialogueChoice[] = [
+  ...SONG_TOPICS,
   { id: "ask-family", text: lines("dialogue.muori.askFamily"), when: { kind: "flag", flag: "muori.familyAsked", value: false },
     effects: [flag("muori.familyAsked")], next: "family" },
   { id: "ask-arrows", text: lines("dialogue.muori.askArrows"), next: "arrows",
@@ -72,6 +94,7 @@ const TOPICS: DialogueChoice[] = [
     effects: [flag("muori.markAsked")] },
   { id: "ask-where", text: lines("dialogue.muori.askWhere"),
     effects: [{ kind: "revealSite", siteId: "@nearestYard" }, flag("muori.farmDirected")], next: "where" },
+  ...ASK_SONG,
 ];
 const answer = (key: string): DialogueNode => ({ text: lines(key), choices: [...TOPICS, LEAVE] });
 
@@ -80,7 +103,12 @@ export const MUORI_DIALOGUE: Dialogue = {
   sceneId: "muori",
   npcId: "muori",
   intent: "Äidin täti, erakkona elävä rohtomuori. Tunnistaa nuolet pohjoisiksi, pelästyy nokimerkkiä nimeämättä sen tekijää ja neuvoo lähimpään taloon.",
-  entries: [{ when: { kind: "flag", flag: "muori.met" }, node: "greet" }, { node: "first" }],
+  entries: [
+    { when: all(SONG_UNKNOWN, HERBS_GIVEN, { kind: "flag", flag: "muori.lessonFailed" }), node: "again" },
+    { when: all(SONG_UNKNOWN, HERBS_GIVEN), node: "teach" },
+    { when: { kind: "flag", flag: "muori.songTaught" }, node: "taught" },
+    { when: { kind: "flag", flag: "muori.met" }, node: "greet" }, { node: "first" },
+  ],
   nodes: {
     first: { text: lines("dialogue.muori.first"), choices: [...TOPICS, LEAVE].map((choice) => ({ ...choice, effects: [...(choice.effects ?? []), flag("muori.met")] })) },
     greet: answer("dialogue.muori.greet"),
@@ -88,12 +116,35 @@ export const MUORI_DIALOGUE: Dialogue = {
     arrows: answer("dialogue.muori.arrows"),
     mark: answer("dialogue.muori.mark"),
     where: answer("dialogue.muori.where"),
+    song: answer("dialogue.muori.song"),
+    herbs: answer("dialogue.muori.herbs"),
+    teach: answer("dialogue.muori.teach"),
+    again: answer("dialogue.muori.again"),
+    // Kehu kuullaan kerran heti opetuksen jälkeen.
+    taught: { text: lines("dialogue.muori.taught"), choices: [...TOPICS, LEAVE].map((choice) => ({ ...choice, effects: [...(choice.effects ?? []), { kind: "setFlag", flag: "muori.songTaught", value: false }] })) },
   },
 };
 
 export const HOME_DIALOGUES: readonly Dialogue[] = [...CLUE_DIALOGUES, MUORI_DIALOGUE];
 
 export const HOME_RULES: readonly Rule[] = [
+  {
+    id: "muori.song-learned",
+    intent: "Kun muori on saanut rohdot ja harjoitus onnistuu, suolaulu tulee ensimmäiseen laulupaikkaan.",
+    on: { type: "song.performed", songId: "bog", context: "lesson", success: true, sceneId: "muori" },
+    when: all(SONG_UNKNOWN, HERBS_GIVEN),
+    then: [
+      { kind: "setFlag", flag: "song.bog.unknown", value: false }, flag("muori.songTaught"),
+      { kind: "message", text: "song.lesson.bogLearned", sub: "song.lesson.bogLearnedSub" },
+    ],
+  },
+  {
+    id: "muori.song-failed",
+    intent: "Epäonnistunut suolaulun harjoitus: muori rohkaisee ja uusinta on ilmainen.",
+    on: { type: "song.performed", songId: "bog", context: "lesson", success: false, sceneId: "muori" },
+    when: all(SONG_UNKNOWN, HERBS_GIVEN),
+    then: [flag("muori.lessonFailed")],
+  },
   {
     id: "home-arrived",
     intent: "Kun sankari astuu ensimmäisen kerran kotirantaan, matkan alustus on nähty eikä sitä näytetä uudelleen.",

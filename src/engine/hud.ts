@@ -1,6 +1,7 @@
 import { AttackDef, COMBAT, StrikeStyle, angleBetween, canStrikeHeavy, chargeLevel, exhausted, makeAttack, shieldWearStage, strikeSurcharge } from "../combat";
 import { t } from "../i18n";
 import { heroStats } from "../progression";
+import { songSlots } from "../songLogic";
 import { xpLabel } from "../ui/heroProgress";
 import { campaignStore } from "./store";
 import type { OutMessage } from "../world/types";
@@ -205,7 +206,7 @@ export function updateHud() {
   const s = $("psong");
   s.style.width = `${(g.songPower / COMBAT.songMax) * 100}%`;
   s.classList.toggle("full", g.songPower >= COMBAT.songMax);
-  $("songReady").textContent = g.songPower >= COMBAT.songMax ? t("hud.ready") : "";
+  $("songReady").textContent = g.songPower >= COMBAT.songMax && songSlots(campaignStore().get().engine.flags).some(Boolean) ? t("hud.ready") : "";
 
   // Kilpien kesto.
   const shieldBar = (id: string, a: Actor | null) => {

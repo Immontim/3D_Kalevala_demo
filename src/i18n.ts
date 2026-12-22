@@ -7,6 +7,7 @@ import { COUPLE_EN, COUPLE_FI } from "./coupleText";
 import { TRADER_EN, TRADER_FI } from "./traderText";
 import { HEALING_EN, HEALING_FI } from "./healingText";
 import { URHO_EN, URHO_FI } from "./urhoText";
+import { BACKGROUND_EN, BACKGROUND_FI, HERB_EN, HERB_FI } from "./backgroundText";
 import { HOME_EN, HOME_FI } from "./homeText";
 import { LAKE_FARM_EN, LAKE_FARM_FI } from "./lakeFarmText";
 import { MARKET_NEWS_EN, MARKET_NEWS_FI } from "./marketNewsText";
@@ -21,6 +22,8 @@ const FI = {
   ...TRADER_FI,
   ...HEALING_FI,
   ...URHO_FI,
+  ...BACKGROUND_FI,
+  ...HERB_FI,
   ...HOME_FI,
   ...LAKE_FARM_FI,
   ...MARKET_NEWS_FI,
@@ -241,7 +244,7 @@ const FI = {
   "song.sleep.name": "Pohjolan uni",
   "song.sleepSuccess": "Pohjolan uni on laulettu",
   "song.sleepNoListener": "Laulu odottaa kuulijaansa",
-  "song.lesson.hint": "Tietäjä laulaa säkeen: paina välilyöntiä tahdissa, kun merkki on sinisen alueen kohdalla.",
+  "song.lesson.hint": "Opettaja laulaa säkeen: paina välilyöntiä tahdissa, kun merkki on sinisen alueen kohdalla.",
   "song.lesson.learned": "Opit laulun: Pohjolan uni",
   "song.lesson.learnedSub": "Laulu on laulupaikassasi",
   "song.lesson.failed": "Laulu ei vielä tarttunut",
@@ -404,7 +407,7 @@ const FI = {
   "start.help.weaponBlock": "<b>Ilman kilpeä</b> torjunnan pitää vastata iskua: torjunnan aikana iskunappi valitsee sivu-, ylä- tai pistotorjunnan.",
   "start.help.stamina": "<b>Sininen palkki</b> on kestävyys: lyönnit ja torjunnat kuluttavat sitä, ja se palautuu hitaasti. Peräkkäiset lähitaisteluiskut maksavat 2–4 pistettä lisää. Onnistunut torjunta tai kahden sekunnin tauko iskuissa nollaa lisähinnan. Uupuneena et voi torjua, ja lyöntisi ovat heikkoja.",
   "start.help.dodge": "<b>Shift + A/D/S</b>: väistöaskel sivulle tai taakse",
-  "start.help.song": "<b>Q</b>: kun laulun voima on täynnä, peli pysähtyy ja valitset osaamasi laulun napsauttamalla tai laulupaikan pikanäppäimellä. Alussa osaat vain Suolaulun; muut laulut opit tietäjältä. Sitten aika hidastuu ja laulat: paina <b>välilyöntiä</b>, kun merkki on riimun sinisellä alueella. Mitä useampi osuma, sitä vahvempi loitsu. Vastustajan osuma katkaisee laulun.",
+  "start.help.song": "<b>Q</b>: kun laulun voima on täynnä, peli pysähtyy ja valitset osaamasi laulun napsauttamalla tai laulupaikan pikanäppäimellä. Tietäjän opin saanut osaa Suolaulun alusta asti; muut laulut opit matkalla. Sitten aika hidastuu ja laulat: paina <b>välilyöntiä</b>, kun merkki on riimun sinisellä alueella. Mitä useampi osuma, sitä vahvempi loitsu. Vastustajan osuma katkaisee laulun.",
   "start.help.pause": "<b>Esc</b> avaa tauon ja näppäinasetukset. <b>I</b> avaa tai sulkee inventaarion. Kun kilven alla oleva XP-palkki täyttyy, saat yhden ominaisuuspisteen. Voit jakaa pisteitä inventaariossa tai säästää ne myöhemmäksi.",
   "start.help.footer": "Vastustajan terä hehkuu, kun isku on tulossa, ja iskun suunta näkyy hänen nimensä alla. Laulun voima kasvaa osumista ja täydellisistä torjunnoista.",
   "start.begin": "Aloita",
@@ -699,6 +702,7 @@ const FI = {
   "credits.hen": "Kana: ”Halva the Chicken”, tekijä Pia Heugel",
   "credits.pig": "Possu: ”Piglet”, tekijä grs",
   "credits.fowl": "Kukko ja toinen kana: ”Handpainted rooster and hen”, tekijä Enkarra",
+  "credits.snake": "Kyy: ”Snake model”, tekijä dercruz926",
   "credits.bear": "Karhu: ”Realistic Animated Bear 3D Model”, tekijä WildMesh_3D",
   "credits.cc0": "Maaston, puiden ja kasvien skannit: Poly Haven (CC0). Muut mallit on tehty tätä peliä varten.",
   "loadout.swordShield.name": "Miekka ja kilpi",
@@ -1088,6 +1092,8 @@ const EN = {
   ...TRADER_EN,
   ...HEALING_EN,
   ...URHO_EN,
+  ...BACKGROUND_EN,
+  ...HERB_EN,
   ...HOME_EN,
   ...LAKE_FARM_EN,
   ...MARKET_NEWS_EN,
@@ -1308,7 +1314,7 @@ const EN = {
   "song.sleep.name": "Sleep of Pohjola",
   "song.sleepSuccess": "The Sleep of Pohjola is sung",
   "song.sleepNoListener": "The song waits for its listener",
-  "song.lesson.hint": "The sage sings a verse: press Space in time when the marker is over the blue zone.",
+  "song.lesson.hint": "Your teacher sings a verse: press Space in time when the marker is over the blue zone.",
   "song.lesson.learned": "You learned the song: Sleep of Pohjola",
   "song.lesson.learnedSub": "The song is in your song slots",
   "song.lesson.failed": "The song has not taken hold yet",
@@ -1471,7 +1477,7 @@ const EN = {
   "start.help.weaponBlock": "<b>Without a shield</b>, your guard must match the attack: while blocking, use a strike button to choose a side, high or thrust guard.",
   "start.help.stamina": "The <b>blue bar</b> is stamina. Strikes and blocks consume it, and it recovers slowly. Consecutive melee attacks cost 2–4 extra points. A successful block or two seconds between attacks resets the extra cost. When exhausted, you cannot block and your strikes are weak.",
   "start.help.dodge": "<b>Shift + A/D/S</b>: dodge step to the side or back",
-  "start.help.song": "<b>Q</b>: when song power is full, the game pauses and you choose a known song by clicking or using its slot shortcut. You begin with only the Swamp Song; learn the other songs from the sage. Time then slows as you sing: press <b>Space</b> when the marker is over a rune's blue zone. More beats make a stronger spell. An enemy hit interrupts the song.",
+  "start.help.song": "<b>Q</b>: when song power is full, the game pauses and you choose a known song by clicking or using its slot shortcut. A hero taught by a sage begins with the Swamp Song; learn the other songs on your journey. Time then slows as you sing: press <b>Space</b> when the marker is over a rune's blue zone. More beats make a stronger spell. An enemy hit interrupts the song.",
   "start.help.pause": "<b>Esc</b> pauses the game and opens key bindings. <b>I</b> opens or closes the inventory. Each time the XP bar below your shield fills, you earn an attribute point. Assign points in the inventory or save them for later.",
   "start.help.footer": "An opponent's blade glows when a strike is coming, and its direction appears below their name. Song power grows from hits and perfect blocks.",
   "start.begin": "Begin",
@@ -1766,6 +1772,7 @@ const EN = {
   "credits.hen": "Hen: “Halva the Chicken” by Pia Heugel",
   "credits.pig": "Pig: “Piglet” by grs",
   "credits.fowl": "Rooster and second hen: “Handpainted rooster and hen” by Enkarra",
+  "credits.snake": "Viper: “Snake model” by dercruz926",
   "credits.bear": "Bear: “Realistic Animated Bear 3D Model” by WildMesh_3D",
   "credits.cc0": "Ground, tree and plant scans: Poly Haven (CC0). Other models were made for this game.",
   "loadout.swordShield.name": "Sword and shield",

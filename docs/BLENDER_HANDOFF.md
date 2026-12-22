@@ -156,6 +156,9 @@ Päivitetty 2026-12-22 (Codex, pohja `origin/main` `8a1053e`, `codex/hero-face`,
   rungon lohkoja (`HAM_D`). Kuolinasennossa runko lepää maassa (`DEATH_SINK`, `fit_death_head`).
   Riskit: peppu ulkonee 0,08 × säkä kintereen taakse, pakaran ja säären välissä 2–3 cm:n reunus, turkin raidat
   säteilevät hännästä (ympärysmitan mukainen UV hylättiin), säkäkyttyrä puuttuu, pää putkimainen, kuollut ruho jäykkä.
+- **Kyy ja suopursu** (`kyy.py` → `animals/kyy.glb`, `suopursu.py` → `suopursu.glb`; pelissä v10.10). Kyy on yksi verkko
+  ilman luurankoa (5 360 kolmiota), asennot muotoavaimina `lepo`, `isku`, `kuollut`, perusasento valpas, isku kohti +Z.
+  Pelissä 1,45-kertainen. Suopursu 4 974 kolmiota, 0,8 m, verteksivärit, molemminpuolinen.
 - **Taustalinnut** (`linnut.glb`, `birds.py`): juuret `peippo`, `rastas`, `korppi`; osat `<laji>_runko`/`_siivet`/`_paa`.
   Y ylös, nokka +Z, jalat y = 0. Saranat ja mitat skriptissä; siipiverkon `fold` taittaa siivet suppuun.
 

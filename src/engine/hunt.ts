@@ -27,6 +27,7 @@ import { showMsg } from "./hud";
 import { bindings, strikeHeld } from "./input";
 import { choosing, songState } from "./song";
 import { traceProjectile, type ProjectileContact } from "./projectileTrace";
+import { isViperBody, viperArrowHit, viperBodies, viperRoot } from "./herbBog";
 import type { Pickable } from "./sceneItems";
 import { DEG, aim, g, inputs, sfx } from "./state";
 import { isPlayerSneaking } from "./playerSneak";
@@ -296,7 +297,7 @@ export function rebindHeroBow() {
 
 /** Ampuminen apajilla ja taistelussa. Rauhallisen kohtauksen muuttuessa vaaralliseksi jousi on heti käytössä. */
 function bowAllowed() {
-  return HUNTING || !g.encounter.peaceful || g.enemies.length > 0;
+  return HUNTING || g.danger || !g.encounter.peaceful || g.enemies.length > 0;
 }
 
 export function bowActive() {
@@ -363,7 +364,7 @@ function preyBodies() {
     const yaw = e.view.root.rotation.y, side = dead ? DEAD_HARE_SIDE : 0;
     const x = e.prey.x + Math.cos(yaw) * side, z = e.prey.z - Math.sin(yaw) * side;
     return { id: e.prey.id, x, y: groundHeight(x, z) + (dead ? 0.1 : def.hitHeight), z, radius: dead ? 0.18 : def.hitRadius };
-  }), ...boarBodies(true), ...mooseBodies(true), ...bearBodies()];
+  }), ...boarBodies(true), ...mooseBodies(true), ...bearBodies(), ...viperBodies()];
 }
 
 /**
@@ -566,8 +567,9 @@ function settleArrow(f: FlyingArrow, hit: ProjectileContact) {
   // Hirvi: nuoli kiinnittyy osumaa lähimpään luuhun, jolloin se seuraa ravia ja kaatumista.
   const moose = hit.kind === "body" && isMooseBody(hit.id) ? mooseArrowHost(hit.id!, hit) : null;
   const bear = hit.kind === "body" && isBearBody(hit.id) ? bearRoot() : null;
-  const e = hit.kind === "body" && !boar && !moose && !bear ? game.find((x) => x.prey.id === hit.id) ?? null : null;
-  stickArrow(f, hit, e, boar ?? bear ?? (moose ? { id: moose.id, root: moose.host } : null));
+  const viper = hit.kind === "body" && isViperBody(hit.id) ? viperRoot() : null;
+  const e = hit.kind === "body" && !boar && !moose && !bear && !viper ? game.find((x) => x.prey.id === hit.id) ?? null : null;
+  stickArrow(f, hit, e, boar ?? bear ?? viper ?? (moose ? { id: moose.id, root: moose.host } : null));
   sfx.arrowImpact(hit.kind === "static" ? hit.surface ?? "wood" : hit.kind);
   if (moose) {
     // Hirvi kaatuu arvotulla 3–5 osumalla ruhoon tai päähän (moose.ts); jalat eivät ole osuma-aluetta.
@@ -577,6 +579,8 @@ function settleArrow(f: FlyingArrow, hit: ProjectileContact) {
   } else if (bear) {
     const result = bearArrowHit(f.draw, hit);
     g.events.push(`pelaaja:nuoli:karhu:${result}`);
+  } else if (viper) {
+    g.events.push(`pelaaja:nuoli:kyy:${viperArrowHit(hit)}`);
   } else if (boar) {
     const result = boarArrowHit(hit.id!, f.draw, hit, f.from);
     if (result === "dead") hunt.bag++;

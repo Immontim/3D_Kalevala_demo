@@ -114,7 +114,7 @@ export function mapFeatureCandidates(
 }
 
 /** Paikat, jotka eivät siirrä erikoisuutta: ne tulevat ja menevät tai sijoitetaan vasta erikoisuuden jälkeen. */
-const PLACED_AFTER_FEATURE = new Set(["hunt", "esker", "raiderCamp", "sagehome", "lakefarm", "home", "muori", "market"]);
+const PLACED_AFTER_FEATURE = new Set(["hunt", "esker", "raiderCamp", "sagehome", "lakefarm", "home", "muori", "herbbog", "market"]);
 
 /** Paikat, joita erikoisuus väistää. */
 export function featureBlockers<T extends { kind: string }>(sites: readonly T[]): T[] {

@@ -218,6 +218,9 @@ export const SONG_UNLOCK_FLAG: Partial<Record<SongId, string>> = {
   heal: "song.heal.learned", sleep: "song.sleep.learned", strength: "song.strength.learned",
 };
 
+/** Taustan mukaan suolaulu voi puuttua alussa. Vanhoilla matkoilla lippua ei ole, joten he osaavat laulun. */
+export const BOG_SONG_UNKNOWN_FLAG = "song.bog.unknown";
+
 /** Laulun kiinteä paikka (indeksi). Voimistava laulu on aina neljäntenä, opittiin se missä järjestyksessä tahansa. */
 export const SONG_FIXED_SLOT: Partial<Record<SongId, number>> = { strength: 3 };
 
@@ -227,10 +230,11 @@ export const SONG_SLOTS: readonly (SongId | null)[] = ["bog", null, null, null, 
 /** Laulupaikat kampanjan lippujen mukaan: opeteltu laulu ilmestyy omaan kiinteään tai ensimmäiseen vapaaseen paikkaan. */
 export function songSlots(flags: Readonly<Record<string, boolean>>): (SongId | null)[] {
   const slots: (SongId | null)[] = [...SONG_SLOTS];
+  if (flags[BOG_SONG_UNKNOWN_FLAG]) slots[0] = null;
   for (const id of Object.keys(SONG_UNLOCK_FLAG) as SongId[]) {
     const flag = SONG_UNLOCK_FLAG[id];
     if (!flag || flags[flag] !== true || slots.includes(id)) continue;
-    const free = SONG_FIXED_SLOT[id] ?? slots.indexOf(null);
+    const free = SONG_FIXED_SLOT[id] ?? slots.indexOf(null, 1);   // ensimmäinen paikka on aina suolaulun
     if (free >= 0) slots[free] = id;
   }
   return slots;

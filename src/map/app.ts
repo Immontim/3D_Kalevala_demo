@@ -7,6 +7,7 @@ import cairnSiteEmptyUrl from "../../assets/map/cairn-site-empty.png?url";
 import homeSiteUrl from "../../assets/map/home-site.png?url";
 import huntSiteUrl from "../../assets/map/hunt-site.png?url";
 import marketSiteUrl from "../../assets/map/market-site.png?url";
+import herbBogSiteUrl from "../../assets/map/herbbog-site.png?url";
 import muoriSiteUrl from "../../assets/map/muori-site.png?url";
 import sageHomeSiteUrl from "../../assets/map/sagehome-site.png?url";
 import smithySiteUrl from "../../assets/map/smithy-site.png?url";
@@ -22,6 +23,8 @@ import { advanceHuntGrounds, isHuntInstance, removeHuntGround } from "./huntGrou
 import { createWorldMapState, mapCell, moveOnMap, type MapDirection, type MapPosition } from "./domain";
 import { generateMap } from "./generator";
 import { journeyFeature } from "./journeyFeature";
+import { applyBackground, needsBackground } from "./background";
+import { mountBackgroundChoice, type BackgroundChoice } from "./backgroundChoice";
 import { mountJourneyIntro, shouldShowIntro, type JourneyIntro } from "./journeyIntro";
 import { advanceMarket } from "./marketSite";
 import { marketAt } from "./marketSeason";
@@ -59,7 +62,7 @@ import { questJournalEntries } from "../world/questJournal";
 const TILE = 48;
 const VIEW_COLS = 17;
 const VIEW_ROWS = 13;
-const SCENE_SHORTCUTS = ["yard", "smithy", "lakeside", "lakeruin", "cairnfield", "clearing", "homestead", "wilds", "esker", "ambush", "market", "sagehome", "lakefarm", "home", "muori", "rotko"] as const satisfies readonly SceneId[];
+const SCENE_SHORTCUTS = ["yard", "smithy", "lakeside", "lakeruin", "cairnfield", "clearing", "homestead", "wilds", "esker", "ambush", "market", "sagehome", "lakefarm", "home", "muori", "herbbog", "rotko"] as const satisfies readonly SceneId[];
 
 const HERO_FRAME: Record<MapDirection, [number, number]> = {
   up: [0, 2], right: [1, 2], down: [2, 2], left: [3, 2],
@@ -182,6 +185,17 @@ function buildUi(root: HTMLElement) {
   ending.innerHTML = `<div class="map-modal-card ending-card"><div class="ending-band" aria-hidden="true"></div><div class="ending-ornament" aria-hidden="true">◆ ❖ ◆</div><h2 id="endingTitle">${t("ending.title")}</h2><p class="ending-subtitle">${t("ending.subtitle")}</p><div class="ending-ornament small" aria-hidden="true">❖</div><div class="ending-columns"><section><h3>${t("ending.statsTitle")}</h3><ul id="endingStats" class="ending-list"></ul></section><section><h3>${t("ending.sideTitle")}</h3><ul id="endingSide" class="ending-list"></ul></section></div><div class="ending-actions"><button id="endingContinue" type="button">${t("ending.continue")}</button><button id="endingNew" type="button">${t("ending.newJourney")}</button></div><div class="ending-ornament" aria-hidden="true">◆ ❖ ◆</div><div class="ending-band" aria-hidden="true"></div><p class="ending-version">${t("map.title")} · ${VERSION}</p></div>`;
   settings.querySelector(".map-review")!.before(audioControls());
   root.append(header, layout, footer, settings, ending);
+  backgroundChoice = mountBackgroundChoice(root, {
+    onChoose: (background, gender) => {
+      const next = applyBackground(campaign, background, gender);
+      if (!saveCampaign(next)) { setMessage(t("map.saveFailed")); return; }
+      campaign = next;
+      backgroundChoice?.close();
+      renderMap();
+      renderUi();
+      intro?.open();
+    },
+  });
   intro = mountJourneyIntro(root, { onStart: () => { openScene("home", HOME_SITE_ID); } });
   questJournal = mountQuestJournal(journalRoot, {
     onToggle: () => setJournalExpanded(!journalExpanded),
@@ -275,6 +289,7 @@ function renderMapReviewPreview() {
     else if (site.kind === "sagehome") imageTile(ctx, sageHomeSite, px, py);
     else if (site.kind === "home") imageTile(ctx, homeSite, px, py);
     else if (site.kind === "muori") imageTile(ctx, muoriSite, px, py);
+    else if (site.kind === "herbbog") imageTile(ctx, herbBogSite, px, py);
   }
   drawHero(ctx, campaign.world.x * TILE, campaign.world.y * TILE);
 }
@@ -401,6 +416,7 @@ function siteMessage(siteId: string | undefined, fallback: string) {
   if (scene === "lakefarm") return t("map.lakefarmFound");
   if (scene === "home") return t("map.homeFound");
   if (scene === "muori") return t("map.muoriFound");
+  if (scene === "herbbog") return t("map.herbbogFound");
   if (scene === "wilds") return t("map.huntFound");
   if (scene === "esker") return t("map.eskerFound");
   return fallback;
@@ -442,6 +458,7 @@ function openScene(scene: SceneId, site?: string): boolean {
 
 let endingOpen = false;
 let intro: JourneyIntro | null = null;
+let backgroundChoice: BackgroundChoice | null = null;
 
 /** Loppuruutu: voitetun kampanjan tilasto kartan ilmeellä. Sulkeminen merkitsee sen nähdyksi. */
 function openEnding() {
@@ -522,7 +539,15 @@ function restartJourney(confirmFirst = true) {
   setMessage(saved ? t("map.journeyRestarted") : t("map.saveFailed"));
   renderMap();
   renderUi();
-  if (saved && shouldShowIntro(campaign)) intro?.open();
+  if (saved) openJourneyStart();
+}
+
+/** Uuden matkan alku: ensin tausta, sitten alustus. Palauttaa false, jos matka on jo käynnissä. */
+function openJourneyStart(): boolean {
+  if (needsBackground(campaign)) backgroundChoice?.open(campaign.player.gender);
+  else if (shouldShowIntro(campaign)) intro?.open();
+  else return false;
+  return true;
 }
 
 function selectGender(gender: PlayerGender) {
@@ -626,6 +651,9 @@ sageHomeSite.addEventListener("load", renderMap);
 const homeSite = new Image();
 homeSite.addEventListener("load", renderMap);
 homeSite.src = homeSiteUrl;
+const herbBogSite = new Image();
+herbBogSite.addEventListener("load", renderMap);
+herbBogSite.src = herbBogSiteUrl;
 const muoriSite = new Image();
 muoriSite.addEventListener("load", renderMap);
 muoriSite.src = muoriSiteUrl;
@@ -892,6 +920,7 @@ function renderMap() {
         if (sceneId === "sagehome") imageTile(ctx, sageHomeSite, px, py);
         if (sceneId === "home") imageTile(ctx, homeSite, px, py);
         if (sceneId === "muori") imageTile(ctx, muoriSite, px, py);
+        if (sceneId === "herbbog") imageTile(ctx, herbBogSite, px, py);
       }
       if (visibility === "remembered") {
         ctx.fillStyle = "rgba(20, 17, 13, 0.44)";
@@ -913,7 +942,7 @@ function onKeyDown(event: KeyboardEvent) {
     if (event.code === "Escape") { event.preventDefault(); closeEnding(); }
     return;
   }
-  if (intro?.isOpen) return;
+  if (intro?.isOpen || backgroundChoice?.isOpen) return;
   if (settingsOpen) {
     if (event.code === "Escape") { event.preventDefault(); toggleSettings(false); }
     return;
@@ -998,7 +1027,7 @@ export function initMap() {
   }
   window.addEventListener("keydown", onKeyDown);
   if (shouldShowEnding(campaign)) openEnding();
-  else if (shouldShowIntro(campaign)) intro?.open();
+  else openJourneyStart();
   (window as unknown as { __map: unknown }).__map = {
     get state() { return structuredClone(campaign); },
     /** Vain ylöspäin, jotta jo sijoitetut pisteet pysyvät voimassa. */

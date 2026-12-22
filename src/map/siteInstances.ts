@@ -7,7 +7,7 @@ import { generateMap } from "./generator";
 import { ensureHuntGrounds } from "./huntGrounds";
 import {
   CAMP_INSTANCE_ID, LAKE_FARM_INSTANCE_ID, SAGE_HOME_INSTANCE_ID, SMITHY_INSTANCE_ID, YARD_INSTANCE_IDS,
-  placeCampInstance, placeHomeInstance, placeLakeFarmInstance, placeMuoriInstance, placeSageHomeInstance, placeShoreSites, placeSmithyInstance,
+  placeCampInstance, placeHerbBogInstance, placeHomeInstance, placeLakeFarmInstance, placeMuoriInstance, placeSageHomeInstance, placeShoreSites, placeSmithyInstance,
   placeYardInstances, type PlacementContext,
 } from "./placement";
 import { SHORE_SITE_IDS } from "./sites";
@@ -100,7 +100,9 @@ function withHome(seed: number, map: WorldMapDefinition, start: MapPosition, sit
   const home = placeHomeInstance(seed, context, sites, feature);
   if (!home) return [...sites];
   const muori = placeMuoriInstance(seed, context, [...sites, home], feature);
-  return muori ? [...sites, home, muori] : [...sites, home];
+  if (!muori) return [...sites, home];
+  const bog = placeHerbBogInstance(seed, context, [...sites, home, muori], feature);
+  return [...sites, home, muori, ...(bog ? [bog] : [])];
 }
 
 const REQUIRED_FIXED_IDS = [...SHORE_SITE_IDS, ...YARD_INSTANCE_IDS, SMITHY_INSTANCE_ID, CAMP_INSTANCE_ID];

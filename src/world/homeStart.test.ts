@@ -2,13 +2,16 @@ import { describe, expect, it } from "vitest";
 import { parseCampaign, serializeCampaign, type CampaignState } from "../map/campaign";
 import { createCampaignStore } from "../map/campaignStore";
 import { shouldShowIntro } from "../map/journeyIntro";
-import { HOME_SITE_ID, MUORI_SITE_ID } from "../map/sites";
+import { applyBackground, type HERO_BACKGROUNDS } from "../map/background";
+import { HERB_BOG_SITE_ID, HOME_SITE_ID, MUORI_SITE_ID, sceneForMapSite } from "../map/sites";
 import { newCampaign } from "../map/storage";
 import { visitSite } from "../progression";
+import { songSlots } from "../songLogic";
 import { GAME_WORLD } from "./content";
 import { resolveSiteId } from "./instances";
 import { questJournalEntries } from "./questJournal";
 import { createWorldRuntime, type ActiveDialogue } from "./runtime";
+import { withFlag } from "./state";
 
 function journey(state: CampaignState = newCampaign(42)) {
   const store = createCampaignStore(state, () => true);
@@ -103,5 +106,40 @@ describe("uuden matkan alku kotirannassa", () => {
     const { quests } = journey(loaded);
     expect(quests()).not.toContain("find-family");
     expect(resolveSiteId(loaded, "@nearestYard")).toBeNull();
+  });
+
+  const started = (background: typeof HERO_BACKGROUNDS[number]) => journey(applyBackground(newCampaign(42), background, "male"));
+  const collect = (store: ReturnType<typeof started>["store"], flag: string) =>
+    store.update((state) => ({ ...state, engine: withFlag(state.engine, flag, true) }));
+
+  it.each(["warrior", "hunter"] as const)("muori opettaa suolaulun rohdoista, ja uusinta on ilmainen (%s)", (background) => {
+    const { store, world, choose, known, has, quests } = started(background);
+    const lesson = (success: boolean) =>
+      world.post({ type: "song.performed", songId: "bog", context: "lesson", success, hits: success ? 6 : 1, sceneId: "muori" });
+    const site = () => sceneForMapSite(HERB_BOG_SITE_ID, store.get().world.siteInstances, store.get().engine.flags);
+    expect(songSlots(store.get().engine.flags)[0]).toBeNull();
+    expect(site()).toBeNull();
+    choose(world.startDialogue("muori", "muori"), "ask-song");
+    expect(known(HERB_BOG_SITE_ID)).toBe(true);
+    expect(site()).toBe("herbbog");
+    expect(quests()).toContain("swamp-song");
+    collect(store, "herbs.viper");
+    expect(choices(world.startDialogue("muori", "muori"))).not.toContain("give-herbs");
+    collect(store, "herbs.marshTea");
+    const teach = choose(world.startDialogue("muori", "muori"), "give-herbs");
+    expect(choices(teach)).toContain("practice");
+    lesson(false);
+    expect(has("song.bog.unknown")).toBe(true);
+    expect(choices(world.startDialogue("muori", "muori"))).toContain("practice");
+    expect(parseCampaign(serializeCampaign(store.get()))).toEqual(store.get());
+    lesson(true);
+    expect(songSlots(store.get().engine.flags)[0]).toBe("bog");
+    expect(quests()).not.toContain("swamp-song");
+    expect(choices(world.startDialogue("muori", "muori"))).toEqual(["ask-family", "ask-where", "leave"]);
+  });
+
+  it("tietäjän opin saaneelle muori ei tarjoa laulua", () => {
+    const { world } = started("sage");
+    expect(choices(world.startDialogue("muori", "muori"))).toEqual(["ask-family", "ask-where", "leave"]);
   });
 });

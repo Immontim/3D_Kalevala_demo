@@ -16,6 +16,9 @@ export const LAKE_FARM_SITE_ID = "lakefarm";
 /** Sankarin poltettu koti meren rannalla ja muorin asumus metsässä. Vain uusilla matkoilla. */
 export const HOME_SITE_ID = "home";
 export const MUORI_SITE_ID = "muori";
+/** Muorin yrttisuo: kartalla vasta, kun muori on pyytänyt rohdot. */
+export const HERB_BOG_SITE_ID = "herbbog";
+export const HERB_BOG_REQUIRES_FLAG = "muori.herbsAsked";
 /** @deprecated 20×20-prototyypin koordinaatti; generoitu peli käyttää market-instanssia. */
 export const MARKET_POSITION = { x: 1, y: 13 } as const satisfies MapPosition;
 export type MapSiteMovement = "fixed" | "mobile";
@@ -78,6 +81,7 @@ const SITE_KIND_RULES: Record<SiteInstanceKind, {
   lakefarm: { sceneId: "lakefarm", lifetime: "persistent" },
   home: { sceneId: "home", lifetime: "persistent" },
   muori: { sceneId: "muori", lifetime: "persistent" },
+  herbbog: { sceneId: "herbbog", lifetime: "persistent", requiresFlag: HERB_BOG_REQUIRES_FLAG },
 };
 
 /**

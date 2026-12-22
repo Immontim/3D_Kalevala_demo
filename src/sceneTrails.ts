@@ -4,6 +4,7 @@ import { isWideAmbushTerrain, type AmbushVariant } from "./ambushTerrain";
 import { wideLand } from "./ambushWide";
 import type { SceneId } from "./app/route";
 import { ESKER_PATHS } from "./esker";
+import { HERB_TRAIL } from "./herbBogLayout";
 import { MARKET_SQUARE } from "./marketLayout";
 import { noise2 } from "./noise";
 import { SAGE_TRAILS } from "./sageHomeLayout";
@@ -97,6 +98,7 @@ export function sceneTrails(scene: SceneId, ambush: AmbushVariant | boolean = fa
     ], 56)];
   }
   if (scene === "ambush" && ambushOnEsker) return [AMBUSH_ESKER_PATH];
+  if (scene === "herbbog") return [curve([...HERB_TRAIL], 40)];
   if (scene === "rotko") {
     // Kuivunut puronuoma mutkittelee rotkon pohjaa pitkin polunsuulta lipan eteen.
     const pts: Vec2[] = [];

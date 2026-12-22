@@ -7,7 +7,11 @@ export interface Attributes {
   will: number;
 }
 
+/** Uuden matkan tausta (map/background.ts). Puuttuva = matka alkoi ennen taustoja. */
+export type HeroBackground = "sage" | "warrior" | "hunter";
+
 export interface Progression {
+  background?: HeroBackground;
   xp: number;
   attributes: Attributes;
   discoveries: string[];
@@ -22,14 +26,18 @@ function total(a: Attributes) {
   return a.strength + a.resilience + a.will;
 }
 
+/** Pisteet, jotka sankarilla on ilman tasonnousuja. */
+const startingPoints = ({ background }: Pick<Progression, "background">) => background ? 4 : 3;
+
 function validAttributes(a: Attributes, minimum: number) {
   return [a.strength, a.resilience, a.will].every(n => Number.isSafeInteger(n) && n >= minimum);
 }
 
 export function validProgression(value: Record<string, unknown>): boolean {
-  const { xp, attributes, discoveries } = value as unknown as Progression;
+  const { xp, attributes, discoveries, background } = value as unknown as Progression;
+  if (background !== undefined && !["sage", "warrior", "hunter"].includes(background)) return false;
   return Number.isSafeInteger(xp) && xp >= 0 && !!attributes && validAttributes(attributes, 1)
-    && total(attributes) <= heroLevel({ xp }) + 2
+    && total(attributes) <= heroLevel({ xp }) - 1 + startingPoints({ background })
     && Array.isArray(discoveries) && discoveries.every(id => typeof id === "string");
 }
 
@@ -45,7 +53,7 @@ export function heroStats(player: Progression) {
   const hpMultiplier = 1 + 0.03 * (resilience - 1);
   return {
     level,
-    freePoints: level - 1 - (total(player.attributes) - 3),
+    freePoints: level - 1 - (total(player.attributes) - startingPoints(player)),
     xpInLevel: player.xp - start,
     xpRequired: (LEVEL_XP[level] ?? start) - start,
     hpMultiplier,

@@ -16,6 +16,7 @@ export interface CounterDef {
 }
 
 export const FLAGS: Record<string, FlagDef> = {
+  "song.bog.unknown": { label: "sankarin taustaan ei kuulu suolaulu eikä hän ole vielä oppinut sitä" },
   "home.arrived": { label: "sankari on astunut poltettuun kotirantaan (matkan alustus on nähty)" },
   "home.left": { label: "sankari on lähtenyt kotirannasta ja muistaa muorin" },
   "home.arrowsSeen": { label: "pelaaja on tutkinut kotirannan nuolet" },
@@ -26,6 +27,13 @@ export const FLAGS: Record<string, FlagDef> = {
   "muori.familyAsked": { label: "pelaaja on kertonut muorille perheestään" },
   "muori.arrowsAsked": { label: "muori on tunnistanut nuolet Pohjan nuoliksi" },
   "muori.markAsked": { label: "muorilta on kysytty nokimerkistä" },
+  "muori.herbsAsked": { label: "muori on pyytänyt kyyn ja suopursun suolaulun hinnaksi" },
+  "muori.herbsGiven": { label: "muori on saanut rohtonsa ja opettaa suolaulun" },
+  "muori.lessonFailed": { label: "suolaulun edellinen harjoitus ei onnistunut" },
+  "muori.songTaught": { label: "muori on juuri opettanut suolaulun eikä ole vielä jatkanut puhetta" },
+  "herbs.viperSlain": { label: "kalman kyy on kaadettu yrttisuolla" },
+  "herbs.viper": { label: "kalman kyy on pelaajan mukana" },
+  "herbs.marshTea": { label: "suonsilmän suopursu on pelaajan mukana" },
   "muori.farmDirected": { label: "muori on neuvonut lähimpään taloon" },
   "archer.wounded": { label: "jousineito haavoittui kolmannen kohdatun polkuväijytyksen jälkeen" },
   "archer.met": { label: "pelaaja on puhunut jousineidolle hänen kotipihallaan" },

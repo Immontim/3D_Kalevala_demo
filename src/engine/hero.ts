@@ -8,7 +8,8 @@ import { bearing } from "./camera";
 import { lockTarget } from "./enemies";
 import { strikeHeld } from "./input";
 import { lerpAngle, moveActor, startAttack, startGesture } from "./melee";
-import { canSingAtPeace, openChoice, songState } from "./song";
+import { showMsg } from "./hud";
+import { canSingAtPeace, knowsSongs, openChoice, songState } from "./song";
 import { DEG, aim, g, inputs, keys, sfx } from "./state";
 import { t } from "../i18n";
 import { ARENA_PEACEFUL, SPAWN, groundHeight, sceneLoadout } from "../world";
@@ -291,7 +292,9 @@ export function updatePlayer(dt: number) {
 
   if (p.state === "idle" || p.state === "block") {
     // Rauhassa laulunappi avaa renkaan ilman voimaa: siellä voi laulaa vain rauhan laulun (songAvailable).
-    if (inputs.songQueued && (g.songPower >= COMBAT.songMax || (calm && canSingAtPeace()))) {
+    if (inputs.songQueued && !knowsSongs()) {
+      if (g.songPower >= COMBAT.songMax) showMsg(t("song.noneKnown"), "", 1.8);
+    } else if (inputs.songQueued && (g.songPower >= COMBAT.songMax || (calm && canSingAtPeace()))) {
       openChoice();
       return;
     }

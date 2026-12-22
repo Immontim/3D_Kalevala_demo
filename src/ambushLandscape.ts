@@ -51,9 +51,9 @@ export const AMBUSH_BOG_POOLS: readonly { x: number; z: number; r: number }[] = 
 ];
 
 /** Suonsilmän painuma 0..1 (1 = silmän keskusta). */
-export function ambushBogPool(x: number, z: number): number {
+export function ambushBogPool(x: number, z: number, pools: readonly { x: number; z: number; r: number }[] = AMBUSH_BOG_POOLS): number {
   let p = 0;
-  for (const pool of AMBUSH_BOG_POOLS) {
+  for (const pool of pools) {
     const d = Math.hypot(x - pool.x, z - pool.z) / pool.r;
     if (d < 1.15) p = Math.max(p, 1 - smoothT(d, 0.7, 1.1));
   }
