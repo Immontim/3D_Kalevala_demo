@@ -81,6 +81,15 @@ export const FLAGS: Record<string, FlagDef> = {
   "smithy.exchangeAsked": { label: "seppä on tarjonnut vielä tekemättä olevaa lihavaihtoa" },
   "smithy.tradeMade": { label: "pelaaja on tehnyt sepän kanssa ainakin yhden lihavaihtokaupan" },
   "trade.smithMeat": { label: "pelaaja on maksanut sepälle lihalla markkinoilla tai ostaessaan nuolia pajalta" },
+  "lakefarm.saltAsked": { label: "Koivurannan emäntä on pyytänyt suolaa kolmea hirvenvuotaa vastaan" },
+  "lakefarm.saltPaid": { label: "pelaaja on tuonut Koivurantaan suolan" },
+  "lakefarm.tipGiven": { label: "Koivurannan väki on jo neuvonut yhden paikan tällä käynnillä" },
+  "lakefarm.mistressMet": { label: "pelaaja on puhunut Koivurannan emännälle" },
+  "lakefarm.masterMet": { label: "pelaaja on puhunut Koivurannan isännälle" },
+  "lakefarm.antlersAsked": { label: "Koivurannan isäntä on kertonut myyvänsä hirvaansarvet" },
+  "lakefarm.antlersSold": { label: "Koivurannan isäntä on myynyt hirvaansarvensa pelaajalle" },
+  "lakefarm.robbed": { label: "Koivurannan emäntä tietää, että pöydältä vietiin ruokaa kysymättä" },
+  "lakefarm.bronzeTraded": { label: "Koivurannan lapsi on vaihtanut löytämänsä pronssin palan rieskaan" },
   "smithy.salliToldArcherYard": { label: "sepän sälli on kertonut jousineidon maatilasta" },
 };
 
@@ -90,6 +99,7 @@ export const COUNTERS: Record<string, CounterDef> = {
   "raiders.emptyCell": { label: "karttaruutu, josta tyhjä vainolaisleiri poistui", max: 99_999 },
   /** Palojen määrä (1–4) kertoo myös, mitkä palat annettiin (`bronzeRing.ts`); 0 = ei pronssia odottamassa. */
   "sagehome.bronzePieces": { label: "metsän tietäjälle annetut pronssin palat, joiden laulua ei ole vielä aloitettu", max: 4 },
+  "lakefarm.hidesTaken": { label: "Koivurannan suolapalkkiosta noudetut hirvenvuodat", max: 3 },
   "thefts.noticed": { label: "huomatut varkaudet", max: 999 },
   "player.deaths": { label: "sankarin kaatumiset taistelussa", max: 999 },
   /** Loppuruudun tilastot kirjataan voiton hetkellä (`recordVictory`), jotta myöhempi vaeltaminen ei muuta niitä. */
@@ -113,6 +123,8 @@ export const SCENE_ITEM_LABELS: Record<string, string> = {
   "@archerYard.table-dried-fish": "jousineidon talon pöydän kuivatut kalat",
   "@otherYard.table-flatbread": "toisen talon pöydän rieskat",
   "@otherYard.table-dried-fish": "toisen talon pöydän kuivatut kalat",
+  "lakefarm.table-flatbread": "Koivurannan ruokapöydän rieskat",
+  "lakefarm.table-dried-fish": "Koivurannan kalapöydän kuivatut kalat",
   "smithy.spear": "sepän kauppatelineen keihäs",
   "smithy.greaves": "vanhasta tallennuksesta jo noudetut säärisuojat",
 };

@@ -4,7 +4,7 @@ import { generateMap } from "./generator";
 import {
   CAMP_INSTANCE_ID, MARKET_INSTANCE_ID, SMITHY_INSTANCE_ID, YARD_INSTANCE_IDS,
   centreBounds, seaCells, travelMinutes, validateCampPlacement, validateMarketPlacement,
-  validateSageHomePlacement, validateShorePlacement, validateSmithyPlacement, validateYardPlacement,
+  validateLakeFarmPlacement, validateSageHomePlacement, validateShorePlacement, validateSmithyPlacement, validateYardPlacement,
 } from "./placement";
 import { newSiteInstances, placementContext, placementWith } from "./siteInstances";
 import { SHORE_SITE_IDS } from "./sites";
@@ -39,6 +39,10 @@ describe("30×30-kartan dataohjattu paikkasijoittelu", () => {
       const home = all.find((site) => site.kind === "sagehome");
       expect(home, `koju ${seed}`).toBeDefined();
       expect(validateSageHomePlacement(home!, context, all), `koju ${seed}`).toEqual([]);
+
+      const farm = all.find((site) => site.kind === "lakefarm");
+      expect(farm, `Koivuranta ${seed}`).toBeDefined();
+      expect(validateLakeFarmPlacement(farm!, context, all), `Koivuranta ${seed}`).toEqual([]);
 
       const minutes = travelMinutes(generated.map, generated.start);
       for (const site of all) {

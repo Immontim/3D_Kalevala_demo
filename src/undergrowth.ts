@@ -116,6 +116,12 @@ const ZONES: Partial<Record<SceneId, readonly Zone[]>> = {
     { plant: "birch", count: 6, half: [32, 30], gap: 2.5, where: (x, z, env) => edge(-1, 11)(x, z, env) && z < 4 },
     { plant: "spruce", count: 4, half: [32, 30], gap: 2.5, where: (x, z, env) => edge(-1, 11)(x, z, env) && z < -4 },
   ],
+  // Koivuranta: koivikon vesakkoa ja lehtipensaita metsän puolella; ranta ja järvinäkymä pysyvät auki.
+  lakefarm: [
+    { plant: "leaf", count: 9, half: [32, 30], gap: 5, pair: 0.4, where: (x, z, env) => edge(-1.2, 11)(x, z, env) && z < 7 },
+    { plant: "birch", count: 16, half: [32, 30], gap: 2.5, where: (x, z, env) => edge(-0.6, 12)(x, z, env) && z < 7 },
+    { plant: "juniper", count: 4, half: [30, 30], gap: 6, where: (x, z, env) => edge(-2, 12)(x, z, env) && z < -8 },
+  ],
   // Tietäjän koju metsässä: kosteaa kuusikon reunaa kojun takana, katajaa mäen puolella.
   sagehome: [
     { plant: "leaf", count: 6, half: [25, 23], gap: 5, pair: 0.35, where: edge(-1.2, 9) },

@@ -74,3 +74,5 @@ export const eskerVisit: Encounter = makeVisit("esker.title", "esker.sub");
 /** Rotkolaakso: kallion lipan alla nukkuva karhu (engine/bear.ts) ja sen vartioima kätkö. */
 export const rotkoVisit: Encounter = makeVisit("rotko.title", "rotko.sub");
 export const marketVisit: Encounter = makeVisit("market.title", "market.sub");
+/** Koivuranta: kolmas talo järven rannalla. */
+export const lakeFarmVisit: Encounter = makeVisit("lakefarm.title", "lakefarm.sub");

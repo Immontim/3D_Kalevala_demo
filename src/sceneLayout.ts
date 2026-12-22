@@ -3,6 +3,7 @@
 import type { SceneId } from "./app/route";
 import { SMITHY_WALK_RADIUS } from "./smithyLayout";
 import { SAGE_AREA, SAGE_EXIT } from "./sageHomeLayout";
+import { FARM_BOUNDS, FARM_EXIT } from "./lakeFarmLayout";
 import { rotkoLayout } from "./rotkoLayout";
 
 export interface Vec2 { x: number; z: number }
@@ -274,6 +275,15 @@ function marketScene(): SceneLayout {
   };
 }
 
+/** Koivuranta (lakeFarmLayout.ts): piha rinteen ja järven välissä. Polku laskeutuu koivikosta koillisesta. */
+function lakeFarmScene(): SceneLayout {
+  return {
+    bounds: FARM_BOUNDS.map((p) => ({ ...p })),
+    arena: { x: 0, z: 1, radius: 12 },
+    exits: [{ id: "path", ...FARM_EXIT, mapDir: "n" }],
+  };
+}
+
 /** Tietäjän kotipaikka: ellipsi, johon mahtuvat koju, penkit ja käräjäkivimäki. Polku tulee pohjoisesta. */
 function sageHomeScene(): SceneLayout {
   const { x, z, rx, rz } = SAGE_AREA;
@@ -317,6 +327,7 @@ export const SCENE_LAYOUTS: Record<SceneId, SceneLayout> = {
   ambush: ambushScene(),
   market: marketScene(),
   sagehome: sageHomeScene(),
+  lakefarm: lakeFarmScene(),
   // Rotkolaakso (rotkoLayout.ts): pohja seinien välissä, polunsuu etelässä ja karhun lippa perällä.
   rotko: rotkoLayout(),
 };

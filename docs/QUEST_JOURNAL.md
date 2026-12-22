@@ -35,6 +35,9 @@ flowchart TD
     antlers -->|Sarvia pyytävä tietäjä| hunt["Tietäjä neuvoo hirvisonniapajan harjulla"]
     antlers -->|Sarvet mukana ja opettaja pyytää niitä| pay["Anna hirvaansarvet niitä pyytäneelle tietäjälle ja opi laulu"]
     hunt -->|Sarvet saatu| pay
+    antlers -->|Kysy, myykö joku sarvia| farmantlers
+    farmantlers --> pay
+    farmcheap --> pay
     hunt -->|Apaja kului ilman sarvia| antlers
     pay --> learned["Verenseisautuslaulu opittu"]
     learned --> cast["Laula neidon lähellä, vähintään 6/8 osumaa"]
@@ -43,6 +46,14 @@ flowchart TD
     learned -->|Lähtö neidon pihasta parantamatta| died
     wounded --> word["Jos kisälli on kertonut neidon kotipaikan, neito voi pyytää viemään sanan pajalle"]
     word --> deliver["Kerro haavasta kisällille pajalla"]
+  end
+
+  subgraph Farm["Koivurannan suola"]
+    farmask["Koivurannan emäntä kertoo suolan loppuneen"] --> farmsalt["Hanki nassakka suolaa rantamarkkinoiden vierasmaalaiselta kauppiaalta"]
+    farmsalt --> farmpay["Anna suola emännälle"]
+    farmpay --> farmhides["Nouda kolme hirvenvuotaa, yksi kerrallaan"]
+    farmpay --> farmcheap["Isännän sarvet yhdellä lihalla"]
+    farmchild["Vaihda lapselle rieska pronssirenkaan neljännekseen"] --> farmantlers["Osta isännältä hirvaansarvet: neljännes pronssia tai kolme lihaa"]
   end
 
   subgraph Strength["Voimistava laulu"]
@@ -54,6 +65,8 @@ flowchart TD
 ```
 
 Ensimmäinen käynti kumman tahansa tietäjän luona lukitsee yhteisen pelikohtaisen hintajaon: toinen pyytää verenseisautuslaulusta hirvaansarvet ja toinen nassakan suolaa. Arvonta tehdään vain kerran, ja vanhan tallenteen jo sovittu sarvikauppa säilyy. Laulun voi oppia jo ennen neidon haavoittumista. Haavasta kysytään vain, jos neito on haavoittunut ja pelaaja tietää siitä. Emäntä ohjaa edelleen vain rannan tietäjälle.
+
+Koivurannan suolatehtävä on vapaaehtoinen ja tulee lokiin, kun emännälle on puhuttu. Isäntä ja emäntä neuvovat yhteensä yhden tuntemattoman paikan käyntiä kohti. Suolan myyjän neuvominen ei kuluta tätä vihjettä. Dialogit ovat tiedostossa [world/lakeFarmDialogue.ts](../src/world/lakeFarmDialogue.ts).
 
 Toisen pihan nuorelle urholle voi antaa kerran ylimääräisen tavallisen miekan, kun sankarille jää toinen lähitaisteluase. Hän neuvoo vastalahjaksi yhden tuntemattoman paikan järjestyksessä käräjäkivien tietäjä, rantamarkkinat, sepän paja. Jos kaikki ovat jo tiedossa, hän kiittää. Lahjamiekka säilyy huotrassa hänen kupeellaan myös myöhemmillä käynneillä.
 

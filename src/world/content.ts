@@ -1,5 +1,7 @@
 // Pelin varsinainen maailmadata: säännöt ja dialogit. Tyypitettyä dataa, ei skriptiä.
 // NPC:iden repliikeillä on vähintään kolme samaa tarkoittavaa muunnelmaa (`lines`), joista näytetään yksi.
+import { LAKE_FARM_SITE_ID } from "../map/sites";
+import { LAKE_FARM_DIALOGUES, LAKE_FARM_RULES } from "./lakeFarmDialogue";
 import type { TextKey } from "../i18n";
 import { marketTradeLineKeys, type MarketTradeSpeaker } from "../marketTradeLines";
 import { COUNTERS, FLAGS } from "./registry";
@@ -391,6 +393,12 @@ function healingChoices(home = false): DialogueChoice[] {
     next: isPaid ? "healIntro" : isSalt ? "saltDemand" : hunt ? "healHunt" : "healDemand",
   })))));
 }
+/** Sarvet voi myös ostaa: tietäjä neuvoo Koivurantaan, kunnes pelaaja tuntee talon. */
+const ASK_ANTLER_SELLER: DialogueChoice = {
+  id: "ask-antler-seller", text: lines("dialogue.sage.askAntlerSeller"),
+  when: { kind: "all", of: [{ kind: "not", of: HAS_ANTLERS }, { kind: "not", of: { kind: "siteKnown", siteId: LAKE_FARM_SITE_ID } }] },
+  effects: [{ kind: "revealSite", siteId: LAKE_FARM_SITE_ID }], next: "antlerSeller",
+};
 function healingNodes(home = false): Record<string, DialogueNode> {
   const paid = home ? "sagehome.healPaid" : "sage.healPaid";
   const notPaid: Condition = { kind: "flag", flag: paid, value: false };
@@ -399,10 +407,11 @@ function healingNodes(home = false): Record<string, DialogueNode> {
       { id: "pay-antlers", text: lines("dialogue.sage.payAntlers"), when: { kind: "all", of: [HAS_ANTLERS, notPaid] },
         effects: [{ kind: "takeItem", itemId: "moose_antlers", quantity: 1 }, { kind: "setFlag", flag: paid }], next: "healIntro" },
       { id: "ask-bull", text: lines("dialogue.sage.askBull"), when: { kind: "all", of: [{ kind: "not", of: HAS_ANTLERS }, notPaid] },
-        effects: [{ kind: "revealEsker", guaranteedBull: true }], next: "bull" }, LEAVE,
+        effects: [{ kind: "revealEsker", guaranteedBull: true }], next: "bull" }, ASK_ANTLER_SELLER, LEAVE,
     ] },
-    bull: { text: lines("dialogue.sage.bull"), choices: [LEAVE] },
-    healHunt: { text: lines("dialogue.sage.healHunt"), choices: [LEAVE] },
+    bull: { text: lines("dialogue.sage.bull"), choices: [ASK_ANTLER_SELLER, LEAVE] },
+    healHunt: { text: lines("dialogue.sage.healHunt"), choices: [ASK_ANTLER_SELLER, LEAVE] },
+    antlerSeller: { text: lines("dialogue.sage.antlerSeller"), choices: [LEAVE] },
     saltDemand: { text: lines("dialogue.sage.saltDemand"), choices: [
       { id: "pay-salt", text: lines("dialogue.sage.paySalt"), when: { kind: "all", of: [{ kind: "hasItem", itemId: "salt_pouch", quantity: 1 }, notPaid] },
         effects: [{ kind: "takeItem", itemId: "salt_pouch", quantity: 1 }, { kind: "setFlag", flag: paid }], next: "healIntro" },
@@ -1213,7 +1222,7 @@ export const MARKET_DIALOGUES: readonly Dialogue[] = [
 export const GAME_WORLD: WorldData = {
   flags: FLAGS,
   counters: COUNTERS,
-  rules: [...RULES, SMITHY_EXCHANGE_OFFERED, COUPLE_NEW_MEETING, TRADER_NEW_MEETING],
+  rules: [...RULES, SMITHY_EXCHANGE_OFFERED, COUPLE_NEW_MEETING, TRADER_NEW_MEETING, ...LAKE_FARM_RULES],
   dialogues: [
     SAGE_DIALOGUE, ARCHER_DIALOGUE, HOUSEWIFE_DIALOGUE, HOUSEWIFE_B_DIALOGUE, YOUNG_WARRIOR_DIALOGUE,
     SMITH_DIALOGUE, SMITHY_CHILD_DIALOGUE, SMITHY_CHILD_DOG_DIALOGUE, SMITHY_CHILD_DOG_AWAY_DIALOGUE, SMITHY_APPRENTICE_DIALOGUE,
@@ -1224,5 +1233,6 @@ export const GAME_WORLD: WorldData = {
     WIDOW_DIALOGUE,
     COUPLE_MAN_DIALOGUE,
     TRADER_DIALOGUE,
+    ...LAKE_FARM_DIALOGUES,
   ],
 };

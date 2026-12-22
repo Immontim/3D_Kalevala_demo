@@ -12,7 +12,7 @@ import { frame, initLoop } from "./engine/loop";
 import { initPauseMenu } from "./ui/pauseMenu";
 import { loadSavedTuning } from "./tuning";
 import { skirmish } from "./engine/skirmish";
-import { cairnfieldVisit, lakeruinVisit, lakesideVisit, marketVisit, smithyVisit, visit, wildsVisit, eskerVisit, rotkoVisit } from "./engine/encounter";
+import { cairnfieldVisit, lakeFarmVisit, lakeruinVisit, lakesideVisit, marketVisit, smithyVisit, visit, wildsVisit, eskerVisit, rotkoVisit } from "./engine/encounter";
 import { rotkoPickables } from "./engine/bear";
 import { sageHomeVisit } from "./engine/sageLesson";
 import { ARENA, ARENA_PEACEFUL, cairnState, raiderCampState, sceneLoadout, setMarketDisplayStock, setSiteInstance, yardState } from "./world";
@@ -128,7 +128,8 @@ export function initScene3d(route: Extract<AppRoute, { mode: "scene" }>) {
               : ARENA === "esker" ? eskerVisit
               : ARENA === "rotko" ? rotkoVisit
                 : ARENA === "market" ? marketVisit
-                : ARENA === "sagehome" ? sageHomeVisit : visit;
+                : ARENA === "sagehome" ? sageHomeVisit
+                : ARENA === "lakefarm" ? lakeFarmVisit : visit;
   initInput();
   initLoot();
   initDialogue(merchant ? createMerchantTrade(route.site) : null);
