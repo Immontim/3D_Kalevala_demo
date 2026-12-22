@@ -1,7 +1,7 @@
 // Matkalaispari väijytyksessä: nuori mies ja nainen seisovat polun keskivaiheilla, Pohjan soturit
 // tulevat polun toisesta päästä ja sankari toisesta. Puolessa kohtaamisista mies jää tikari kädessä
-// torjumaan sotureita ja nainen juoksee sankaria kohti; muissa pari pakenee yhdessä, ja mies kääntyy
-// taistelemaan, jos soturit saavat heidät kiinni (`coupleCombat.ts`). Kumpikin on moottorin taistelija
+// torjumaan sotureita; muissa pari pakenee yhdessä, ja mies kääntyy taistelemaan, jos soturit saavat heidät
+// kiinni (`coupleCombat.ts`). Miehen taistellessa nainen vetäytyy peloissaan kauas hänen taakseen. Kumpikin on moottorin taistelija
 // ja liittolainen (allies.ts), joten Pohjan soturit ja jousimies voivat kaataa heidät. Soturien kaaduttua
 // elossa olevalle voi puhua (`world/coupleDialogue.ts`).
 import * as THREE from "three";
@@ -20,7 +20,7 @@ import { makeActor, setState, type Actor } from "./actor";
 import { addAlly, isAlly } from "./allies";
 import { bearing } from "./camera";
 import { nearestEnemy } from "./enemies";
-import { foeOf } from "./foe";
+import { foeOf, turnFoe } from "./foe";
 import { showMsg } from "./hud";
 import { moveActor, startAttack } from "./melee";
 import { rescueNoticed, rescuePathX, rescueSceneFor } from "./rescueScene";
@@ -54,6 +54,8 @@ interface Mind {
   strikeAt: number;
   /** Pakeneva mies on jäänyt kiinni ja taistelee. */
   standing: boolean;
+  /** Nainen on matkalla paikkaansa miehen taakse. */
+  retreating: boolean;
 }
 
 let active = false;
@@ -69,10 +71,12 @@ let mind: Mind = freshMind();
 let wakeWarriors: () => void = () => {};
 
 function freshMind(): Mind {
-  return { seen: new Map(), blockAt: -1, blockStance: "slash", strikeAt: 0, standing: false };
+  return { seen: new Map(), blockAt: -1, blockStance: "slash", strikeAt: 0, standing: false, retreating: true };
 }
 
 const living = (a: Actor | null) => a && isAlly(a) ? a : null;
+/** Mies on elossa ja pitää sotureita tikarilla. */
+const manFights = () => living(man) !== null && (variant === "defend" || mind.standing);
 
 export function coupleActive() {
   return active;
@@ -188,10 +192,10 @@ function spawnPerson(id: PersonId, side: number): Actor {
   actor.name = t(id === "matkamies" ? "couple.manName" : "couple.womanName");
   actor.yaw = Math.PI; // kasvot sotureihin päin (−z)
   actor.fighter.setEquipmentCarry(false, false, false);
-  addAlly(actor, id === "matkamies" ? { tag: "mies", update: updateMan } : {
+  addAlly(actor, id === "matkamies" ? { tag: "mies", update: updateMan, holdsFoes: true } : {
     tag: "nainen", update: updateWoman,
-    // Puolustusversiossa soturit käyvät miehen kimppuun; nainen houkuttaa vain, jos hän on selvästi lähempänä.
-    targetWeight: () => variant === "defend" && living(man) ? COUPLE_AI.womanTargetWeight : 1,
+    // Taistelevan miehen kimppuun käydään ensin; nainen houkuttaa vain, jos hän on selvästi lähempänä.
+    targetWeight: () => manFights() ? COUPLE_AI.womanTargetWeight : 1,
   });
   return actor;
 }
@@ -271,14 +275,48 @@ function faceThreat(a: Actor, dt: number) {
   if (e) a.yaw = turnToward(a.yaw, bearing(a.pos, e.pos), a.stats.turnSpeed * DEG * dt);
 }
 
-/** Nainen ei taistele: hän juoksee sankaria kohti ja jää hänen taakseen soturit silmissään. */
+/** Juoksee polkua pitkin sen kohtaan z; väliaskeleet pitävät hänet polulla mutkissa. */
+function runAlongPath(a: Actor, z: number, dt: number) {
+  const step = THREE.MathUtils.clamp(z - a.pos.z, -2.5, 2.5);
+  const next = a.pos.z + step;
+  const to = new THREE.Vector3(pathX(next) - a.pos.x, 0, step);
+  if (to.lengthSq() < 0.01) return;
+  a.yaw = turnToward(a.yaw, Math.atan2(to.x, to.z), a.stats.turnSpeed * DEG * dt);
+  moveActor(a, to.normalize(), COUPLE_AI.fleeSpeed, dt);
+}
+
+/** Nainen vetäytyy miehen taakse, poispäin soturien tulosuunnasta. Palauttaa true, jos hän on vielä matkalla. */
+function retreatBehindMan(a: Actor, dt: number): boolean {
+  const z = man!.pos.z + COUPLE_AI.retreat;
+  const off = Math.hypot(pathX(z) - a.pos.x, z - a.pos.z);
+  if (off > COUPLE_AI.retreatSlack) mind.retreating = true;
+  else if (off < 0.4) mind.retreating = false;
+  if (!mind.retreating) return false;
+  runAlongPath(a, z, dt);
+  // Kulkualueen reuna tai este pysäytti: siihen jäädään odottamaan kasvot sotureihin.
+  return a.moveSpeed > COUPLE_AI.fleeSpeed * 0.2;
+}
+
+/** Vaaran mentyä nainen palaa miehensä luo, elossa olevan tai kaatuneen, ellei sankari ole jo puhe-etäisyydellä. */
+function returnToMan(a: Actor, dt: number): boolean {
+  if (!man || a.state !== "idle" || a.pos.distanceTo(g.player.pos) < COUPLE_AI.stopNearHero) return false;
+  const to = man.pos.clone().sub(a.pos).setY(0);
+  if (to.length() <= COUPLE_AI.reunite) return false;
+  a.yaw = turnToward(a.yaw, Math.atan2(to.x, to.z), a.stats.turnSpeed * DEG * dt);
+  moveActor(a, to.normalize(), COUPLE_AI.fleeSpeed, dt);
+  return a.moveSpeed > COUPLE_AI.fleeSpeed * 0.2;
+}
+
+/** Nainen ei taistele: hän vetäytyy taistelevan miehen taakse tai juoksee sankarin turviin. */
 function updateWoman(a: Actor, dt: number) {
   a.moveSpeed = 0;
   if (a.state === "dead") return;
-  if (phase === "safe") { attendPlayer(a, dt); return; }
+  if (phase === "safe") { if (!returnToMan(a, dt)) attendPlayer(a, dt); return; }
   if (phase === "waiting") { faceThreat(a, dt); return; }
   if (a.state !== "idle") return;
-  if (!fleeTowardHero(a, dt)) faceThreat(a, dt);
+  const chased = g.enemies.some((e) => foeOf(e) === a && e.pos.distanceTo(a.pos) < COUPLE_AI.womanChased);
+  const moving = manFights() && !chased ? retreatBehindMan(a, dt) : fleeTowardHero(a, dt);
+  if (!moving) faceThreat(a, dt);
 }
 
 /** Lähin soturi, joka on juuri lyömässä miestä. */
@@ -309,6 +347,8 @@ function updateMan(a: Actor, dt: number) {
   if (variant === "flee" && !mind.standing) {
     if (a.state === "idle" && caught(a)) {
       mind.standing = true;
+      // Mies käy jahtaajien tielle, jotta nainen pääsee vetäytymään. Jousimies valitsee kohteensa itse.
+      for (const e of g.enemies) if (foeOf(e) === woman && !e.ai?.bow?.active) turnFoe(e, a);
       a.fighter.setEquipmentCarry(true, false, false);
     } else {
       if (a.state === "idle" && !fleeTowardHero(a, dt)) faceThreat(a, dt);

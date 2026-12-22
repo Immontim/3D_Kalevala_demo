@@ -43,6 +43,7 @@ export const FLAGS: Record<string, FlagDef> = {
   "raiders.secondByUrho": { label: "toisen talon leirivihjeen antaa nuori urho" },
   "raiders.defeated": { label: "vihjeleirin molemmat Pohjan soturit on voitettu" },
   "merchant.meatGift": { label: "pelaaja antoi kulkukauppiaalle lihaa, mikä parantaa ostotinkimisen onnistumismahdollisuutta viidellä prosenttiyksiköllä markkinoilla" },
+  "ambush.afterSpecial": { label: "edellinen polkukohtaaminen oli kauppias tai matkalaispari, joten seuraava on väijytys sankaria vastaan" },
   "couple.thanked": { label: "tämän polkukohtaamisen matkalaispari on jo palkinnut pelaajan" },
   "trader.thanked": { label: "tämän polkukohtaamisen pelastettu kulkukauppias on jo palkinnut pelaajan" },
   "travellers.goodwill": { label: "pelaaja pelasti matkalaisia (pariskunnan palkatta tai kulkukauppiaan), mikä parantaa tinkimisen onnistumismahdollisuutta viidellä prosenttiyksiköllä markkinoilla" },

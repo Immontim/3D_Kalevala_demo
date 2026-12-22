@@ -31,6 +31,8 @@ const PLAYER_NEAR = 2.8;
 const PLAYER_FAR = 6.5;
 /** …eikä ole osunut häneen näin moneen sekuntiin. */
 const HIT_MEMORY = 5;
+/** Näin lähellä (m) miestä soturi on jo hänen kimpussaan (`holdsFoes`): vain sankarin osuma irrottaa. */
+const ENGAGED = 5;
 
 export interface FoeChoice {
   onAlly: boolean;
@@ -38,11 +40,14 @@ export interface FoeChoice {
   allyDistance: number;
   /** Aika sankarin viimeisestä osumasta tähän soturiin (s). */
   sincePlayerHit: number;
+  /** Liittolainen sitoo kimppuunsa käyneen soturin: sankarin pelkkä läheisyys ei vaihda kohdetta. */
+  holdsFoes?: boolean;
 }
 
 /** Käykö soturi kauppiaan kimppuun. Hystereesi estää kohteen vaihtelun edestakaisin. */
-export function shouldFightAlly({ onAlly, playerDistance, allyDistance, sincePlayerHit }: FoeChoice): boolean {
+export function shouldFightAlly({ onAlly, playerDistance, allyDistance, sincePlayerHit, holdsFoes }: FoeChoice): boolean {
   if (sincePlayerHit < HIT_MEMORY) return false;
+  if (onAlly && holdsFoes && allyDistance < ENGAGED) return true;
   if (onAlly) return playerDistance >= PLAYER_NEAR || allyDistance < playerDistance * 0.5;
   return playerDistance > PLAYER_FAR && allyDistance < playerDistance;
 }

@@ -61,7 +61,8 @@ export function ambushWaterSide(terrain: AmbushTerrain, water: SideWater, seed: 
 }
 
 const SITE_RE = /^(?:ambush|merchant|couple|trader)-(\d{1,10})-([nesw])(?:-([a-z][a-z0-9-]*))?$/;
-const MERCHANT_CHANCE = 0.30;
+/** Rauhallisen kulkukauppiaan osuus, kun järjestyssääntö sallii hänet (30 % → 25 %, omistaja 2026-12-22). */
+const MERCHANT_CHANCE = 0.25;
 /** Osuus vihamielisistä polkukohtaamisista, joissa Pohjan soturit ahdistavat matkalaista. */
 const RESCUE_CHANCE = 0.35;
 
@@ -87,6 +88,15 @@ export function isMerchantSite(site: string | null | undefined): boolean {
 /** Vihamielisen kohtaamisen arpa: osassa pelastetaan matkalainen, puolet pariskunnalle ja puolet kauppiaalle. */
 export function rollHostileEncounter(roll: number): "couple" | "trader" | "ambush" {
   return roll < RESCUE_CHANCE / 2 ? "couple" : roll < RESCUE_CHANCE ? "trader" : "ambush";
+}
+
+/**
+ * Polkukohtaamisen laji. Kauppiaan (rauhallisen tai ahdistetun) ja matkalaisparin jälkeen seuraava on aina
+ * väijytys sankaria vastaan, joten erikoiskohtaamiset eivät toistu eivätkä seuraa toisiaan (omistaja 2026-12-22).
+ */
+export function rollPathEncounter(afterSpecial: boolean, roll: () => number): PathEncounterKind {
+  if (afterSpecial) return "ambush";
+  return rollMerchantEncounter(roll()) ? "merchant" : rollHostileEncounter(roll());
 }
 
 /** Matkalaispari on vihamielinen kohtaaminen: sotureita on kentällä kuten tavallisessa väijytyksessä. */
