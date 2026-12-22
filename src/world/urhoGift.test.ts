@@ -2,11 +2,12 @@ import { describe, expect, it } from "vitest";
 import { createCampaign, itemCount, parseCampaign, serializeCampaign, tryRemoveItem, tryAddItem } from "../map/campaign";
 import { createCampaignStore } from "../map/campaignStore";
 import { GENERATED_MAP_ID } from "../map/generator";
+import { atMarket } from "../map/marketTestKit";
 import { GAME_WORLD } from "./content";
 import { createWorldRuntime } from "./runtime";
 import { takeUrhoSword, withUrhoGift } from "./urhoGift";
 
-function setup(knownSiteIds: string[] = [], save = () => true) {
+function setup(knownSiteIds: string[] = [], save = () => true, open = true) {
   const campaign = createCampaign({ mapId: GENERATED_MAP_ID, width: 30, height: 30, worldSeed: 1, x: 7, y: 7,
     siteInstances: [
       { id: "sagehome", kind: "sagehome", x: 5, y: 10, archer: false },
@@ -15,7 +16,7 @@ function setup(knownSiteIds: string[] = [], save = () => true) {
     ], });
   campaign.world.knownSiteIds = knownSiteIds;
   campaign.player.inventory = tryAddItem(campaign.player.inventory, "sword", 1)!;
-  const store = createCampaignStore(campaign, save);
+  const store = createCampaignStore(open ? atMarket(campaign) : campaign, save);
   const dialogue = withUrhoGift({ id: "urho.yard", sceneId: "yard", npcId: "urho", intent: "testi", entries: [{ node: "greet" }], nodes: {
     greet: { text: "dialogue.sage.leave", choices: [{ id: "leave", text: "dialogue.sage.leave" }] },
   } });
@@ -40,6 +41,10 @@ describe("urhon miekkalahja", () => {
     expect(talk().view.nodeId).toBe("armed");
     expect(talk().view.choices.some((choice) => choice.id.startsWith("give-sword"))).toBe(false);
     expect(parseCampaign(serializeCampaign(store.get()))?.engine.flags["urho.swordGiven"]).toBe(true);
+  });
+  it("ohittaa markkinat, kun niitä ei ole", () => {
+    const { talk } = setup(["sagehome"], undefined, false);
+    expect(talk().view.choices.map(({ id }) => id)).toContain("give-sword-smithy");
   });
   it("vaihtaa varustetun lahjamiekan tilalle taivaanrautamiekan ja poistaa vanhat pikavalinnat", () => {
     const { store, runtime, talk } = setup();

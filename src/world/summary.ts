@@ -16,6 +16,14 @@ function itemName(itemId: keyof typeof ITEMS, text: TextLookup): string {
   return text(ITEMS[itemId].nameKey).toLowerCase();
 }
 
+const NEWS_SOURCE_TEXT = { peddler: "kulkukauppias", couple: "matkalaispari", folk: "talon väki" } as const;
+const NEWS_TEXT = {
+  open: "tietää, missä käynnissä olevat markkinat ovat",
+  unheard: "ei ole vielä kuullut käynnissä olevista markkinoista",
+  halfMoon: "arvioi seuraavien markkinoiden alkavan puolen kuunkierron päästä",
+  fullMoon: "arvioi seuraavien markkinoiden alkavan kuunkierron päästä",
+} as const;
+
 export function describeCondition(cond: Condition, data: WorldData): string {
   switch (cond.kind) {
     case "all": return cond.of.map((c) => describeCondition(c, data)).join(" ja ");
@@ -34,6 +42,10 @@ export function describeCondition(cond: Condition, data: WorldData): string {
     case "moonPhase": return `kuu on vaiheessa: ${moonPhaseNames(cond.phases)}`;
     case "itemTaken": return `${itemLabel(cond.instanceId)} on otettu`;
     case "sameMoon": return `${data.counters[cond.counter]?.label ?? cond.counter} on tämä kuunkierto`;
+    case "marketNews": return `${NEWS_SOURCE_TEXT[cond.source]} ${NEWS_TEXT[cond.is]}`;
+    case "marketChance": return `tämän markkinan arpa "${cond.salt}" osuu (${Math.round(cond.chance * 100)} %)`;
+    case "sameMarket": return `${data.counters[cond.counter]?.label ?? cond.counter} on tämä markkina`;
+    case "marketLastDay": return "on markkinan viimeinen päivä";
     case "siteKnown": return `karttapaikka "${cond.siteId}" on pelaajan tiedossa`;
     case "merchantDirectionAvailable": return cond.destination === "farm"
       ? "kauppias tietää maatilan, eikä pelaaja tunne vielä kumpaakaan maatilaa"
@@ -78,6 +90,7 @@ export function describeEffect(effect: Effect, data: WorldData, text: TextLookup
     case "returnToMap": return "palataan heti 2D-kartalle";
     case "startSongLesson": return `aloitetaan laulun "${effect.songId}" opettelu (rytmiharjoitus)`;
     case "markMoon": return `kirjataan laskuriin "${data.counters[effect.counter]?.label ?? effect.counter}" nykyinen kuunkierto`;
+    case "markMarket": return `kirjataan laskuriin "${data.counters[effect.counter]?.label ?? effect.counter}" tämä markkina`;
     case "markWorldTime": return `kirjataan laskuriin "${data.counters[effect.counter]?.label ?? effect.counter}" nykyinen maailma-aika`;
     case "revealHuntGround": return "sankaria lähin tuntematon metsästysapaja paljastuu kartalle";
     case "revealEsker": return `hirviapaja paljastuu kartalle${effect.guaranteedBull ? "; paikalla on varmasti uroshirvi" : ""}`;

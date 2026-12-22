@@ -194,7 +194,7 @@ export interface MarketPerson {
   id: string;
   /** Hahmo `char_<character>` tiedostosta `file`. */
   character: string;
-  file: "marketfolk" | "marketfolk_f" | "characters";
+  file: "marketfolk" | "marketfolk_f" | "characters" | "kulkukauppias" | "matkamies" | "matkanainen";
   female: boolean;
   spots: MarketSpot[];
   start: string;
@@ -273,6 +273,46 @@ export const MARKET_PEOPLE: readonly MarketPerson[] = [
       spot("trader", localPoint(TRADER_CLOTH, 0.7, 1.45), TRADER_CLOTH, { dwell: [8, 16] }),
       spot("fire", { x: MARKET_FIRE.x + 1.6, z: MARKET_FIRE.z + 1.3 }, MARKET_FIRE, { dwell: [12, 24], weight: 0.7 }),
       spot("square", { x: MARKET_SQUARE.x - 1.5, z: MARKET_SQUARE.z + 1.2 }, STALL_CRAFT, { dwell: [6, 12], weight: 0.5 }),
+    ],
+  },
+];
+
+/** Satunnaiset kävijät (`map/marketSeason.ts` arpoo, ketkä ovat paikalla). Paikat ovat erillään vakioväen paikoista. */
+export const MARKET_GUEST_PEOPLE: readonly MarketPerson[] = [
+  {
+    id: "markkinakauppias", character: "kulkukauppias", file: "kulkukauppias", female: false, start: "craft",
+    spots: [
+      spot("craft", customer(STALL_CRAFT, -1.0, 2.1), CRAFT_CLOTH, {
+        activity: "present", aim: aimAt(CRAFT_CLOTH, 0.15), dwell: [12, 22],
+      }),
+      spot("food", customer(FOOD_TABLE, -1.0, 1.4), FOOD_TABLE, { dwell: [10, 18] }),
+      spot("square", { x: MARKET_SQUARE.x + 1.4, z: MARKET_SQUARE.z + 1.9 }, STALL_TRADER, { dwell: [8, 14], weight: 0.6 }),
+    ],
+  },
+  {
+    id: "markkinakauppias_b", character: "kulkukauppias", file: "kulkukauppias", female: false, start: "furs",
+    spots: [
+      spot("furs", customer(STALL_FURS, 0.5, 2.6), STALL_FURS, { dwell: [14, 24] }),
+      spot("ship", shipPoint(2.75, -1.6), shipPoint(0, -1.6), { dwell: [10, 20] }),
+      spot("square", { x: MARKET_SQUARE.x - 0.2, z: MARKET_SQUARE.z - 1.8 }, STALL_ARMS, { dwell: [8, 14], weight: 0.6 }),
+    ],
+  },
+  {
+    id: "markkinamies", character: "matkamies", file: "matkamies", female: false, start: "arms",
+    spots: [
+      spot("arms", customer(STALL_ARMS, 0.6, 2.3), localPoint(STALL_ARMS, 0.4, 0), {
+        activity: "present", aim: aimAt(localPoint(STALL_ARMS, 0.4, 0.2), 1.2), dwell: [12, 22],
+      }),
+      spot("fire", { x: MARKET_FIRE.x + 0.2, z: MARKET_FIRE.z - 2.0 }, MARKET_FIRE, { dwell: [12, 22] }),
+      spot("shore", { x: 4.6, z: marketShoreZ(4.6) + 0.2 }, { x: 4.6, z: 40 }, { dwell: [10, 18], weight: 0.5 }),
+    ],
+  },
+  {
+    id: "markkinanainen", character: "matkanainen", file: "matkanainen", female: true, start: "cloth",
+    spots: [
+      spot("cloth", localPoint(TRADER_CLOTH, 0.05, 2.2), TRADER_CLOTH, { dwell: [14, 24] }),
+      spot("food", customer(FOOD_TABLE, 1.35, 1.35), FOOD_TABLE, { dwell: [10, 18] }),
+      spot("craft", customer(STALL_CRAFT, 1.6, 2.5), CRAFT_CLOTH, { dwell: [10, 18] }),
     ],
   },
 ];

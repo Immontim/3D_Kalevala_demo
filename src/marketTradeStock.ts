@@ -1,6 +1,7 @@
 import type { CampaignState, ItemId } from "./map/campaign";
 import { SITE_PATTERN } from "./app/route";
 import { rngStream } from "./map/placement";
+import { marketAt } from "./map/marketSeason";
 import { WORLD_MINUTES_PER_DAY } from "./map/uiState";
 
 export const TRADE_SELLERS = ["smith", "housewife", "maid", "trader", "forge"] as const;
@@ -36,8 +37,8 @@ export type MarketStockSave = Partial<Record<TradeSeller, { cycle: number; items
 };
 
 export function sellerBargaining(state: CampaignState, seller: TradeSeller): BargainingState {
-  // Kojut pysyvät auki, mutta myyjä aloittaa uudet neuvottelut seuraavalla markkinakerralla.
-  const round = Math.floor(state.world.worldMinutes / (45 * WORLD_MINUTES_PER_DAY));
+  // Myyjä aloittaa uudet neuvottelut seuraavalla markkinakerralla.
+  const { round } = marketAt(state.world.worldSeed, state.world.worldMinutes);
   const saved = state.marketStock?.[seller]?.bargaining;
   return saved?.round === round ? saved : { round, attempts: 0, refusals: 0, banned: false };
 }
@@ -48,8 +49,8 @@ export function stockItems(seller: TradeSeller): StockItem[] {
 }
 
 export function stockCycle(state: CampaignState, seller: TradeSeller): number {
-  // Rantamarkkinoilla on tässä vaiheessa yksi jatkuva markkinakerta.
-  return seller === "forge" ? Math.floor(state.world.worldMinutes / (30 * WORLD_MINUTES_PER_DAY)) : 0;
+  // Kauppalaivat tuovat jokaiselle markkinalle uudet tavarat.
+  return seller === "forge" ? Math.floor(state.world.worldMinutes / (30 * WORLD_MINUTES_PER_DAY)) : marketAt(state.world.worldSeed, state.world.worldMinutes).round;
 }
 
 export function sellerStock(state: CampaignState, seller: TradeSeller): Readonly<TradeStock> {

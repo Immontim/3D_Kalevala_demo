@@ -1,4 +1,5 @@
 import type { TextKey } from "../i18n";
+import { marketNewsIs, marketNewsNodes, marketQuestion } from "./marketNews";
 import type { Condition, Dialogue, DialogueChoice } from "./types";
 
 type MerchantLine = Extract<TextKey, `dialogue.merchant.${string}`>;
@@ -9,15 +10,16 @@ const LEAVE: DialogueChoice = { id: "leave", text: lines("dialogue.merchant.leav
 const BACK: DialogueChoice = { id: "back", text: lines("dialogue.merchant.back"), next: "topics" };
 const NEXT_TOPIC = [BACK, LEAVE];
 
-const MARKET_AVAILABLE: Condition = {
+/** Kauppias puhuu markkinoista vasta, kun vainolaisten leiri on voitettu. */
+const TALKS_OF_MARKET: Condition = {
   kind: "all",
   of: [
     { kind: "flag", flag: "raiders.firstGiven" },
     { kind: "flag", flag: "raiders.firstOccupied" },
     { kind: "flag", flag: "raiders.defeated" },
-    { kind: "merchantDirectionAvailable", destination: "market" },
   ],
 };
+const MARKET_AVAILABLE: Condition = { kind: "all", of: [TALKS_OF_MARKET, marketNewsIs("peddler", "open")] };
 
 const HAS_MEAT: Condition = {
   kind: "any",
@@ -33,7 +35,7 @@ function merchantDialogue(empty: boolean): Dialogue {
     sceneId: "ambush",
     npcId: "kulkukauppias",
     ...(empty && { place: "empty" }),
-    intent: "Kulkukauppias tervehtii ja tekee vaihtokauppaa. Hän voi neuvoa lähimmän maatilan tai rantamarkkinat. Lihasta saa etua markkinoilla.",
+    intent: "Kulkukauppias tervehtii ja tekee vaihtokauppaa. Hän voi neuvoa lähimmän maatilan tai rantamarkkinat, kun tieto niistä on kiirinyt. Lihasta saa etua markkinoilla.",
     entries: [{ node: "topics" }],
     nodes: {
       topics: {
@@ -47,18 +49,23 @@ function merchantDialogue(empty: boolean): Dialogue {
             effects: [{ kind: "revealMerchantDirection", destination: "farm" }],
             next: "farm",
           },
-          {
-            id: "ask-market", text: lines("dialogue.merchant.askMarket"),
-            when: { kind: "all", of: [MARKET_AVAILABLE, { kind: "flag", flag: "merchant.meatGift", value: false }] },
-            effects: [{ kind: "revealMerchantDirection", destination: "market" }],
-            next: "market",
-          },
-          {
-            id: "ask-market-again", text: lines("dialogue.merchant.askMarket"),
-            when: { kind: "all", of: [MARKET_AVAILABLE, { kind: "flag", flag: "merchant.meatGift" }] },
-            effects: [{ kind: "revealMerchantDirection", destination: "market" }],
-            next: "marketReminder",
-          },
+          ...marketQuestion({
+            id: "ask-market", text: lines("dialogue.merchant.askMarket"), source: "peddler", when: TALKS_OF_MARKET,
+            open: [
+              {
+                id: "ask-market", text: lines("dialogue.merchant.askMarket"),
+                when: { kind: "all", of: [MARKET_AVAILABLE, { kind: "flag", flag: "merchant.meatGift", value: false }] },
+                effects: [{ kind: "revealMerchantDirection", destination: "market" }],
+                next: "market",
+              },
+              {
+                id: "ask-market-again", text: lines("dialogue.merchant.askMarket"),
+                when: { kind: "all", of: [MARKET_AVAILABLE, { kind: "flag", flag: "merchant.meatGift" }] },
+                effects: [{ kind: "revealMerchantDirection", destination: "market" }],
+                next: "marketReminder",
+              },
+            ],
+          }),
           { id: "ask-goods", text: lines("dialogue.merchant.askGoods"), next: empty ? "empty" : "goods" },
           LEAVE,
         ],
@@ -80,6 +87,7 @@ function merchantDialogue(empty: boolean): Dialogue {
           LEAVE,
         ],
       },
+      ...marketNewsNodes("peddler", NEXT_TOPIC),
       marketReminder: { text: lines("dialogue.merchant.marketReminder"), choices: NEXT_TOPIC },
       meatThanks: { text: lines("dialogue.merchant.meatThanks"), choices: NEXT_TOPIC },
       noMeatReply: { text: lines("dialogue.merchant.noMeatReply"), choices: NEXT_TOPIC },

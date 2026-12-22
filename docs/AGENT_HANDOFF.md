@@ -4,15 +4,26 @@ Pelikoodi ja integraatio. Mallit [Blender-handoffissa](BLENDER_HANDOFF.md).
 
 ## Nykytila
 
-Päivitetty 2026-12-22 (Codex, pohja `origin/main` `f84f938`, `codex/hero-body`, tämän handoffin commit, tarkista merge-tila).
+Päivitetty 2026-12-22 (Claude, pohja `origin/main` `0c58a13`, branch `claude/market-schedule`, tarkista merge-tila).
 
-- **Koivuranta v10.04.00** (`?scene=lakefarm`). Koodi valmis, ei deployattu, omistaja ei testannut. `lakeFarmLayout.ts`
+- **Rantamarkkinan aikataulu v10.07.00.** Koodi valmis, ei deployattu, omistaja ei testannut. `map/marketSeason.ts`
+  (puhdas: aukiolo, uutisten viiveet, arvat ja kävijät siemenestä), `map/marketSite.ts` (`advanceMarket` siirtää paikan
+  karttasiirron jälkeen; `world.market` = viimeksi sijoitettu kierros ja ruutu), `map/journeyFeature.ts`.
+  - Markkina ei ole pysyvä paikka: `siteInstances`issa vain aukiolon ajan, eikä `REQUIRED_FIXED_IDS`issa.
+    `marketReserve(seed)` varaa yhä vanhan rannan, jotta muut paikat ja karttaerikoisuus eivät siirry. Käytä
+    `journeyFeature`a, älä suoraan `placeMapFeature`a.
+  - Dialogi: `world/marketNews.ts` tekee kysymyksestä neljä versiota (auki, ei kuultu, puoli tai koko kuunkierto),
+    `marketGuestDialogue.ts` kävijät ja kestokysymys (`{days}` sanana `engine/dialogue.ts`:ssä), tekstit `marketNewsText.ts`.
+    Polun kauppias puhuu markkinoista yhä vasta vainolaisleirin voiton jälkeen.
+  - Kävijöiden asut `travellerOutfit.ts`. Testiosoite `?scene=market&guests=all`, kartalla `__map.market`.
+  - Selainkoe: ilmestyminen, löytyminen tutkitulta alueelta, kaikki kävijät ja puheet. Kaikki kävijät 12,3 ms/ruutu,
+    ilman heitä 9,4 ms (kehityskone). Kokonaista kiertoa tai torahammaskauppaa ei pelattu käsin, vain testeissä.
+- **Koivuranta** (`?scene=lakefarm`). Omistaja ei testannut. `lakeFarmLayout.ts`
   (puhdas: paikat, aitaus, askareet), `lakeFarmProps.ts` (koodilla tehdyt orsi, verkko, kaukalo; kannettavat), `folkOutfit.ts`
   (`VillagerDef.outfit`: matkaväen osat ja värit), `world.ts` `FARM`/`placeLakeFarm`/`populateLakeFarmLife`,
   `world/lakeFarmDialogue.ts`, liput `lakefarm.*`. `placeLakeFarmInstance` viimeisenä omasta virrastaan, myös vanhaan matkaan.
-  Selainkoe: askareet, dialogin avaus, esteet, kartalta tulo ja paluu; 4–8 ms/ruutu kehityskoneella (2,2 milj. kolmiota),
-  vanhalla läppärillä mittaamatta. Sarville ei ole 3D-mallia. Kaupat vain testeissä, ei pelattu.
-- **Hero 2.0 v10.06.00** Koodi valmis, ei deployattu. Miessankari `heroShield=2` kilpi, `heroGear=2`
+  Sarville ei ole 3D-mallia. Kaupat vain testeissä, ei pelattu.
+- **Hero 2.0.** Miessankari `heroShield=2` kilpi, `heroGear=2`
   lisäksi vyö, huotra ja miekka, `heroBody=2` myös asu ja paljas miekkanyrkki. Vanha oletus.
   `fighter.ts` laskee miekkakäden asennon myös vastustajille. Kilpi seuraa miekkaa rauhassa,
   metsästyksessä jää pois. Leveämpi nuolisuoja, samat lähitorjunnan kulmat. Kädet täynnä ele jää pois.
@@ -24,11 +35,10 @@ Päivitetty 2026-12-22 (Codex, pohja `origin/main` `f84f938`, `codex/hero-body`,
   testaamatta omistajalla. Kätkö `rotko-cache:<siemen>:loot:<i>`, kaato `rotko.bearSlain`, 120 XP.
 - **Kehitys** `progression.ts` johtaa XP:stä tasot 1–8 ja vapaat pisteet. Vahvistettu jako on pysyvä.
   Debug `__map.raiseLevel`, `__game.raiseLevel`. Ei reload-estoa. Koko matkan rytmi ja Louhi testaamatta.
-
-- **Tietäjät ja urhon miekkalahja v09.33.00.** Ensimmäinen tietäjäkäynti lukitsee `healing.assigned` /
+- **Tietäjät ja urhon miekkalahja.** Ensimmäinen tietäjäkäynti lukitsee `healing.assigned` /
   `healing.lakesideSalt` (toinen pyytää sarvet, toinen `salt_pouch`in); maksut `sage.healPaid` / `sagehome.healPaid`,
   `song.heal.learned` yhteinen. Haavakysymys vaatii haavan ja `archer.helpHeard` / `emanta.healerDirected`.
-  `urho.swordGiven`: kerran ylimääräinen tavallinen miekka; vihje sagehome → market → smithy (`folk.ts`).
+  `urho.swordGiven`: kerran ylimääräinen tavallinen miekka; vihje sagehome → market (jos auki ja tiedossa) → smithy.
   Juonikaavio `docs/QUEST_JOURNAL.md`. Rytmiharjoitusta tai koko juonta ei pelattu käsin.
 - **Pelastuskohtaamiset** 35 % vihamielisistä, pari ja kauppias tasan. `engine/rescueScene.ts`,
   aina kaksi soturia. Havainto 20 m (laaja 34 m), vähintään 2,2 s. `engine/allies.ts`, `AllyMind`,
@@ -46,7 +56,6 @@ Päivitetty 2026-12-22 (Codex, pohja `origin/main` `f84f938`, `codex/hero-body`,
   `summerRain.ts` piirtävät 3D:n. Sateen kuuntelutesti ja pitkä matka pelaajan koneella avoinna.
   Testiosoite `?scene=yard&weather=rain&hour=14`, lisävalinnat `mist=1`, `wet=1`, `shade=0..1`.
   `__game.weather` ja `__game.puddles`. Sateen kohina käyttää ympäristöäänikanavaa.
-
 - **Louhen rumpu ja noitasäe** (`?scene=cairnfield`). Omistajan pelitesti tekemättä.
   - Keho `clipVillager.ts` (`VillagerDef.clips`; `folk.ts`:n haut toimivat, `clipVillager(id)` → `drive`, `takeEvents`).
   - Rytmi `louhiEncounter.ts` (pelin aika `tick.gameNow`, `drumInterval`, suolaulun jäähy 20 s), ohjaus ja osumat
@@ -64,8 +73,6 @@ Päivitetty 2026-12-22 (Codex, pohja `origin/main` `f84f938`, `codex/hero-body`,
 - **Nuotiot**. Taistelua nuotion ääressä ei pelattu (törmäys 0,75–0,9 m, vahinkoalue 0,35 m sen ulkopuolella).
 - **Tehtäväloki** (`world/questJournal.ts`, `docs/QUEST_JOURNAL.md`). Juoniketjut odottavat pelitestiä.
   3D:n kohdepainike käyttää tavallista lähtösääntöä. Se voi tappaa parantamatta jätetyn jousineidon.
-
-- **Naissankarin selkäviini:** `char_jousineito_viini` näkyy vain, kun kilpi ei ole selässä (`applyEquipmentCarry`).
 - **Kypärä** (`ARMOUR.helmetBreak`, `breakPlayerHelmet`). Hajoamista ei pelattu. Debug `__game.breakHelmet()`.
 - **Koira ja possu.** `dogLife.ts`: piha `companion`, paja `runner`, ranta ja markkinat `loafer`.
   `pigLife.ts`, `animalMove.ts`. Koiran este ja puhuteltava liikkuvat (`walkerPresence`, `animal: true`).
@@ -79,23 +86,21 @@ Päivitetty 2026-12-22 (Codex, pohja `origin/main` `f84f938`, `codex/hero-body`,
   Savutesti: `?scene=ambush&return=map&site=merchant-42-e-esker`, `__game.merchant`.
 - **Tietäjän koti `sagehome`:** `sageRite.ts`, `engine/sageLesson.ts`, `seatMotion.ts`, `folkSeat.ts`;
   `placeSageHomeInstance` viimeisenä omasta virrastaan. Savutesti: `__world.sage.rite()`.
-- **Vainolaisvihjeet (v09.01):** `map/storySites.ts`, `engine/raiderCamp.ts`; `raider-first/second` = `clearing` +
+- **Vainolaisvihjeet:** `map/storySites.ts`, `engine/raiderCamp.ts`; `raider-first/second` = `clearing` +
   kahden soturin Encounter, ei kampanjavoittoa. `raiders.*` tallentaa antajan, arvan, tyhjän käynnin ja voiton;
   `removeFinishedRaiderCamps` poistaa käydyn tyhjän ja ryöstetyn voitetun leirin. 3D tunnistaa leirin lipuista.
   Harjun `hunt-healing` takaa uroksen; uusi sarviretki tietäjältä. Neito: `archer.wounded` kolmannesta
   polkuväijytyksestä, `song.heal.learned` jommankumman tietäjän vastikkeen ja oppitunnin jälkeen. Matkan rytmiä ei pelattu läpi.
-- **Hirvet.** `esker.ts` (harjun maasto ja näkölinja), `hunt/moose.ts` (lauma), `engine/moose.ts` (saalis ja osumat).
 - **Vaihtokauppa.** `marketTrade.ts` (arvio ja vaihto `CampaignStore`n kautta), `marketTradeStock.ts` (siemenestä,
-  pysyvä varasto; pajan nuolet 30 päivän jaksoissa), tinkimissieto 2 hylkäystä ja porttikielto nollautuvat 45 päivän
-  jaksossa. Repliikit `marketTradeLines.ts`. `catalogue` erottaa vanhan valikoiman loppuunmyydystä.
+  uusi varasto joka markkinalle, pajan nuolet 30 päivän jaksoissa). Tinkimissieto 2 hylkäystä ja porttikielto
+  nollautuvat seuraavalla markkinalla. Repliikit `marketTradeLines.ts`. `catalogue` erottaa vanhan valikoiman loppuunmyydystä.
   `smith` vaatii paidasta kaksi ehjää pronssirengasta. `trader` myy suolaa. `folk.ts` värjää markkinasepän villan ja parran.
-- **Jousineidon arkipuhe (`content.ts`):** nuolia kerran viisi, kun omia ≤ 5; haavoittuneena vain haava ja viesti.
 - **Väijytykset:** `ambushMapStep` tallentaa `ambush.chanceSteps`- ja `ambush.cooldown`-laskurit.
   `ambushTerrain.ts` sisältää maastojen painot ja reittitunnisteen. `world.ts`:n `AMBUSH_SCENERY` liittää
   maaston 3D:hen saman `ambush`-kohtauksen sisällä. Vanha tunniste avaa metsäpolun. Debug `__map.ambushChance`,
-  `__map.setAmbushChance(1)`. Saalis otetaan atomisesti `tryTakeSceneItem`illä.
+  `__map.setAmbushChance(1)`.
 - **Uusi kohtaus tarvitsee `world.ts`:n kohtausketjuun oman haaran** (muuten pihan aita tulee mukaan).
-- **Sepän paja (v08.06, `smithyLayout.ts`, `smithyLife.ts`, `world.ts`, `world/content.ts`).** Käynti arpoo
+- **Sepän paja (`smithyLayout.ts`, `smithyLife.ts`, `world.ts`, `world/content.ts`).** Käynti arpoo
   työn tai kaupan kokoonpanon. Keihäs maksaa 8 lihaa. Jo maksetut vanhan tallenteen säärisuojat saa
   puhumalla sepälle, kun keihäs on jo haettu. Sällin
   kertadialogi paljastaa neidon maatilan. Paljemorphit ja kisällin IK lukevat samaa `actionTime`-kelloa.
@@ -113,12 +118,9 @@ Päivitetty 2026-12-22 (Codex, pohja `origin/main` `f84f938`, `codex/hero-body`,
 - **Metsä ja kamera.** `Forest` vaihtaa lähimallit `forest_lod.glb`:hen Bayer-kaistalla (`nearR` 48,
   erämaa 38; `farR` 135). Kamera vetäytyy rungon eteen; `foliageFade.ts` häivyttää lähilehvästöä.
   Debug: `__world.forest`, `__world.forestNear(r)`, `__game.drawLoad()`.
-- **Erämaa `wilds`:** Esc-oikotie ja `?scene=wilds`. Piirtokuorma alussa ~0,96 milj. kolmiota.
 - **3D-varusteet ja suoja.** Modulaariset base/mail/greaves-solmut, `shoes.glb`:n kengät, hansikkaat ja `sword_sky_iron`. Rengaspaita × 0,85,
   säärisuojat ja hanskat kumpikin × 0,95. Vain ylälyönti irrottaa kypärän (koko isku torjutaan). Arvot `combat.ts`:n `ARMOUR`issa.
-- **Leirin arvonta.** `camp` sijoitetaan reunakaistalle vähintään kahdeksan ruudun päähän alusta ja lukitaan
-  lipulla `louhi.banished`. `archer`-pihan jousineito antaa oman GLB-mallin `sky_iron_sword`in (vahinko 1,3).
-- **Louhen yhteenotto ja karkotus (v08.05).** Haaste tai Pohjolan unen 2.–3. riimu kutsuu kerran kaksi soturia; Louhi on
+- **Louhen yhteenotto ja karkotus.** Haaste tai Pohjolan unen 2.–3. riimu kutsuu kerran kaksi soturia; Louhi on
   vahingoittumaton, suolaulu 8 m:n sisältä. Pohjolan uni taistelussa ≤ 6 m → `song.performed` → `louhi.banished`.
   Toiminnat `idle|sing|hit|drum`.
 - **Maailmamoottori v0 (V2), `src/world/`**, Three.js- ja DOM-vapaa: `registry.ts` (liput, laskurit;
@@ -133,16 +135,15 @@ Päivitetty 2026-12-22 (Codex, pohja `origin/main` `f84f938`, `codex/hero-body`,
   (`heroAtPeace`) iskunappi = `talk`, torjuntanappi = `use`; eleet ovat `gesturePose()`-avainkehyksiä ja
   vaikutus ratkeaa `gestureEffect`issä (`TALK_ZONE` 2,3 m / ±60°). Puhuteltava väki `world.ts`:n `solid()`ista.
 - **Naissankari 3D:ssä.** `PLAYER_LOOK.female`; vartalo `villagers_f.glb`:stä, varusteet `attachFemaleGear`.
-  Leijuva musta kypärä aloitusvalikossa (v03.05.01) ei toistunut. Keihästä ja kilvetöntä asetta naisella ei katsottu.
+  Keihästä ja kilvetöntä asetta naisella ei katsottu.
 - **Järven rannat.** `lakeside` on rauhallinen mökki-, tuli-, laituri-, vene- ja tietäjäkohtaus;
   `lakeruin` on saman maaston tuhoutunut versio. Syvä vesi estää kulun. Tietäjän paikka arvotaan padalle,
   ovensuuhun tai laiturille ja koira yleensä hänen lähelleen (`__world.lake`). Repliikit eivät saa olettaa
   tulta. Mallit: `BLENDER_HANDOFF.md`.
 - **Savutesti:** 3D alkaa painikkeesta `#startBtn`. Piilotetun paneelin mittaus `__game.renderBench(n)`.
-- **Laulun tahmaus heikolla koneella:** shaderisiirto (v05.00.01) vahvistamatta; jos tahmaa, poista ensin
+- **Laulun tahmaus heikolla koneella:** shaderisiirto vahvistamatta; jos tahmaa, poista ensin
   säekaarten `verseGlow` (CSS `drop-shadow`). Opetuksen kaaripolku on tarkistettu vain koodina.
 - **Kartta:** `generateMap` välimuistittaa 16 siementä. `?scene=<id>&return=map` lataa `scene3d.ts`:n.
-
 - **Kampanjatallennus** (`campaign.ts`, `storage.ts`): `campaign.v14` hyväksyy vain
   `kalevala-generated-30-v2`-kartan. Vanhat ohitetaan hiljaa. Viallinen v14 kopioidaan `campaign.rejected`-avaimeen.
 - **2D↔3D-sillat.** `transition.ts` vähentää nälkäisessä taistelussa HP- ja staminakattoa 20 %,
@@ -164,7 +165,7 @@ Päivitetty 2026-12-22 (Codex, pohja `origin/main` `f84f938`, `codex/hero-body`,
 - Sepän työliikkeet ovat koodilla tehtyjä asentoja. Työpäivänä koira on sisällä (repliikki).
 - Generoidut kartat, matkavauhti ja kylläisyys 3,6/päivä kaipaavat pidempää pelitestiä (kerää Esc-valikon arviot).
 - Jokigrafiikassa ei vielä haaroja, koskia, venettä eikä vesianimaatiota; generaattori tukee 1–2 siltaa.
-- Kävely (v08.14): kävelijät eivät väistä toisiaan eivätkä kanoja (odottavat 2 s ja kulkevat läpi); koira väistää
+- Kävely: kävelijät eivät väistä toisiaan eivätkä kanoja (odottavat 2 s ja kulkevat läpi); koira väistää
   itse eikä laukkaa. Vasarapäivänä seppä ojentaa vasemman kätensä. Emännän helma pullistuu askeleessa hieman.
 - Paperinukke ei kerrostu vaatekappaleittain; kengillä ei
   pelivaikutusta. Rauhassa kypärä on tarkoituksella pois. Naissankari ja pihan jousineito-NPC näyttävät samalta.
@@ -182,7 +183,7 @@ Päivitetty 2026-12-22 (Codex, pohja `origin/main` `f84f938`, `codex/hero-body`,
   id- tai järjestyspohjaista vuoroa: omistaja haluaa tilannepohjaisen hyökkäyskaton.
 - Louhen kilpisoturit ovat tarkoituksella vaarallisia; laulun keskeytys ja tasapaino odottavat omistajan
   testiä. Lumihiutalekarkotus puuttuu suunnitellusti.
-- Noitasäe (v09.27): vartijat kulkevat usein Louhen ja sankarin välissä, joten moni säe parantaa soturia eikä osu
+- Noitasäe: vartijat kulkevat usein Louhen ja sankarin välissä, joten moni säe parantaa soturia eikä osu
   sankariin; taistelu on siksi pidempi. Louhi ei kierrä esteitä reitinhaulla (askel liukuu tai pysähtyy) ja kääntyy
   paikallaan ilman askelleikettä. Louhen paikka on kuljettavan alueen reunan takana; askel sallitaan alueelle päin.
 - Lähitaistelutorjunta ratkeaa tilan (`block`) eikä asennon mukaan: hetken vielä nouseva asento torjuu. Keihäsmiehen
@@ -190,8 +191,7 @@ Päivitetty 2026-12-22 (Codex, pohja `origin/main` `f84f938`, `codex/hero-body`,
   keihästä kantavaa sankaria; jos vain vihollisen pitää hidastua, erota arvot silloin.
 - Rauhallisen pihan väki ei reagoi taisteluun. Eläinten ja kyläläisten
   mallikohtaiset avoimet asiat ovat `docs/BLENDER_HANDOFF.md`:ssä.
-- Järven vesi on yksinkertainen (ei vaahtoa, syvyysväriä tai aaltoja). Rantapolun matala pohja näkyy vain ylhäältä;
-  sankarin kulmasta pinta heijastaa taivasta. Vihollisten kulkua syvän veden reunalla ja kannaksen jyrkillä rinteillä
+- Vihollisten kulkua syvän veden reunalla ja kannaksen jyrkillä rinteillä
   ei ole pelattu; rinteillä ei ole kulkurajaa.
 - **FPS:** vanhalta peliläppäriltä ei ole tarkkaa mittausta. Laatuasetusta ei ole. Instanssinippuja ei rajata
   näkökentän mukaan. Aukioiden varvut ja heinät ovat kiinteitä kehiä origon ympärillä.
@@ -203,36 +203,37 @@ Päivitetty 2026-12-22 (Codex, pohja `origin/main` `f84f938`, `codex/hero-body`,
   toistaa apajan; tiheällä kartalla apaja voi jäädä syntymättä. Kivien kallistus ja juurakoiden muoto ovat nuolille
   karkeita (lieriö tai laatikko). Ruoanlaittoa ei ole.
 - Pronssipalat eivät pinoudu: neljä neljännestä vie neljä tavarapaikkaa kuudesta.
-- Markkinakaupan hinnat ja ensimmäisen käynnin tavaramäärät odottavat omistajan pelitestiä.
+- Markkinakaupan hinnat ja tavaramäärät odottavat pelitestiä. Tavarat uusiutuvat nyt noin 50 päivän välein, joten
+  suojavarusteita on koko matkalla tarjolla aiempaa enemmän. Ennen ensimmäisiä markkinoita suolaa ei saa mistään.
 - Moottori on v0: ei ajastimia, `unless`-peruutusta eikä efektien ketjureaktioita.
   Tuntematon engine-versionumero luetaan sallivasti; semantiikkamuutos tarvitsee versionhaaran.
 - Hylätty tallennus näkyy vain alapalkin viestinä; talteen jää viimeisin hylätty (`raw`), palautus käsin.
 
 ## Seuraava tehtävä
 
-Omistajan pelitesti Koivurannasta (suola, sarvet, paikkavihjeet) uudella matkalla. Kirjaa samalla kehitystahti:
-taso pelastuksissa sekä Louhen luona.
+Omistajan pelitesti uudella matkalla: löytyvätkö ensimmäiset markkinat ajoissa ja kantautuuko tieto niistä, sekä
+Koivurannan suola, sarvet ja paikkavihjeet. Kirjaa samalla kehitystahti: taso pelastuksissa sekä Louhen luona.
 
 ## Ei vielä aloiteta
 
 - Vuodenajat, oikea pimeys ja säästä riippuvat havainto- tai liikkumissäännöt.
 - Vihollisleireihin hiipiminen ennen metsästyksen säätöä ja erillistä vartijoiden havaintosuunnitelmaa.
-- Louhen lumihiutalekarkotus ja muut uudet kyvyt ennen v09.27:n omistajatestiä.
+- Louhen lumihiutalekarkotus ja muut uudet kyvyt ennen noitasäkeen omistajatestiä.
 - Täysi karttaeditori ja sivujuonigeneraattori.
 - Pelaajan kirves.
 - 3D-palkintojen tai ruokien lisääminen paluukuormasta inventaarioon.
 - Yleinen quest-editori, laaja dialogipuu, ajastimet ja `unless`. Rannan tietäjän ja jousineidon kävely vasta
   rauhallisten kohtaamisten pelitestin jälkeen.
-- Sepän pajan uudet kauppatuotteet ennen v08.06:n omistajatestiä.
+- Sepän pajan uudet kauppatuotteet ennen pajan omistajatestiä.
 - Inventaarion pudotus-UI ja pudotettujen esineiden 3D-instanssit.
 - 3D-kohtausten mount/dispose ilman sivun uudelleenlatausta.
 - Git LFS (omistajan päätös 2026-11-10: ei vielä).
 - Isojen skannattujen puiden lataus ja kevennys.
-- Markkinakalenteri ja varkaus markkinoilla.
+- Varkaus markkinoilla.
 - Kylä ja vihollisten pako. Muut riistalajit ja ruoanlaitto. Hirven
   osumakohtien painotus ja heittokeihäs vasta harjun pelitestin jälkeen.
 - Aseiden laatuerot ja vahingon hajonta.
-- Karhun saalis ja Otson synnyt ennen rotkon v10.02.00-pelitestiä.
+- Karhun saalis ja Otson synnyt ennen rotkon pelitestiä.
 
 ## Pysyvät päätökset
 
@@ -243,8 +244,12 @@ taso pelastuksissa sekä Louhen luona.
   Hajonnut kilpi menetetään. Kilpiä voi kantaa useita, eivätkä ne pinoudu.
 - Kypärä (omistaja 2026-12-12): sankarin päästä irronnut kypärä hajoaa 25 %:n todennäköisyydellä ja menetetään
   pysyvästi. Vihollisten kypärät eivät hajoa.
-- Uusi matka generoi siemenestä 30 × 30 -saarikartan; aloitus on etelässä, markkinat suuren meren rannalla,
+- Uusi matka generoi siemenestä 30 × 30 -saarikartan; aloitus on etelässä,
   ja sijoittelu sekä validaattori varaavat tilaa myös tuleville 3D-paikoille. Vanhoja tallennuksia ei migroida.
+- Rantamarkkinat (2026-12-22): 1. alkaa 15–20 pv, kesto 25–30, tauko 20–25; aina uusi meren ranta, vähintään kaksi ruutua
+  väliä muihin 3D-paikkoihin. Alkua ei viestitä. Tieto: kauppiaat 4–6 pv, parit 10–12, talot viimeisenä (15–17 on
+  Clauden valinta). Tietäjät eivät neuvo paikkaa. Kävijät: kauppias 25 %, kaksi 5 %, kisälli 50 %, mies 25 %,
+  nainen 25 %, molemmat 10 %. He eivät tunne pelaajaa. Nainen ostaa torahampaan 50 %:lla markkinoista.
 - Kartalla on 48 px:n Canvas-ruudut, kalliomaalaushenkiset ikonit ja karjalainen kirjontageometria.
 - Karttaliike on nelisuuntainen. Paljastus on pysyvä 3 × 3 alue myös viistoon.
 - Vain sankarin nykyinen 3 × 3 on aktiivisesti näkyvä. Löydetty maasto jää

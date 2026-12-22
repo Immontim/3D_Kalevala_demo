@@ -1,14 +1,17 @@
 import { itemCount, tryRemoveItem, tryEquipItem, type CampaignState, type WeaponQuickSlots } from "../map/campaign";
 import type { TextKey } from "../i18n";
+import { marketNewsIs } from "./marketNews";
 import type { Condition, Dialogue, DialogueChoice } from "./types";
 const lines = (key: string): readonly TextKey[] => [key, key + ".2", key + ".3"] as TextKey[];
 const known = (siteId: string): Condition => ({ kind: "siteKnown", siteId });
 const missing = (siteId: string): Condition => ({ kind: "not", of: known(siteId) });
+/** Markkinoille urho neuvoo vain, kun ne ovat käynnissä ja sana on kiirinyt pihaan asti. */
+const offers = (siteId: string): Condition => siteId === "market" ? { kind: "all", of: [missing(siteId), marketNewsIs("folk", "open")] } : missing(siteId);
 const eligible: Condition[] = [{ kind: "flag", flag: "urho.swordGiven", value: false }, { kind: "urhoSwordAvailable" }];
 const destinations = ["sagehome", "market", "smithy"] as const;
 const gifts: DialogueChoice[] = [...destinations, "thanks"].map((destination, index) => ({
   id: "give-sword-" + destination, text: lines("dialogue.urho.giveSword"), next: "gift-" + destination,
-  when: { kind: "all", of: [...eligible, ...destinations.slice(0, index).map(known), ...(destination === "thanks" ? [] : [missing(destination)])] },
+  when: { kind: "all", of: [...eligible, ...destinations.slice(0, index).map((place): Condition => ({ kind: "not", of: offers(place) })), ...(destination === "thanks" ? [] : [offers(destination)])] },
   effects: [{ kind: "giveUrhoSword" }, { kind: "setFlag", flag: "urho.swordGiven" },
     ...(destination === "thanks" ? [] : [{ kind: "revealSite" as const, siteId: destination }]),
     { kind: "setNpcState", npcId: "urho", state: "armed" }],
@@ -17,7 +20,7 @@ const gifts: DialogueChoice[] = [...destinations, "thanks"].map((destination, in
 export function withUrhoGift(dialogue: Dialogue): Dialogue {
   const leave: DialogueChoice = { id: "leave", text: "dialogue.sage.leave" };
   return { ...dialogue,
-    intent: dialogue.intent + " Pelaaja voi antaa kerran tavallisen miekan; urho neuvoo yhden tuntemattoman paikan järjestyksessä metsän tietäjä, markkinat, paja.",
+    intent: dialogue.intent + " Pelaaja voi antaa kerran tavallisen miekan; urho neuvoo yhden tuntemattoman paikan järjestyksessä metsän tietäjä, markkinat (jos ne ovat käynnissä ja tiedossa), paja.",
     entries: [{ when: { kind: "flag", flag: "urho.swordGiven" }, node: "armed" }, ...dialogue.entries],
     nodes: { ...dialogue.nodes,
       greet: { ...dialogue.nodes.greet, choices: [...gifts, ...dialogue.nodes.greet.choices] },

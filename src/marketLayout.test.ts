@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { entrySpawn, sceneLayout, walkableDepth } from "./sceneLayout";
 import {
-  MARKET_FIRE, MARKET_GOODS, MARKET_PEOPLE, MARKET_SQUARE, MARKET_STALLS, SHIP, SHIP_CARGO,
+  MARKET_FIRE, MARKET_GOODS, MARKET_GUEST_PEOPLE, MARKET_PEOPLE, MARKET_SQUARE, MARKET_STALLS, SHIP, SHIP_CARGO,
   localPoint, marketShoreZ, shipGround, shipLocal, shipPoint, toLocalPoint,
 } from "./marketLayout";
 
@@ -53,7 +53,7 @@ describe("rantamarkkinoiden sijoittelu", () => {
   });
 
   it("pitää väen asemat kuljettavalla alueella ja reitinhaun ruudukossa", () => {
-    for (const p of MARKET_PEOPLE) {
+    for (const p of [...MARKET_PEOPLE, ...MARKET_GUEST_PEOPLE]) {
       expect(p.spots.some((s) => s.key === p.start)).toBe(true);
       for (const s of p.spots) {
         expect(walkableDepth(layout, s.x, s.z)).toBeGreaterThan(0.4);
@@ -65,6 +65,14 @@ describe("rantamarkkinoiden sijoittelu", () => {
         const { u, s: along } = shipLocal(s.x, s.z);
         expect(Math.abs(u) > 1.7 || along < -SHIP.bow - 0.5).toBe(true);
       }
+    }
+  });
+
+  it("pitää satunnaisten kävijöiden paikat erillään muiden paikoista ja kojuista", () => {
+    const all = [...MARKET_PEOPLE, ...MARKET_GUEST_PEOPLE].flatMap((p) => p.spots.map((s) => ({ ...s, id: p.id })));
+    for (const p of MARKET_GUEST_PEOPLE) for (const s of p.spots) {
+      for (const other of all) if (other.id !== p.id) expect(Math.hypot(s.x - other.x, s.z - other.z), `${p.id}.${s.key} / ${other.id}.${other.key}`).toBeGreaterThan(0.85);
+      expect(Math.hypot(s.x - MARKET_FIRE.x, s.z - MARKET_FIRE.z)).toBeGreaterThan(1.4);
     }
   });
 

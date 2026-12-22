@@ -19,7 +19,10 @@ import { activateWeaponQuickSlot, setPlayerGender, type CampaignState, type Play
 import { advanceHuntGrounds, isHuntInstance, removeHuntGround } from "./huntGrounds";
 import { createWorldMapState, mapCell, moveOnMap, type MapDirection, type MapPosition } from "./domain";
 import { generateMap } from "./generator";
-import { featureBlockers, placeMapFeature, type MapFeatureKind, type MapFeaturePartId, type MapFeaturePlacement } from "./features";
+import { journeyFeature } from "./journeyFeature";
+import { advanceMarket } from "./marketSite";
+import { marketAt } from "./marketSeason";
+import { type MapFeatureKind, type MapFeaturePartId, type MapFeaturePlacement } from "./features";
 import { yardMeadowMap } from "./yardMeadows";
 import { LOUHI_CAIRN_ID, discoverVisibleSites, mapSiteDefinition, mapSiteDisplay, sceneForMapSite, siteIdAt, siteUnlocked } from "./sites";
 import { removeFinishedRaiderCamps } from "./storySites";
@@ -110,10 +113,9 @@ function rebuildJourneyMap() {
 }
 
 function refreshMapFeature() {
-  const persistentSites = featureBlockers(campaign.world.siteInstances);
   // Erikoisuus kuuluu generoituun peruskarttaan. Pihojen myöhemmin tekemät
   // niittymuunnokset eivät saa siirtää sitä tallennuksen tai metsästysjakson aikana.
-  mapFeature = placeMapFeature(campaign.world.worldSeed, baseJourneyMap, persistentSites);
+  mapFeature = journeyFeature(campaign.world.worldSeed, baseJourneyMap, campaign.world.siteInstances);
 }
 
 function buildUi(root: HTMLElement) {
@@ -351,8 +353,9 @@ function move(direction: MapDirection, returnStep = false) {
     },
     player: { ...campaign.player, satiety: result.state.satiety },
   };
-  // Aika kului: 20 päivän välein uusi (piilossa oleva) metsästysapaja.
-  campaign = advanceHuntGrounds(campaign, journeyMap, generateMap(campaign.world.worldSeed).start);
+  // Aika kului: 20 päivän välein uusi (piilossa oleva) metsästysapaja, ja markkina voi alkaa tai päättyä.
+  const { start } = generateMap(campaign.world.worldSeed);
+  campaign = advanceMarket(advanceHuntGrounds(campaign, journeyMap, start), journeyMap, start);
   refreshMapFeature();
   const targetSite = siteIdAt(journeyMap, campaign.world.siteInstances, result.state.x, result.state.y);
   const step = ambushMapStep(campaign.engine, targetSite, returnStep, Math.random, ambushChanceOverride ?? undefined);
@@ -957,7 +960,7 @@ export function initMap() {
   // Tutkittu tyhjä leiri ja tyhjennetty täysi leiri poistuvat kartalta ennen ensimmäistä piirtoa.
   campaign = removeFinishedRaiderCamps(loaded.campaign);
   const generated = rebuildJourneyMap();
-  campaign = advanceHuntGrounds(campaign, journeyMap, generated.start);
+  campaign = advanceMarket(advanceHuntGrounds(campaign, journeyMap, generated.start), journeyMap, generated.start);
   refreshMapFeature();
   ensureRevealed();
   saveCampaign(campaign);
@@ -988,6 +991,11 @@ export function initMap() {
       campaign = next;
       renderUi();
       return true;
+    },
+    /** Savutestit: markkinan aikataulu nyt ja sen paikka (null tauolla). */
+    get market() {
+      const { world } = campaign;
+      return { ...marketAt(world.worldSeed, world.worldMinutes), site: world.siteInstances.find(({ kind }) => kind === "market") ?? null };
     },
     move,
     enterSite,

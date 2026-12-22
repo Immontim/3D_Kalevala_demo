@@ -103,6 +103,7 @@ export const COUNTERS: Record<string, CounterDef> = {
   "thefts.noticed": { label: "huomatut varkaudet", max: 999 },
   "player.deaths": { label: "sankarin kaatumiset taistelussa", max: 999 },
   /** Loppuruudun tilastot kirjataan voiton hetkellä (`recordVictory`), jotta myöhempi vaeltaminen ei muuta niitä. */
+  "market.tuskSold": { label: "markkina, jolla nuori nainen viimeksi osti torahampaan", max: 9999 },
   "win.days": { label: "matkaan kulunut pelipäivien määrä voitettaessa", max: 9999 },
   "win.explored": { label: "tutkittu osuus kartasta voitettaessa (prosenttia)", max: 100 },
   "archer.healFails": { label: "parannuslaulun epäonnistuneet yritykset jousineidolle", max: 3 },

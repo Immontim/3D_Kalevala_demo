@@ -281,7 +281,7 @@ export interface SceneItemState {
 /** "lakeside" = tietäjän rantamökki, "cairn" = kalmisto (Louhi vain `cairnfield`-instanssissa). */
 /** "smithy" = pysyvä sepän pihapiiri omassa rauhallisessa 3D-kohtauksessaan. */
 /** "esker" = kertakäyttöinen hirviapaja harjulla (v08.20); kuluu kuten "hunt". */
-/** "market" = suuren ulkovesialueen rannalle sijoitettu pysyvä markkinapaikka. */
+/** "market" = rantamarkkina suuren ulkoveden rannalla; kartalla vain markkinan ajan (marketSite.ts). */
 /** "sagehome" = toisen tietäjän koju ja käräjäkivet metsässä. */
 /** "lakefarm" = Koivuranta, kolmas talo järven rannalla (oma kohtaus, ei `yard`-roolia). */
 export type SiteInstanceKind = "yard" | "smithy" | "camp" | "hunt" | "esker" | "lakeside" | "cairn" | "market" | "raiderCamp" | "sagehome" | "lakefarm";
@@ -325,7 +325,11 @@ export interface CampaignWorld {
    * vielä arvottu (tallennus ennen v06.06:ta): ne arvotaan latauksessa kerran.
    */
   huntCycle: number;
+  /** Viimeksi sijoitettu markkina: monesko ja missä. null = aikataulun mukaista markkinaa ei ole vielä ollut. */
+  market: MarketPlace | null;
 }
+
+export interface MarketPlace { round: number; x: number; y: number }
 
 export function createSceneItemState(): SceneItemState {
   return {
@@ -402,6 +406,7 @@ export function createCampaign(start: CampaignStart = {}): CampaignState {
       worldSeed: start.worldSeed ?? 0,
       siteInstances: (start.siteInstances ?? []).map((instance) => ({ ...instance })),
       huntCycle: start.huntCycle ?? -1,
+      market: null,
     },
     player: {
       xp: 0,
@@ -842,7 +847,7 @@ export function parseCampaign(value: unknown): CampaignState | null {
   return null;
 }
 
-type SiteGenerationFields = "worldSeed" | "siteInstances" | "huntCycle";
+type SiteGenerationFields = "worldSeed" | "siteInstances" | "huntCycle" | "market";
 type LegacyCampaignWorld = Omit<CampaignWorld, "knownSiteIds" | "sceneItems" | SiteGenerationFields>;
 type ParsedCampaignWorld = LegacyCampaignWorld & { knownSiteIds?: unknown; sceneItems?: unknown };
 
@@ -952,7 +957,7 @@ function validEquipment(value: unknown): value is Equipment {
 type ParsedCampaign = Omit<CampaignState, "engine" | "world" | "player" | "marketStock"> & {
   engine?: unknown;
   marketStock?: unknown;
-  world: Omit<CampaignWorld, SiteGenerationFields> & { worldSeed?: unknown; siteInstances?: unknown; huntCycle?: unknown };
+  world: Omit<CampaignWorld, SiteGenerationFields> & { worldSeed?: unknown; siteInstances?: unknown; huntCycle?: unknown; market?: unknown };
   player: Omit<CampaignPlayer, "weaponQuickSlots"> & { weaponQuickSlots?: unknown };
 };
 
@@ -987,6 +992,7 @@ function cloneCampaign(state: ParsedCampaign): CampaignState {
       siteInstances: parseSiteInstances(state.world.siteInstances, state.world.width, state.world.height),
       // Salliva: puuttuva tai kelvoton jakso = alkuapajat arvotaan latauksessa uudelleen.
       huntCycle: integerBetween(state.world.huntCycle, -1, 1_000_000) ? state.world.huntCycle as number : -1,
+      market: parseMarketPlace(state.world.market, state.world.width, state.world.height),
       sceneItems: {
         takenInstanceIds: [...state.world.sceneItems.takenInstanceIds],
         takeModeOverrides: state.world.sceneItems.takeModeOverrides.map((entry) => ({ ...entry })),
@@ -1010,6 +1016,12 @@ function cloneCampaign(state: ParsedCampaign): CampaignState {
     // Moottoriosio luetaan aina sallivasti: tuntematon lippu pudotetaan, tallennus säilyy.
     engine: parseEngineState(state.engine),
   };
+}
+
+function parseMarketPlace(value: unknown, width: number, height: number): MarketPlace | null {
+  if (!isRecord(value) || !integerBetween(value.round, -1, 1_000_000)
+    || !integerBetween(value.x, 0, width - 1) || !integerBetween(value.y, 0, height - 1)) return null;
+  return { round: value.round as number, x: value.x as number, y: value.y as number };
 }
 
 /** Kunto luetaan sallivasti: kelvoton arvo tai kulumaton esine = ehjä (kenttä pudotetaan). */

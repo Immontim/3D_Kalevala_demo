@@ -2,6 +2,7 @@
 // NPC:iden repliikeillä on vähintään kolme samaa tarkoittavaa muunnelmaa (`lines`), joista näytetään yksi.
 import { LAKE_FARM_SITE_ID } from "../map/sites";
 import { LAKE_FARM_DIALOGUES, LAKE_FARM_RULES } from "./lakeFarmDialogue";
+import { MARKET_GUEST_DIALOGUES, withStayQuestion } from "./marketGuestDialogue";
 import type { TextKey } from "../i18n";
 import { marketTradeLineKeys, type MarketTradeSpeaker } from "../marketTradeLines";
 import { COUNTERS, FLAGS } from "./registry";
@@ -389,7 +390,7 @@ function healingChoices(home = false): DialogueChoice[] {
       isPaid ? paid : { kind: "not", of: paid }, isSalt ? salt : { kind: "not", of: salt },
       ...(isPaid || isSalt ? [] : [hunt ? { kind: "not" as const, of: HAS_ANTLERS } : HAS_ANTLERS])] },
     effects: [{ kind: "setFlag", flag: home ? "sagehome.healAsked" : "sage.healAsked" },
-      ...(!isPaid ? (isSalt ? [{ kind: "revealSite" as const, siteId: "market" }] : hunt ? [{ kind: "revealEsker" as const, guaranteedBull: true }] : []) : [])],
+      ...(!isPaid ? (isSalt ? [] : hunt ? [{ kind: "revealEsker" as const, guaranteedBull: true }] : []) : [])],
     next: isPaid ? "healIntro" : isSalt ? "saltDemand" : hunt ? "healHunt" : "healDemand",
   })))));
 }
@@ -415,7 +416,7 @@ function healingNodes(home = false): Record<string, DialogueNode> {
     saltDemand: { text: lines("dialogue.sage.saltDemand"), choices: [
       { id: "pay-salt", text: lines("dialogue.sage.paySalt"), when: { kind: "all", of: [{ kind: "hasItem", itemId: "salt_pouch", quantity: 1 }, notPaid] },
         effects: [{ kind: "takeItem", itemId: "salt_pouch", quantity: 1 }, { kind: "setFlag", flag: paid }], next: "healIntro" },
-      { id: "ask-salt-market", text: lines("dialogue.sage.askSaltMarket"), effects: [{ kind: "revealSite", siteId: "market" }], next: "saltMarket" }, LEAVE,
+      { id: "ask-salt-market", text: lines("dialogue.sage.askSaltMarket"), next: "saltMarket" }, LEAVE,
     ] },
     saltMarket: { text: lines("dialogue.sage.saltMarket"), choices: [LEAVE] },
     healIntro: { text: lines("dialogue.sage.healIntro"), choices: [
@@ -1211,12 +1212,13 @@ function marketGreeting(npcId: string, speaker: MarketTradeSpeaker, intent: stri
 }
 
 export const MARKET_DIALOGUES: readonly Dialogue[] = [
-  marketGreeting("kauppias", "trader", "Vierasmaalainen kauppias tarjoaa meritse tuomaansa suolaa."),
-  marketGreeting("seppa_markkina", "smith", "Vierasmaalainen seppä esittelee rengaspaitaa, säärisuojia, kilpiä ja nuolia."),
+  withStayQuestion(marketGreeting("kauppias", "trader", "Vierasmaalainen kauppias tarjoaa meritse tuomaansa suolaa."), "trader"),
+  withStayQuestion(marketGreeting("seppa_markkina", "smith", "Vierasmaalainen seppä esittelee rengaspaitaa, säärisuojia, kilpiä ja nuolia."), "smith"),
   marketGreeting("emanta_markkina", "housewife", "Emäntä esittelee kaloja ja rieskoja."),
   marketGreeting("nainen_arki", "maid", "Nuori nainen esittelee ruskeita ja mustia nahkahansikkaita sekä kahta erikokoista tuohikonttia."),
   marketGreeting("urho", "urho", "Nuori urho katselee tavaroita ja kauppalaivaa."),
   marketGreeting("salli_markkina", "apprentice", "Sepän sälli kiertelee kojuja vapaapäivänä."),
+  ...MARKET_GUEST_DIALOGUES,
 ];
 
 export const GAME_WORLD: WorldData = {
