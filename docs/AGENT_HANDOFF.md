@@ -4,7 +4,7 @@ Pelikoodi ja integraatio. Mallit [Blender-handoffissa](BLENDER_HANDOFF.md).
 
 ## Nykytila
 
-Päivitetty 2026-12-22 (Codex, pohja `origin/main` `9c85861`, `codex/hero-gear`, tämän handoffin commit, tarkista merge-tila).
+Päivitetty 2026-12-22 (Codex, pohja `origin/main` `f84f938`, `codex/hero-body`, tämän handoffin commit, tarkista merge-tila).
 
 - **Koivuranta v10.04.00** (`?scene=lakefarm`). Koodi valmis, ei deployattu, omistaja ei testannut. `lakeFarmLayout.ts`
   (puhdas: paikat, aitaus, askareet), `lakeFarmProps.ts` (koodilla tehdyt orsi, verkko, kaukalo; kannettavat), `folkOutfit.ts`
@@ -12,11 +12,11 @@ Päivitetty 2026-12-22 (Codex, pohja `origin/main` `9c85861`, `codex/hero-gear`,
   `world/lakeFarmDialogue.ts`, liput `lakefarm.*`. `placeLakeFarmInstance` viimeisenä omasta virrastaan, myös vanhaan matkaan.
   Selainkoe: askareet, dialogin avaus, esteet, kartalta tulo ja paluu; 4–8 ms/ruutu kehityskoneella (2,2 milj. kolmiota),
   vanhalla läppärillä mittaamatta. Sarville ei ole 3D-mallia. Kaupat vain testeissä, ei pelattu.
-- **Hero 2.0 v10.05.00** Koodi valmis, ei deployattu. `scene3d.ts` → `fighter.ts`. Miessankarin
-  `heroGear=2` vaihtaa vyön, huotran, tavallisen miekan ja kilven. `heroShield=2` vaihtaa vain kilven.
-  Vanha oletus ja varamalli. Leveämpi nuolisuoja, samat lähitorjunnan kulmat. Molemmat kilvet seuraavat
-  miekkaa myös rauhassa, ellei `sceneLoadout` poista kilpeä. Kädet täynnä ele jää pois, vaikutusaika säilyy.
-  Käsitesti ja jatko [Hero-handoffissa](HERO_2_HANDOFF.md).
+- **Hero 2.0 v10.06.00** Koodi valmis, ei deployattu. Miessankari `heroShield=2` kilpi, `heroGear=2`
+  lisäksi vyö, huotra ja miekka, `heroBody=2` myös asu ja paljas miekkanyrkki. Vanha oletus.
+  `fighter.ts` laskee miekkakäden asennon myös vastustajille. Kilpi seuraa miekkaa rauhassa,
+  metsästyksessä jää pois. Leveämpi nuolisuoja, samat lähitorjunnan kulmat. Kädet täynnä ele jää pois.
+  [Käsitesti, riskit ja jatko](HERO_2_HANDOFF.md).
 - **Palautuminen** `combat.ts` hpTick 1/s (`COMBAT.hpRegen`, `hpRegenDelay`), viive 3 s, vain sankari. `Encounter.noShieldRest` estää
   kilven palautumisen aaltojen välissä. Viimeistä vihollista kiertämällä voi kerätä elämää.
 - **Rotko ja karhu** [integraatio](ROTKO_INTEGRATION.md). Kartan `cave-rock` on harvinainen (~2 % kartoista),
