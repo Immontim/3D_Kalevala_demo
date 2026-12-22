@@ -85,7 +85,7 @@ export function rewardOnce(state: CampaignState, id: string, amount: number): Ca
 }
 
 export function visitSite(state: CampaignState, scene: string, site: string): CampaignState {
-  if (scene === "ambush") return state;
+  if (scene === "ambush" || scene === "home") return state;   // omasta kodista ei saa löytöpalkkiota
   if (scene === "wilds") return rewardOnce(state, "hunt:hare", 15);
   if (scene === "esker") return rewardOnce(state, "hunt:moose", 20);
   return rewardOnce(state, "site:" + site, 25);

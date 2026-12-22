@@ -284,9 +284,10 @@ export interface SceneItemState {
 /** "market" = rantamarkkina suuren ulkoveden rannalla; kartalla vain markkinan ajan (marketSite.ts). */
 /** "sagehome" = toisen tietäjän koju ja käräjäkivet metsässä. */
 /** "lakefarm" = Koivuranta, kolmas talo järven rannalla (oma kohtaus, ei `yard`-roolia). */
-export type SiteInstanceKind = "yard" | "smithy" | "camp" | "hunt" | "esker" | "lakeside" | "cairn" | "market" | "raiderCamp" | "sagehome" | "lakefarm";
+/** "home" = sankarin poltettu kotiranta, josta uusi matka alkaa. "muori" = äidin äidin siskon asumus metsässä. */
+export type SiteInstanceKind = "yard" | "smithy" | "camp" | "hunt" | "esker" | "lakeside" | "cairn" | "market" | "raiderCamp" | "sagehome" | "lakefarm" | "home" | "muori";
 export const SITE_INSTANCE_KINDS: readonly SiteInstanceKind[] = [
-  "yard", "smithy", "camp", "hunt", "esker", "lakeside", "cairn", "market", "raiderCamp", "sagehome", "lakefarm",
+  "yard", "smithy", "camp", "hunt", "esker", "lakeside", "cairn", "market", "raiderCamp", "sagehome", "lakefarm", "home", "muori",
 ];
 
 export interface SiteInstance {

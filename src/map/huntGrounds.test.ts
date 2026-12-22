@@ -93,7 +93,7 @@ describe("metsästysapajat uudella matkalla", () => {
         const cell = mapCell(generated.map, h.x, h.y)!;
         expect(HUNT_RULES.terrains).toContain(cell.terrainId);
         expect(cell.siteId).toBeUndefined();
-        expect(chebyshev(h, generated.start)).toBeGreaterThanOrEqual(HUNT_RULES.minHeroDistance);
+        expect(chebyshev(h, state.world)).toBeGreaterThanOrEqual(HUNT_RULES.minHeroDistance);
         for (const other of otherSites(state, h.id)) expect(chebyshev(h, other)).toBeGreaterThanOrEqual(HUNT_RULES.minSiteDistance);
       }
     }

@@ -388,6 +388,8 @@ body.mode-scene > #mapRoot { display: none !important; }
 .ending-ornament.small { margin: 4px 0 8px; font-size: 16px; }
 .ending-card h2 { margin: 4px 0 8px; color: #8f2f18; font-weight: normal; font-size: clamp(24px, 4vw, 36px); letter-spacing: 0.06em; }
 .ending-subtitle { margin: 0 auto 4px; max-width: 560px; color: #4b3022; font-size: 16px; line-height: 1.45; font-style: italic; }
+.intro-story { max-width: 560px; margin: 0 auto 18px; color: #2a2119; font-size: 18px; line-height: 1.55; text-align: left; }
+.intro-story p { margin: 0 0 12px; }
 .ending-columns { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; margin: 8px 0 14px; text-align: left; }
 .ending-columns section { padding: 10px 14px; border: 2px solid #a16a45; background: rgba(239, 224, 189, 0.55); box-shadow: inset 0 0 0 3px rgba(112, 71, 39, 0.12); }
 .ending-columns h3 { margin: 0 0 8px; color: #8f2f18; font-weight: normal; text-align: center; letter-spacing: 0.05em; }

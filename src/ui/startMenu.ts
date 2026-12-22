@@ -31,7 +31,8 @@ export function initStartMenu(options: { returnToMap?: boolean; scene?: SceneId;
     const enter = options.scene === "lakeside" || options.scene === "lakeruin" ? "map.enterLakeside"
       : options.scene === "cairnfield" ? "map.enterCairnfield" : options.scene === "wilds" ? "map.enterWilds"
       : options.scene === "esker" ? "map.enterEsker" : options.scene === "rotko" ? "map.enterRotko" : options.scene === "sagehome" ? "map.enterSagehome"
-      : options.scene === "lakefarm" ? "map.enterLakefarm" : "map.enterYard";
+      : options.scene === "lakefarm" ? "map.enterLakefarm" : options.scene === "home" ? "map.enterHome"
+      : options.scene === "muori" ? "map.enterMuori" : "map.enterYard";
     startButton.textContent = merchant ? t("merchant.enter") : friendly ? t(enter) : t("map.enterBattle");
     startButton.removeAttribute("data-i18n");
     $("menuBtn").textContent = t("map.return");

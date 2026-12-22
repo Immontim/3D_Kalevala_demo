@@ -1,6 +1,7 @@
 // Pelin varsinainen maailmadata: säännöt ja dialogit. Tyypitettyä dataa, ei skriptiä.
 // NPC:iden repliikeillä on vähintään kolme samaa tarkoittavaa muunnelmaa (`lines`), joista näytetään yksi.
 import { LAKE_FARM_SITE_ID } from "../map/sites";
+import { HOME_DIALOGUES, HOME_RULES } from "./homeDialogue";
 import { LAKE_FARM_DIALOGUES, LAKE_FARM_RULES } from "./lakeFarmDialogue";
 import { MARKET_GUEST_DIALOGUES, withStayQuestion } from "./marketGuestDialogue";
 import type { TextKey } from "../i18n";
@@ -1224,7 +1225,7 @@ export const MARKET_DIALOGUES: readonly Dialogue[] = [
 export const GAME_WORLD: WorldData = {
   flags: FLAGS,
   counters: COUNTERS,
-  rules: [...RULES, SMITHY_EXCHANGE_OFFERED, COUPLE_NEW_MEETING, TRADER_NEW_MEETING, ...LAKE_FARM_RULES],
+  rules: [...RULES, SMITHY_EXCHANGE_OFFERED, COUPLE_NEW_MEETING, TRADER_NEW_MEETING, ...LAKE_FARM_RULES, ...HOME_RULES],
   dialogues: [
     SAGE_DIALOGUE, ARCHER_DIALOGUE, HOUSEWIFE_DIALOGUE, HOUSEWIFE_B_DIALOGUE, YOUNG_WARRIOR_DIALOGUE,
     SMITH_DIALOGUE, SMITHY_CHILD_DIALOGUE, SMITHY_CHILD_DOG_DIALOGUE, SMITHY_CHILD_DOG_AWAY_DIALOGUE, SMITHY_APPRENTICE_DIALOGUE,
@@ -1236,5 +1237,6 @@ export const GAME_WORLD: WorldData = {
     COUPLE_MAN_DIALOGUE,
     TRADER_DIALOGUE,
     ...LAKE_FARM_DIALOGUES,
+    ...HOME_DIALOGUES,
   ],
 };

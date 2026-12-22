@@ -7,7 +7,7 @@ import { generateMap } from "./generator";
 import { ensureHuntGrounds } from "./huntGrounds";
 import {
   CAMP_INSTANCE_ID, LAKE_FARM_INSTANCE_ID, SAGE_HOME_INSTANCE_ID, SMITHY_INSTANCE_ID, YARD_INSTANCE_IDS,
-  placeCampInstance, placeLakeFarmInstance, placeSageHomeInstance, placeShoreSites, placeSmithyInstance,
+  placeCampInstance, placeHomeInstance, placeLakeFarmInstance, placeMuoriInstance, placeSageHomeInstance, placeShoreSites, placeSmithyInstance,
   placeYardInstances, type PlacementContext,
 } from "./placement";
 import { SHORE_SITE_IDS } from "./sites";
@@ -63,7 +63,8 @@ export function newSiteInstances(
   const smithy = placeSmithyInstance(seed, placementWith(base, coastSites), beforeSmithy);
   const beforeCamp = [...beforeSmithy, smithy];
   const camp = placeCampInstance(seed, placementWith(base, coastSites), [...yards, smithy]);
-  return withLakeFarm(seed, map, start, withSageHome(seed, map, start, [...beforeCamp, camp])).filter(({ kind }) => kind !== "market");
+  const settled = withLakeFarm(seed, map, start, withSageHome(seed, map, start, [...beforeCamp, camp]));
+  return withHome(seed, map, start, settled).filter(({ kind }) => kind !== "market");
 }
 
 /** Lisää tietäjän kojun valmiiden paikkojen perään; muut paikat ja karttaerikoisuus eivät siirry. */
@@ -90,6 +91,16 @@ function withLakeFarm(
   const feature = journeyFeature(seed, map, sites)?.parts ?? [];
   const farm = placeLakeFarmInstance(seed, placementContext(map, start), sites, [...feature, ...avoid]);
   return farm ? [...sites, farm] : [...sites];
+}
+
+/** Kotiranta ja muori vain uudelle matkalle: keskeneräinen matka on jo alkanut muualta. */
+function withHome(seed: number, map: WorldMapDefinition, start: MapPosition, sites: readonly SiteInstance[]): SiteInstance[] {
+  const context = placementContext(map, start);
+  const feature = journeyFeature(seed, map, sites)?.parts ?? [];
+  const home = placeHomeInstance(seed, context, sites, feature);
+  if (!home) return [...sites];
+  const muori = placeMuoriInstance(seed, context, [...sites, home], feature);
+  return muori ? [...sites, home, muori] : [...sites, home];
 }
 
 const REQUIRED_FIXED_IDS = [...SHORE_SITE_IDS, ...YARD_INSTANCE_IDS, SMITHY_INSTANCE_ID, CAMP_INSTANCE_ID];

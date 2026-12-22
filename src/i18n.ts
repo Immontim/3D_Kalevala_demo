@@ -7,6 +7,7 @@ import { COUPLE_EN, COUPLE_FI } from "./coupleText";
 import { TRADER_EN, TRADER_FI } from "./traderText";
 import { HEALING_EN, HEALING_FI } from "./healingText";
 import { URHO_EN, URHO_FI } from "./urhoText";
+import { HOME_EN, HOME_FI } from "./homeText";
 import { LAKE_FARM_EN, LAKE_FARM_FI } from "./lakeFarmText";
 import { MARKET_NEWS_EN, MARKET_NEWS_FI } from "./marketNewsText";
 
@@ -20,6 +21,7 @@ const FI = {
   ...TRADER_FI,
   ...HEALING_FI,
   ...URHO_FI,
+  ...HOME_FI,
   ...LAKE_FARM_FI,
   ...MARKET_NEWS_FI,
   "map.item.pohjaCharm": "Pohjan noitakalu",
@@ -1086,6 +1088,7 @@ const EN = {
   ...TRADER_EN,
   ...HEALING_EN,
   ...URHO_EN,
+  ...HOME_EN,
   ...LAKE_FARM_EN,
   ...MARKET_NEWS_EN,
   "map.item.pohjaCharm": "Pohjola charm",

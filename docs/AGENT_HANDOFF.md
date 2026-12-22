@@ -4,10 +4,14 @@ Pelikoodi ja integraatio. Mallit [Blender-handoffissa](BLENDER_HANDOFF.md).
 
 ## Nykytila
 
-Päivitetty 2026-12-22 (Codex, pohja `origin/main` `a32185c`, `codex/hero-default`, tämän handoffin commit, tarkista merge-tila).
-Päivitetty 2026-12-22 (Claude, pohja `origin/main` `8a1053e`, branch `claude/rescue-tuning`, tarkista merge-tila).
-Päivitetty 2026-12-22 (Codex, pohja `origin/main` `8a1053e`, `codex/hero-face`, tämän handoffin commit, tarkista merge-tila).
+Päivitetty 2026-12-22 (Claude, pohja `origin/main` `271cfb2`, branch `claude/kotiranta`, tarkista merge-tila).
 
+- **Uuden matkan alku, vaihe 1/4 (v10.09.00).** Koodi valmis, ei deployattu, omistaja ei ole testannut. Paikat `home` ja
+  `muori` vain uudella matkalla (`placement.ts`, `withHome`). `generator.start` on yhä sijoittelun ankkuri, mutta sankari
+  aloittaa kotirannasta. Alustus `map/journeyIntro.ts`, kunnes `home.arrived`. Kohtaus `home` = `RUIN` + `HOME`-erot
+  (`homeProps.ts`, `homeClueSpots`), ensimmäinen saapuminen veneellä (`arriveHomeByBoat`). Tutkittavat jäljet ovat
+  dialogeja (`world/homeDialogue.ts`) ja katsekohteita (`engine/homeVisit.ts`). `npc.leftBehind isa` paljastaa muorin.
+  Muori ei nimeä nokimerkin tekijää. `@nearestYard` = muoria lähin vanha talo. Muorin koju ja hahmo ovat väliaikaisia.
 - **Hero 2.0 v10.08.01** Koodi valmis, ei deployattu. Miessankarin oletus on koko Hero 2.0.
   `hero=1` palauttaa alkuperäisen myös muiden valitsimien kanssa. Vaiheet sisältävät edeltävät osat.
   `heroShield=2` kilpi, `heroGear=2` vyö ja miekka huotrineen, `heroBody=2` asu ja miekkanyrkki,
@@ -59,18 +63,14 @@ Päivitetty 2026-12-22 (Codex, pohja `origin/main` `8a1053e`, `codex/hero-face`,
     `longEffects.ts` `pohja_breath` / `addCurse`, uusi `Stats.damageDealt` (lähitaistelu ja nuolet, ei metsästys).
   - Savutesti `__game.louhi` (`state`, `body`, `verses`, `provoke()`, `drum()`), kamera `__game.view(x,y,z,tx,ty,tz)`;
     taustapaneelissa `__game.autoPause(false)` ja `__game.tick(n)`.
-- **Hansikkaat** (`fighter.ts` `attachGloves`, `enemyRoster.withPohjaGloves`): mustat hukkuvat mustaa nuttua vasten.
-  Iso kontti korvaa pienen ilman hyvitystä eikä näy selässä.
 - **Ranta ja kannas** `ambushWide.ts`, `ambushLandscape.ts`, `world.ts` → `LAYOUT`. `sideWaterAt`
   huomioi viereiset vedet (ei jokia). `Ai.lurk` 24 m tai sankarin osuma/laukaus.
   Polku ja penkka (`banks`) jatkuvat `WIDE_TRAIL_END`iin (126 m, polkumaskin raja 128 m), kulkualue 58 m:iin.
   `?scene=ambush&site=ambush-1-n-shore-r` (myös `-isthmus-l`, `-bog`), `__game.placePlayer(x, z)`.
 - **Apajat** (`hunt/spawns.ts`, `hunt/boar.ts`). Koko jahtia ei pelattu.
   Metsä-GLB:n muuttuessa tarkista `birds.ts`:n runkopisteet (`__world.birds.list`).
-- **Nuotiot**. Taistelua nuotion ääressä ei pelattu (törmäys 0,75–0,9 m, vahinkoalue 0,35 m sen ulkopuolella).
 - **Tehtäväloki** (`world/questJournal.ts`, `docs/QUEST_JOURNAL.md`). Juoniketjut odottavat pelitestiä.
   3D:n kohdepainike käyttää tavallista lähtösääntöä. Se voi tappaa parantamatta jätetyn jousineidon.
-- **Kypärä** (`ARMOUR.helmetBreak`, `breakPlayerHelmet`). Hajoamista ei pelattu. Debug `__game.breakHelmet()`.
 - **Koira ja possu.** `dogLife.ts`: piha `companion`, paja `runner`, ranta ja markkinat `loafer`.
   `pigLife.ts`, `animalMove.ts`. Koiran este ja puhuteltava liikkuvat (`walkerPresence`, `animal: true`).
   Pikkusällin silityspaikka seuraa koiraa (`Station.live`, `petStation`). Debug: `__world.animals()`, `__world.dogGreet()`.
@@ -204,7 +204,8 @@ Päivitetty 2026-12-22 (Codex, pohja `origin/main` `8a1053e`, `codex/hero-face`,
 
 ## Seuraava tehtävä
 
-Omistajan pelitesti uudella matkalla: löytyvätkö ensimmäiset markkinat ajoissa ja kantautuuko tieto niistä, sekä
+Uuden alun vaiheet 2–4 omissa brancheissaan: taustat ja muorin suolaulu, lopulliset mallit, alkuvideo. Sen jälkeen
+omistajan pelitesti uudella matkalla: löytyvätkö ensimmäiset markkinat ajoissa ja kantautuuko tieto niistä, sekä
 Koivurannan suola, sarvet ja paikkavihjeet. Kirjaa samalla kehitystahti (taso pelastuksissa ja Louhen luona) ja
 selviääkö tason 1 sankari kahden soturin väijytyksestä.
 

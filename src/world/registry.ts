@@ -16,6 +16,17 @@ export interface CounterDef {
 }
 
 export const FLAGS: Record<string, FlagDef> = {
+  "home.arrived": { label: "sankari on astunut poltettuun kotirantaan (matkan alustus on nähty)" },
+  "home.left": { label: "sankari on lähtenyt kotirannasta ja muistaa muorin" },
+  "home.arrowsSeen": { label: "pelaaja on tutkinut kotirannan nuolet" },
+  "home.markSeen": { label: "pelaaja on tutkinut kotirannan nokimerkin" },
+  "home.tracksSeen": { label: "pelaaja on seurannut äidin ja siskon jäljet veneelle" },
+  "home.cacheTaken": { label: "pelaaja on ottanut isän kätkön lovetun männyn juurelta" },
+  "muori.met": { label: "pelaaja on puhunut muorin kanssa" },
+  "muori.familyAsked": { label: "pelaaja on kertonut muorille perheestään" },
+  "muori.arrowsAsked": { label: "muori on tunnistanut nuolet Pohjan nuoliksi" },
+  "muori.markAsked": { label: "muorilta on kysytty nokimerkistä" },
+  "muori.farmDirected": { label: "muori on neuvonut lähimpään taloon" },
   "archer.wounded": { label: "jousineito haavoittui kolmannen kohdatun polkuväijytyksen jälkeen" },
   "archer.met": { label: "pelaaja on puhunut jousineidolle hänen kotipihallaan" },
   "archer.helpHeard": { label: "pelaaja on kuullut haavoittuneen jousineidon avunpyynnön" },

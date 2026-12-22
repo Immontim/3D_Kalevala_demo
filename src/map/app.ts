@@ -4,8 +4,10 @@ import lakeShoreEdgeUrl from "../../assets/map/lake-shore-edge.png?url";
 import femaleMapHeroUrl from "../../assets/map/map-hero-female.png?url";
 import cairnSiteUrl from "../../assets/map/cairn-site.png?url";
 import cairnSiteEmptyUrl from "../../assets/map/cairn-site-empty.png?url";
+import homeSiteUrl from "../../assets/map/home-site.png?url";
 import huntSiteUrl from "../../assets/map/hunt-site.png?url";
 import marketSiteUrl from "../../assets/map/market-site.png?url";
+import muoriSiteUrl from "../../assets/map/muori-site.png?url";
 import sageHomeSiteUrl from "../../assets/map/sagehome-site.png?url";
 import smithySiteUrl from "../../assets/map/smithy-site.png?url";
 import redHandUrl from "../../assets/map/red-hand-site.png?url";
@@ -20,11 +22,12 @@ import { advanceHuntGrounds, isHuntInstance, removeHuntGround } from "./huntGrou
 import { createWorldMapState, mapCell, moveOnMap, type MapDirection, type MapPosition } from "./domain";
 import { generateMap } from "./generator";
 import { journeyFeature } from "./journeyFeature";
+import { mountJourneyIntro, shouldShowIntro, type JourneyIntro } from "./journeyIntro";
 import { advanceMarket } from "./marketSite";
 import { marketAt } from "./marketSeason";
 import { type MapFeatureKind, type MapFeaturePartId, type MapFeaturePlacement } from "./features";
 import { yardMeadowMap } from "./yardMeadows";
-import { LOUHI_CAIRN_ID, discoverVisibleSites, mapSiteDefinition, mapSiteDisplay, sceneForMapSite, siteIdAt, siteUnlocked } from "./sites";
+import { HOME_SITE_ID, LOUHI_CAIRN_ID, discoverVisibleSites, mapSiteDefinition, mapSiteDisplay, sceneForMapSite, siteIdAt, siteUnlocked } from "./sites";
 import { removeFinishedRaiderCamps } from "./storySites";
 import { clearCampaign, loadCampaignReport, newCampaign, saveCampaign } from "./storage";
 import { riverTile, shoreEdgeTurns, terrainFrame, waterShoreMask, type AtlasFrame } from "./tiles";
@@ -56,7 +59,7 @@ import { questJournalEntries } from "../world/questJournal";
 const TILE = 48;
 const VIEW_COLS = 17;
 const VIEW_ROWS = 13;
-const SCENE_SHORTCUTS = ["yard", "smithy", "lakeside", "lakeruin", "cairnfield", "clearing", "homestead", "wilds", "esker", "ambush", "market", "sagehome", "lakefarm", "rotko"] as const satisfies readonly SceneId[];
+const SCENE_SHORTCUTS = ["yard", "smithy", "lakeside", "lakeruin", "cairnfield", "clearing", "homestead", "wilds", "esker", "ambush", "market", "sagehome", "lakefarm", "home", "muori", "rotko"] as const satisfies readonly SceneId[];
 
 const HERO_FRAME: Record<MapDirection, [number, number]> = {
   up: [0, 2], right: [1, 2], down: [2, 2], left: [3, 2],
@@ -179,6 +182,7 @@ function buildUi(root: HTMLElement) {
   ending.innerHTML = `<div class="map-modal-card ending-card"><div class="ending-band" aria-hidden="true"></div><div class="ending-ornament" aria-hidden="true">◆ ❖ ◆</div><h2 id="endingTitle">${t("ending.title")}</h2><p class="ending-subtitle">${t("ending.subtitle")}</p><div class="ending-ornament small" aria-hidden="true">❖</div><div class="ending-columns"><section><h3>${t("ending.statsTitle")}</h3><ul id="endingStats" class="ending-list"></ul></section><section><h3>${t("ending.sideTitle")}</h3><ul id="endingSide" class="ending-list"></ul></section></div><div class="ending-actions"><button id="endingContinue" type="button">${t("ending.continue")}</button><button id="endingNew" type="button">${t("ending.newJourney")}</button></div><div class="ending-ornament" aria-hidden="true">◆ ❖ ◆</div><div class="ending-band" aria-hidden="true"></div><p class="ending-version">${t("map.title")} · ${VERSION}</p></div>`;
   settings.querySelector(".map-review")!.before(audioControls());
   root.append(header, layout, footer, settings, ending);
+  intro = mountJourneyIntro(root, { onStart: () => { openScene("home", HOME_SITE_ID); } });
   questJournal = mountQuestJournal(journalRoot, {
     onToggle: () => setJournalExpanded(!journalExpanded),
     onSite: (site) => focusQuestSite(site.id),
@@ -269,6 +273,8 @@ function renderMapReviewPreview() {
     else if (site.kind === "esker") drawHuntSite(ctx, px, py, true);
     else if (site.kind === "market") imageTile(ctx, marketSite, px, py);
     else if (site.kind === "sagehome") imageTile(ctx, sageHomeSite, px, py);
+    else if (site.kind === "home") imageTile(ctx, homeSite, px, py);
+    else if (site.kind === "muori") imageTile(ctx, muoriSite, px, py);
   }
   drawHero(ctx, campaign.world.x * TILE, campaign.world.y * TILE);
 }
@@ -393,6 +399,8 @@ function siteMessage(siteId: string | undefined, fallback: string) {
   if (scene === "market") return t("map.marketFound");
   if (scene === "sagehome") return t("map.sagehomeFound");
   if (scene === "lakefarm") return t("map.lakefarmFound");
+  if (scene === "home") return t("map.homeFound");
+  if (scene === "muori") return t("map.muoriFound");
   if (scene === "wilds") return t("map.huntFound");
   if (scene === "esker") return t("map.eskerFound");
   return fallback;
@@ -433,6 +441,7 @@ function openScene(scene: SceneId, site?: string): boolean {
 }
 
 let endingOpen = false;
+let intro: JourneyIntro | null = null;
 
 /** Loppuruutu: voitetun kampanjan tilasto kartan ilmeellä. Sulkeminen merkitsee sen nähdyksi. */
 function openEnding() {
@@ -513,6 +522,7 @@ function restartJourney(confirmFirst = true) {
   setMessage(saved ? t("map.journeyRestarted") : t("map.saveFailed"));
   renderMap();
   renderUi();
+  if (saved && shouldShowIntro(campaign)) intro?.open();
 }
 
 function selectGender(gender: PlayerGender) {
@@ -613,6 +623,12 @@ marketSite.addEventListener("load", renderMap);
 const sageHomeSite = new Image();
 sageHomeSite.src = sageHomeSiteUrl;
 sageHomeSite.addEventListener("load", renderMap);
+const homeSite = new Image();
+homeSite.addEventListener("load", renderMap);
+homeSite.src = homeSiteUrl;
+const muoriSite = new Image();
+muoriSite.addEventListener("load", renderMap);
+muoriSite.src = muoriSiteUrl;
 const smithySite = new Image();
 smithySite.addEventListener("load", () => { renderMap(); renderMapReviewPreview(); });
 smithySite.src = smithySiteUrl;
@@ -874,6 +890,8 @@ function renderMap() {
         if (sceneId === "esker") drawHuntSite(ctx, px, py, true);
         if (sceneId === "market") imageTile(ctx, marketSite, px, py);
         if (sceneId === "sagehome") imageTile(ctx, sageHomeSite, px, py);
+        if (sceneId === "home") imageTile(ctx, homeSite, px, py);
+        if (sceneId === "muori") imageTile(ctx, muoriSite, px, py);
       }
       if (visibility === "remembered") {
         ctx.fillStyle = "rgba(20, 17, 13, 0.44)";
@@ -895,6 +913,7 @@ function onKeyDown(event: KeyboardEvent) {
     if (event.code === "Escape") { event.preventDefault(); closeEnding(); }
     return;
   }
+  if (intro?.isOpen) return;
   if (settingsOpen) {
     if (event.code === "Escape") { event.preventDefault(); toggleSettings(false); }
     return;
@@ -979,6 +998,7 @@ export function initMap() {
   }
   window.addEventListener("keydown", onKeyDown);
   if (shouldShowEnding(campaign)) openEnding();
+  else if (shouldShowIntro(campaign)) intro?.open();
   (window as unknown as { __map: unknown }).__map = {
     get state() { return structuredClone(campaign); },
     /** Vain ylöspäin, jotta jo sijoitetut pisteet pysyvät voimassa. */

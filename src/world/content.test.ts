@@ -1,4 +1,5 @@
 // Pelin oikean maailmadatan tarkistukset ja ensimmäinen dialogipolku: tietäjä ja tuohikontti.
+import { HOME_CLUES } from "./homeDialogue";
 import { describe, expect, it } from "vitest";
 import { finnishText } from "../i18n";
 import { BASE_INVENTORY_CAPACITY, createCampaign, parseCampaign, sceneItemTakeMode, serializeCampaign, tryAddItem, type SceneItemDefinition } from "../map/campaign";
@@ -770,6 +771,8 @@ describe("repliikkien muunnelmat", () => {
     for (const d of GAME_WORLD.dialogues) {
       // Tyhjän leirin nuotio ei ole hahmo: kerran nähtävä teksti on omistajan antama (2026-12-07).
       if (d.npcId === "leirinuotio") continue;
+      // Kotirannan jäljet ovat esineitä, joita tutkitaan yleensä kerran.
+      if ((HOME_CLUES as readonly string[]).includes(d.npcId)) continue;
       for (const [id, node] of Object.entries(d.nodes)) {
         const variants = nodeVariants(node);
         expect(variants.length, `${d.id}/${id}`).toBeGreaterThanOrEqual(3);
