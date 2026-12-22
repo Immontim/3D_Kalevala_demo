@@ -28,6 +28,18 @@ export function sceneKind(scene: SceneId, site?: string | null): SceneKind {
   return scene === "ambush" && isMerchantSite(site) ? "friendly" : SCENE_KINDS[scene];
 }
 
+/** Miessankarin oletus on valmis kokonaisuus. Vanhat vertailulinkit näyttävät yhä saman vaiheen. */
+export function heroModelOptions(query: URLSearchParams) {
+  const original = query.get("hero") === "1";
+  const body = query.get("heroBody") === "2";
+  const gear = query.get("heroGear") === "2";
+  const shield = query.get("heroShield") === "2";
+  const heroFace2 = !original && (query.get("heroFace") === "2" || !(body || gear || shield));
+  const heroBody2 = !original && (heroFace2 || body);
+  const heroGear2 = !original && (heroBody2 || gear);
+  return { heroFace2, heroBody2, heroGear2, heroShield2: !original };
+}
+
 export type AppRoute =
   | { mode: "map" }
   /** `site` on kartan paikkainstanssin tunniste (esim. "yard-b"); puuttuu, kun kohtaus avataan suoraan. */

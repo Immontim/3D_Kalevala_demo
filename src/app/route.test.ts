@@ -1,5 +1,23 @@
 import { describe, expect, it } from "vitest";
-import { mapUrl, parseAppRoute, sceneKind, sceneUrl } from "./route";
+import { heroModelOptions, mapUrl, parseAppRoute, sceneKind, sceneUrl } from "./route";
+
+describe("miessankarin malli", () => {
+  it.each([
+    ["", true, true, true, true],
+    ["heroFace=2", true, true, true, true],
+    ["heroBody=2", true, true, true, false],
+    ["heroGear=2", true, true, false, false],
+    ["heroShield=2", true, false, false, false],
+    ["hero=1", false, false, false, false],
+    ["hero=1&heroFace=2", false, false, false, false],
+  ] as const)("säilyttää valinnan kartan ja kohtausten välillä (%s)", (query, heroShield2, heroGear2, heroBody2, heroFace2) => {
+    const yard = sceneUrl("/?" + query, "yard", true);
+    const ambush = sceneUrl(mapUrl(yard), "ambush", true);
+    for (const url of [yard, ambush]) {
+      expect(heroModelOptions(url.searchParams)).toEqual({ heroShield2, heroGear2, heroBody2, heroFace2 });
+    }
+  });
+});
 
 describe("sovelluksen reitit", () => {
   it("luokittelee nuotioaukion ja pihapiirin taisteluiksi mutta rauhallisen pihan ystävälliseksi", () => {
