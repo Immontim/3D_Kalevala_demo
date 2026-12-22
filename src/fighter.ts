@@ -12,6 +12,7 @@ import shoesUrl from "../assets/shoes.glb?url";
 import heroTunicUrl from "../assets/hero_tunic.glb?url";
 import heroWrapsUrl from "../assets/hero_wraps.glb?url";
 import heroSwordUrl from "../assets/hero_sword.glb?url";
+import heroFaceUrl from "../assets/hero_face.glb?url";
 import heroGripUrl from "../assets/hero_grip.glb?url";
 import heroBeltUrl from "../assets/hero_belt.glb?url";
 import heroShieldUrl from "../assets/hero_shield.glb?url";
@@ -359,6 +360,8 @@ export interface FighterLook {
   heroGear2?: boolean;
   /** Väljä villatunika ja säärikääreet ilman päälle tulevia panssariosia. */
   heroBody2?: boolean;
+  /** Miessankarin erillinen pää, joka pysyy samana miekan vedossa. */
+  heroFace2?: boolean;
   /** Miekka on taivaanrautamiekka: oma Blender-malli, vanhoilla asseteilla värjätty varamalli. */
   skyIron?: boolean;
   /** Modulaariset varusteet. Rengaspaita ja säärisuojat vaikuttavat myös taistelulaskentaan. */
@@ -399,6 +402,7 @@ export const charactersReady: Promise<void> = characterAssets.then(() => undefin
 charactersReady.catch((e) => console.error("Hahmomallien lataus epäonnistui", e));
 
 interface HeroClothing {
+  face?: THREE.Object3D;
   grip?: THREE.Object3D;
   tunic?: THREE.Object3D;
   wraps?: THREE.Object3D;
@@ -408,16 +412,17 @@ async function loadHeroClothing(look: FighterLook): Promise<HeroClothing> {
   const part = async (url: string) => {
     try { return (await loadGltf(url)).scene; }
     catch (error) {
-      console.warn("Hero 2.0 -vaate ei latautunut, käytetään alkuperäistä.", error);
+      console.warn("Hero 2.0 -osa ei latautunut, käytetään alkuperäistä.", error);
       return undefined;
     }
   };
-  const [tunic, wraps, grip] = await Promise.all([
+  const [tunic, wraps, grip, face] = await Promise.all([
     look.ringMail ? undefined : part(heroTunicUrl),
     look.greaves ? undefined : part(heroWrapsUrl),
     look.axe || look.dagger || look.unarmed || look.loadout === "spear" || look.gloves ? undefined : part(heroGripUrl),
+    look.heroFace2 ? part(heroFaceUrl) : undefined,
   ]);
-  return { tunic, wraps, grip };
+  return { tunic, wraps, grip, face };
 }
 
 function dressHero(clone: THREE.Object3D, bodyName: string, clothes: HeroClothing) {
@@ -431,6 +436,55 @@ function dressHero(clone: THREE.Object3D, bodyName: string, clothes: HeroClothin
   }
   replace(clothes.wraps, "hero_wraps", ["C_Jersey"]);
   return replace(clothes.tunic, "hero_tunic", ["C_Linen", "C_Trim_diamond"]);
+}
+
+// Molemmissa C_Skin-verkoissa käsivarsien ja kaulan välissä on tyhjä väli
+// (1,1–1,3 m lepoasennossa). Rajaa pinta kolmioindekseillä, älä muokkaa jaettua GLB:tä.
+const limbGeometries = new WeakMap<THREE.BufferGeometry, THREE.BufferGeometry>();
+function limbsOnly(src: THREE.BufferGeometry) {
+  const cached = limbGeometries.get(src);
+  if (cached) return cached;
+  const pos = src.getAttribute("position");
+  const index = src.index;
+  if (!index) return;
+  const kept: number[] = [];
+  for (let i = 0; i < index.count; i += 3) {
+    const a = index.getX(i), b = index.getX(i + 1), c = index.getX(i + 2);
+    const limb = pos.getY(a) < 1.2;
+    if (limb !== (pos.getY(b) < 1.2) || limb !== (pos.getY(c) < 1.2)) return;
+    if (limb) kept.push(a, b, c);
+  }
+  if (!kept.length || kept.length === index.count) return;
+  const geometry = new THREE.BufferGeometry();
+  for (const [name, attr] of Object.entries(src.attributes)) geometry.setAttribute(name, attr);
+  // Vanhan vaalean ihon sävy lähemmäs potretin päivetystä myös miekanvedossa.
+  const color = src.getAttribute("color")?.clone();
+  if (color) {
+    for (let i = 0; i < color.count; i++) {
+      color.setXYZ(i, color.getX(i) * 0.63, color.getY(i) * 0.48, color.getZ(i) * 0.42);
+    }
+    geometry.setAttribute("color", color);
+  }
+  geometry.setIndex(kept);
+  limbGeometries.set(src, geometry);
+  return geometry;
+}
+
+function attachHeroFace(clone: THREE.Object3D, source: THREE.Object3D, bodyName: string) {
+  const body = clone.getObjectByName(bodyName);
+  if (!body) return;
+  const skin = body.children.filter((o): o is THREE.SkinnedMesh =>
+    o instanceof THREE.SkinnedMesh && o.material.name === "C_Skin");
+  const hair = body.children.find(o => o instanceof THREE.Mesh && o.material.name === "C_Hair");
+  const limbs = skin.map(m => limbsOnly(m.geometry));
+  if (!skin.length || !hair || limbs.some(g => !g)) {
+    console.warn("Sankarin ihoa ei voitu jakaa, säilytetään alkuperäinen pää.");
+    return;
+  }
+  if (!attachPart(clone, source, ["hero_face", "hero_hair"], bodyName)) return;
+  hair.visible = false;
+  skin.forEach((m, i) => { m.geometry = limbs[i]!; });
+  return body.children.find((o): o is THREE.Mesh => o instanceof THREE.Mesh && o.material.name === "Hero_scalp");
 }
 
 interface HeroGear {
@@ -504,15 +558,15 @@ function attachGloves(clone: THREE.Object3D, source: THREE.Object3D, key: string
  * sidotaan vartalon omaan luurankoon luiden nimien mukaan ja vartalon omilla käänteisillä sitomismatriiseilla, joten se
  * seuraa vartaloa kuten sen oma pinta. Palauttaa false, jos kappaletta ei voitu liittää.
  */
-function attachPart(clone: THREE.Object3D, source: THREE.Object3D, partName: string, bodyName: string,
+function attachPart(clone: THREE.Object3D, source: THREE.Object3D, partName: string | string[], bodyName: string,
   material: (m: THREE.MeshStandardMaterial) => THREE.MeshStandardMaterial = (m) => m): boolean {
-  const template = source.getObjectByName(partName);
+  const templates = [partName].flat().map(name => source.getObjectByName(name));
   let body: THREE.SkinnedMesh | null = null;
   clone.getObjectByName(bodyName)?.traverse((o) => {
     if (!body && (o as THREE.SkinnedMesh).isSkinnedMesh) body = o as THREE.SkinnedMesh;
   });
   const bodyMesh = body as THREE.SkinnedMesh | null;
-  if (!template || !bodyMesh?.parent) {
+  if (!bodyMesh?.parent) {
     console.warn(`Varustetta ${partName} ei voitu liittää vartaloon ${bodyName}`);
     return false;
   }
@@ -521,15 +575,26 @@ function attachPart(clone: THREE.Object3D, source: THREE.Object3D, partName: str
   const boneName = (b: THREE.Object3D) => (b.userData.name as string | undefined) ?? b.name;
   const index = new Map(skeleton.bones.map((b, i) => [boneName(b), i]));
   const toBody = new THREE.Matrix4();
-  let attached = false;
-  template.traverse((o) => {
-    const src = o as THREE.SkinnedMesh;
-    if (!src.isSkinnedMesh) return;
+  // Kiinnitä moniosainen varuste vasta kun kaikki osat sopivat samaan luurankoon.
+  const parts: THREE.SkinnedMesh[] = [];
+  for (const template of templates) {
+    const before = parts.length;
+    template?.traverse(o => { if (o instanceof THREE.SkinnedMesh) parts.push(o); });
+    if (parts.length === before) {
+      console.warn(`Varusteesta ${partName} puuttuu osa`);
+      return false;
+    }
+  }
+  const missing = parts.flatMap(part => part.skeleton.bones).find(b => !index.has(boneName(b)));
+  if (missing) {
+    console.warn(`Varusteen ${partName} luu ${boneName(missing)} puuttuu vartalosta ${bodyName}`);
+    return false;
+  }
+  for (const src of parts) {
     const bones: THREE.Bone[] = [];
     const inverses: THREE.Matrix4[] = [];
     for (const b of src.skeleton.bones) {
-      const i = index.get(boneName(b));
-      if (i === undefined) { console.warn(`Varusteen ${partName} luu ${boneName(b)} puuttuu vartalosta ${bodyName}`); return; }
+      const i = index.get(boneName(b))!;
       bones.push(skeleton.bones[i]);
       inverses.push(skeleton.boneInverses[i].clone());
     }
@@ -543,9 +608,8 @@ function attachPart(clone: THREE.Object3D, source: THREE.Object3D, partName: str
     mesh.scale.copy(bodyMesh.scale);
     bodyMesh.parent!.add(mesh);
     mesh.bind(new THREE.Skeleton(bones, inverses), bodyMesh.bindMatrix);
-    attached = true;
-  });
-  return attached;
+  }
+  return true;
 }
 const IDENTITY = new THREE.Matrix4();
 
@@ -635,6 +699,7 @@ export class Fighter {
   private meleeReady = true;
   private shieldReady = true;
   private helmetVisible = true;
+  private scalp?: THREE.Mesh;
   private helmetLost = false;
   private weaponModel: THREE.Object3D | null = null;
   /** Kävelysauvan liuku otteessa; null muilla aseilla. */
@@ -747,7 +812,7 @@ export class Fighter {
       look.gloves ? loadGltf(glovesUrl) : null, shoes ? loadGltf(shoesUrl).catch(() => null) : null,
       pilot ? loadGltf(heroShieldUrl).catch(() => null) : null,
       look.heroGear2 && maleHero ? loadHeroGear() : undefined,
-      look.heroBody2 && maleHero ? loadHeroClothing(look) : undefined])
+      (look.heroBody2 || look.heroFace2) && maleHero ? loadHeroClothing(look) : undefined])
       .then(([male, body, axes, gloves, shoeFile, shieldFile, heroGear, clothes]) => {
         if (this.disposed) return;
         const shield = shieldFile?.scene.getObjectByName("shield_hero");
@@ -846,6 +911,7 @@ export class Fighter {
         this.syncSwordSkin();
       }
     }
+    if (clothes?.face && useModular) this.scalp = attachHeroFace(clone, clothes.face, bodyName);
     if (heroGear && attachHeroGear(rig, clone.getObjectByName(modularBase), heroGear)) {
       equip.sword = heroGear.sword.clone();
     }
@@ -1105,6 +1171,7 @@ export class Fighter {
     }
     if (this.strap) this.strap.visible = !this.shieldReady && this.hasShield && !!this.shieldBackCarrier && !!this.shieldModel;
     if (this.helmet) this.helmet.visible = this.helmetVisible;
+    if (this.scalp) this.scalp.visible = !this.helmet?.visible;
   }
 
   get hasHelmet() { return this.helmet !== null; }
@@ -1112,6 +1179,7 @@ export class Fighter {
 
   markHelmetLost() {
     this.helmetLost = true;
+    if (this.scalp) this.scalp.visible = true;
     this.helmet?.removeFromParent();
     this.helmet = null;
   }
@@ -1147,6 +1215,7 @@ export class Fighter {
     if (!h) return null;
     this.helmet = null;
     this.helmetLost = true;
+    if (this.scalp) this.scalp.visible = true;
     this.root.updateMatrixWorld(true);
     return new FlyingProp(h, dir);
   }
