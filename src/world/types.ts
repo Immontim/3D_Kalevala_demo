@@ -3,6 +3,7 @@
 import type { TextKey } from "../i18n";
 import type { ItemId, ItemTag, TakeMode } from "../map/campaign";
 import type { LongEffectId } from "../map/longEffects";
+import type { MarketNews, MarketNewsSource } from "../map/marketSeason";
 import type { MerchantDestination } from "./merchantAdvice";
 import type { CounterDef, FlagDef } from "./registry";
 
@@ -42,6 +43,14 @@ export type Condition =
   | { kind: "moonChance"; salt: string; chance: number }
   /** Laskuriin on kirjattu tämä kuunkierto (`markMoon`): esim. emäntä on jo neuvonut tällä kuulla. */
   | { kind: "sameMoon"; counter: string }
+  /** Mitä hahmo tietää nyt markkinoista: neuvooko tien, eikö ole kuullut vai milloin seuraavat ovat. */
+  | { kind: "marketNews"; source: MarketNewsSource; is: MarketNews }
+  /** Markkinan arpa: kuin `moonChance`, mutta tulos pysyy samana yhden markkinan ajan. */
+  | { kind: "marketChance"; salt: string; chance: number }
+  /** Laskuriin on kirjattu tämä markkina (`markMarket`). */
+  | { kind: "sameMarket"; counter: string }
+  /** Tämä on markkinan viimeinen päivä. */
+  | { kind: "marketLastDay" }
   /** Karttapaikka tai rooli (`@archerYard`) on pelaajan tiedossa. */
   | { kind: "siteKnown"; siteId: string }
   | { kind: "raiderTipAvailable"; npcId: "emanta" | "emanta_b" | "urho" }
@@ -83,6 +92,8 @@ export type Effect =
   | { kind: "recordVictory" }
   /** Kirjaa laskuriin nykyisen kuunkierron (numero + 1), jota `sameMoon` vertaa. */
   | { kind: "markMoon"; counter: string }
+  /** Kirjaa laskuriin tämän markkinan (järjestysnumero + 1), jota `sameMarket` vertaa. */
+  | { kind: "markMarket"; counter: string }
   /** Kirjaa laskuriin nykyisen maailma-ajan aikaleimaksi. */
   | { kind: "markWorldTime"; counter: string }
   /** Paljastaa kartalle sankaria lähimmän apajan, jota pelaaja ei tunne. Epäonnistuu, jos sellaista ei ole. */

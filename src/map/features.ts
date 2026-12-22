@@ -118,7 +118,7 @@ export function mapFeatureCandidates(
  * erikoisuuden jälkeen (myös keskeneräiseen matkaan): mikään niistä ei saa siirtää erikoisuutta.
  */
 export function featureBlockers<T extends { kind: string }>(sites: readonly T[]): T[] {
-  return sites.filter(({ kind }) => kind !== "hunt" && kind !== "esker" && kind !== "raiderCamp" && kind !== "sagehome" && kind !== "lakefarm");
+  return sites.filter(({ kind }) => kind !== "hunt" && kind !== "esker" && kind !== "raiderCamp" && kind !== "sagehome" && kind !== "lakefarm" && kind !== "market");
 }
 
 /** Arpoo enintään yhden passiivisen erikoisuuden; kaikki viisi lajia ovat täsmälleen yhtä todennäköisiä. */

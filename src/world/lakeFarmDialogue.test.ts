@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { getLanguage, setLanguage, t } from "../i18n";
 import { itemCount, parseCampaign, serializeCampaign, tryAddItem, type ItemId } from "../map/campaign";
 import { createCampaignStore } from "../map/campaignStore";
+import { atMarket } from "../map/marketTestKit";
 import { newCampaign } from "../map/storage";
 import { GAME_WORLD } from "./content";
 import { choiceVariants, nodeVariants } from "./dialogue";
@@ -9,8 +10,8 @@ import { LAKE_FARM_DIALOGUES } from "./lakeFarmDialogue";
 import { questJournalEntries } from "./questJournal";
 import { createWorldRuntime, type ActiveDialogue } from "./runtime";
 
-function visit(knownSiteIds: string[] = ["lakefarm"]) {
-  const campaign = newCampaign(42);
+function visit(knownSiteIds: string[] = ["lakefarm"], open = true) {
+  const campaign = open ? atMarket(newCampaign(42)) : newCampaign(42);
   campaign.world.knownSiteIds = knownSiteIds;
   const store = createCampaignStore(campaign, () => true);
   const runtime = createWorldRuntime(store, GAME_WORLD);
@@ -145,8 +146,17 @@ describe("Koivurannan paikkavihjeet", () => {
     expect(ids(v.choose(v.talk("rantaemanta"), "ask-places"))).toContain("ask-otherYard");
   });
 
+  it("kertoo markkinoiden tauosta kuluttamatta käynnin vihjettä", () => {
+    const v = visit(undefined, false);
+    const away = v.choose(v.choose(v.talk("rantaisanta"), "ask-places")!, "ask-market-halfMoon");
+    expect(away?.view.nodeId).toBe("market-halfMoon");
+    v.choose(away!, "ask-smithy");
+    expect(v.store.get().world.knownSiteIds).toEqual(["lakefarm", "smithy"]);
+    expect(v.choose(v.talk("rantaemanta"), "ask-salt-halfMoon")?.view.nodeId).toBe("market-halfMoon");
+  });
+
   it("ei tarjoa vihjettä, kun kaikki paikat tunnetaan", () => {
-    const v = visit(newCampaign(42).world.siteInstances.map(({ id }) => id));
+    const v = visit(atMarket(newCampaign(42)).world.siteInstances.map(({ id }) => id));
     expect(ids(v.talk("rantaisanta")).some((id) => id.startsWith("ask-places"))).toBe(false);
   });
 });

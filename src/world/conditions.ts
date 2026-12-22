@@ -5,6 +5,7 @@ import { taggedItemCount, type CampaignState, type ItemId } from "../map/campaig
 import { huntTipAvailable, nearestUnknownHuntGround } from "../map/huntGrounds";
 import { bronzeRingPieces } from "../bronzeRing";
 import { raiderTipAvailable } from "../map/storySites";
+import { marketDaysLeft, marketMark, marketNews, marketRoll } from "../map/marketSeason";
 import { mapCalendarTime } from "../map/uiState";
 import { counterValue, flagValue } from "./state";
 import { resolveInstanceId, resolveSiteId } from "./instances";
@@ -172,6 +173,23 @@ export function evaluate(cond: Condition, state: CampaignState, data: WorldData)
         reason: `${counterLabel(data, cond.counter)} on ${value}; nyt on kuunkierto ${moon}${pass ? " (sama kuu)" : " (eri kuu, ei täyty)"}`,
       };
     }
+    case "marketNews": {
+      const news = marketNews(state, cond.source);
+      return { pass: news === cond.is, reason: `markkinatieto (${cond.source}) on nyt ${news}; vaadittiin ${cond.is}` };
+    }
+    case "marketChance": {
+      const roll = marketRoll(state, cond.salt);
+      const pass = roll < cond.chance;
+      return { pass, reason: `tämän markkinan arpa "${cond.salt}" on ${roll.toFixed(2)}; vaadittiin alle ${cond.chance}${pass ? "" : " (ei täyty)"}` };
+    }
+    case "sameMarket": {
+      const value = counterValue(state.engine, cond.counter), mark = marketMark(state);
+      return { pass: value === mark, reason: `${counterLabel(data, cond.counter)} on ${value}; nyt on markkina ${mark}` };
+    }
+    case "marketLastDay": {
+      const days = marketDaysLeft(state);
+      return { pass: days === 1, reason: `markkinaa on jäljellä ${days} päivää` };
+    }
     case "siteKnown": {
       const id = resolveSiteId(state, cond.siteId);
       const pass = id !== null && state.world.knownSiteIds.includes(id);
@@ -235,6 +253,7 @@ export function conditionRefs(cond: Condition, out: { flags: string[]; counters:
     case "flag": out.flags.push(cond.flag); break;
     case "counter":
     case "elapsedWorldMinutes":
+    case "sameMarket":
     case "sameMoon": out.counters.push(cond.counter); break;
     case "itemTaken": out.instances.push(cond.instanceId); break;
     case "moonPhase":
@@ -242,6 +261,9 @@ export function conditionRefs(cond: Condition, out: { flags: string[]; counters:
     case "hasTagged":
     case "hasBronzeRing":
     case "moonChance":
+    case "marketNews":
+    case "marketChance":
+    case "marketLastDay":
     case "siteKnown":
     case "merchantDirectionAvailable":
     case "unknownHuntGround":

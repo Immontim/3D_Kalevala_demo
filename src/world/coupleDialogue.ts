@@ -2,25 +2,37 @@
 // puhuteltavan vasta silloin, joten dialogin ei tarvitse tarkistaa taistelun tilaa.
 import type { TextKey } from "../i18n";
 import { MARKET_SITE_ID } from "../map/sites";
-import type { Dialogue, DialogueChoice, Rule } from "./types";
+import { marketNewsIs, marketNewsNodes, marketQuestion } from "./marketNews";
+import type { Condition, Dialogue, DialogueChoice, Rule } from "./types";
 
 type CoupleLine = Extract<TextKey, `dialogue.couple.${string}`>;
 type VariedLine = { [K in CoupleLine]: `${K}.3` extends CoupleLine ? K : never }[CoupleLine];
 const lines = (key: VariedLine): readonly TextKey[] => [key, `${key}.2`, `${key}.3`];
 
-const tip = (id: string, text: VariedLine, siteId: string, next: string): DialogueChoice => ({
+const KNOWS_MARKET = marketNewsIs("couple", "open");
+const unknown = (siteId: string, also?: Condition): Condition => {
+  const condition: Condition = { kind: "not", of: { kind: "siteKnown", siteId } };
+  return also ? { kind: "all", of: [also, condition] } : condition;
+};
+const tip = (id: string, text: VariedLine, siteId: string, next: string, also?: Condition): DialogueChoice => ({
   id, text: lines(text), next,
-  when: { kind: "not", of: { kind: "siteKnown", siteId } },
+  when: unknown(siteId, also),
   effects: [{ kind: "revealSite", siteId }],
 });
 
 const LEAVE: DialogueChoice = { id: "leave", text: lines("dialogue.couple.leave") };
 /** Markkinat kysytään ennen pajaa (omistaja 2026-12-16). Tunnettua paikkaa ei kysytä. */
-const TOPICS: DialogueChoice[] = [
-  tip("ask-market", "dialogue.couple.askMarket", MARKET_SITE_ID, "market"),
+const REST: DialogueChoice[] = [
   tip("ask-smithy", "dialogue.couple.askSmithy", "smithy", "smithy"),
   { id: "farewell", text: lines("dialogue.couple.farewell"), next: "farewell" },
   LEAVE,
+];
+const TOPICS: DialogueChoice[] = [
+  ...marketQuestion({
+    id: "ask-market", text: lines("dialogue.couple.askMarket"), source: "couple",
+    open: [tip("ask-market", "dialogue.couple.askMarket", MARKET_SITE_ID, "market", KNOWS_MARKET)],
+  }),
+  ...REST,
 ];
 
 export const COUPLE_DIALOGUE: Dialogue = {
@@ -53,6 +65,7 @@ export const COUPLE_DIALOGUE: Dialogue = {
     again: { text: lines("dialogue.couple.again"), choices: TOPICS },
     market: { text: lines("dialogue.couple.market"), choices: TOPICS },
     smithy: { text: lines("dialogue.couple.smithy"), choices: TOPICS },
+    ...marketNewsNodes("couple", REST),
     farewell: { text: lines("dialogue.couple.goodbye"), choices: [LEAVE] },
   },
 };
@@ -81,18 +94,24 @@ type ManVaried = { [K in ManLine]: `${K}.3` extends ManLine ? K : never }[ManLin
 const manLines = (key: ManVaried): readonly TextKey[] => [key, `${key}.2`, `${key}.3`];
 /** Miehen kanssa puhuminen kuittaa kohtaamisen kiitetyksi; palkkiota hän ei tarjoa. */
 const THANKED = { kind: "setFlag", flag: "couple.thanked" } as const;
-const manTip = (id: string, text: ManVaried, siteId: string, next: string): DialogueChoice => ({
+const manTip = (id: string, text: ManVaried, siteId: string, next: string, also?: Condition): DialogueChoice => ({
   id, text: manLines(text), next,
-  when: { kind: "not", of: { kind: "siteKnown", siteId } },
+  when: unknown(siteId, also),
   effects: [{ kind: "revealSite", siteId }, THANKED],
 });
 /** Pelaaja puhuttelee yksin jäänyttä miestä yksikössä. */
 const MAN_LEAVE: DialogueChoice = { id: "leave", text: manLines("dialogue.coupleMan.leave"), effects: [THANKED] };
-const MAN_TOPICS: DialogueChoice[] = [
-  manTip("ask-market", "dialogue.coupleMan.askMarket", MARKET_SITE_ID, "market"),
+const MAN_REST: DialogueChoice[] = [
   manTip("ask-smithy", "dialogue.coupleMan.askSmithy", "smithy", "smithy"),
   { id: "farewell", text: manLines("dialogue.coupleMan.farewell"), next: "farewell", effects: [THANKED] },
   MAN_LEAVE,
+];
+const MAN_TOPICS: DialogueChoice[] = [
+  ...marketQuestion({
+    id: "ask-market", text: manLines("dialogue.coupleMan.askMarket"), source: "couple", always: [THANKED],
+    open: [manTip("ask-market", "dialogue.coupleMan.askMarket", MARKET_SITE_ID, "market", KNOWS_MARKET)],
+  }),
+  ...MAN_REST,
 ];
 
 /** Nainen kaatui ja mies jäi: hän kiittää lyhyesti ilman palkkiota ja neuvoo tien (omistaja 2026-12-18). */
@@ -110,6 +129,7 @@ export const COUPLE_MAN_DIALOGUE: Dialogue = {
     again: { text: manLines("dialogue.coupleMan.again"), choices: MAN_TOPICS },
     market: { text: manLines("dialogue.coupleMan.market"), choices: MAN_TOPICS },
     smithy: { text: manLines("dialogue.coupleMan.smithy"), choices: MAN_TOPICS },
+    ...marketNewsNodes("couple", MAN_REST),
     farewell: { text: manLines("dialogue.coupleMan.goodbye"), choices: [MAN_LEAVE] },
   },
 };

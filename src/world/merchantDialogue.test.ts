@@ -3,6 +3,7 @@ import { getLanguage, setLanguage, t } from "../i18n";
 import { createCampaign, itemCount, parseCampaign, serializeCampaign, tryAddItem } from "../map/campaign";
 import { createCampaignStore } from "../map/campaignStore";
 import { GENERATED_MAP_ID } from "../map/generator";
+import { atMarket } from "../map/marketTestKit";
 import { GAME_WORLD } from "./content";
 import { choiceVariants, nodeVariants } from "./dialogue";
 import { MERCHANT_DIALOGUES } from "./merchantDialogue";
@@ -28,7 +29,7 @@ function setup(flags: Record<string, boolean> = {}, hare = 0, moose = 0) {
     if (quantity > 0) campaign.player.inventory = tryAddItem(campaign.player.inventory, item, quantity)!;
   }
   let canSave = true;
-  const store = createCampaignStore(campaign, () => canSave);
+  const store = createCampaignStore(atMarket(campaign), () => canSave);
   const runtime = createWorldRuntime(store, GAME_WORLD);
   function choose(active: ActiveDialogue, id: string) {
     const outcome = runtime.choose(active, id);

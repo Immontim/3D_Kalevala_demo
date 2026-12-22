@@ -3,6 +3,7 @@ import { parseCampaign, serializeCampaign, tryAddItem, type ItemId } from "../ma
 import { createCampaignStore } from "../map/campaignStore";
 import { HEALING_ESKER_ID, removeHuntGround } from "../map/huntGrounds";
 import { revealSiteOnMap } from "../map/reveal";
+import { atMarket } from "../map/marketTestKit";
 import { newCampaign } from "../map/storage";
 import { markRaiderCampVisited, removeFinishedRaiderCamps } from "../map/storySites";
 import { GAME_WORLD } from "./content";
@@ -82,6 +83,7 @@ describe("tehtäväloki", () => {
 
   it("näyttää kummankin tietäjän vastikkeen ja kohteen myös ilman haavatietoa ja tallennuksesta", () => {
     const { store, entry, give, reveal } = journey();
+    store.update((state) => atMarket(state));
     reveal("lakeside"); reveal("sagehome"); reveal("market");
     store.update((state) => ({ ...state, engine: { ...state.engine, flags: { ...state.engine.flags,
       "healing.assigned": true, "healing.lakesideSalt": true, "sage.healAsked": true, "sagehome.healAsked": true,

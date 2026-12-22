@@ -4,6 +4,7 @@ import { campaignArmour } from "./map/transition";
 import { createCampaignStore } from "./map/campaignStore";
 import { WORLD_MINUTES_PER_DAY } from "./map/uiState";
 import { evaluateTrade, haggleAcceptanceChance, offerableItems, type TradeOffer } from "./marketTrade";
+import { marketAt } from "./map/marketSeason";
 import { sellerBargaining, sellerStock } from "./marketTradeStock";
 import { createMerchantTrade, rollMerchantStock } from "./merchantTrade";
 
@@ -329,9 +330,9 @@ describe("market haggling", () => {
     const banned = parseCampaign(serializeCampaign(result.state))!;
     expect(evaluateTrade(banned, "smith", shield)).toEqual({ ok: false, reason: "banned" });
     expect(sellerBargaining(banned, "housewife").banned).toBe(false);
-    banned.world.worldMinutes = 45 * WORLD_MINUTES_PER_DAY;
+    banned.world.worldMinutes = marketAt(banned.world.worldSeed, 0).closeDay * WORLD_MINUTES_PER_DAY;
     expect(sellerBargaining(banned, "smith")).toMatchObject({ round: 1, banned: false, attempts: 0 });
-    expect(sellerStock(banned, "smith").round_shield).toBe(1);
+    expect(sellerStock(banned, "smith").round_shield).toBe(2); // uusi markkina, uudet tavarat
     expect(evaluateTrade(banned, "smith", shield).ok).toBe(true);
   });
 

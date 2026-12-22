@@ -5,6 +5,9 @@ Claude, 2026-11-25 (pohja main 270a599). Tämä muistio on sille, joka rakentaa 
 ajokomennot ovat kunkin skriptin alun docstringissä (`assets-src/blender/market*.py`, `char_market*.py`);
 tässä on vain se, mitä pelikoodin tekijän pitää tietää. Putkien tila on `BLENDER_HANDOFF.md`:ssä.
 
+Vakioväen lisäksi kohtaukseen arvotaan ostajia (`MARKET_GUEST_PEOPLE`, `map/marketSeason.ts`), joiden mallit ovat
+`kulkukauppias.glb`, `matkamies.glb` ja `matkanainen.glb` ja asut `matkavaki.json`ista (`travellerOutfit.ts`).
+
 ## Tiedostot
 
 | Tiedosto | Koko | Kolmiot | Sisältö |

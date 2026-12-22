@@ -50,6 +50,9 @@ import { MARKET_TRAIL_BOULDER, sceneTrails } from "./sceneTrails";
 import kirveetUrl from "../assets/kirveet.glb?url";
 import matkamiesUrl from "../assets/matkamies.glb?url";
 import matkanainenUrl from "../assets/matkanainen.glb?url";
+import kulkukauppiasUrl from "../assets/kulkukauppias.glb?url";
+import { travellerOutfit, travellerOutfitCount, type TravellerId } from "./travellerOutfit";
+import type { MarketGuests } from "./map/marketSeason";
 import { animalDebug, animalPose, dogGreetNext, folkBody, folkDebug, folkPath, equipVillagerSword, loadGltf, setFolkNav, spawnAnimal, spawnVillager, updateFolk, vanishVillager, villagerWorkState, type VillagerDef } from "./folk";
 import type { ClipSet } from "./clipVillager";
 import type { DogConfig, DogPlace } from "./dogLife";
@@ -77,8 +80,9 @@ import {
   SMITHY_WORK_LOCAL, smithyPoint,
 } from "./smithyLayout";
 import {
-  CRAFT_CLOTH, FISH_HANGERS, FOOD_TABLE, MARKET_DOG, MARKET_FIRE, MARKET_GOODS, MARKET_HENS, MARKET_PEOPLE,
+  CRAFT_CLOTH, FISH_HANGERS, FOOD_TABLE, MARKET_DOG, MARKET_FIRE, MARKET_GOODS, MARKET_GUEST_PEOPLE, MARKET_HENS, MARKET_PEOPLE,
   MARKET_SQUARE, MARKET_STALLS, SHIP, SHIP_CARGO, SHIP_PITCH, STALL_ARMS, TRADER_CLOTH,
+  type MarketPerson,
   localPoint, marketShoreZ, shipGround, shipLocal, shipPoint,
 } from "./marketLayout";
 import {
@@ -171,6 +175,11 @@ export function setSiteInstance(next: { id: string; archer: boolean }) {
  * vuoteella ja kuollutta ei enää ole pihassa. Parannettu/kuollut menevät haavoittumislipun edelle.
  */
 export const yardState = { archerHealed: false, archerDead: false, archerWounded: false, urhoSwordGiven: false };
+
+/** Tämän markkinan satunnaiset kävijät `scene3d.ts`:ltä (`map/marketSeason.ts`). */
+export const marketState: { guests: MarketGuests } = {
+  guests: { peddlers: 0, apprentice: true, man: false, woman: false, lookSeed: 0 },
+};
 
 /** Vihjeleiri käyttää nuotioaukiota, mutta sen nuotio sammuu tyhjänä ja voiton jälkeen. */
 export const raiderCampState = { active: false, occupied: false, defeated: false };
@@ -3535,28 +3544,42 @@ export function setMarketDisplayStock(stock: typeof marketDisplayStock) {
 }
 
 /**
- * Markkinaväki (marketLayout.ts): neljä myyjää kojuillaan ja kaksi ostajaa, jotka kiertävät kojuja ja
+ * Markkinaväki (marketLayout.ts): neljä myyjää kojuillaan, nuori urho ja satunnaiset ostajat, jotka kiertävät kojuja ja
  * näyttävät kädellä tavaroita (tinkiminen). Kaikki kulkevat asemalta toiselle reitinhaulla ja pysähtyvät
  * puhuteltaessa. Koira makaa savustustulella, kanat nokkivat jyviä ruokakojun vieressä.
  */
 function populateMarketLife(scene: THREE.Scene, collision: CollisionWorld) {
   installFolkNav(collision, { minX: -24, maxX: 24, minZ: -21, maxZ: 12 });
-  const urls = { marketfolk: marketfolkUrl, marketfolk_f: marketfolkFUrl, characters: charactersUrl } as const;
+  const urls = { marketfolk: marketfolkUrl, marketfolk_f: marketfolkFUrl, characters: charactersUrl,
+    kulkukauppias: kulkukauppiasUrl, matkamies: matkamiesUrl, matkanainen: matkanainenUrl } as const;
+  const { guests } = marketState;
+  const here: Record<string, boolean> = {
+    salli_markkina: guests.apprentice, markkinakauppias: guests.peddlers > 0, markkinakauppias_b: guests.peddlers > 1,
+    markkinamies: guests.man, markkinanainen: guests.woman,
+  };
+  // Kahdella kauppiaalla on aina eri asu.
+  const outfit = (p: MarketPerson, offset: number) => {
+    const id = p.character as TravellerId, count = travellerOutfitCount(id);
+    return travellerOutfit(id, Math.floor(guests.lookSeed / (id === "kulkukauppias" ? 1 : id === "matkamies" ? 16 : 256)) % count + offset);
+  };
   // Naisten kädet edessä rennosti yhdessä (kuten emännällä), urholla kädet lepoasennossa sivuilla.
   const woman: VillagerDef["armL"] = { upper: [0.1, -1, 0.1], fore: [-0.25, -0.75, 0.6] };
   const relaxed: VillagerDef["armL"] = { upper: [0.14, -1, 0.04], fore: [0.1, -0.8, 0.45] };
   const jobs: Promise<void>[] = [];
   marketDebug.people = {};
-  for (const p of MARKET_PEOPLE) {
+  for (const p of [...MARKET_PEOPLE, ...MARKET_GUEST_PEOPLE]) {
+    if (here[p.id] === false) continue;
     const start = p.spots.find((s) => s.key === p.start) ?? p.spots[0];
     const stations = p.spots.map((s) => stationAt(s.key, s.x, s.z, s.yaw, {
       activity: s.activity, weight: s.weight, dwell: s.dwell, ...(s.aim ? { aim: s.aim } : {}),
     }));
     const follow = walkerPresence(collision, p.id, p.id, start.x, start.z, p.female ? 0.34 : 0.38, folkName(p.id));
-    const arms = p.female ? { scale: 0.95, armL: woman, armR: woman } : p.id === "urho" ? { armL: relaxed, armR: relaxed } : {};
+    const arms = p.female ? { scale: 0.95, armL: woman, armR: woman } : p.id === "urho" || p.file === "matkamies" || p.file === "kulkukauppias" ? { armL: relaxed, armR: relaxed } : {};
+    const guest = MARKET_GUEST_PEOPLE.includes(p);
     jobs.push(spawnVillager(scene, {
       id: p.id, url: urls[p.file], character: p.character, x: start.x, y: groundHeight(start.x, start.z), z: start.z, yaw: start.yaw,
-      ...arms, routine: new Routine(stations, start.key), ground: groundHeight, follow,
+      ...arms, ...(guest && { scale: 1, outfit: outfit(p, p.id.endsWith("_b") ? 1 : 0) }),
+      routine: new Routine(stations, start.key), ground: groundHeight, follow,
     }));
     marketDebug.people[p.id] = start.key;
   }

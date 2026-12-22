@@ -13,6 +13,7 @@ import { OFFERING_CAIRN_ID } from "../map/sites";
 import { currentMoonMark, worldTimeCounterMark } from "./conditions";
 import { resolveInstanceId, resolveSiteId } from "./instances";
 import { merchantDestination, merchantGiftMeat } from "./merchantAdvice";
+import { marketMark } from "../map/marketSeason";
 import { totalDays } from "../map/uiState";
 import { withCounterAdded, withCounterSet, withFlag } from "./state";
 import type { Effect, OutAction, OutMessage, WorldData } from "./types";
@@ -159,6 +160,12 @@ export function applyEffects(state: CampaignState, effects: readonly Effect[], d
         if (engine !== current.engine) current = { ...current, engine };
         break;
       }
+      case "markMarket": {
+        if (!data.counters[effect.counter]) return fail(state, "unknown-counter", `tuntematon laskuri ${effect.counter}`);
+        const engine = withCounterSet(current.engine, effect.counter, marketMark(current), data.counters[effect.counter].max);
+        if (engine !== current.engine) current = { ...current, engine };
+        break;
+      }
       case "markWorldTime": {
         if (!data.counters[effect.counter]) return fail(state, "unknown-counter", `tuntematon laskuri ${effect.counter}`);
         const engine = withCounterSet(
@@ -208,7 +215,7 @@ function fail(state: CampaignState, reason: EffectFailure, detail: string): Appl
 export function effectRefs(effects: readonly Effect[], out: { flags: string[]; counters: string[]; instances: string[] } = { flags: [], counters: [], instances: [] }) {
   for (const e of effects) {
     if (e.kind === "setFlag") out.flags.push(e.flag);
-    else if (e.kind === "addCounter" || e.kind === "takeBronzeRing" || e.kind === "markMoon" || e.kind === "markWorldTime") out.counters.push(e.counter);
+    else if (e.kind === "addCounter" || e.kind === "takeBronzeRing" || e.kind === "markMoon" || e.kind === "markMarket" || e.kind === "markWorldTime") out.counters.push(e.counter);
     else if (e.kind === "setSceneItemTakeMode") out.instances.push(e.instanceId);
   }
   return out;

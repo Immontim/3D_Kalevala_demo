@@ -3,6 +3,7 @@ import { getLanguage, setLanguage, t } from "../i18n";
 import { createCampaign, itemCount, parseCampaign, serializeCampaign, tryAddItem } from "../map/campaign";
 import { createCampaignStore } from "../map/campaignStore";
 import { GENERATED_MAP_ID } from "../map/generator";
+import { atMarket } from "../map/marketTestKit";
 import { GAME_WORLD } from "./content";
 import { choiceVariants, nodeVariants } from "./dialogue";
 import { createWorldRuntime, type ActiveDialogue } from "./runtime";
@@ -14,7 +15,7 @@ function setup(knownSiteIds: string[] = []) {
     siteInstances: [{ id: "market", kind: "market", x: 5, y: 12, archer: false }],
   });
   campaign.world.knownSiteIds = knownSiteIds;
-  const store = createCampaignStore(campaign, () => true);
+  const store = createCampaignStore(atMarket(campaign), () => true);
   const runtime = createWorldRuntime(store, GAME_WORLD);
   return {
     store, runtime,

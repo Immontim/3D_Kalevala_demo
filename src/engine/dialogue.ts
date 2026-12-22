@@ -3,6 +3,8 @@
 // Dialogin aikana maailma on pysäytetty (ei taistelua, ei aikaa), ja hiiren lukitus vapautetaan.
 import { turnVillagerToward } from "../folk";
 import { getLanguage, t, type TextKey } from "../i18n";
+import { marketDaysLeft } from "../map/marketSeason";
+import { numberWord } from "../numberWords";
 import { combatLoadout, isSkyIron } from "../map/campaign";
 import { PLAYER_LOOK, refreshHeroLook } from "./hero";
 import { ARENA, dialoguePlace, sageRite, sceneLoadout } from "../world";
@@ -83,7 +85,7 @@ function render() {
   if (!active) return;
   const { view } = active;
   $("dialogueName").textContent = speaker;
-  $("dialogueText").textContent = t(shownText ?? view.text);
+  $("dialogueText").textContent = t(shownText ?? view.text, { days: numberWord(marketDaysLeft(campaignStore().get()), getLanguage()) });
   const box = $("dialogueChoices");
   box.classList.remove("trade-panel");
   $("dialogueHint").hidden = false;

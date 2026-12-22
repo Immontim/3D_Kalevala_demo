@@ -3,6 +3,7 @@
 import type { TextKey } from "../i18n";
 import type { ItemId } from "../map/campaign";
 import { MARKET_SITE_ID } from "../map/sites";
+import { marketNewsIs, marketNewsNodes, marketQuestion } from "./marketNews";
 import type { Condition, Dialogue, DialogueChoice, Rule } from "./types";
 
 type TraderLine = Extract<TextKey, `dialogue.trader.${string}`>;
@@ -10,15 +11,21 @@ type VariedLine = { [K in TraderLine]: `${K}.3` extends TraderLine ? K : never }
 const lines = (key: VariedLine): readonly TextKey[] => [key, `${key}.2`, `${key}.3`];
 
 const LEAVE: DialogueChoice = { id: "leave", text: lines("dialogue.trader.leave") };
-/** Markkinat neuvotaan vain, jos pelaaja ei vielä tunne niitä. */
-const TOPICS: DialogueChoice[] = [
-  {
-    id: "ask-market", text: lines("dialogue.trader.askMarket"), next: "market",
-    when: { kind: "not", of: { kind: "siteKnown", siteId: MARKET_SITE_ID } },
-    effects: [{ kind: "revealSite", siteId: MARKET_SITE_ID }],
-  },
+const REST: DialogueChoice[] = [
   { id: "farewell", text: lines("dialogue.trader.farewell"), next: "farewell" },
   LEAVE,
+];
+/** Markkinat neuvotaan vain, jos pelaaja ei vielä tunne niitä. */
+const TOPICS: DialogueChoice[] = [
+  ...marketQuestion({
+    id: "ask-market", text: lines("dialogue.trader.askMarket"), source: "peddler",
+    open: [{
+      id: "ask-market", text: lines("dialogue.trader.askMarket"), next: "market",
+      when: { kind: "all", of: [marketNewsIs("peddler", "open"), { kind: "not", of: { kind: "siteKnown", siteId: MARKET_SITE_ID } }] },
+      effects: [{ kind: "revealSite", siteId: MARKET_SITE_ID }],
+    }],
+  }),
+  ...REST,
 ];
 
 /** Yksi kauppatavara ilmaiseksi; viisi nuolta on yksi tavara. Kehut markkinoille tulevat aina päälle (omistaja 2026-12-16). */
@@ -54,6 +61,7 @@ export const TRADER_DIALOGUE: Dialogue = {
     gifted: { text: lines("dialogue.trader.gifted"), choices: TOPICS },
     again: { text: lines("dialogue.trader.again"), choices: TOPICS },
     market: { text: lines("dialogue.trader.market"), choices: TOPICS },
+    ...marketNewsNodes("peddler", REST),
     farewell: { text: lines("dialogue.trader.goodbye"), choices: [LEAVE] },
   },
 };

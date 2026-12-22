@@ -45,8 +45,8 @@ function healingLessonStep({ state, has, knows }: QuestContext, forest: boolean)
     en: teacherEn + " asked for a pouch of salt for the blood-staunching song. Bring it to them.",
     siteId,
   } : {
-    fi: teacher + " pyysi nassakan suolaa. Hanki se rantamarkkinoiden vierasmaalaiselta kauppiaalta.",
-    en: teacherEn + " asked for a pouch of salt. Buy it from the foreign trader at the shore market.",
+    fi: teacher + " pyysi nassakan suolaa. Sitä voi ostaa vaikka kaukomaiden kauppiailta.",
+    en: teacherEn + " asked for a pouch of salt. Traders from distant lands sell it.",
     siteId: "market",
   };
   if (itemCount(state.player.inventory, "moose_antlers")) return {
@@ -267,8 +267,8 @@ const QUESTS: Readonly<Record<string, (context: QuestContext) => QuestStep | und
       en: "The housewife at Birch Shore promised three moose hides for a pouch of salt. Bring her the salt.",
       siteId: LAKE_FARM_SITE_ID,
     } : {
-      fi: "Koivurannasta on suola lopussa. Hanki nassakka rantamarkkinoiden vierasmaalaiselta kauppiaalta.",
-      en: "Birch Shore is out of salt. Get a pouch from the foreign trader at the shore market.",
+      fi: "Koivurannasta on suola lopussa. Nassakan voi ostaa vaikka kaukomaiden kauppiailta.",
+      en: "Birch Shore is out of salt. Traders from distant lands sell it by the pouch.",
       siteId: "market",
     };
   },

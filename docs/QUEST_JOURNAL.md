@@ -29,7 +29,7 @@ flowchart TD
     wounded --> antlers["Kysy kummalta tahansa tietäjältä verenseisautuslaulua"]
     healer --> antlers
     other["Ilman tietoa haavasta kysy muita voimallisia lauluja"] --> antlers
-    antlers -->|Suolaa pyytävä tietäjä| salt["Hanki nassakka suolaa rantamarkkinoiden vierasmaalaiselta kauppiaalta"]
+    antlers -->|Suolaa pyytävä tietäjä| salt["Osta nassakka suolaa kaukomaiden kauppiailta, kun rantamarkkinat ovat auki"]
     salt --> saltpay["Anna suola sitä pyytäneelle tietäjälle ja opi laulu"]
     saltpay --> learned
     antlers -->|Sarvia pyytävä tietäjä| hunt["Tietäjä neuvoo hirvisonniapajan harjulla"]
@@ -49,7 +49,7 @@ flowchart TD
   end
 
   subgraph Farm["Koivurannan suola"]
-    farmask["Koivurannan emäntä kertoo suolan loppuneen"] --> farmsalt["Hanki nassakka suolaa rantamarkkinoiden vierasmaalaiselta kauppiaalta"]
+    farmask["Koivurannan emäntä kertoo suolan loppuneen"] --> farmsalt["Osta nassakka suolaa kaukomaiden kauppiailta, kun rantamarkkinat ovat auki"]
     farmsalt --> farmpay["Anna suola emännälle"]
     farmpay --> farmhides["Nouda kolme hirvenvuotaa, yksi kerrallaan"]
     farmpay --> farmcheap["Isännän sarvet yhdellä lihalla"]
@@ -66,9 +66,9 @@ flowchart TD
 
 Ensimmäinen käynti kumman tahansa tietäjän luona lukitsee yhteisen pelikohtaisen hintajaon: toinen pyytää verenseisautuslaulusta hirvaansarvet ja toinen nassakan suolaa. Arvonta tehdään vain kerran, ja vanhan tallenteen jo sovittu sarvikauppa säilyy. Laulun voi oppia jo ennen neidon haavoittumista. Haavasta kysytään vain, jos neito on haavoittunut ja pelaaja tietää siitä. Emäntä ohjaa edelleen vain rannan tietäjälle.
 
-Koivurannan suolatehtävä on vapaaehtoinen ja tulee lokiin, kun emännälle on puhuttu. Isäntä ja emäntä neuvovat yhteensä yhden tuntemattoman paikan käyntiä kohti. Suolan myyjän neuvominen ei kuluta tätä vihjettä. Dialogit ovat tiedostossa [world/lakeFarmDialogue.ts](../src/world/lakeFarmDialogue.ts).
+Koivurannan suolatehtävä on vapaaehtoinen ja tulee lokiin, kun emännälle on puhuttu. Isäntä ja emäntä neuvovat yhteensä yhden tuntemattoman paikan käyntiä kohti. Suolan myyjän neuvominen ei kuluta tätä vihjettä, eikä myöskään tieto siitä, ettei markkinoita nyt ole. Markkinat ovat auki vain osan ajasta ja vaihtavat paikkaa. Tietäjät eivät neuvo niiden paikkaa, eikä loki kerro, ovatko ne auki. Dialogit ovat tiedostossa [world/lakeFarmDialogue.ts](../src/world/lakeFarmDialogue.ts).
 
-Toisen pihan nuorelle urholle voi antaa kerran ylimääräisen tavallisen miekan, kun sankarille jää toinen lähitaisteluase. Hän neuvoo vastalahjaksi yhden tuntemattoman paikan järjestyksessä käräjäkivien tietäjä, rantamarkkinat, sepän paja. Jos kaikki ovat jo tiedossa, hän kiittää. Lahjamiekka säilyy huotrassa hänen kupeellaan myös myöhemmillä käynneillä.
+Toisen pihan nuorelle urholle voi antaa kerran ylimääräisen tavallisen miekan, kun sankarille jää toinen lähitaisteluase. Hän neuvoo vastalahjaksi yhden tuntemattoman paikan järjestyksessä käräjäkivien tietäjä, rantamarkkinat (vain kun ne ovat auki ja sana on kiirinyt), sepän paja. Jos kaikki ovat jo tiedossa, hän kiittää. Lahjamiekka säilyy huotrassa hänen kupeellaan myös myöhemmillä käynneillä.
 
 Terve jousineito voi neuvoa pajan ja hirviapajan. Kisälli voi neuvoa jousineidon kotitalon. Kalevalan seppä vaihtaa kahdeksan lihaa keihääseen, joka noudetaan pajan telineestä. Säärisuojia myy markkinoiden vierasmaalainen seppä. Jos vanhassa tallennuksessa keihäs on jo haettu ja toinen vaihto maksettu, säärisuojat saa puhumalla Kalevalan sepälle. Kumman tahansa kalmiston kuppikivellä voi muistaa Ukkoa kerran kuussa yhteensä. Nämä reitit ovat vapaaehtoisia.
 

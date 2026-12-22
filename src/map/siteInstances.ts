@@ -2,12 +2,12 @@
 // mutta sijoittelusäännöt saavat kartan ja aloituksen kontekstina eivätkä tunne kartan kokoa.
 import type { CampaignState, SiteInstance } from "./campaign";
 import type { MapPosition, WorldMapDefinition } from "./domain";
-import { featureBlockers, placeMapFeature } from "./features";
+import { journeyFeature, marketReserve } from "./journeyFeature";
 import { generateMap } from "./generator";
 import { ensureHuntGrounds } from "./huntGrounds";
 import {
-  CAMP_INSTANCE_ID, LAKE_FARM_INSTANCE_ID, MARKET_INSTANCE_ID, SAGE_HOME_INSTANCE_ID, SMITHY_INSTANCE_ID, YARD_INSTANCE_IDS,
-  placeCampInstance, placeLakeFarmInstance, placeMarketInstance, placeSageHomeInstance, placeShoreSites, placeSmithyInstance,
+  CAMP_INSTANCE_ID, LAKE_FARM_INSTANCE_ID, SAGE_HOME_INSTANCE_ID, SMITHY_INSTANCE_ID, YARD_INSTANCE_IDS,
+  placeCampInstance, placeLakeFarmInstance, placeSageHomeInstance, placeShoreSites, placeSmithyInstance,
   placeYardInstances, type PlacementContext,
 } from "./placement";
 import { SHORE_SITE_IDS } from "./sites";
@@ -45,7 +45,7 @@ export function newYardInstances(seed: number, context: PlacementContext = place
 }
 
 /**
- * Tiukimmat paikat sijoitetaan ensin: markkina suurelle ulkovedelle, sitten muut rantapaikat.
+ * Markkinan ranta varataan ensin, mutta markkina itse tulee kartalle vasta aikataulunsa mukaan (`marketSite.ts`).
  * Pihat, paja ja leiri väistävät jo sijoitettuja. Uusi paikkalaji voidaan lisätä uutena vaiheena
  * ilman kartan tai olemassa olevien paikkamäärittelyjen muuttamista.
  */
@@ -55,7 +55,7 @@ export function newSiteInstances(
   start: MapPosition = generateMap(seed).start,
 ): SiteInstance[] {
   const base = placementContext(map, start);
-  const market = placeMarketInstance(seed, base);
+  const market = marketReserve(seed);
   const shore = newShoreInstances(seed, placementWith(base, [market]), [market]);
   const coastSites = [market, ...shore];
   const yards = newYardInstances(seed, base, coastSites);
@@ -63,7 +63,7 @@ export function newSiteInstances(
   const smithy = placeSmithyInstance(seed, placementWith(base, coastSites), beforeSmithy);
   const beforeCamp = [...beforeSmithy, smithy];
   const camp = placeCampInstance(seed, placementWith(base, coastSites), [...yards, smithy]);
-  return withLakeFarm(seed, map, start, withSageHome(seed, map, start, [...beforeCamp, camp]));
+  return withLakeFarm(seed, map, start, withSageHome(seed, map, start, [...beforeCamp, camp])).filter(({ kind }) => kind !== "market");
 }
 
 /** Lisää tietäjän kojun valmiiden paikkojen perään; muut paikat ja karttaerikoisuus eivät siirry. */
@@ -74,7 +74,7 @@ function withSageHome(
   sites: readonly SiteInstance[],
   avoid: readonly MapPosition[] = [],
 ): SiteInstance[] {
-  const feature = placeMapFeature(seed, map, featureBlockers(sites))?.parts ?? [];
+  const feature = journeyFeature(seed, map, sites)?.parts ?? [];
   const home = placeSageHomeInstance(seed, placementContext(map, start), sites, [...feature, ...avoid]);
   return home ? [...sites, home] : [...sites];
 }
@@ -87,12 +87,12 @@ function withLakeFarm(
   sites: readonly SiteInstance[],
   avoid: readonly MapPosition[] = [],
 ): SiteInstance[] {
-  const feature = placeMapFeature(seed, map, featureBlockers(sites))?.parts ?? [];
+  const feature = journeyFeature(seed, map, sites)?.parts ?? [];
   const farm = placeLakeFarmInstance(seed, placementContext(map, start), sites, [...feature, ...avoid]);
   return farm ? [...sites, farm] : [...sites];
 }
 
-const REQUIRED_FIXED_IDS = [MARKET_INSTANCE_ID, ...SHORE_SITE_IDS, ...YARD_INSTANCE_IDS, SMITHY_INSTANCE_ID, CAMP_INSTANCE_ID];
+const REQUIRED_FIXED_IDS = [...SHORE_SITE_IDS, ...YARD_INSTANCE_IDS, SMITHY_INSTANCE_ID, CAMP_INSTANCE_ID];
 
 /**
  * Uusi 30×30-versio ei migroi vanhoja karttoja. Kelvollisesta uuden version tallennuksesta

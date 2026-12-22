@@ -1,8 +1,9 @@
 import { describe, expect, it } from "vitest";
 import { mapCell, mapIndex } from "./domain";
 import { generateMap } from "./generator";
+import { marketReserve } from "./journeyFeature";
 import {
-  CAMP_INSTANCE_ID, MARKET_INSTANCE_ID, SMITHY_INSTANCE_ID, YARD_INSTANCE_IDS,
+  CAMP_INSTANCE_ID, SMITHY_INSTANCE_ID, YARD_INSTANCE_IDS,
   centreBounds, seaCells, travelMinutes, validateCampPlacement, validateMarketPlacement,
   validateLakeFarmPlacement, validateSageHomePlacement, validateShorePlacement, validateSmithyPlacement, validateYardPlacement,
 } from "./placement";
@@ -17,7 +18,7 @@ describe("30×30-kartan dataohjattu paikkasijoittelu", () => {
       const all = newSiteInstances(seed, generated.map, generated.start);
       expect(newSiteInstances(seed, generated.map, generated.start), `siemen ${seed}`).toEqual(all);
 
-      const market = all.find((site) => site.id === MARKET_INSTANCE_ID)!;
+      const market = marketReserve(seed);
       expect(validateMarketPlacement(market, context), `markkina ${seed}`).toEqual([]);
       expect(seaCells(generated.map).size).toBeGreaterThanOrEqual(45);
 

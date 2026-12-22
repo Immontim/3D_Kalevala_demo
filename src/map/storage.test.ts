@@ -84,11 +84,11 @@ describe("30×30-kampanjan selainvarasto", () => {
   it("täydentää nykyisestä tallennuksesta puuttuvat pysyvät paikat saman siemenen mukaan", () => {
     const storage = memoryStorage();
     const state = newCampaign(31);
-    state.world.siteInstances = state.world.siteInstances.filter(({ id }) => id !== "market");
+    state.world.siteInstances = state.world.siteInstances.filter(({ id }) => id !== "smithy");
     storage.data.set(CAMPAIGN_STORE, serializeCampaign(state));
     const loaded = loadCampaign(storage);
     expect(loaded.world.worldSeed).toBe(31);
-    expect(loaded.world.siteInstances.some(({ id }) => id === "market")).toBe(true);
+    expect(loaded.world.siteInstances.some(({ id }) => id === "smithy")).toBe(true);
   });
 
   it("säilyttää hylätyn tallennuksen varmuuskopion uudelleenaloituksessa", () => {

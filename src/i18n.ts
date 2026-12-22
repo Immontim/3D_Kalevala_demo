@@ -8,6 +8,7 @@ import { TRADER_EN, TRADER_FI } from "./traderText";
 import { HEALING_EN, HEALING_FI } from "./healingText";
 import { URHO_EN, URHO_FI } from "./urhoText";
 import { LAKE_FARM_EN, LAKE_FARM_FI } from "./lakeFarmText";
+import { MARKET_NEWS_EN, MARKET_NEWS_FI } from "./marketNewsText";
 
 export const LANGUAGE_STORE = "laulun-miekka.language.v1";
 export type Language = "fi" | "en";
@@ -20,6 +21,7 @@ const FI = {
   ...HEALING_FI,
   ...URHO_FI,
   ...LAKE_FARM_FI,
+  ...MARKET_NEWS_FI,
   "map.item.pohjaCharm": "Pohjan noitakalu",
   "dialogue.sage.giveCharm": "Anna noitakalu tietäjälle.",
   "dialogue.sage.giveCharm.2": "Tässä on vainolaisen noitakalu. Ota se.",
@@ -1086,6 +1088,7 @@ const EN = {
   ...HEALING_EN,
   ...URHO_EN,
   ...LAKE_FARM_EN,
+  ...MARKET_NEWS_EN,
   "map.item.pohjaCharm": "Pohjola charm",
   "dialogue.sage.giveCharm": "Give the charm to the sage.",
   "dialogue.sage.giveCharm.2": "Here is the raider's charm. Take it.",

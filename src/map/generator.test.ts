@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { createWorldMap, mapCell, mapCellTravel, mapIndex, type MapCell } from "./domain";
 import { GENERATED_MAP_ID, ISLET_MAX_CELLS, generateMap, generateMapUncached, validateGeneratedMap } from "./generator";
+import { atMarket } from "./marketTestKit";
 import { MARKET_INSTANCE_ID, MARKET_PLACEMENT, seaCells, travelMinutes } from "./placement";
 import { newCampaign } from "./storage";
 
@@ -77,7 +78,7 @@ describe("30 × 30 -karttageneraattori", () => {
   it("vaatii markkinalle avoimen ulkomeren rannan", () => {
     for (let seed = 1; seed <= 40; seed++) {
       const generated = generateMap(seed);
-      const market = newCampaign(seed).world.siteInstances.find((site) => site.id === MARKET_INSTANCE_ID)!;
+      const market = atMarket(newCampaign(seed)).world.siteInstances.find((site) => site.id === MARKET_INSTANCE_ID)!;
       const sea = seaCells(generated.map);
       let open = 0;
       for (let dy = -2; dy <= 2; dy++) for (let dx = -2; dx <= 2; dx++) {

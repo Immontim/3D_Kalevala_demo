@@ -14,9 +14,9 @@ export const HEALING_FI = {
   "dialogue.sage.paySalt": "Anna nassakka suolaa.",
   "dialogue.sage.paySalt.2": "Tässä on pyytämäsi suola.",
   "dialogue.sage.paySalt.3": "Ota suola ja opeta verenseisautuksen sanat.",
-  "dialogue.sage.saltMarket": "»Rantamarkkinoiden vierasmaalainen kauppias myy suolaa. Näytän sinulle tien markkinoille.»",
-  "dialogue.sage.saltMarket.2": "»Suolaa saat vieraan maan kauppiaalta rantamarkkinoilta. Sinne kulkevan tien neuvon sinulle.»",
-  "dialogue.sage.saltMarket.3": "»Kysy suolaa rantamarkkinoiden vierasmaalaiselta kauppiaalta. Kerron, missä markkinapaikka on.»"
+  "dialogue.sage.saltMarket": "»Suolanassakan voi ostaa vaikka kaukomaiden kauppiailta. Heidän teitään minä en tunne.»",
+  "dialogue.sage.saltMarket.2": "»Meri suolan antaa, ja kaukomaiden kauppiaat sitä kantavat. Kysy heiltä nassakkaa.»",
+  "dialogue.sage.saltMarket.3": "»Täällä ei suolaa keitetä. Osta nassakka vaikka kaukomaiden kauppiailta, jos heitä tapaat.»"
 } as const;
 
 export const HEALING_EN: Record<keyof typeof HEALING_FI, string> = {
@@ -35,7 +35,7 @@ export const HEALING_EN: Record<keyof typeof HEALING_FI, string> = {
   "dialogue.sage.paySalt": "Give a pouch of salt.",
   "dialogue.sage.paySalt.2": "Here is the salt you asked for.",
   "dialogue.sage.paySalt.3": "Take this salt and teach me the blood-staunching words.",
-  "dialogue.sage.saltMarket": "“The foreign trader at the shore market sells salt. I will show you the way there.”",
-  "dialogue.sage.saltMarket.2": "“You can buy salt from the foreign trader at the shore market. I can tell you the road.”",
-  "dialogue.sage.saltMarket.3": "“Ask the foreign trader at the shore market for salt. I will tell you where the market is.”"
+  "dialogue.sage.saltMarket": "“You can buy a pouch of salt from traders of distant lands. I do not know their roads.”",
+  "dialogue.sage.saltMarket.2": "“The sea gives salt, and traders from distant lands carry it. Ask them for a pouch.”",
+  "dialogue.sage.saltMarket.3": "“No salt is boiled here. Buy a pouch from traders of distant lands, should you meet them.”"
 };

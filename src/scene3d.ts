@@ -15,7 +15,7 @@ import { skirmish } from "./engine/skirmish";
 import { cairnfieldVisit, lakeFarmVisit, lakeruinVisit, lakesideVisit, marketVisit, smithyVisit, visit, wildsVisit, eskerVisit, rotkoVisit } from "./engine/encounter";
 import { rotkoPickables } from "./engine/bear";
 import { sageHomeVisit } from "./engine/sageLesson";
-import { ARENA, ARENA_PEACEFUL, cairnState, raiderCampState, sceneLoadout, setMarketDisplayStock, setSiteInstance, yardState } from "./world";
+import { ARENA, ARENA_PEACEFUL, cairnState, marketState, raiderCampState, sceneLoadout, setMarketDisplayStock, setSiteInstance, yardState } from "./world";
 import { g } from "./engine/state";
 import { initStartMenu } from "./ui/startMenu";
 import { initDebug } from "./debug";
@@ -37,6 +37,7 @@ import { ambush, ambushCorpsePickables, ambushExitMapDir, configureAmbush, setAm
 import { setExitMapDir } from "./engine/exit";
 import { initLoot, openAmbushLoot } from "./engine/loot";
 import { sellerStock } from "./marketTradeStock";
+import { marketAt, marketGuests } from "./map/marketSeason";
 import { configureRaiderCamp, raiderCamp, raiderCampPickables } from "./engine/raiderCamp";
 import { configureMerchant, merchantEncounter } from "./engine/merchant";
 import { createMerchantTrade } from "./merchantTrade";
@@ -85,6 +86,12 @@ export function initScene3d(route: Extract<AppRoute, { mode: "scene" }>) {
   yardState.archerDead = campaign.engine.flags["archer.dead"] === true;
   yardState.archerWounded = campaign.engine.flags["archer.wounded"] === true;
   yardState.urhoSwordGiven = campaign.engine.flags["urho.swordGiven"] === true;
+  if (route.scene === "market") {
+    const guests = marketGuests(campaign.world.worldSeed, marketAt(campaign.world.worldSeed, campaign.world.worldMinutes).round);
+    // Savutestit: `&guests=all` tuo kaikki satunnaiset kävijät suoraan avattuun kohtaukseen.
+    marketState.guests = !route.returnToMap && query.get("guests") === "all"
+      ? { ...guests, peddlers: 2, apprentice: true, man: true, woman: true } : guests;
+  }
   configureRaiderCamp(route.scene === "clearing" ? route.site : null, campaign);
   // Väijytys: siemen ja kulkusuunta tunnisteesta; polunsuiden karttasuunta kulkusuunnasta.
   if (route.scene === "ambush") {

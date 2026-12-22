@@ -2,6 +2,7 @@
 // neuvoo pelaajalle yhden tuntemattoman paikan käyntiä kohti. Lapsi vaihtaa rannalta löytämänsä pronssin rieskaan.
 import type { TextKey } from "../i18n";
 import { LAKE_FARM_SITE_ID, MARKET_SITE_ID, SAGE_SITE_ID } from "../map/sites";
+import { marketNewsIs, marketNewsNodes, marketQuestion } from "./marketNews";
 import type { Condition, Dialogue, DialogueChoice, DialogueNode, Effect, Rule } from "./types";
 
 type FarmLine = Extract<TextKey, `dialogue.farm.${string}`>;
@@ -30,7 +31,7 @@ const remember = (name: string, choices: readonly DialogueChoice[]): DialogueCho
 // ---------- Paikkavihjeet: yksi käyntiä kohti ----------
 
 const PLACES = [
-  { id: "market", siteId: MARKET_SITE_ID, ask: "dialogue.farm.askMarket", tell: "dialogue.farm.market", when: unknown(MARKET_SITE_ID) },
+  { id: "market", siteId: MARKET_SITE_ID, ask: "dialogue.farm.askMarket", tell: "dialogue.farm.market", when: all(unknown(MARKET_SITE_ID), marketNewsIs("folk", "open")) },
   { id: "smithy", siteId: "smithy", ask: "dialogue.farm.askSmithy", tell: "dialogue.farm.smithy", when: unknown("smithy") },
   { id: "lakeside", siteId: SAGE_SITE_ID, ask: "dialogue.farm.askLakeside", tell: "dialogue.farm.lakeside", when: unknown(SAGE_SITE_ID) },
   { id: "sagehome", siteId: "sagehome", ask: "dialogue.farm.askSagehome", tell: "dialogue.farm.sagehome", when: unknown("sagehome") },
@@ -44,17 +45,21 @@ const ASK_PLACES: DialogueChoice[] = [
   { id: "ask-places", text: lines("dialogue.farm.askPlaces"), when: all(SOMETHING_UNKNOWN, flag("tipGiven", false)), next: "places" },
   { id: "ask-places-again", text: lines("dialogue.farm.askPlaces"), when: all(SOMETHING_UNKNOWN, flag("tipGiven")), next: "oneTip" },
 ];
+const [ASK_MARKET, ...ASK_OTHERS] = PLACES.map((p): DialogueChoice => ({
+  id: `ask-${p.id}`, text: lines(p.ask), when: all(p.when, flag("tipGiven", false)),
+  effects: [{ kind: "revealSite", siteId: p.siteId }, set("tipGiven")], next: `place-${p.id}`,
+}));
 const PLACE_NODES: Record<string, DialogueNode> = {
   places: {
     text: lines("dialogue.farm.places"),
     choices: [
-      ...PLACES.map((p): DialogueChoice => ({
-        id: `ask-${p.id}`, text: lines(p.ask), when: all(p.when, flag("tipGiven", false)),
-        effects: [{ kind: "revealSite", siteId: p.siteId }, set("tipGiven")], next: `place-${p.id}`,
-      })),
+      ...marketQuestion({ id: "ask-market", text: lines("dialogue.farm.askMarket"), source: "folk", when: flag("tipGiven", false), open: [ASK_MARKET] }),
+      ...ASK_OTHERS,
       LEAVE,
     ],
   },
+  // "Ei markkinoita nyt" ei ole paikkavihje: pelaaja saa vielä kysyä toista paikkaa.
+  ...marketNewsNodes("farm", [...ASK_OTHERS, LEAVE]),
   oneTip: { text: lines("dialogue.farm.oneTip"), choices: [LEAVE] },
   ...Object.fromEntries(PLACES.map((p) => [`place-${p.id}`, { text: lines(p.tell), choices: [THANKS] }])),
 };
@@ -76,10 +81,14 @@ const SALT: DialogueChoice[] = [
     effects: [{ kind: "takeItem", itemId: "salt_pouch", quantity: 1 }, set("saltPaid")], next: "paid",
   },
   // Suolan myyjän neuvominen kuuluu tehtävään, joten se ei kuluta käynnin paikkavihjettä.
-  {
-    id: "ask-salt", text: lines("dialogue.farm.askSalt"), when: all(flag("saltPaid", false), not(HAS_SALT)),
-    effects: [{ kind: "revealSite", siteId: MARKET_SITE_ID }], next: "saltMarket",
-  },
+  ...marketQuestion({
+    id: "ask-salt", text: lines("dialogue.farm.askSalt"), source: "folk", when: all(flag("saltPaid", false), not(HAS_SALT)),
+    open: [{
+      id: "ask-salt", text: lines("dialogue.farm.askSalt"),
+      when: all(flag("saltPaid", false), not(HAS_SALT), { kind: "any", of: [marketNewsIs("folk", "open"), { kind: "siteKnown", siteId: MARKET_SITE_ID }] }),
+      effects: [{ kind: "revealSite", siteId: MARKET_SITE_ID }], next: "saltMarket",
+    }],
+  }),
 ];
 const MISTRESS_TOPICS = [...SALT, ...HIDES, ...ASK_PLACES, LEAVE];
 
