@@ -259,9 +259,9 @@ export const ENEMY_AI = {
   /** …ja näin monta sekuntia katon vapauduttua, ettei se heilu edestakaisin. */
   waitHold: 0.6,
   /** Vastustajat pitävät toisiinsa vähintään tämän välin (m), jolloin ryhmä levittäytyy sankarin ympärille. */
-  spread: 2.4,
+  spread: 3,
   /** Ryhmässä vastustaja ei kierrä sankarin selän taakse tätä kulmaa (astetta sankarin katseesta) pidemmälle. */
-  flankMax: 115,
+  flankMax: 130,
   /** Pohjan kilpisoturin satunnainen kilpityöntö lähietäisyydellä. */
   bashChance: 0.12,
   /** Vastaisku torjunnan jälkeen. */
@@ -357,42 +357,44 @@ export interface WeaponDef {
   blockArc: number;
   /** Kilven kulutuksen kerroin, kun isku osuu kilpeen (1 = perus). */
   shieldWear: number;
+  /** Jokaisen iskun lisähinta kestävyytenä miekkaan verrattuna. */
+  strikeStamina: number;
 }
 
 export const WEAPONS: Record<WeaponId, WeaponDef> = {
   sword: {
     id: "sword", name: t("weapon.sword"), damage: 1, reach: 0, lunge: 0, minRange: 0, slowness: 1,
-    styles: { overhead: 1, slash: 1, thrust: 1 }, blockArc: Math.PI / 4, shieldWear: 1,
+    styles: { overhead: 1, slash: 1, thrust: 1 }, blockArc: Math.PI / 4, shieldWear: 1, strikeStamina: 0,
   },
   // Kantama on mitattu mallista: pistossa keihään kärki on 1,91 m hahmon keskeltä ja miekan
   // 1,25 m, ja syöksy on 0,3 m pidempi. Samalla pelivaralla kuin miekalla ero on 1,0 m.
   spear: {
-    id: "spear", name: t("weapon.spear"), damage: 1.1, reach: 1.0, lunge: 0.3, minRange: 1.3, slowness: 1.35,
-    styles: { thrust: 1.3 }, blockArc: Math.PI / 4, shieldWear: 1,
+    id: "spear", name: t("weapon.spear"), damage: 0.9, reach: 1.0, lunge: 0.3, minRange: 1.3, slowness: 1.35,
+    styles: { thrust: 1.3 }, blockArc: Math.PI / 4, shieldWear: 1, strikeStamina: 2,
   },
   // Taivaanrautamiekka: sama miekka (sama malli, iskut ja kantama), mutta taivaan raudasta takoen
   // 30 % tehokkaampi. Mitattava ero perusmiekkaan on vain vahingossa (ks. combat.test.ts).
   sky_iron_sword: {
     id: "sky_iron_sword", name: t("weapon.skyIronSword"), damage: 1.3, reach: 0, lunge: 0, minRange: 0, slowness: 1,
-    styles: { overhead: 1, slash: 1, thrust: 1 }, blockArc: Math.PI / 4, shieldWear: 1,
+    styles: { overhead: 1, slash: 1, thrust: 1 }, blockArc: Math.PI / 4, shieldWear: 1, strikeStamina: 0,
   },
   // Kirves (kirveet.glb: parrakas ja karjalainen) on miekkaa halvempi sotakalu. Pää on 0,6 m otteesta, kun
   // miekan kärki on 0,8 m, joten ulottuma on lyhyempi. Isku on raskaampi ja hitaampi, pistoa ei ole, ja
   // terä koukkaa kilpeä: kilpeen osuva isku kuluttaa sitä puolitoistakertaisesti (omistaja 2026-11-26).
   axe: {
     id: "axe", name: t("weapon.axe"), damage: 1.2, reach: -0.15, lunge: 0, minRange: 0, slowness: 1.15,
-    styles: { overhead: 1.1, slash: 1 }, blockArc: Math.PI / 4, shieldWear: 1.5,
+    styles: { overhead: 1.1, slash: 1 }, blockArc: Math.PI / 4, shieldWear: 1.5, strikeStamina: 0,
   },
   // Matkamiehen pitkä puukko (tikari.glb): kärki noin 0,34 m otteesta, kun miekan on 0,8 m. Nopea mutta
   // lyhyt ja kevyt; kapea terä torjuu kapeammalta kuin miekka.
   dagger: {
     id: "dagger", name: t("weapon.dagger"), damage: 0.7, reach: -0.35, lunge: 0.1, minRange: 0, slowness: 0.85,
-    styles: { overhead: 0.9, slash: 1, thrust: 1.15 }, blockArc: Math.PI / 5, shieldWear: 1,
+    styles: { overhead: 0.9, slash: 1, thrust: 1.15 }, blockArc: Math.PI / 5, shieldWear: 1, strikeStamina: 0,
   },
   // Kulkukauppiaan kävelysauva: keihään pisto tylpällä ja lyhyemmällä varrella.
   staff: {
     id: "staff", name: t("weapon.staff"), damage: 0.6, reach: 0.5, lunge: 0.15, minRange: 0.9, slowness: 1.3,
-    styles: { thrust: 1 }, blockArc: Math.PI / 4, shieldWear: 1,
+    styles: { thrust: 1 }, blockArc: Math.PI / 4, shieldWear: 1, strikeStamina: 0,
   },
 };
 
@@ -541,9 +543,9 @@ export const STAMINA = {
   weakDamage: 0.25,
 };
 
-/** Uupunut: ei pysty torjumaan, ja lyönnit ovat heikkoja. Raja on kevyen lyönnin hinta. */
-export function exhausted(stamina: number): boolean {
-  return stamina < STAMINA.light;
+/** Uupunut: ei pysty torjumaan, ja lyönnit ovat heikkoja. Raja on kevyen lyönnin hinta (ja aseen lisähinta, jos se annetaan). */
+export function exhausted(stamina: number, surcharge = 0): boolean {
+  return stamina < STAMINA.light + surcharge;
 }
 
 export function canStrikeHeavy(stamina: number, surcharge = 0): boolean {
@@ -569,6 +571,11 @@ export interface StrikeChain {
 
 export function strikeSurcharge(chain: StrikeChain | null, now: number): number {
   return chain && now < chain.expiresAt ? chain.surcharge : 0;
+}
+
+/** Iskun koko lisähinta: aseen oma lisä ja peräkkäisten iskujen lisä. Kilpityöntö ei maksa aseen lisää. */
+export function strikeExtra(weapon: WeaponDef, chain: StrikeChain | null, now: number): number {
+  return weapon.strikeStamina + strikeSurcharge(chain, now);
 }
 
 export function extendStrikeChain(surcharge: number, now: number): StrikeChain {

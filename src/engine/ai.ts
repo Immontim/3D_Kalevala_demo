@@ -78,7 +78,7 @@ export function pickEnemyAttack(e: Actor, dist: number, quick = false): { kind: 
   // Kilven takana seisovaa pelaajaa vastaan kaikki lyövät raskaasti: kilpi kuluu nopeammin.
   let heavy = e.loadout === "sword" ? ENEMY_AI.heavySword : e.loadout === "spear" ? ENEMY_AI.heavySpear : ENEMY_AI.heavyShield;
   if (turtles && g.player.shield) heavy = ENEMY_AI.heavyVsTurtle;
-  const weight: StrikeWeight = !quick && canStrikeHeavy(e.stamina) && Math.random() < heavy ? "heavy" : "light";
+  const weight: StrikeWeight = !quick && canStrikeHeavy(e.stamina, e.weapon.strikeStamina) && Math.random() < heavy ? "heavy" : "light";
   const a = makeAttack(e.weapon, kind, weight);
   // Ei lyödä, jos pelaaja on kiertänyt iskun kaaren ulkopuolelle: isku menisi ohi.
   return dist < a.range + 0.2 && dist > a.minRange + 0.1 && off < a.arc * 0.9 ? { kind, weight } : null;
@@ -199,7 +199,7 @@ export function updateAi(e: Actor, dt: number) {
     }
     // Liiku sopivalle etäisyydelle ja kierrä.
     // Keihäsmies pitää välimatkaa, kilpimies tulee iholle murtamaan pitkän torjunnan.
-    if (exhausted(e.stamina)) ai.resting = true;
+    if (exhausted(e.stamina, e.weapon.strikeStamina)) ai.resting = true;
     else if (e.stamina >= Math.min(ENEMY_AI.restUntil, e.stats.maxStamina)) ai.resting = false;
     const spear = e.loadout === "spear";
     // Katon takia odottava jää hieman kauemmas, jotta lyöjillä on tilaa, ja pysyy siellä hetken katon vapauduttuakin.

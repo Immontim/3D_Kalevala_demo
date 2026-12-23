@@ -1,7 +1,7 @@
 // Taistelunuolen säädöt. Riistan osumat käyttävät lajikohtaisia arvoja.
 export const ARROW_COMBAT = {
   damageToHero: 18,
-  damageToEnemies: 27,
+  damageToEnemies: 18,
   minimumDrawScale: 0.35,
   shieldWear: 1,
 };

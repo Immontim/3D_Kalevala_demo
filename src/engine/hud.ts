@@ -1,4 +1,4 @@
-import { AttackDef, COMBAT, StrikeStyle, angleBetween, canStrikeHeavy, chargeLevel, exhausted, makeAttack, shieldWearStage, strikeSurcharge } from "../combat";
+import { AttackDef, COMBAT, StrikeStyle, angleBetween, canStrikeHeavy, chargeLevel, exhausted, makeAttack, shieldWearStage, strikeExtra } from "../combat";
 import { t } from "../i18n";
 import { heroStats } from "../progression";
 import { songSlots } from "../songLogic";
@@ -226,7 +226,7 @@ export function updateHud() {
     charge = p.charging ? chargeLevel(p.stateTime, heavyOf(p)) : p.attack.weight === "heavy" ? 1 : 0;
   } else if (p.state === "release" && p.attack.weight === "heavy") charge = 1;
   // Jos voimat eivät riitä raskaaseen lyöntiin, mittari ei täyty.
-  const tooTired = p.state === "windup" && p.charging && !canStrikeHeavy(p.stamina, strikeSurcharge(p.strikeChain, g.gameTime));
+  const tooTired = p.state === "windup" && p.charging && !canStrikeHeavy(p.stamina, strikeExtra(p.weapon, p.strikeChain, g.gameTime));
   if (tooTired) charge = Math.min(charge, 0.6);
   $("charge").classList.toggle("on", charge > 0.12);
   $("charge").classList.toggle("full", charge >= 1);

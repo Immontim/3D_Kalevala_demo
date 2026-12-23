@@ -4,8 +4,9 @@ Pelikoodi ja integraatio. Mallit [Blender-handoffissa](BLENDER_HANDOFF.md).
 
 ## Nykytila
 
-Päivitetty 2026-12-23 (Claude, pohja `origin/main` `6c3a746`, `claude/smith-shields`, tarkista merge-tila).
+Päivitetty 2026-12-23 (Claude, pohja `origin/main` `52277db`, `claude/spear-stamina`, tarkista merge-tila).
 
+- **Tasapainoarvot v10.18.01** omistajan pelitestistä (`WEAPONS.spear.strikeStamina`, `strikeExtra`). Lisähinta koskee myös vihollisia.
 - **Sepän kilvet ja avoin loki v10.18.00.** Koodi valmis, ei deployattu, omistaja ei ole testannut. Osto kokeiltu selaimessa.
   Näytteet `SMITHY_SHIELDS_LOCAL`, näkyvyys `setMarketDisplayStock`. Lokin kutistus ei säily sivulatauksen yli; alle
   1600 px:n ikkunassa avoin loki peittää osan varusteista.

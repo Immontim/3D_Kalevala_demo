@@ -1,6 +1,6 @@
 // Sankari: varusteet, luonti ja ohjaus.
 import * as THREE from "three";
-import { COMBAT, Loadout, SHIELDS, STYLES, canStrikeHeavy, exhausted, makeAttack, recoveredShieldHp, shieldWearStage, strikeSurcharge, styleFor, turnToward } from "../combat";
+import { COMBAT, Loadout, SHIELDS, STYLES, canStrikeHeavy, exhausted, makeAttack, recoveredShieldHp, shieldWearStage, strikeExtra, styleFor, turnToward } from "../combat";
 import { CONTROLS } from "../controls";
 import { FighterLook } from "../fighter";
 import { Actor, makeActor, removeActor, setState } from "./actor";
@@ -276,7 +276,7 @@ export function updatePlayer(dt: number) {
     const style = p.attack.kind;
     const heavy = makeAttack(p.weapon, style, "heavy");
     const full = p.stateTime >= heavy.timing.windup;
-    if (full && p.attack.weight === "light" && canStrikeHeavy(p.stamina, strikeSurcharge(p.strikeChain, g.gameTime))) {
+    if (full && p.attack.weight === "light" && canStrikeHeavy(p.stamina, strikeExtra(p.weapon, p.strikeChain, g.gameTime))) {
       p.attack = heavy;
       sfx.chargeReady();
     }
