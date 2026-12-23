@@ -232,7 +232,7 @@ const VANISH_SECONDS = 2.2;
  * kykyjä voidaan myöhemmin lisätä tähän rajapintaan ilman Fighter/Actor-kytkentää.
  */
 export type VillagerAction = "idle" | "sing" | "hit" | "hammer" | "bellows" | "quench" | "chop" | "present" | "pet" | "bend"
-  | "singHips" | "lay" | "bless" | "play" | "listen" | "drum";
+  | "singHips" | "lay" | "bless" | "play" | "listen" | "drum" | "mana";
 
 /** Toiminnat, joissa kädet ratkaistaan käänteiskinematiikalla kohteeseen (`folkRoutine.ts`). */
 function isReachAction(action: VillagerAction): action is "chop" | "present" | "pet" | "bend" | "singHips" | "lay" | "bless" {

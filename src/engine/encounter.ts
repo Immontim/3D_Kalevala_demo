@@ -18,10 +18,16 @@ export interface Encounter {
   onAllyDown?(a: Actor): void;
   /** Laulun riimut tässä kohtaamisessa: omat, Louhen ja bonusriimut. Ilman tätä kahdeksan omaa. */
   songPattern?(songId: SongId): SongPattern;
+  /** Kuulija, jolle laulu menee matkasta riippumatta (kaksinlaulu Louhen kanssa); null = tavallinen haku. */
+  songListener?(songId: SongId): string | null;
+  /** Laulua ei voi juuri nyt valita, vaikka se on opittu. */
+  songBlocked?(songId: SongId): boolean;
   /** Laulun elinkaarikoukut paikallisille kohtaamisreaktioille. */
   onPlayerSongStart?(songId: SongId, listenerId: string | null): void;
   /** True tarkoittaa, että kohtaaminen katkaisi laulun tämän riimun jälkeen. */
   onPlayerSongBeat?(songId: SongId, beat: number): boolean;
+  /** Laulu päättyi loppuun laulettuna tai iskuun. Kutsutaan viimeisenä, sääntöjen ja viestien jälkeen. */
+  onPlayerSongEnd?(songId: SongId, success: boolean): void;
   /** Kutsutaan sen jälkeen, kun kohtaamisen pyytämä laulunkatkaisu on sulkenut laulu-UI:n. */
   afterPlayerSongInterrupted?(): void;
   /** Vahingoittumaton kohtauskohde voi kuluttaa pelaajan iskun. */

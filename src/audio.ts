@@ -517,6 +517,72 @@ export class Sfx {
     this.drone = null;
   }
 
+  private manaDrone: { gain: GainNode; oscs: OscillatorNode[] } | null = null;
+
+  /** Louhen manan laulu: matala, hitaasti huojuva humina, joka voimistuu laulun edetessä (`level` 0..1). */
+  setManaDrone(level: number) {
+    if (!this.ctx) return;
+    const ctx = this.ctx, now = ctx.currentTime;
+    if (!this.manaDrone) {
+      const gain = ctx.createGain();
+      gain.gain.setValueAtTime(0.0001, now);
+      const f = ctx.createBiquadFilter();
+      f.type = "lowpass";
+      f.frequency.value = 620;
+      // Vähennetty kvintti ja lähes sama perussävel kahdesti: huojunta kuuluu myös pienistä kaiuttimista.
+      const oscs = [73.4, 74.6, 103.8, 146.8].map((hz, i) => {
+        const o = ctx.createOscillator();
+        o.type = i < 2 ? "sawtooth" : "triangle";
+        o.frequency.value = hz;
+        o.connect(f);
+        o.start();
+        return o;
+      });
+      f.connect(gain).connect(this.channels.effects);
+      this.manaDrone = { gain, oscs };
+    }
+    this.manaDrone.gain.gain.setTargetAtTime(0.07 + 0.13 * Math.min(1, Math.max(0, level)), now, 0.6);
+  }
+
+  stopManaDrone() {
+    if (!this.ctx || !this.manaDrone) return;
+    const { gain, oscs } = this.manaDrone, now = this.ctx.currentTime;
+    gain.gain.cancelScheduledValues(now);
+    gain.gain.setTargetAtTime(0.0001, now, 0.35);
+    oscs.forEach((o) => o.stop(now + 2));
+    this.manaDrone = null;
+  }
+
+  /** Louhi hajoaa lumeksi: pitkä tuulenpuuska ja harvoja jäisiä helähdyksiä. */
+  snowGust() {
+    if (!this.ctx) return;
+    const ctx = this.ctx, now = ctx.currentTime;
+    const n = this.noise(4.6);
+    const f = ctx.createBiquadFilter();
+    f.type = "bandpass";
+    f.Q.value = 0.8;
+    f.frequency.setValueAtTime(420, now);
+    f.frequency.exponentialRampToValueAtTime(1900, now + 2.4);
+    f.frequency.exponentialRampToValueAtTime(600, now + 4.5);
+    const gn = ctx.createGain();
+    this.env(gn, 0.4, 1.3, 3.1);
+    n.connect(f).connect(gn).connect(this.channels.effects);
+    n.start(now);
+    for (let i = 0; i < 9; i++) {
+      const at = now + 0.6 + i * 0.33 + Math.random() * 0.2;
+      const o = ctx.createOscillator();
+      o.type = "sine";
+      o.frequency.value = [1760, 2093, 2637, 3136][Math.floor(Math.random() * 4)];
+      const g = ctx.createGain();
+      g.gain.setValueAtTime(0.0001, at);
+      g.gain.exponentialRampToValueAtTime(0.035, at + 0.01);
+      g.gain.exponentialRampToValueAtTime(0.0001, at + 0.7);
+      o.connect(g).connect(this.channels.effects);
+      o.start(at);
+      o.stop(at + 0.75);
+    }
+  }
+
   /** Kanteleen näppäys: soi tahdissa. Sävel valitaan pentatonisesta asteikosta; alarata (0) soi oktaavia matalammalta. */
   pluck(step: number, good: boolean, lane: 0 | 1 = 1) {
     if (!this.ctx) return;

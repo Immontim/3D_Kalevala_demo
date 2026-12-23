@@ -138,7 +138,7 @@ export function initDebug() {
       get effects() { return activeLongEffects(campaignStore().get()); },
       provoke() { provokeLouhi(); return louhiEncounterState().battle; },
       drum() { return setVillagerAction("louhi", "drum"); },
-      act(action: "idle" | "sing" | "hit" | "drum") { return setVillagerAction("louhi", action); },
+      act(action: "idle" | "sing" | "hit" | "drum" | "mana") { return setVillagerAction("louhi", action); },
     },
     /** Kuluttaa sankarin kilpeä kuin torjuttu isku; palauttaa jäljellä olevat kestopisteet. */
     wearShield(n = 1) { wearShield(g.player, n); return g.player.shieldHp; },

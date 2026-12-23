@@ -131,6 +131,15 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: #1a1714; col
 .zone.rival.hit { background: rgba(220, 40, 25, 0.75); border-color: #ffb0a0; box-shadow: 0 0 14px rgba(230, 60, 40, 0.9); }
 .zone.miss { background: rgba(70, 60, 50, 0.35); border-color: rgba(120, 105, 85, 0.5); box-shadow: none; }
 .rune.miss { color: #6b5a40; text-shadow: none; }
+/* Louhen riimun viemä oma riimu. */
+.rune.stolen { color: #8a3226; text-decoration: line-through; }
+/* Louhen manan laulu: säkeet laskeutuvat ylhäältä, ja reunat tummuvat laulun edetessä (--dark 0..1). */
+#manaSong { position: fixed; inset: 0; pointer-events: none; overflow: hidden; --dark: 0;
+  background: radial-gradient(ellipse at 50% 55%, transparent 35%, rgba(6, 10, 22, calc(0.2 + var(--dark) * 0.75)) 100%); }
+.manaVerse { position: absolute; left: 50%; top: 0; white-space: nowrap; display: flex; align-items: baseline; gap: 0.7em;
+  font: italic clamp(20px, 3.2vw, 34px) Georgia, "Palatino Linotype", serif; color: #d5e4f7;
+  text-shadow: 0 0 12px rgba(90, 140, 220, 0.9), 0 2px 5px #000; will-change: transform, opacity; }
+.manaVerse i { font-style: normal; font-size: 0.8em; color: #ff8a74; text-shadow: 0 0 8px #d03a26; }
 /* Säekaaret: säe lentää nauhalta kaarelleen (--dx/--dy = lähtöpiste suhteessa paikkaansa). */
 #songArcs { position: fixed; inset: 0; width: 100%; height: 100%; pointer-events: none; overflow: visible; }
 #songArcs.hidden { display: none; }
@@ -640,7 +649,7 @@ body.from-map #start .panel { max-width: 500px; }
 
 /* Vapaa kamera (tauon tarkastelu): pelin käyttöliittymä piiloon, ohje alareunaan. */
 body.freecam #hud, body.freecam #foeBars, body.freecam #lockMark, body.freecam #rearWarn,
-body.freecam #song, body.freecam #choice, body.freecam #flash { display: none; }
+body.freecam #manaSong, body.freecam #song, body.freecam #choice, body.freecam #flash { display: none; }
 #freecamHint { position: fixed; left: 50%; bottom: 14px; transform: translateX(-50%); max-width: calc(100vw - 24px);
   padding: 8px 14px; border: 1px solid #d9a44173; border-radius: 4px; background: var(--panel); color: var(--muted);
   font-size: 14px; text-align: center; pointer-events: none; }
