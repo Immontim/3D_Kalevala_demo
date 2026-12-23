@@ -278,7 +278,7 @@ export function updatePlayer(dt: number) {
     const full = p.stateTime >= heavy.timing.windup;
     if (full && p.attack.weight === "light" && canStrikeHeavy(p.stamina, strikeSurcharge(p.strikeChain, g.gameTime))) {
       p.attack = heavy;
-      sfx.tick();
+      sfx.chargeReady();
     }
     // Nappi lasketaan pohjassa olevaksi myös, jos ase muunsi painetun suunnan toiseksi (keihäs).
     const held = STYLES.some((st) => strikeHeld[st] && styleFor(p.weapon, st) === style);

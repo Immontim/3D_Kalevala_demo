@@ -4,7 +4,11 @@ Pelikoodi ja integraatio. Mallit [Blender-handoffissa](BLENDER_HANDOFF.md).
 
 ## Nykytila
 
-Päivitetty 2026-12-23 (Codex, pohja `origin/main` `3b18229`, `codex/intro-peliin`, tämän handoffin commit, tarkista merge-tila).
+Päivitetty 2026-12-23 (Claude, pohja `origin/main` `053a246`, `claude/combat-sounds`, tarkista merge-tila).
+
+- **Taistelun äänet v10.13.00.** Koodi valmis, ei deployattu, kukaan ei ole kuunnellut pelissä. Valinta `combatSounds.ts`, soitto
+  `audio.ts`, johdetut tiedostot `tools/combat-sounds.py <ffmpeg>`. Yhä syntetisoituja: laulu (bordun, kantele, tahti), Louhen
+  rumpu ja säe, suo, kyyn sihinä. Testit, lint ja build OK; selaimessa 11 ase- ja iskuyhdistelmää valitsi oikean äänen.
 
 - **Uuden matkan alku, vaiheet 1–4 (v10.09–v10.12).** Koodi valmis, ei deployattu, omistaja ei ole testannut. Paikat
   `home`, `muori` ja `herbbog` vain uudella matkalla (`placement.ts`, `withHome`). `generator.start` on yhä sijoittelun
@@ -15,13 +19,10 @@ Päivitetty 2026-12-23 (Codex, pohja `origin/main` `3b18229`, `codex/intro-pelii
     `@nearestYard` = muoria lähin vanha talo. `CABIN` on kotona leveämpi (`koti_palanut`),
     muorin kodalla on kaksi estettä (`MUORI_HOUSE`, `MUORI_PORCH`). Piirto 5,7 ja 4,8 ms/kuva (1024 × 768).
   - Taustat `map/background.ts`, tekstit `backgroundText.ts`. Valintakuvat valmiit, ei koodimuutosta eikä deployattu.
-    `bun install --frozen-lockfile` ja `bun run build` OK. Käsin IAB `bun run preview` (1280 × 720 ja 1600 × 1270),
-    valinnat toimivat, ei konsolivirheitä. Matalassa ikkunassa kuvien alaosa rajautuu.
+    Matalassa ikkunassa kuvien alaosa rajautuu.
     `hunter_shoes` → `sneakSightScale` 0,55.
   - [Suomenkielinen alkuvideo](../assets/video/intro-fi.mp4) käytössä taustavalinnan jälkeen. Englanniksi tekstialustus.
-    Integraatio valmis ilman koodimuutosta, ei deployattu. `bun run test --maxWorkers=4` (1108), `bun run lint`,
-    `bun run build` OK. Käsin IAB 1280 × 720, preview toisto loppuun ja dev Esc-ohitus, molemmista kotirannan
-    aloitusruutuun (60 FPS), ei konsolivirheitä. EN-polku ja tuotantohostin latausaika testaamatta.
+    Ei deployattu. EN-polku ja tuotantohostin latausaika testaamatta.
   - Suolaulu: `song.bog.unknown` = ei osata; puuttuva lippu = osataan (vanhat matkat). Oppiminen asettaa sen epätodeksi.
   - Yrttisuo `?scene=herbbog`: `herbBogLayout.ts`, väijytyssuon maasto (`PATH_SCENERY`, `POOLS`). Kyy `hunt/viper.ts` +
     `engine/herbBog.ts`, debug `__game.viper`. Rohdot ovat lippuja `herbs.*`, eivät tavaroita. 4,1 ms/kuva (1024 × 768).

@@ -151,7 +151,7 @@ function hurtHero(amount: number, dirX: number, dirZ: number, push: number, stag
   p.hp -= dmg;
   if (p.hp < before) sfx.pain();
   emitBlood(p.pos.clone().setY(groundHeight(p.pos.x, p.pos.z) + 1.0), 24, 2.8);
-  sfx.hit();
+  sfx.hit("blunt", true);
   fx.hitstop = Math.max(fx.hitstop, 0.1);
   fx.shake = Math.max(fx.shake, 0.35);
   flash("#b33a2e", 0.45);
@@ -183,7 +183,7 @@ function pawHitsHero(b: Bear, paw: PawKind, dirX: number, dirZ: number) {
       g.events.push(`karhu:torjuttu:${paw}`);
       return;
     }
-    sfx.clang(false, true);
+    sfx.weaponBlock(null, p.weapon.id, false);
     hurtHero(damage * 0.5, dirX, dirZ, 0.5, true, t("bear.swipe"));
     return;
   }
@@ -210,7 +210,7 @@ function handleEvent(v: BearView, e: BearEvent) {
       const p = g.player;
       const head = bearHitSpheres(b, groundHeight(b.x, b.z))[0];
       emitBlood(new THREE.Vector3(head.x, head.y, head.z), 34, 3);
-      sfx.hit();
+      sfx.hit("stab", true);
       sfx.impactThud(true);
       sfx.bearGrowl(1, 1.1, near);
       fx.hitstop = Math.max(fx.hitstop, 0.14);
@@ -308,7 +308,7 @@ function heroStrikesBear(att: Actor): boolean {
   const dmg = meleeBoarDamage(att.weapon.id as Exclude<WeaponId, "staff" | "dagger">, heavy, att.attack.kind === "bash");
   const result = damageBear(b, dmg, heavy || spear);
   emitBlood(best.point, heavy ? 26 : 16, 2.4);
-  sfx.hit();
+  sfx.strikeHit(att.weapon.id, att.attack.kind, heavy);
   fx.hitstop = Math.max(fx.hitstop, heavy ? 0.1 : 0.06);
   fx.shake = Math.max(fx.shake, heavy ? 0.2 : 0.12);
   g.events.push(`pelaaja:${att.attack.kind}/${att.attack.weight}:karhu:${result}`);
