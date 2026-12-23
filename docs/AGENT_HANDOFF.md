@@ -4,7 +4,7 @@ Pelikoodi ja integraatio. Mallit [Blender-handoffissa](BLENDER_HANDOFF.md).
 
 ## Nykytila
 
-Päivitetty 2026-12-23 (Claude, pohja `origin/main` `52277db`, `claude/spear-stamina`, tarkista merge-tila).
+Päivitetty 2026-12-23 (Claude, pohja `origin/main` `a51d273`, `claude/louhi-rummutus`, tarkista merge-tila).
 
 - **Tasapainoarvot v10.18.01** omistajan pelitestistä (`WEAPONS.spear.strikeStamina`, `strikeExtra`). Lisähinta koskee myös vihollisia.
 - **Sepän kilvet ja avoin loki v10.18.00.** Koodi valmis, ei deployattu, omistaja ei ole testannut. Osto kokeiltu selaimessa.
@@ -25,6 +25,8 @@ Päivitetty 2026-12-23 (Claude, pohja `origin/main` `52277db`, `claude/spear-sta
   - Karkotus `snowVanish.ts`: hiutaleet kiinnitetään kohtaukseen, koska pisteet ovat maailman koordinaateissa.
   - Savutesti `__game.louhi` (`state`, `body`, `provoke()`, `drum()`, `act("mana")`), `__game.beat(rata)`,
     `__game.view(...)`; taustapaneelissa `autoPause(false)` ja `tick(n)`. `louhi.banished` jää tallennukseen: nollaa ennen uutta koetta.
+  - Suolaulun rummutus v10.19.00: `sfx.updateShamanDrum(elapsed)` joka ruudulla (`loop.ts`), aika `Encounter.bogSongElapsed`.
+    Äänite on `bogCastSeconds`in mittainen (18 s): jos kesto muuttuu, muokkaa `shaman-drum.mp3`.
   - Skriptillä kokeiltu selaimessa; testaamatta käsituntuma ja äänet.
 - **Laulun riimuradat v10.15.00.** Omistaja ei ole testannut. `songLogic.ts`, `engine/song.ts`. Rata 0 = vasen nappi,
   1 = oikea; `inputs.beatsQueued`. Kokeilu `__game.songPattern({ own, rival, bonus })`.

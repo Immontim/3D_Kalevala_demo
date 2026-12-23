@@ -78,6 +78,11 @@ export function drumInterval(elapsed: number, config: Readonly<LouhiEncounterCon
   return config.drumIntervalStart + (config.drumIntervalEnd - config.drumIntervalStart) * k;
 }
 
+/** Suolaulun kulunut aika (s) rummutusta varten; null, kun Louhi ei laula. */
+export function bogSongElapsed(state: Pick<LouhiEncounterState, "action">, now: number): number | null {
+  return state.action.kind === "casting" ? Math.max(0, now - state.action.startedAt) : null;
+}
+
 export type LouhiEncounterEvent =
   | { type: "challenge"; now: number }
   | { type: "player-sleep-started"; now: number; nearLouhi: boolean }
