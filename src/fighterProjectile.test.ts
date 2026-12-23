@@ -6,6 +6,8 @@ import { segmentEllipsoid, shieldNotchAt } from "./projectileTargets";
 import { blockPoseRate } from "./combat";
 import { applyTuning, resetTuning } from "./tuning";
 
+const broken = vi.hoisted(() => ({ file: "" }));
+
 // Pelin GLB-mallit samoine luineen ja mesheineen, tekstuurit jätetään lataamatta Node-testissä.
 vi.mock("three/examples/jsm/loaders/GLTFLoader.js", async (importOriginal) => {
   const { GLTFLoader } = await importOriginal<typeof import("three/examples/jsm/loaders/GLTFLoader.js")>();
@@ -20,6 +22,7 @@ vi.mock("three/examples/jsm/loaders/GLTFLoader.js", async (importOriginal) => {
         failFirstFace = false;
         throw new Error("Kasvomallin lataus katkesi");
       }
+      if (file === broken.file) throw new Error("Yhteys katkesi");
       const bytes = await readFile(new URL(`../assets/${file}`, import.meta.url));
       const jsonLength = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength).getUint32(12, true);
       const gltf = JSON.parse(new TextDecoder().decode(bytes.subarray(20, 20 + jsonLength)));
@@ -45,6 +48,8 @@ const fighters: Fighter[] = [];
 afterEach(() => {
   for (const fighter of fighters.splice(0)) fighter.dispose();
   resetTuning();
+  broken.file = "";
+  vi.restoreAllMocks();
 });
 
 async function readyLook(look: FighterLook): Promise<Fighter> {
@@ -515,5 +520,47 @@ describe("taistelunuolten osuma-alueet", () => {
     expect(arrowDamage(true, 1)).toBe(12);
     expect(arrowDamage(false, 1)).toBe(36);
     expect(arrowDamage(false, 0)).toBeCloseTo(36 * ARROW_COMBAT.minimumDrawScale);
+  });
+});
+
+describe("Pohjan soturien vaatteet", () => {
+  const visible = (fighter: Fighter) => {
+    const out: Mesh[] = [];
+    fighter.root.traverseVisible((o) => { if ((o as Mesh).isMesh) out.push(o as Mesh); });
+    return out;
+  };
+  const names = (fighter: Fighter) => new Set(visible(fighter).map((m) => (m.material as { name: string }).name));
+  const old = /^C_(Mail|Wool|Jersey|Trim)/;
+
+  for (const build of [undefined, "tanakka", "hoikka"] as const) {
+    it(`${build ?? "alkuperäinen"}: rengaspaita, nuttu, housut ja vyö korvaavat vanhan asun`, async () => {
+      const mailed = await readyLook({ character: "pohja", build, tunic: "vaalea", loadout: "sword", ringMail: true });
+      const worn = names(mailed);
+      for (const name of ["Pohja_mail", "Pohja_wool", "Pohja_trim", "Pohja_trousers", "Pohja_wraps", "Pohja_leather"]) expect(worn).toContain(name);
+      expect([...worn].filter((name) => old.test(name))).toEqual([]);
+      // Kengät jäävät, kun vanha vyö poistetaan samasta materiaalista.
+      const boots = visible(mailed).find((m) => (m.material as { name: string }).name === "C_Leather" && (m as SkinnedMesh).isSkinnedMesh)!;
+      const pos = boots.geometry.getAttribute("position"), index = boots.geometry.index!;
+      let lowest = Infinity;
+      for (let i = 0; i < index.count; i++) lowest = Math.min(lowest, pos.getY(index.getX(i)));
+      expect(lowest).toBeLessThan(0.05);
+      if (!build) return;
+      const plain = names(await readyLook({ character: "pohja", build, tunic: "tumma", loadout: "sword" }));
+      expect(plain).not.toContain("Pohja_mail");
+      expect(plain).toContain("Pohja_wool");
+    });
+  }
+
+  it("jättää vanhan asun kokonaan, jos vaatetiedosto ei lataudu", async () => {
+    vi.spyOn(console, "warn").mockImplementation(() => {});
+    broken.file = "pohja_dress.glb";
+    vi.resetModules();
+    const fresh = await import("./fighter");
+    const fighter = new fresh.Fighter({ character: "pohja", loadout: "sword", ringMail: true });
+    fighters.push(fighter);
+    await vi.waitFor(() => expect(fighter.root.getObjectByName("projectile-chest")).toBeTruthy());
+    const worn = names(fighter);
+    expect(worn).toContain("C_Mail");
+    expect([...worn].some((name) => name.startsWith("Pohja_"))).toBe(false);
   });
 });

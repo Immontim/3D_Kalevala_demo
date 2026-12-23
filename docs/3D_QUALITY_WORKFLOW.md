@@ -262,3 +262,22 @@ Tämä on esimerkkitoimeksianto, ei tehty testi. Käytä samaa menettelyä myöh
   Samoilla ajoitetuilla syötteillä osuma, torjunta ja täsmätorjunta ratkeavat kuten A:ssa.
   Arvioi havaittavat erot rivikohtaisesti. Yhteinen muutos testataan myös kilvettömällä ja keihäällä.
   Jos parempi liike vaatisi taistelun ajoitusten muuttamista, kirjaa se erilliseksi pelisuunnittelupäätökseksi.
+
+## 8. Vaatteet muille hahmoille
+
+Hero 2.0 pelissä kertoo **laadun tason** (kankaan mittakaava, laskosten syvyys, koristeen terävyys, vaste valoon).
+Hahmon oma kuva kertoo **ulkonäön** (leikkaus, värit, koristeet). Laatuagentti saa molemmat, eikä sankarin asua kopioida.
+Hahmokohtaista videota ei tarvita: helman ja laskosten käytös arvioidaan pelin omista asennoista.
+
+- **Asennot koodista.** Pelin asennot syntyvät `fighter.ts`:ssä, joten Blenderin lepoasento ei paljasta läpäisyjä.
+  Vie luiden muunnokset väliaikaisella Vitest-testillä (`Fighter.animate`, `matrixWorld · boneInverse`) ja laske vaatteen
+  pinta niillä: valmius, torjunta, iskut sekä kahdeksan kävelyn ja juoksun vaihetta.
+- **Helma ja housut.** Reisi ei saa puhjeta helmasta. Helman etuosa seuraa reittä, ja housunlahje kapenee helman alla.
+  Piiloon jäävä kangas jätetään pois tai omaan solmuunsa sen sijaan, että kerrokset pidetään millien päässä toisistaan.
+- **Laskokset.** Villa: syvät laskokset vyön alta, jotka levenevät alaspäin. Rengaspaita: raskas, joten vain harvoja
+  leveitä pystylaskoksia. Molemmat pussittavat vyön yläpuolella, koska vyö kannattaa osan painosta lanteilla.
+- **Kuvion mittakaava.** UV pinnan todellisen matkan mukaan, ei heijastuksena vartalon ympäri. Venymä mitataan
+  jokaisesta neliöstä, hartiat erikseen. Sauma kylkeen, kainaloon tai hihan juureen.
+- **Metalli.** `fighter.ts` antaa ympäristöheijastuksen vain, kun `metalness > 0.5`. Kaukaa näkyy tekstuurin
+  keskiarvo: mustat reiät tummentavat koko pinnan, joten mittaa myös keskikirkkaus.
+- **Näyttö.** Aurinko, varjo ja vastavalo, lähikuvat hartiasta, vyöstä ja helmasta sekä kuva taistelukameran etäisyydeltä.
