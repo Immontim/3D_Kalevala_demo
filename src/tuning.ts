@@ -126,6 +126,7 @@ export const FIELDS: readonly Field[] = [
   { group: t("tune.group.waves"), label: t("tune.field.restStamina"), path: "waves.restStamina", min: 0, max: 1000, step: 5 },
   { group: t("tune.group.stamina"), label: t("tune.field.lightCost"), path: "stamina.light", min: 0, max: 100, step: 1 },
   { group: t("tune.group.stamina"), label: t("tune.field.heavyCost"), path: "stamina.heavy", min: 0, max: 100, step: 1 },
+  { group: t("tune.group.stamina"), label: t("tune.field.spearStamina"), path: "weapons.spear.strikeStamina", min: 0, max: 50, step: 1 },
   { group: t("tune.group.stamina"), label: t("tune.field.blockHit"), path: "stamina.blockHit", min: 0, max: 100, step: 1 },
   { group: t("tune.group.stamina"), label: t("tune.field.blockHold"), path: "stamina.blockHold", min: 0, max: 50, step: 0.5 },
   { group: t("tune.group.stamina"), label: t("tune.field.weakDamage"), path: "stamina.weakDamage", min: 0, max: 1, step: 0.05 },

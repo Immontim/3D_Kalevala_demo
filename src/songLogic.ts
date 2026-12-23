@@ -23,7 +23,7 @@ export const SONG = {
    * Tauko riimuryhmien välissä riimuvälin osuutena (0 = tasainen rytmi). Jokainen tauko arvotaan
    * välillä 30–100 % tästä, joten laulu ei toistu samanlaisena ja täydellinen tasarytmi ei riitä.
    */
-  pairPause: 0.5,
+  pairPause: 0.75,
   /** Montako riimua tulee peräkkäin ennen taukoa (2 = säepari, kuten Kalevalan kerrossa). */
   pairSize: 2,
   /** Aika viimeisestä riimusta loitsun laukeamiseen. */

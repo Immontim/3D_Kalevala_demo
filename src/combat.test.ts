@@ -34,6 +34,7 @@ import {
   staminaTick,
   hpTick,
   strikeCost,
+  strikeExtra,
   strikeSurcharge,
   extendStrikeChain,
   strikeTier,
@@ -142,8 +143,20 @@ describe("kestävyys", () => {
     expect(staminaAfterBlock(10)).toBe(6);
     expect(staminaAfterBlock(1)).toBe(0);
   });
-  it("keihään vahinkokerroin on 1,1", () => {
-    expect(WEAPONS.spear.damage).toBe(1.1);
+  it("keihään vahinkokerroin on 0,9", () => {
+    expect(WEAPONS.spear.damage).toBe(0.9);
+  });
+  it("keihään isku maksaa 2 enemmän kuin miekan, myös ketjussa", () => {
+    const cost = (w: typeof spear, weight: "light" | "heavy", chain: Parameters<typeof strikeExtra>[1] = null) => {
+      const extra = strikeExtra(w, chain, 0);
+      return strikeCost(strikeTier(50, weight, extra), extra);
+    };
+    expect([cost(sword, "light"), cost(spear, "light")]).toEqual([6, 8]);
+    expect([cost(sword, "heavy"), cost(spear, "heavy")]).toEqual([12, 14]);
+    const chain = extendStrikeChain(0, 0);
+    expect([cost(sword, "light", chain), cost(spear, "light", chain)]).toEqual([8, 10]);
+    expect(exhausted(7, spear.strikeStamina)).toBe(true);
+    expect(exhausted(7, sword.strikeStamina)).toBe(false);
   });
 });
 

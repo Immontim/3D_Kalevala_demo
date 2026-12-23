@@ -1,6 +1,6 @@
 // Lähitaistelu: iskun kulku, osuman seuraukset ja törmäykset.
 import * as THREE from "three";
-import { ActionState, BASH, COMBAT, StrikeStyle, StrikeWeight, angleBetween, bashPushStep, damageAfterArmour, graceAfter, graceCovers, helmetAbsorbsOverhead, helmetBreaks, hitStaggers, hpTick, inStrikeZone, attackPhase, enemyAttackTiming, extendStrikeChain, lungeProgress, makeAttack, resolveHit, shieldWear, staminaAfterBlock, staminaTick, strikeCost, strikeDamage, strikeLands, strikeSurcharge, strikeTier, styleFor, weakened } from "../combat";
+import { ActionState, BASH, COMBAT, StrikeStyle, StrikeWeight, angleBetween, bashPushStep, damageAfterArmour, graceAfter, graceCovers, helmetAbsorbsOverhead, helmetBreaks, hitStaggers, hpTick, inStrikeZone, attackPhase, enemyAttackTiming, extendStrikeChain, lungeProgress, makeAttack, resolveHit, shieldWear, staminaAfterBlock, staminaTick, strikeCost, strikeDamage, strikeExtra, strikeLands, strikeSurcharge, strikeTier, styleFor, weakened } from "../combat";
 import { FALLEN, GESTURE_TIME, Gesture } from "../fighter";
 import { t } from "../i18n";
 import { effectiveStats } from "../stats";
@@ -276,12 +276,13 @@ export function resolveStrike(att: Actor, def: Actor) {
 /** Lyönti laukeaa: kestävyys ratkaisee, onko se raskas, kevyt vai uupuneen heikko, ja hinta maksetaan. */
 export function spendOnStrike(a: Actor) {
   a.calmTime = 0;
-  const surcharge = strikeSurcharge(a.strikeChain, g.gameTime);
+  const chained = strikeSurcharge(a.strikeChain, g.gameTime);
+  const surcharge = a.attack.kind === "bash" ? chained : strikeExtra(a.weapon, a.strikeChain, g.gameTime);
   const tier = strikeTier(a.stamina, a.attack.weight, surcharge);
   if (tier !== "heavy" && a.attack.weight === "heavy" && a.attack.kind !== "bash") a.attack = makeAttack(a.weapon, a.attack.kind, "light");
   if (tier === "weak") a.attack = weakened(a.attack);
   a.stamina = Math.max(0, a.stamina - strikeCost(tier, surcharge));
-  if (a === g.player) a.strikeChain = extendStrikeChain(surcharge, g.gameTime);
+  if (a === g.player) a.strikeChain = extendStrikeChain(chained, g.gameTime);
 }
 
 /**
