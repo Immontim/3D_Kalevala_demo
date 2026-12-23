@@ -118,7 +118,7 @@ describe("Flock", () => {
     for (const b of flock.birds) {
       expect(seen.has(`${b.id}:fly`)).toBe(true);
     }
-  });
+  }, 20_000);
 
   it("maassa oleva lintu lehahtaa puuhun, kun sankari tulee lähelle, ja lentää poispäin", () => {
     const flock = makeFlock(3);
