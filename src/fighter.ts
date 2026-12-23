@@ -410,9 +410,11 @@ interface HeroClothing {
 
 async function loadHeroClothing(look: FighterLook): Promise<HeroClothing> {
   const part = async (url: string) => {
-    try { return (await loadGltf(url)).scene; }
-    catch (error) {
-      console.warn("Hero 2.0 -osa ei latautunut, käytetään alkuperäistä.", error);
+    try {
+      // Yksi uusi yritys ennen kuin sankarille jää vanha pää tai asu.
+      return (await loadGltf(url).catch(() => loadGltf(url))).scene;
+    } catch (error) {
+      console.warn("Hero 2.0 -osa ei latautunut, käytetään alkuperäistä.", url, error);
       return undefined;
     }
   };
