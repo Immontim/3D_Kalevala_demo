@@ -9,7 +9,9 @@ import { HERB_PLANT, VIPER_DEN } from "../herbBogLayout";
 import type { ArrowBody } from "../hunt/archery";
 import { VIPER, killViper, spawnViper, updateViper, viperDangerous, type Viper } from "../hunt/viper";
 import { t } from "../i18n";
+import { taggedItemCount } from "../map/campaign";
 import { groundHeight } from "../world";
+import { FRESH_PLANT_FLAG, PLANT_FLAG, VIPER_FLAG, BROTH_MEAT, herbNeeds } from "../world/herbNeeds";
 import { withFlag } from "../world/state";
 import type { Actor } from "./actor";
 import { emitBlood } from "./effects";
@@ -24,9 +26,6 @@ import { fx, g, sfx } from "./state";
 import { campaignStore } from "./store";
 import { scene } from "./view";
 
-/** Lipuista puuttuva saalis on yhä suolla; muori lukee samat liput. */
-export const VIPER_FLAG = "herbs.viper";
-export const PLANT_FLAG = "herbs.marshTea";
 /** Kalman kyy on tavallista kyytä isompi, jotta sen erottaa sankarin selän takaa. */
 const VIPER_SCALE = 1.45;
 const VIPER_SLAIN_FLAG = "herbs.viperSlain";
@@ -39,7 +38,10 @@ let plant: THREE.Object3D | null = null;
 let hissTimer = 0;
 
 const has = (flag: string) => campaignStore().get().engine.flags[flag] === true;
-const setFlag = (flag: string) => campaignStore().update((state) => ({ ...state, engine: withFlag(state.engine, flag, true) })).ok;
+const needs = () => herbNeeds(campaignStore().get().engine.flags);
+const setFlags = (...flags: string[]) => campaignStore().update((state) => ({
+  ...state, engine: flags.reduce((engine, flag) => withFlag(engine, flag, true), state.engine),
+})).ok;
 const event = (text: string) => { g.events.push(text); while (g.events.length > 30) g.events.shift(); };
 
 function start() {
@@ -49,7 +51,8 @@ function start() {
   body = eyes = null;
   viper = null;
   hissTimer = 0;
-  if (!has(VIPER_FLAG)) {
+  // Kaadettu kyy on yhä suolla vain, jos muori odottaa sitä.
+  if (needs().viper || !has(VIPER_SLAIN_FLAG)) {
     viper = spawnViper(VIPER_DEN);
     if (has(VIPER_SLAIN_FLAG)) killViper(viper);
     const group = root = new THREE.Group();
@@ -74,7 +77,7 @@ function start() {
       pose(1);
     }).catch((err) => console.warn("Kyyn malli ei latautunut:", err));
   }
-  if (!plant && !has(PLANT_FLAG)) {
+  if (!plant && (needs().plant.length > 0 || !(has(PLANT_FLAG) || has(FRESH_PLANT_FLAG)))) {
     const holder = plant = new THREE.Group();
     holder.position.set(HERB_PLANT.x, groundHeight(HERB_PLANT.x, HERB_PLANT.z) - 0.02, HERB_PLANT.z);
     scene.add(holder);
@@ -149,9 +152,9 @@ function slay(point: { x: number; y: number; z: number }) {
   if (!viper || !killViper(viper)) return false;
   g.danger = false;
   emitBlood(new THREE.Vector3(point.x, point.y, point.z), 10, 1.6);
-  setFlag(VIPER_SLAIN_FLAG);
+  setFlags(VIPER_SLAIN_FLAG);
   event("pelaaja:kyy:dead");
-  showMsg(t("herbbog.slain"), t("herbbog.slainSub"), 2.8);
+  showMsg(t("herbbog.slain"), needs().viper ? t("herbbog.slainSub") : "", 2.8);
   return true;
 }
 
@@ -174,27 +177,34 @@ export const isViperBody = (id: string | undefined) => id === "viper";
 export const viperRoot = () => root && { id: "viper", root };
 export function viperArrowHit(at: { x: number; y: number; z: number }): "dead" | "none" { return slay(at) ? "dead" : "none"; }
 
-function herb(id: string, at: { x: number; z: number }, y: number, label: string, flag: string, taken: () => void): Pickable {
+function herb(id: string, at: { x: number; z: number }, y: number, label: string, flags: string[], taken: () => void): Pickable {
   return {
     id, x: at.x, y: groundHeight(at.x, at.z) + y, z: at.z, radius: 0.6, label, prompt: t("herbbog.take", { item: label[0].toLowerCase() + label.slice(1) }),
     room: () => true, fullText: "",
     take() {
-      if (!setFlag(flag)) return false;
+      if (!setFlags(...flags)) return false;
       taken();
-      const done = has(VIPER_FLAG) && has(PLANT_FLAG);
-      showMsg(t("herbbog.taken", { item: label }), done ? t("herbbog.bothTaken") : "", 2.6);
+      showMsg(t("herbbog.taken", { item: label }), takenHint(flags), 2.6);
       return true;
     },
   };
 }
 
+/** Mitä poiminnan jälkeen vielä puuttuu tai minne saalis viedään. */
+function takenHint(flags: string[]): string {
+  if (!flags.includes(FRESH_PLANT_FLAG)) return has(VIPER_FLAG) && has(PLANT_FLAG) ? t("herbbog.bothTaken") : "";
+  const meat = taggedItemCount(campaignStore().get().player.inventory, "meat") >= BROTH_MEAT;
+  return t(meat ? "herbbog.brothReady" : "herbbog.brothPlantTaken");
+}
+
 export function herbBogPickables(): Pickable[] {
   const out: Pickable[] = [];
-  if (viper?.state === "dead" && !has(VIPER_FLAG)) {
-    out.push(herb("herbbog:viper", viper, 0.1, t("herbbog.viper"), VIPER_FLAG, () => { root?.removeFromParent(); root = null; viper = null; }));
+  const wanted = needs();
+  if (viper?.state === "dead" && wanted.viper) {
+    out.push(herb("herbbog:viper", viper, 0.1, t("herbbog.viper"), [VIPER_FLAG], () => { root?.removeFromParent(); root = null; viper = null; }));
   }
-  if (!has(PLANT_FLAG)) {
-    out.push(herb("herbbog:plant", HERB_PLANT, 0.45, t("herbbog.plant"), PLANT_FLAG, () => { plant?.removeFromParent(); plant = null; }));
+  if (plant && wanted.plant.length > 0) {
+    out.push(herb("herbbog:plant", HERB_PLANT, 0.45, t("herbbog.plant"), wanted.plant, () => { plant?.removeFromParent(); plant = null; }));
   }
   return out;
 }

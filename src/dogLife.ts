@@ -120,6 +120,9 @@ export class DogBrain {
   /** Onko koira juuri nyt pelaajan luona tervehtimässä (savutestit). */
   get greeting() { return this.task.k === "greet" || this.task.k === "greetSit"; }
 
+  /** Onko koira jo juossut pelaajaa vastaan tällä käynnillä. */
+  get hasGreeted() { return this.greeted; }
+
   /** Savutesteille: koira juoksee vastaan, kun pelaaja seuraavan kerran liikkuu (arvonnasta riippumatta). */
   greetNext() {
     this.greetOn = true;

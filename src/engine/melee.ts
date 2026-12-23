@@ -357,7 +357,7 @@ export function updateCombatant(a: Actor, dt: number) {
     a.stamina = staminaTick(a.stamina, a.stats.maxStamina, a.exerting ? 0 : a.stats.staminaRegen, a.state === "block", dt);
     // Torjunta-asento ja jousen jännitys pitävät tauon nollassa.
     a.calmTime = a.state === "block" || a.exerting ? 0 : a.calmTime + dt;
-    if (a === g.player) a.hp = hpTick(a.hp, a.stats.maxHp, a.calmTime, dt);
+    if (a === g.player) a.hp = hpTick(a.hp, a.stats.maxHp, a.calmTime, dt, a.stats.hpRegenBonus);
   }
   a.dodgeCd -= dt;
   if (a.state === "rooted") {

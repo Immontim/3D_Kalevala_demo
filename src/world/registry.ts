@@ -34,6 +34,10 @@ export const FLAGS: Record<string, FlagDef> = {
   "herbs.viperSlain": { label: "kalman kyy on kaadettu yrttisuolla" },
   "herbs.viper": { label: "kalman kyy on pelaajan mukana" },
   "herbs.marshTea": { label: "suonsilmän suopursu on pelaajan mukana" },
+  "herbs.freshTea": { label: "muorin sydänliemeen haettu tuore suopursu on pelaajan mukana" },
+  "muori.returnUrged": { label: "muori on kehottanut palaamaan, jos sankari joutuu Tuonen töihin" },
+  "muori.brothAsked": { label: "muori odottaa tuoretta suopursua ja kahta lihaa sydänliemeen" },
+  "muori.brothMade": { label: "muori on keittänyt sydänlientä ainakin kerran" },
   "muori.farmDirected": { label: "muori on neuvonut lähimpään taloon" },
   "archer.wounded": { label: "jousineito haavoittui kolmannen kohdatun polkuväijytyksen jälkeen" },
   "archer.met": { label: "pelaaja on puhunut jousineidolle hänen kotipihallaan" },
@@ -131,6 +135,7 @@ export const COUNTERS: Record<string, CounterDef> = {
   "emanta.huntTipMoon": { label: "kuunkierto, jolla jompikumpi emäntä viimeksi neuvoi metsästysapajan", max: 9999 },
   /** Kuunkierto + 1, jolla Ukkoa viimeksi muistettiin kummalla tahansa kuppikivellä (0 = ei koskaan). */
   "ukko.rememberedMoon": { label: "kuunkierto, jolla pelaaja viimeksi muisti Ukkoa kuppikivellä", max: 9999 },
+  "muori.brothMoon": { label: "kuunkierto, jolla muori viimeksi keitti sydänlientä", max: 9999 },
   /** Väijytyksen jälkeiset suojatut karttasiirrot. */
   "ambush.cooldown": { label: "karttasiirrot, joilla väijytystä ei vielä voi tulla edellisen väijytyksen jälkeen", max: 4 },
   /** Kukin askel lisää 0,5 prosenttiyksikköä perusprosenttiin. */

@@ -6,6 +6,8 @@ import weaponLootAtlasUrl from "../../assets/map/weapon-loot-atlas.png?url";
 import quickWeaponAtlasUrl from "../../assets/map/quick-weapon-atlas.png?url";
 import ukkoBlessingUrl from "../../assets/map/effect-ukko-blessing.png?url";
 import pohjaBreathUrl from "../../assets/map/effect-pohja-breath.png?url";
+import heartBrothUrl from "../../assets/map/effect-heart-broth.png?url";
+import dogFriendUrl from "../../assets/map/effect-dog-friend.png?url";
 import { getLanguage, t, type TextKey } from "../i18n";
 import { allocatePoints } from "../progression";
 import { progressPanel } from "./heroProgress";
@@ -36,9 +38,12 @@ import {
   type QuickWeaponId,
   type StorageItemId,
 } from "../map/campaign";
+import { drinkBlessing } from "../map/drink";
 import { LONG_EFFECTS, LONG_EFFECT_SLOTS, activeLongEffects, longEffectDaysLeft, type LongEffectId } from "../map/longEffects";
 
-const EFFECT_ICONS: Record<LongEffectId, string> = { ukko_blessing: ukkoBlessingUrl, pohja_breath: pohjaBreathUrl };
+const EFFECT_ICONS: Record<LongEffectId, string> = {
+  ukko_blessing: ukkoBlessingUrl, pohja_breath: pohjaBreathUrl, heart_broth: heartBrothUrl, dog_friend: dogFriendUrl,
+};
 
 const EQUIPMENT_SLOTS: readonly EquipmentSlot[] = [
   "head", "torso", "hands", "legs", "feet", "mainHand", "offHand",
@@ -213,6 +218,13 @@ export function mountInventoryView(root: HTMLElement, options: InventoryViewOpti
     if (!editable()) return;
     const result = consumeFood(options.getState(), itemId, stackIndex);
     if (result.consumed) commit(result.state);
+  };
+
+  const drink = (stackIndex: number) => {
+    if (!editable()) return;
+    const result = drinkBlessing(options.getState(), stackIndex);
+    if (result.status === "effects-full") setNote("dialogue.effectsFull");
+    else if (result.status === "drunk") commit(result.state);
   };
 
   const confirmDiscard = (stackIndex: number, target: ItemStack, message: string) => {
@@ -448,6 +460,9 @@ export function mountInventoryView(root: HTMLElement, options: InventoryViewOpti
         if (canStack) bindStackDrag(slot, stack, stackIndex, state.player.inventory);
         if (editable() && definition.satietyGain !== undefined) {
           slot.addEventListener("click", () => eat(stack.itemId as FoodId, stackIndex));
+        } else if (editable() && definition.blessing) {
+          slot.addEventListener("click", () => drink(stackIndex));
+          slot.title = t("inventory.drink", { item: t(definition.nameKey), effect: t(LONG_EFFECTS[definition.blessing].descKey) });
         } else if (editable() && definition.equipmentSlot) {
           slot.addEventListener("click", () => equip(stack.itemId as EquipmentItemId, stackIndex));
         } else if (canStack) {

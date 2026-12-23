@@ -8,6 +8,7 @@ import { TRADER_EN, TRADER_FI } from "./traderText";
 import { HEALING_EN, HEALING_FI } from "./healingText";
 import { URHO_EN, URHO_FI } from "./urhoText";
 import { BACKGROUND_EN, BACKGROUND_FI, HERB_EN, HERB_FI } from "./backgroundText";
+import { BROTH_EN, BROTH_FI } from "./brothText";
 import { HOME_EN, HOME_FI } from "./homeText";
 import { LAKE_FARM_EN, LAKE_FARM_FI } from "./lakeFarmText";
 import { MARKET_NEWS_EN, MARKET_NEWS_FI } from "./marketNewsText";
@@ -24,7 +25,7 @@ const FI = {
   ...URHO_FI,
   ...BACKGROUND_FI,
   ...HERB_FI,
-  ...HOME_FI,
+  ...HOME_FI, ...BROTH_FI,
   ...LAKE_FARM_FI,
   ...MARKET_NEWS_FI,
   "map.item.pohjaCharm": "Pohjan noitakalu",
@@ -663,7 +664,7 @@ const FI = {
   "map.saveRejected": "Tallennettu matka ei latautunut, joten alkoi uusi matka. Vanha tallennus on kopioitu talteen selaimeen vian selvittämistä varten.",
   "map.packEmpty": "Kontti on tyhjä.",
   "map.noWeapon": "Ei tuettua 3D-varustusta",
-  "inventory.hint": "Napsauta ruokaa syödäksesi tai varustetta vaihtaaksesi sen. Napsauta yllä olevaa varustetta riisuaksesi sen. Yhdistä saman tavaran pinot vetämällä yksi toisen päälle.",
+  "inventory.hint": "Napsauta ruokaa tai juomaa nauttiaksesi sen tai varustetta vaihtaaksesi sen. Napsauta yllä olevaa varustetta riisuaksesi sen. Yhdistä saman tavaran pinot vetämällä yksi toisen päälle.",
   "inventory.stackQuantity": "{item}, {quantity}/{max}",
   "inventory.songs": "Opitut laulut",
   "inventory.healSongLabel": "Parannus\u00adlaulu",
@@ -1105,7 +1106,7 @@ const EN = {
   ...URHO_EN,
   ...BACKGROUND_EN,
   ...HERB_EN,
-  ...HOME_EN,
+  ...HOME_EN, ...BROTH_EN,
   ...LAKE_FARM_EN,
   ...MARKET_NEWS_EN,
   "map.item.pohjaCharm": "Pohjola charm",
@@ -1744,7 +1745,7 @@ const EN = {
   "map.saveRejected": "The saved journey could not be loaded, so a new journey began. The old save was copied aside in this browser so the fault can be investigated.",
   "map.packEmpty": "The pack is empty.",
   "map.noWeapon": "No supported 3D equipment",
-  "inventory.hint": "Click food to eat it or equipment to equip it. Click equipped gear above to remove it. Drag a stack onto another stack of the same item to combine them.",
+  "inventory.hint": "Click food or drink to consume it or equipment to equip it. Click equipped gear above to remove it. Drag a stack onto another stack of the same item to combine them.",
   "inventory.stackQuantity": "{item}, {quantity}/{max}",
   "inventory.songs": "Learned songs",
   "inventory.healSongLabel": "Healing Song",

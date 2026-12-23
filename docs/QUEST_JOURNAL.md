@@ -77,7 +77,7 @@ flowchart TD
   end
 ```
 
-Kotiranta ja muori ovat vain uudella matkalla. Muori on vapaaehtoinen: pääjuoni alkaa kummalta tahansa emännältä. Muorin ohje poistuu lokista, kun vainolaishuhu on kuultu. Siskon ja äidin etsintä jää auki, koska sen ratkaisu tehdään myöhemmin. Suolaulun opettelu (`swamp-song`) koskee vain soturin ja metsästäjän taustaa (lippu `song.bog.unknown`), ja se jää lokiin kunnes laulu on opittu. Dialogit ovat tiedostossa [world/homeDialogue.ts](../src/world/homeDialogue.ts).
+Kotiranta ja muori ovat vain uudella matkalla. Muori on vapaaehtoinen: pääjuoni alkaa kummalta tahansa emännältä. Muorin ohje poistuu lokista, kun vainolaishuhu on kuultu. Siskon ja äidin etsintä jää auki, koska sen ratkaisu tehdään myöhemmin. Suolaulun opettelu (`swamp-song`) koskee vain soturin ja metsästäjän taustaa (lippu `song.bog.unknown`), ja se jää lokiin kunnes laulu on opittu. Sydänliemi (`heart-broth`) on lokissa vain, kun muori odottaa siihen tuoretta suopursua ja kahta lihaa: ensimmäisen kerran vihjeleirin voiton jälkeen ja sen jälkeen enintään kerran kuunkierrossa. Dialogit ovat tiedostossa [world/homeDialogue.ts](../src/world/homeDialogue.ts).
 
 Ensimmäinen käynti kumman tahansa tietäjän luona lukitsee yhteisen pelikohtaisen hintajaon: toinen pyytää verenseisautuslaulusta hirvaansarvet ja toinen nassakan suolaa. Arvonta tehdään vain kerran, ja vanhan tallenteen jo sovittu sarvikauppa säilyy. Laulun voi oppia jo ennen neidon haavoittumista. Haavasta kysytään vain, jos neito on haavoittunut ja pelaaja tietää siitä. Emäntä ohjaa edelleen vain rannan tietäjälle.
 

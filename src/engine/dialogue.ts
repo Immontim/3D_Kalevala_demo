@@ -20,6 +20,7 @@ import { SONGS, type SongId } from "../songLogic";
 import { g, sfx } from "./state";
 import { voiceUrl } from "../voice";
 import { campaignStore, worldRuntime } from "./store";
+import { greetedDogTalk } from "./dogFriend";
 import { provokeLouhi } from "./louhi";
 import { mountTrade } from "./trade";
 import { MERCHANT_NPC_ID, pointMerchantToward } from "./merchant";
@@ -153,7 +154,7 @@ export function talkTo(npcId: string, name: string, runtime: WorldRuntime = worl
   const start = runtime.startDialogue(ARENA, npcId, rite?.place() ?? dialoguePlace(npcId));
   if (!start) {
     if (posted.saved) showWorldMessages(posted.result.messages);
-    return false;
+    return greetedDogTalk(npcId, name);
   }
   const isMerchant = npcId === MERCHANT_NPC_ID && merchantTrade !== null;
   tradeSeller = isMerchant ? merchantTrade : ARENA === "market" ? MARKET_SELLERS[npcId] ?? null

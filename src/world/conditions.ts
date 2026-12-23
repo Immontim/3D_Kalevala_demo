@@ -190,6 +190,11 @@ export function evaluate(cond: Condition, state: CampaignState, data: WorldData)
       const days = marketDaysLeft(state);
       return { pass: days === 1, reason: `markkinaa on jäljellä ${days} päivää` };
     }
+    case "siteExists": {
+      const id = resolveSiteId(state, cond.siteId);
+      const pass = state.world.siteInstances.some((site) => site.id === id);
+      return { pass, reason: `karttapaikka ${cond.siteId} ${pass ? "on" : "puuttuu"} tässä tallennuksessa` };
+    }
     case "siteKnown": {
       const id = resolveSiteId(state, cond.siteId);
       const pass = id !== null && state.world.knownSiteIds.includes(id);
@@ -265,6 +270,7 @@ export function conditionRefs(cond: Condition, out: { flags: string[]; counters:
     case "marketChance":
     case "marketLastDay":
     case "siteKnown":
+    case "siteExists":
     case "merchantDirectionAvailable":
     case "unknownHuntGround":
     case "raiderTipAvailable": break;

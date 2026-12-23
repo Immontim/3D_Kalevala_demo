@@ -7,7 +7,7 @@ import type { Modifier, StatName } from "../stats";
 import type { CampaignState } from "./campaign";
 import { WORLD_MINUTES_PER_DAY } from "./uiState";
 
-export type LongEffectId = "ukko_blessing" | "pohja_breath";
+export type LongEffectId = "ukko_blessing" | "pohja_breath" | "heart_broth" | "dog_friend";
 export type LongEffectKind = "blessing" | "curse";
 
 export interface LongEffectDefinition {
@@ -33,6 +33,15 @@ export const UKKO_BLESSING_DAYS = 15;
 export const POHJA_BREATH_DAMAGE = 0.8;
 export const POHJA_BREATH_DAYS = 20;
 
+/** Muorin sydänliemi: elämä ja kestävyys palautuvat 2 nopeammin sekunnissa, 1 pelipäivä (omistaja 2026-12-24). */
+export const HEART_BROTH_REGEN = 2;
+export const HEART_BROTH_DAYS = 1;
+
+/** Karvakorvan kaveri: vastaan juosseen koiran puhuttelu, 50 %:n arpa, elämän yläraja +10, 3 pelipäivää (omistaja 2026-12-24). */
+export const DOG_FRIEND_CHANCE = 0.5;
+export const DOG_FRIEND_HP = 10;
+export const DOG_FRIEND_DAYS = 3;
+
 export const LONG_EFFECTS: Record<LongEffectId, LongEffectDefinition> = {
   ukko_blessing: {
     id: "ukko_blessing",
@@ -49,6 +58,22 @@ export const LONG_EFFECTS: Record<LongEffectId, LongEffectDefinition> = {
     descKey: "effect.pohjaBreath.desc",
     durationDays: POHJA_BREATH_DAYS,
     modifiers: [{ stat: "damageDealt", mul: POHJA_BREATH_DAMAGE }],
+  },
+  heart_broth: {
+    id: "heart_broth",
+    kind: "blessing",
+    nameKey: "effect.heartBroth",
+    descKey: "effect.heartBroth.desc",
+    durationDays: HEART_BROTH_DAYS,
+    modifiers: [{ stat: "hpRegenBonus", add: HEART_BROTH_REGEN }, { stat: "staminaRegen", add: HEART_BROTH_REGEN }],
+  },
+  dog_friend: {
+    id: "dog_friend",
+    kind: "blessing",
+    nameKey: "effect.dogFriend",
+    descKey: "effect.dogFriend.desc",
+    durationDays: DOG_FRIEND_DAYS,
+    modifiers: [{ stat: "maxHp", add: DOG_FRIEND_HP }],
   },
 };
 

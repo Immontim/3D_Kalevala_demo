@@ -4,7 +4,7 @@ import { validProgression, type Progression } from "../progression";
 import type { Loadout } from "../combat";
 import type { TextKey } from "../i18n";
 import { createEngineState, parseEngineState, type EngineState } from "../world/state";
-import { parseLongEffects, type ActiveLongEffect } from "./longEffects";
+import { parseLongEffects, type ActiveLongEffect, type LongEffectId } from "./longEffects";
 import { parseMarketStock, type MarketStockSave } from "../marketTradeStock";
 
 export const CAMPAIGN_SCHEMA_VERSION = 12 as const;
@@ -46,7 +46,7 @@ export type EquipmentItemId =
 /** Metsästysjousi ja sen nuolet: jousi on pikavalinnan 5 ase, nuolet kuluvat ammuttaessa. */
 export type HuntingItemId = "bow" | "arrow";
 export type ItemId = FoodId | TreasureItemId | SalvageItemId | TrophyItemId | HuntingItemId | EquipmentItemId
-  | "birch_bark_pack" | "large_birch_bark_pack" | "pohja_charm" | "salt_pouch";
+  | "birch_bark_pack" | "large_birch_bark_pack" | "pohja_charm" | "salt_pouch" | "heart_broth";
 /**
  * Esineen tyyppi tehtäviä varten: esim. uhriksi kelpaa mikä tahansa liha. Uudet lihalajit (hirvi,
  * vasa) saavat saman tyypin, jolloin uhri ja muut tyyppiä kysyvät ehdot toimivat niillä suoraan.
@@ -58,6 +58,8 @@ export interface ItemDefinition {
   nameKey: TextKey;
   stackMax: number;
   satietyGain?: number;
+  /** Juotava: antaa juodessa tämän siunauksen (`drink.ts`). Ei ole ruokaa. */
+  blessing?: LongEffectId;
   equipmentSlot?: EquipmentSlot;
   /** Tavallisten tavarapaikkojen lisäksi avautuvat paikat, kun esine on ainoassa reppupaikassa. */
   storageCapacity?: number;
@@ -70,6 +72,7 @@ export interface ItemDefinition {
 
 export const ITEMS: Record<ItemId, ItemDefinition> = {
   salt_pouch: { id: "salt_pouch", nameKey: "map.item.saltPouch", stackMax: 5 },
+  heart_broth: { id: "heart_broth", nameKey: "map.item.heartBroth", stackMax: 5, blessing: "heart_broth" },
   pohja_charm: { id: "pohja_charm", nameKey: "map.item.pohjaCharm", stackMax: 1, essential: true },
   barley_flatbread: {
     id: "barley_flatbread",
