@@ -4,7 +4,7 @@ Pelikoodi ja integraatio. Mallit [Blender-handoffissa](BLENDER_HANDOFF.md).
 
 ## Nykytila
 
-Päivitetty 2026-12-23 (Codex, pohja `origin/main` `2d22e6f`, `codex/background-art`, tämän handoffin commit, tarkista merge-tila).
+Päivitetty 2026-12-23 (Codex, pohja `origin/main` `ad104b1`, `codex/intro-keyframes`, tämän handoffin commit, tarkista merge-tila).
 
 - **Uuden matkan alku, vaiheet 1–4 (v10.09–v10.12).** Koodi valmis, ei deployattu, omistaja ei ole testannut. Paikat
   `home`, `muori` ja `herbbog` vain uudella matkalla (`placement.ts`, `withHome`). `generator.start` on yhä sijoittelun
@@ -15,9 +15,11 @@ Päivitetty 2026-12-23 (Codex, pohja `origin/main` `2d22e6f`, `codex/background-
     muorin kodalla on kaksi estettä (`MUORI_HOUSE`, `MUORI_PORCH`). Piirto 5,7 ja 4,8 ms/kuva (1024 × 768).
   - Taustat `map/background.ts`, tekstit `backgroundText.ts`. Valintakuvat valmiit, ei koodimuutosta eikä deployattu.
     `bun install --frozen-lockfile` ja `bun run build` OK. Käsin IAB `bun run preview` (1280 × 720 ja 1600 × 1270),
-    valinnat toimivat, ei konsolivirheitä. Matalassa ikkunassa kuvien alaosa rajautuu. Video puuttuu, joten
-    näkyy teksti ([ohje](OPENING_MEDIA.md)). Tarkista nokimerkin muoto ja jälkien suunta pelistä ennen videotyötä.
+    valinnat toimivat, ei konsolivirheitä. Matalassa ikkunassa kuvien alaosa rajautuu.
     `hunter_shoes` → `sneakSightScale` 0,55.
+  - [Alkuvideon kolme avainkuvaa](OPENING_MEDIA.md) valmiit. Tarkistettu silmin ja Bun.Image-metadatasta
+    (3 × 1672 × 941 PNG). Ei pelikoodimuutosta, deployta tai pelitestiä tässä vaiheessa. Peli näyttää tekstin.
+    Otokset päättyvät tyhjään laituriin. Liike ja ajoitus kokeilematta. ElevenLabs-krediittejä ei käytetä ilman lupaa.
   - Suolaulu: `song.bog.unknown` = ei osata; puuttuva lippu = osataan (vanhat matkat). Oppiminen asettaa sen epätodeksi.
   - Yrttisuo `?scene=herbbog`: `herbBogLayout.ts`, väijytyssuon maasto (`PATH_SCENERY`, `POOLS`). Kyy `hunt/viper.ts` +
     `engine/herbBog.ts`, debug `__game.viper`. Rohdot ovat lippuja `herbs.*`, eivät tavaroita. 4,1 ms/kuva (1024 × 768).

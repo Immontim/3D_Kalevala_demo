@@ -25,24 +25,23 @@ koodimuutosta. Ilman videota näkyy tekstialustus, ja ilman kuvia näkyvät piir
   haarniskoja, ei sarvikypäriä, ei savupiippuja.
 - Isä näkyy vain viittansa alla. Äitiä ja siskoa ei näytetä, eikä hyökkääjistä paljasteta, keitä he ovat.
 
-## Alkuvideon kuvat (noin 26 s)
+## Alkuvideon kolme avainkuvaa
 
-Useimmat palvelut tekevät 5–8 sekunnin pätkiä, joten jokainen rivi on oma pätkänsä. Kehote on englanniksi, koska
-palvelut ymmärtävät sitä parhaiten. Lisää jokaisen perään **tyylirivi**:
+Käytä kunkin otoksen lähtökuvana linkitettyä PNG-tiedostoa. Ajoitus on ehdotus. Pidä iltavalo vasemmalla ja
+savun suunta oikealle. Viimeisestä kuvasta siirrytään suoraan peliin. Rantautumista ei kuvata ja kaikki
+vihjeet jäävät pelaajan löydettäviksi. Lisää jokaiseen liikekehotteeseen yhteinen tyylirivi.
 
 > Early Iron Age Finland, muted natural colours, low evening sun through haze, cinematic, 35mm, slow camera, no text, no
 > modern objects, no faces visible
 
-| Aika | Kehote | Kertoja |
+| Avainkuva ja aika | Liike | Kertoja |
 | --- | --- | --- |
-| 0–6 s | A lone figure in a dark blue wool tunic, seen from behind, rows a narrow dugout log boat across a calm forest lake, fishing nets piled at the bow, pine shore in the distance | Kolme yötä vesillä. Verkot raskaina ja tuuli myötäinen. |
-| 6–12 s | View over the bow of a dugout log boat rounding a rocky headland with pines, a wide column of black smoke rises behind the trees, water birds take flight | Viimeisen niemen takaa nousi savu. Liian leveä, liian musta. |
-| 12–18 s | A small log house with a turf roof by a lake shore, one half burnt and collapsed, embers and drifting ash, an empty wooden jetty in front, no people | Laiturilla ei seissyt kukaan. |
-| 18–23 s | Close-up of a scorched log wall, three arrows stuck in the wood, next to them a round soot mark with three vertical strokes, smoke drifting past | Edes koira ei haukkunut. |
-| 23–26 s | Hands in blue wool sleeves pull a dugout log boat onto a sandy shore, footprints lead from the water towards smoke | (hiljaisuus, veden ääni) |
+| [Paluu](../assets-src/intro/01-paluu.png) 0–6 s | Follow the dugout from behind as the hooded paddler takes a slow stroke with a single paddle and glides toward the leaning pine. No smoke yet. | Kolme yötä vesillä. Verkot raskaina ja tuuli myötäinen. |
+| [Savu](../assets-src/intro/02-savu.png) 6–12 s | From inside the boat, glide past the rocky point on the right. Birds fly left, dark smoke billows above the trees. Keep its source hidden. | Viimeisen niemen takaa nousi savu. Liian leveä, liian musta. |
+| [Kotiranta](../assets-src/intro/03-kotiranta.png) 12–20 s | Drift slowly toward the empty jetty, stopping offshore. Smoke drifts right from the collapsed left half of the house. No people or animals. | Laiturilla ei seissyt kukaan. Edes koira ei haukkunut. (Lopuksi vain veden ääni.) |
 
 Kertojan teksti on lyhennetty tekstialustuksesta (`src/homeText.ts`, `intro.p1`–`p3`). Musiikki voi olla yksi matala
-kanteleen tai jouhikon ääni, joka jää soimaan viimeisen kuvan yli.
+kanteleen tai jouhikon ääni, joka vaimenee ennen viimeistä lausetta.
 
 ## Taustakuvat
 
