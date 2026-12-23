@@ -32,6 +32,8 @@ ElevenLabsissa ByteDancen Seedance 2.5 -mallilla. Äänettömät lähdevedokset 
 [esikatseluun](../assets-src/intro/intro-vedos.mp4) kestoin 6, 6 ja 8 sekuntia.
 Erillinen [melonta ja veden liplatus](../assets-src/intro/melonta.wav) on tehty OpenAI Soundilla
 ([EU-käyttöehdot](https://openai.com/policies/eu-terms-of-use/)). Äänen tasoa ja dynamiikkaa on säädetty FFmpegillä.
+[Suomenkielisen vedoksen](../assets-src/intro/intro-fi.mp4) kerronta on omistajan toimittamista
+ElevenLabs-tiedostoista (Jukka Uusitalo, 23.12.2026, `intro.p1`–`intro.p3`). Puheen nopeus on alkuperäinen.
 Tarkista [ElevenLabsin ehdot](https://elevenlabs.io/terms-of-use-eu) ja mallikohtaiset käyttöehdot ennen pelijulkaisua.
 
 ## Ulkopuoliset lähteet

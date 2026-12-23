@@ -25,6 +25,13 @@ koodimuutosta. Ilman videota näkyy tekstialustus, ja ilman kuvia näkyvät piir
   haarniskoja, ei sarvikypäriä, ei savupiippuja.
 - Isä näkyy vain viittansa alla. Äitiä ja siskoa ei näytetä, eikä hyökkääjistä paljasteta, keitä he ovat.
 
+## Suomenkielinen äänivedos
+
+[25 sekunnin vedoksessa](../assets-src/intro/intro-fi.mp4) puhe vastaa tiedoston `src/homeText.ts` kokonaisia
+suomenkielisiä kappaleita. Paluu ja Savu kestävät kumpikin 8,5 s ja Kotiranta 8 s. Kertojan aloitukset ovat
+0,35 s, 10,40 s ja 17,40 s. Melonnan ensimmäiset 12 sekuntia on venytetty 17 sekuntiin kuvan mukana.
+Viimeisen lauseen jälkeen jää 1,6 s veden ääntä. Alla oleva lyhyt kerronta kuuluu alkuperäiseen kuvaussuunnitelmaan.
+
 ## Alkuvideon kolme avainkuvaa
 
 Käytä kunkin otoksen lähtökuvana linkitettyä PNG-tiedostoa. Ajoitus on ehdotus. Pidä iltavalo vasemmalla ja
