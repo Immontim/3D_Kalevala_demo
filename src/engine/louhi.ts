@@ -332,7 +332,7 @@ export const louhiEncounter: Encounter = {
     }
     applyEffects(step({ type: "louhi-hit", now: g.realTime }));
     setVillagerAction("louhi", "hit");
-    sfx.hit();
+    sfx.strikeHit(attacker.weapon.id, attacker.attack.kind);
     fx.shake = Math.max(fx.shake, 0.08);
     flash("#654b83", 0.12);
     return true;

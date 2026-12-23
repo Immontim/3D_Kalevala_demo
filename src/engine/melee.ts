@@ -123,7 +123,7 @@ function resolveEnvironmentStrike(att: Actor, def: Actor | null) {
   g.events.push(`${actorTag(att)}:${atk.kind}/${atk.weight}:environment:${obstruction.collider.id}`);
   if (g.events.length > 30) g.events.shift();
   emitSparks(contact, atk.weight === "heavy" ? 30 : 20, 3.5, "environment");
-  sfx.hit();
+  sfx.environmentHit(obstruction.collider.projectileSurface ?? "wood");
   if (foeOf(att) !== g.player || isAlly(att)) return true;
   fx.hitstop = Math.max(fx.hitstop, 0.05);
   fx.shake = Math.max(fx.shake, 0.05);
@@ -147,9 +147,6 @@ export function resolveStrike(att: Actor, def: Actor) {
     state: defState, blockStart: def.blockStart, angleToAttacker,
     shield: def.shield, stance: def.stance, blockArc: def.weapon.blockArc,
   };
-  const swordWeaponBlock = !defender.shield
-    && (att.weapon.id === "sword" || att.weapon.id === "sky_iron_sword")
-    && (def.weapon.id === "sword" || def.weapon.id === "sky_iron_sword" || def.weapon.id === "axe");
   let res = resolveHit(geometry, defender, g.gameTime, atk);
   // Suoja-aika: juuri torjuttu isku pysäyttää hetken myös muiden lyöjien iskut samasta suunnasta.
   const arc = def.shield ? def.shield.blockArc : def.weapon.blockArc;
@@ -218,12 +215,12 @@ export function resolveStrike(att: Actor, def: Actor) {
 
   if (res === "hit") {
     if (helmetSaved) {
-      sfx.clang(false);
+      sfx.helmetHit();
       emitSparks(contact, 42, 5);
       juice(heavy ? 0.12 : 0.08, 0.16);
       if (hitsPlayer) flash("#d9a441", 0.18);
     } else {
-      sfx.hit();
+      sfx.strikeHit(att.weapon.id, atk.kind, heavy);
       juice(heavy ? 0.11 : 0.07, (isPlayer ? 0.12 : 0.22) * (heavy ? 1.5 : atk.kind === "bash" ? 0.7 : 1));
       emitBlood(contact, heavy ? 32 : 20, 2.8);
       if (isPlayer) gainSongPower(COMBAT.songGainHit);
@@ -237,8 +234,12 @@ export function resolveStrike(att: Actor, def: Actor) {
       def.stateTime = COMBAT.staggerTime - COMBAT.hitStagger;
     }
   } else if (res === "guardbreak") {
-    if (!defender.shield) sfx.clang(false);
-    sfx.hit();
+    // Murrettu suoja: kilpityöntö osuu aseeseen kilven pinnalla, muut iskut omalla aseellaan.
+    if (!defender.shield) {
+      if (atk.kind === "bash") sfx.shieldImpact({ axe: false, heavy: false, parry: false });
+      else sfx.weaponBlock(att.weapon.id, def.weapon.id, false);
+    }
+    sfx.strikeHit(att.weapon.id, atk.kind, heavy);
     emitSparks(contact, 36, 5);
     juice(0.08, 0.18);
     if (!died && staggers) {
@@ -251,14 +252,14 @@ export function resolveStrike(att: Actor, def: Actor) {
     if (isPlayer) showMsg(t("combat.guardBroke"), t("combat.strikeNow"), 0.9);
     else if (hitsPlayer) { showMsg(t("combat.yourGuardBroke"), "", 0.8); flash("#b33a2e", 0.2); }
   } else if (res === "blocked") {
-    if (!defender.shield) sfx.clang(false, swordWeaponBlock);
+    if (!defender.shield) sfx.weaponBlock(att.weapon.id, def.weapon.id, false);
     emitSparks(contact, 32, 4);
     att.extraRecovery = COMBAT.blockRecoil;
     juice(0, 0.08);
     if (isPlayer) showMsg(t("combat.blocked"), "", 0.6);
     else if (graced && hitsPlayer) showMsg(t("combat.guardHeld"), "", 0.6);
   } else if (res === "parried") {
-    if (!defender.shield) sfx.clang(true, swordWeaponBlock);
+    if (!defender.shield) sfx.weaponBlock(att.weapon.id, def.weapon.id, true);
     emitSparks(contact, 56, 6);
     juice(0.14, 0.18);
     setState(att, "stagger");
@@ -379,8 +380,7 @@ export function updateCombatant(a: Actor, dt: number) {
       a.lunged = 0;
       a.stepFrom.copy(a.pos);
       spendOnStrike(a);
-      const sword = a.weapon.id === "sword" || a.weapon.id === "sky_iron_sword";
-      sfx.swing(sword && a.attack.kind !== "bash");
+      sfx.swing(a.weapon.id, a.attack.kind);
     }
     const inRelease = a.stateTime - t.windup;
     if (phase === "release") {

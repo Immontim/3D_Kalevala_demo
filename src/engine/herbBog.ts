@@ -116,7 +116,7 @@ function bite() {
   }
   p.hp -= damageAfterArmour(VIPER.damage * p.stats.damageTaken, p.armour);
   sfx.pain();
-  sfx.hit();
+  sfx.hit("stab");
   emitBlood(p.pos.clone().setY(groundHeight(p.pos.x, p.pos.z) + 0.4), 8, 1.4);
   fx.shake = Math.max(fx.shake, 0.18);
   flash("#5f7a2a", 0.4);
@@ -161,7 +161,7 @@ function heroStrikesViper(att: Actor): boolean {
   const distance = Math.max(0, Math.hypot(v.x - att.stepFrom.x, v.z - att.stepFrom.z) - VIPER.hitRadius);
   const angleToDefender = angleBetween(att.yaw, Math.atan2(v.x - att.pos.x, v.z - att.pos.z));
   if (!inStrikeZone({ distance, angleToDefender }, att.attack)) return false;
-  sfx.hit();
+  sfx.strikeHit(att.weapon.id, att.attack.kind);
   fx.hitstop = Math.max(fx.hitstop, 0.06);
   return slay({ x: v.x, y: groundHeight(v.x, v.z) + 0.15, z: v.z });
 }

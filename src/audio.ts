@@ -18,9 +18,30 @@ import pigOinkUrl from "../assets/audio/pig-oink.mp3?url";
 import shieldHitUrl from "../assets/audio/shield-hit.mp3?url";
 import shieldCrack1Url from "../assets/audio/shield-crack-1.mp3?url";
 import shieldCrack2Url from "../assets/audio/shield-crack-2.mp3?url";
+import woodBlock1Url from "../assets/audio/wood-block-1.mp3?url";
+import woodBlock2Url from "../assets/audio/wood-block-2.mp3?url";
+import woodBlock3Url from "../assets/audio/wood-block-3.mp3?url";
+import helmetHitUrl from "../assets/audio/helmet-hit.mp3?url";
+import fleshCut1Url from "../assets/audio/flesh-cut-1.mp3?url";
+import fleshCut2Url from "../assets/audio/flesh-cut-2.mp3?url";
+import fleshStab1Url from "../assets/audio/flesh-stab-1.mp3?url";
+import fleshStab2Url from "../assets/audio/flesh-stab-2.mp3?url";
+import bodyThud1Url from "../assets/audio/body-thud-1.mp3?url";
+import bodyThud2Url from "../assets/audio/body-thud-2.mp3?url";
+import woodChopUrl from "../assets/audio/wood-chop.mp3?url";
+import stoneStrikeUrl from "../assets/audio/stone-strike.mp3?url";
+import spearThrust1Url from "../assets/audio/spear-thrust-1.mp3?url";
+import spearThrust2Url from "../assets/audio/spear-thrust-2.mp3?url";
+import axeSwing1Url from "../assets/audio/axe-swing-1.mp3?url";
+import axeSwing2Url from "../assets/audio/axe-swing-2.mp3?url";
+import boarGruntUrl from "../assets/audio/boar-grunt.mp3?url";
+import bearGrowl1Url from "../assets/audio/bear-growl-1.mp3?url";
+import bearGrowl2Url from "../assets/audio/bear-growl-2.mp3?url";
 import { audioSettings, type AudioSettings } from "./audioSettings";
 import { ambientSoundLevel } from "./ambience";
 import type { ProjectileSurface } from "./collision";
+import type { WeaponId } from "./combat";
+import { blockSound, hitSound, swingSound, type AttackKind, type HitSound } from "./combatSounds";
 
 type CombatSample = { url: string; offset: number; duration?: number };
 type SoundPoint = { x: number; y: number; z: number };
@@ -81,7 +102,37 @@ const COMBAT_SAMPLES = {
   mooseHit: { url: mooseHitUrl, offset: 0, duration: 0.84 },
   boarHit1: { url: boarHit1Url, offset: 0, duration: 0.92 },
   boarHit2: { url: boarHit2Url, offset: 0.035, duration: 0.42 },
+  // Johdettu yllä olevista äänitteistä: tools/combat-sounds.py.
+  woodBlock1: { url: woodBlock1Url, offset: 0 },
+  woodBlock2: { url: woodBlock2Url, offset: 0 },
+  woodBlock3: { url: woodBlock3Url, offset: 0 },
+  helmetHit: { url: helmetHitUrl, offset: 0 },
+  fleshCut1: { url: fleshCut1Url, offset: 0 },
+  fleshCut2: { url: fleshCut2Url, offset: 0 },
+  fleshStab1: { url: fleshStab1Url, offset: 0 },
+  fleshStab2: { url: fleshStab2Url, offset: 0 },
+  bodyThud1: { url: bodyThud1Url, offset: 0 },
+  bodyThud2: { url: bodyThud2Url, offset: 0 },
+  woodChop: { url: woodChopUrl, offset: 0 },
+  stoneStrike: { url: stoneStrikeUrl, offset: 0 },
+  spearThrust1: { url: spearThrust1Url, offset: 0.04 },
+  spearThrust2: { url: spearThrust2Url, offset: 0.04 },
+  axeSwing1: { url: axeSwing1Url, offset: 0.06 },
+  axeSwing2: { url: axeSwing2Url, offset: 0.06 },
+  boarGrunt: { url: boarGruntUrl, offset: 0 },
+  bearGrowl1: { url: bearGrowl1Url, offset: 0 },
+  bearGrowl2: { url: bearGrowl2Url, offset: 0 },
 } satisfies Record<string, CombatSample>;
+
+const WOOD_BLOCKS = ["woodBlock1", "woodBlock2", "woodBlock3"] as const;
+const HITS = {
+  cut: ["fleshCut1", "fleshCut2"], stab: ["fleshStab1", "fleshStab2"], blunt: ["bodyThud1", "bodyThud2"],
+} as const satisfies Record<HitSound, readonly CombatSampleName[]>;
+const THRUSTS = ["spearThrust1", "spearThrust2"] as const;
+const AXE_SWINGS = ["axeSwing1", "axeSwing2"] as const;
+const BEAR_GROWLS = ["bearGrowl1", "bearGrowl2"] as const;
+
+type CombatSampleName = keyof typeof COMBAT_SAMPLES;
 
 export class Sfx {
   private ctx: AudioContext | null = null;
@@ -97,6 +148,7 @@ export class Sfx {
   private nextShieldHit = 0;
   private nextShieldCrack: "shieldCrack1" | "shieldCrack2" = "shieldCrack1";
   private nextBoarHit = 0;
+  private readonly lastVariant = new Map<readonly CombatSampleName[], CombatSampleName>();
   private nextPigOink = 0;
   private farmPigTimer = 3;
   private readonly bowDraws = new WeakMap<object, () => void>();
@@ -193,6 +245,14 @@ export class Sfx {
     const { offset, duration }: CombatSample = COMBAT_SAMPLES[name];
     this.playClip(buffer, { volume, rate, offset, duration, start: this.ctx.currentTime + delay });
     return true;
+  }
+
+  /** Satunnainen muunnelma, joka ei ole sama kuin edellisellä kerralla. */
+  private variant(names: readonly CombatSampleName[]): CombatSampleName {
+    const fresh = names.filter((name) => name !== this.lastVariant.get(names));
+    const name = fresh[Math.floor(Math.random() * fresh.length)];
+    this.lastVariant.set(names, name);
+    return name;
   }
 
   private playClip(buffer: AudioBuffer, {
@@ -344,43 +404,33 @@ export class Sfx {
     }
   }
 
-  swing(sword = false) {
-    if (!this.ctx) return;
-    if (sword && this.playCombatSample("swordSwing", 0.56 + Math.random() * 0.08, 0.95 + Math.random() * 0.1)) return;
-    const ctx = this.ctx;
-    const src = this.noise(0.25);
-    const f = ctx.createBiquadFilter();
-    f.type = "bandpass";
-    f.Q.value = 1.5;
-    f.frequency.setValueAtTime(600, ctx.currentTime);
-    f.frequency.exponentialRampToValueAtTime(2200, ctx.currentTime + 0.18);
-    const g = ctx.createGain();
-    this.env(g, 0.35, 0.03, 0.2);
-    src.connect(f).connect(g).connect(this.channels.effects);
-    src.start();
+  swing(weapon: WeaponId, kind: AttackKind) {
+    const sound = swingSound(weapon, kind);
+    const vary = 0.95 + Math.random() * 0.1;
+    if (sound === "blade") this.playCombatSample("swordSwing", 0.56 + Math.random() * 0.08, vary * (weapon === "dagger" ? 1.15 : 1));
+    else if (sound === "thrust") this.playCombatSample(this.variant(THRUSTS), 0.5, vary);
+    else this.playCombatSample(this.variant(AXE_SWINGS), kind === "bash" ? 0.35 : 0.55, vary);
   }
 
-  /** Täydellinen torjunta erottuu tavallisesta torjunnasta myös äänellä. */
-  clang(parry: boolean, weaponBlock = false) {
-    if (!this.ctx) return;
-    if (weaponBlock && this.playCombatSample("weaponBlock", parry ? 0.8 : 0.55)) return;
-    const ctx = this.ctx;
-    const base = parry ? 1320 : 880;
-    for (const mult of [1, 2.76, 5.4]) {
-      const o = ctx.createOscillator();
-      o.type = "sine";
-      o.frequency.value = base * mult * (0.98 + Math.random() * 0.04);
-      const g = ctx.createGain();
-      this.env(g, (parry ? 0.25 : 0.18) / mult, 0.002, parry ? 0.9 : 0.4);
-      o.connect(g).connect(this.channels.effects);
-      o.start();
-      o.stop(ctx.currentTime + 1);
+  /** Torjunta aseella. Puuvarsi kopahtaa, terät kalahtavat; täydellinen torjunta on voimakkaampi. Hyökkääjä null = käpälä. */
+  weaponBlock(attacker: WeaponId | null, defender: WeaponId, parry: boolean) {
+    const sound = blockSound(attacker, defender);
+    if (sound === "metal") {
+      if (!this.playCombatSample("weaponBlock", parry ? 0.8 : 0.55)) this.impactThud(true);
+      return;
     }
-    const n = this.noise(0.05);
-    const g = ctx.createGain();
-    this.env(g, 0.3, 0.001, 0.05);
-    n.connect(g).connect(this.channels.effects);
-    n.start();
+    const played = this.playCombatSample(this.variant(WOOD_BLOCKS), parry ? 0.95 : 0.7, (parry ? 0.92 : 1) * (0.97 + Math.random() * 0.06));
+    if (!played) this.impactThud(true);
+    const metal = this.buffers.get("weaponBlock");
+    // Terän lyhyt kalahdus puun päällä ei jää soimaan.
+    if (sound === "metalOnWood" && metal) {
+      this.playClip(metal, { offset: COMBAT_SAMPLES.weaponBlock.offset, duration: parry ? 0.3 : 0.14, volume: parry ? 0.3 : 0.13, rate: 0.85, fadeOut: parry ? 0.24 : 0.1 });
+    }
+  }
+
+  /** Isku kimpoaa kypärästä. */
+  helmetHit() {
+    if (!this.playCombatSample("helmetHit", 0.8, 0.95 + Math.random() * 0.1)) this.impactThud(true);
   }
 
   shieldImpact({ axe, heavy, parry }: { axe: boolean; heavy: boolean; parry: boolean }) {
@@ -388,7 +438,7 @@ export class Sfx {
     this.nextShieldHit = (this.nextShieldHit + 1) % SHIELD_HITS.length;
     const buffer = this.buffers.get(sample);
     if (!this.ctx || !buffer) {
-      this.clang(parry);
+      this.impactThud(true);
       return;
     }
     const rate = (axe ? 0.85 : 1.01) - (heavy ? 0.025 : 0) + Math.random() * 0.07;
@@ -400,8 +450,7 @@ export class Sfx {
     const sample = this.nextShieldCrack;
     this.nextShieldCrack = sample === "shieldCrack1" ? "shieldCrack2" : "shieldCrack1";
     if (this.playCombatSample(sample, 0.86, 0.93 + Math.random() * 0.07)) return;
-    this.clang(false);
-    this.hit();
+    this.impactThud(true);
   }
 
   pain(delay = 0) {
@@ -413,26 +462,26 @@ export class Sfx {
     else this.playCombatSample(alternate, volume, rate, delay);
   }
 
-  hit() {
-    if (!this.ctx) return;
-    const ctx = this.ctx;
-    const o = ctx.createOscillator();
-    o.type = "triangle";
-    o.frequency.setValueAtTime(160, ctx.currentTime);
-    o.frequency.exponentialRampToValueAtTime(50, ctx.currentTime + 0.2);
-    const g = ctx.createGain();
-    this.env(g, 0.6, 0.005, 0.25);
-    o.connect(g).connect(this.channels.effects);
-    o.start();
-    o.stop(ctx.currentTime + 0.3);
-    const n = this.noise(0.1);
-    const f = ctx.createBiquadFilter();
-    f.type = "lowpass";
-    f.frequency.value = 900;
-    const g2 = ctx.createGain();
-    this.env(g2, 0.4, 0.002, 0.1);
-    n.connect(f).connect(g2).connect(this.channels.effects);
-    n.start();
+  /** Sankarin tai vihollisen isku osuu vartaloon. */
+  strikeHit(weapon: WeaponId, kind: AttackKind, heavy = false) {
+    this.hit(hitSound(weapon, kind), heavy);
+  }
+
+  hit(sound: HitSound, heavy = false) {
+    const rate = (heavy ? 0.9 : 1) * (0.95 + Math.random() * 0.1);
+    if (!this.playCombatSample(this.variant(HITS[sound]), heavy ? 0.95 : 0.75, rate)) this.impactThud(false);
+  }
+
+  /** Ase osuu puuhun, kiveen tai muuhun kiinteään esteeseen. */
+  environmentHit(surface: ProjectileSurface) {
+    const rate = 0.94 + Math.random() * 0.12;
+    if (!this.playCombatSample(surface === "stone" ? "stoneStrike" : "woodChop", 0.65, rate)) this.impactThud(true);
+  }
+
+  /** Raskas isku on viritetty: varren tai otteen lyhyt narahdus. */
+  chargeReady() {
+    const creak = this.buffers.get("bowDraw");
+    if (creak) this.playClip(creak, { offset: 0.75, duration: 0.2, volume: 0.6, rate: 1.25, fadeIn: 0.02, fadeOut: 0.08 });
   }
 
   /** Laulun pohjalla soiva bordun (perussävel ja kvintti, kantelemainen). */
@@ -548,6 +597,7 @@ export class Sfx {
 
   impactThud(hard: boolean) {
     if (!this.ctx) return;
+    if (this.playCombatSample(this.variant(HITS.blunt), hard ? 0.75 : 0.5, hard ? 1.1 : 0.95)) return;
     const ctx = this.ctx;
     const n = this.noise(0.08);
     const f = ctx.createBiquadFilter();
@@ -586,31 +636,9 @@ export class Sfx {
     this.farmPigTimer = this.pigOink(rootingDistance(listener), "farm") ? 5 + Math.random() * 7 : 1;
   }
 
-  /** Villisian röhkäisy: matala, karhea murahdus. strength 0..1 (varoitus on voimakkain). */
+  /** Villisian matala röhkäisy. strength 0..1 (varoitus on voimakkain). */
   boarGrunt(strength: number) {
-    if (!this.ctx) return;
-    const ctx = this.ctx, now = ctx.currentTime;
-    const o = ctx.createOscillator();
-    o.type = "sawtooth";
-    o.frequency.setValueAtTime(95 + 30 * strength, now);
-    o.frequency.exponentialRampToValueAtTime(55, now + 0.28);
-    const f = ctx.createBiquadFilter();
-    f.type = "lowpass";
-    f.frequency.value = 420 + 300 * strength;
-    const g = ctx.createGain();
-    this.env(g, 0.18 + 0.22 * strength, 0.02, 0.3);
-    o.connect(f).connect(g).connect(this.channels.effects);
-    o.start();
-    o.stop(now + 0.36);
-    const n = this.noise(0.3);
-    const nf = ctx.createBiquadFilter();
-    nf.type = "bandpass";
-    nf.frequency.value = 300;
-    nf.Q.value = 1.5;
-    const g2 = ctx.createGain();
-    this.env(g2, 0.12 + 0.12 * strength, 0.02, 0.26);
-    n.connect(nf).connect(g2).connect(this.channels.effects);
-    n.start();
+    this.playCombatSample("boarGrunt", 0.4 + 0.45 * strength, 0.92 + Math.random() * 0.12);
   }
 
   /** Kyyn sihinä: korkea, ohut kohina, joka alkaa terävästi ja hiipuu. */
@@ -629,70 +657,28 @@ export class Sfx {
     n.start();
   }
 
-  /** Karhun murina: matala, pitkä ja karhea (strength 0..1, kesto s). Etäisyys hiljentää. */
+  /** Karhun murina (strength 0..1, kesto s). Etäisyys hiljentää, ja voimakas murina on matalampi. */
   bearGrowl(strength: number, duration = 0.8, distance = 0) {
-    if (!this.ctx) return;
-    const ctx = this.ctx, now = ctx.currentTime;
+    const buffer = this.buffers.get(this.variant(BEAR_GROWLS));
+    if (!this.ctx || !buffer) return;
     const near = Math.max(0.15, 1 - distance / 45);
-    const o = ctx.createOscillator();
-    o.type = "sawtooth";
-    o.frequency.setValueAtTime(62 + 26 * strength, now);
-    o.frequency.linearRampToValueAtTime(78 + 30 * strength, now + duration * 0.35);
-    o.frequency.exponentialRampToValueAtTime(42, now + duration);
-    const wobble = ctx.createOscillator();
-    wobble.frequency.value = 17;
-    const wobbleGain = ctx.createGain();
-    wobbleGain.gain.value = 9;
-    wobble.connect(wobbleGain).connect(o.frequency);
-    const f = ctx.createBiquadFilter();
-    f.type = "lowpass";
-    f.frequency.value = 320 + 380 * strength;
-    const g = ctx.createGain();
-    this.env(g, (0.22 + 0.3 * strength) * near, 0.06, duration);
-    o.connect(f).connect(g).connect(this.channels.effects);
-    o.start();
-    wobble.start();
-    o.stop(now + duration + 0.1);
-    wobble.stop(now + duration + 0.1);
-    const n = this.noise(duration);
-    const nf = ctx.createBiquadFilter();
-    nf.type = "bandpass";
-    nf.frequency.value = 230;
-    nf.Q.value = 1.2;
-    const g2 = ctx.createGain();
-    this.env(g2, (0.16 + 0.2 * strength) * near, 0.05, duration);
-    n.connect(nf).connect(g2).connect(this.channels.effects);
-    n.start();
+    const rate = 1.08 - 0.12 * strength + Math.random() * 0.06;
+    this.playClip(buffer, {
+      offset: 0, duration: Math.min(duration * rate, buffer.duration), rate, volume: (0.35 + 0.55 * strength) * near,
+      fadeIn: 0.03, fadeOut: Math.min(0.25, duration * 0.4),
+    });
   }
 
-  /** Nuoli ja keihäs käyttävät eri tilanteissa vuorottelevia vingahduksia. */
-  boarSqueal(distance?: number) {
-    if (!this.ctx) return;
-    const level = distance === undefined ? 1 : ambientSoundLevel(distance, 75);
+  /** Osuman vingahdus: kaksi vuorottelevaa äänitettä. */
+  boarSqueal(distance: number) {
+    const level = ambientSoundLevel(distance, 75);
     if (level <= 0) return;
-    if (distance !== undefined) {
-      const { sample, volume } = BOAR_HITS[this.nextBoarHit];
-      this.nextBoarHit = (this.nextBoarHit + 1) % BOAR_HITS.length;
-      if (this.playCombatSample(sample, volume * level, 0.95 + Math.random() * 0.1, 0.05)) return;
-    }
-    const ctx = this.ctx, now = ctx.currentTime;
-    const o = ctx.createOscillator();
-    o.type = "square";
-    o.frequency.setValueAtTime(620, now);
-    o.frequency.linearRampToValueAtTime(900, now + 0.12);
-    o.frequency.exponentialRampToValueAtTime(380, now + 0.42);
-    const f = ctx.createBiquadFilter();
-    f.type = "bandpass";
-    f.frequency.value = 900;
-    f.Q.value = 1.2;
-    const g = ctx.createGain();
-    this.env(g, 0.2 * level, 0.01, 0.4);
-    o.connect(f).connect(g).connect(this.channels.effects);
-    o.start();
-    o.stop(now + 0.48);
+    const { sample, volume } = BOAR_HITS[this.nextBoarHit];
+    this.nextBoarHit = (this.nextBoarHit + 1) % BOAR_HITS.length;
+    this.playCombatSample(sample, volume * level, 0.95 + Math.random() * 0.1, 0.05);
   }
 
-  /** Tick, joka kertoo tahdin lähestyvän. */
+  /** Laulun tick, joka kertoo tahdin lähestyvän. */
   tick() {
     if (!this.ctx) return;
     const ctx = this.ctx;

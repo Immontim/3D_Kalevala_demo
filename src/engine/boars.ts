@@ -199,7 +199,7 @@ function chargeHitsHero(dirX: number, dirZ: number) {
   if (p.hp < hpBefore) sfx.pain();
   const contact = p.pos.clone().setY(groundHeight(p.pos.x, p.pos.z) + 0.8);
   emitBlood(contact, 22, 2.6);
-  sfx.hit();
+  sfx.hit("blunt", true);
   sfx.boarGrunt(1);
   fx.hitstop = Math.max(fx.hitstop, 0.09);
   fx.shake = Math.max(fx.shake, 0.3);
@@ -236,12 +236,12 @@ function heroStrikesBoar(att: Actor): boolean {
   const result = damageBoar(best.v.boar, dmg, { x: att.pos.x, z: att.pos.z });
   emitBlood(best.point, heavy ? 28 : 18, 2.6);
   dropBlood(best.v.boar.x, best.v.boar.z, 1.5);
-  sfx.hit();
+  sfx.strikeHit(att.weapon.id, att.attack.kind, heavy);
   fx.hitstop = Math.max(fx.hitstop, heavy ? 0.1 : 0.07);
   fx.shake = Math.max(fx.shake, heavy ? 0.2 : 0.14);
   g.events.push(`pelaaja:${att.attack.kind}/${att.attack.weight}:villisika:${result}`);
   if (g.events.length > 30) g.events.shift();
-  afterHurt(best.v, result, att.weapon.id === "spear" && att.attack.kind !== "bash");
+  afterHurt(best.v, result);
   return true;
 }
 
@@ -271,14 +271,14 @@ export function boarArrowHit(bodyId: string, draw: number, at: Vec3, from: { x: 
   const result = damageBoar(v.boar, arrowDamage(draw), from);
   emitBlood(new THREE.Vector3(at.x, at.y, at.z), 14, 2);
   dropBlood(v.boar.x, v.boar.z, 1);
-  afterHurt(v, result, true);
+  afterHurt(v, result);
   return result;
 }
 
-function afterHurt(v: BoarView, result: "dead" | "hurt" | "none", pierced = false) {
+function afterHurt(v: BoarView, result: "dead" | "hurt" | "none") {
   if (result === "none") return;
   const { x, z } = v.boar;
-  sfx.boarSqueal(pierced ? Math.hypot(x - g.player.pos.x, z - g.player.pos.z) : undefined);
+  sfx.boarSqueal(Math.hypot(x - g.player.pos.x, z - g.player.pos.z));
   if (result === "dead") {
     play(v, "death", 0.15, false);
     showMsg(t("hunt.killed", { animal: t(BOAR.nameKey) }), t("hunt.killedSub"), 2.6);

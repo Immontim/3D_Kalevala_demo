@@ -59,6 +59,8 @@ skripteillä `tools/fetch-*.ps1`.
 
 - `audio/shield-hit.mp3`, `audio/shield-crack-1.mp3` ja `audio/shield-crack-2.mp3` — Timon peliä varten toimittamat ElevenLabs Sound Effects -äänet. Käyttö [ElevenLabsin EU-ehtojen](https://elevenlabs.io/terms-of-use-eu) mukaisesti.
 
+- `audio/wood-block-1.mp3`–`wood-block-3.mp3`, `helmet-hit.mp3`, `flesh-cut-*.mp3`, `flesh-stab-*.mp3`, `body-thud-*.mp3`, `wood-chop.mp3`, `stone-strike.mp3`, `spear-thrust-*.mp3`, `axe-swing-*.mp3`, `boar-grunt.mp3` ja `bear-growl-*.mp3` — johdettu tätä peliä varten yllä luetelluista ElevenLabs-äänistä ja generoidusta kohinasta skriptillä `tools/combat-sounds.py`. Käyttö samojen [ElevenLabsin EU-ehtojen](https://elevenlabs.io/terms-of-use-eu) mukaisesti.
+
 - `voice/fi/dialogue.archer.wounded*.mp3` — haavoittuneen jousineidon puhe, Timo (Immontim), luotu peliä varten maksullisella ElevenLabs-tilauksella (puheteksti → ääni, ääni *Lumi*). Käyttö [ElevenLabsin EU-ehtojen](https://elevenlabs.io/terms-of-use-eu) mukaisesti.
 
 ## `forest.glb`
