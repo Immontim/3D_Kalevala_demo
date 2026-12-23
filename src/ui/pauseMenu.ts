@@ -14,8 +14,6 @@ import { campaignStore } from "../engine/store";
 import { combatLoadout, gloveColour, isSkyIron } from "../map/campaign";
 import { PLAYER_LOOK, heroAtPeace, refreshHeroLook } from "../engine/hero";
 import { sceneLoadout } from "../world";
-import { parseAppRoute } from "../app/route";
-import { postLeftBehind, returnToMap } from "../engine/leave";
 import { questJournalEntries } from "../world/questJournal";
 import { mountQuestJournal, type QuestJournalView } from "./questJournalView";
 
@@ -218,14 +216,7 @@ export function initPauseMenu() {
   $("tabTune").addEventListener("click", () => showTab("tune"));
   $("tabInventory").addEventListener("click", () => showTab("inventory"));
   $("tabJournal").addEventListener("click", () => showTab("journal"));
-  pauseJournalView = mountQuestJournal($("questJournalPause"), {
-    onSite(site) {
-      const route = parseAppRoute(location.href);
-      if (route.mode !== "scene") return;
-      postLeftBehind();
-      returnToMap(route.scene, null, site.id);
-    },
-  });
+  pauseJournalView = mountQuestJournal($("questJournalPause"), {});
 
   const inventoryView = mountInventoryView($("pauseInventory"), {
     getState: () => campaignStore().get(),

@@ -3,6 +3,7 @@ import { MOOSE } from "../hunt/moose";
 import { HUNTER_SNEAK_SIGHT_SCALE, sneakSightScale } from "../hunt/senses";
 import { allocatePoints, gainXp, heroStats } from "../progression";
 import { songSlots } from "../songLogic";
+import { attributeRows } from "../ui/heroProgress";
 import { HERO_BACKGROUNDS, applyBackground, needsBackground } from "./background";
 import { combatLoadout, parseCampaign, serializeCampaign } from "./campaign";
 import { newCampaign } from "./storage";
@@ -17,6 +18,14 @@ describe("sankarin tausta", () => {
       expect(applyBackground(state, "sage", "male")).toBe(state);
       expect(combatLoadout(state.player.equipment)).not.toBeNull();
     }
+  });
+
+  it("näkyy pelaajalle yhtenä pisteenä valitussa ominaisuudessa, muut ovat nollassa", () => {
+    const shown = (background: (typeof HERO_BACKGROUNDS)[number]) =>
+      attributeRows(applyBackground(newCampaign(42), background, "male").player).map(({ level }) => level);
+    expect(shown("warrior")).toEqual([1, 0, 0]);
+    expect(shown("hunter")).toEqual([0, 1, 0]);
+    expect(shown("sage")).toEqual([0, 0, 1]);
   });
 
   it("piste ei kuulu tasonnousun pisteisiin", () => {

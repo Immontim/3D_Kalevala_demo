@@ -185,15 +185,15 @@ describe("poistumissuunta paluukuoressa", () => {
 });
 
 describe("3D-käynnillä paljastuneet karttapaikat", () => {
-  it("vie tehtävälokin kohteen kertaluontoisesti kartalle yhdessä uusien paikkojen kanssa", () => {
+  it("ei vie kartalle tehtävälokin kohdetta, vaikka se olisi vanhassa kuormassa", () => {
     const storage = memoryStorage();
-    const payload = createSceneReturn("lakeside", { focusSiteId: "cairn-b", revealedSiteIds: ["cairn-b"] });
+    const payload = createSceneReturn("lakeside", { revealedSiteIds: ["cairn-b"] });
     expect(saveSceneReturn(payload, storage)).toBe(true);
     expect(consumeSceneReturn(storage)).toEqual({
-      schemaVersion: 1, scene: "lakeside", rewards: [], focusSiteId: "cairn-b", revealedSiteIds: ["cairn-b"],
+      schemaVersion: 1, scene: "lakeside", rewards: [], revealedSiteIds: ["cairn-b"],
     });
     expect(consumeSceneReturn(storage)).toBeNull();
-    expect(parseSceneReturn({ ...payload, focusSiteId: "../cairn-b" })).not.toHaveProperty("focusSiteId");
+    expect(parseSceneReturn({ ...payload, focusSiteId: "cairn-b" })).not.toHaveProperty("focusSiteId");
   });
   it("vie kartalle vain onnistuneesti tallennetut uudet paikat ja kuluttaa vihjeen kerran", () => {
     let canSave = false;

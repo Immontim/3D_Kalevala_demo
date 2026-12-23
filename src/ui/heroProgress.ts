@@ -10,6 +10,9 @@ export function xpLabel(stats: HeroStats) {
   return `${t("hero.level", { level: stats.level })} · ${progress}`;
 }
 
+/** Tallennuksen perustaso on 1 (neutraali kerroin). Pelaajalle näytetään vain annetut pisteet, joten perustaso on 0. */
+const shownPoints = (level: number) => level - 1;
+
 export function attributeRows(player: CampaignState["player"]) {
   const stats = heroStats(player);
   const percent = new Intl.NumberFormat(getLanguage(), { style: "percent", maximumFractionDigits: 1 });
@@ -23,7 +26,7 @@ export function attributeRows(player: CampaignState["player"]) {
     resilience: { value: `${health} / ${regen}`, tip: t("hero.resilienceTip", { health, hp: stats.hp, regen }) },
     will: { value: `${gain} / ${effect}`, tip: t("hero.willTip", { gain, effect, initial: stats.initialSongPower }) },
   };
-  return keys.map((key) => ({ key, label: t(`hero.${key}`), level: player.attributes[key], ...values[key] }));
+  return keys.map((key) => ({ key, label: t(`hero.${key}`), level: shownPoints(player.attributes[key]), ...values[key] }));
 }
 
 function button(text: string) {
@@ -110,7 +113,7 @@ function openAllocation(state: CampaignState, onConfirm: (increments: Attributes
     confirm.disabled = freePoints === heroStats(state.player).freePoints;
     attributeRows(player).forEach(({ key, label, level, tip }, index) => {
       const control = controls[index];
-      control.label.textContent = `${label} ${state.player.attributes[key]}${increments[key] ? ` → ${level}` : ""}`;
+      control.label.textContent = `${label} ${shownPoints(state.player.attributes[key])}${increments[key] ? ` → ${level}` : ""}`;
       control.tip.textContent = tip;
       control.minus.disabled = increments[key] === 0;
       control.plus.disabled = freePoints === 0;
