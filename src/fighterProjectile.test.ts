@@ -10,9 +10,15 @@ vi.mock("three/examples/jsm/loaders/GLTFLoader.js", async (importOriginal) => {
   const { GLTFLoader } = await importOriginal<typeof import("three/examples/jsm/loaders/GLTFLoader.js")>();
   const fsModule = "node:fs/promises";
   const { readFile } = await import(fsModule) as { readFile(path: URL): Promise<Uint8Array> };
+  let failFirstFace = true;
   class LocalLoader extends GLTFLoader {
     override async loadAsync(url: string) {
       const file = url.split("?")[0].split("/").at(-1)!;
+      // Testaa kasvojen ensimmäinen käyttökerta myös tilapäisellä yhteysvirheellä.
+      if (file === "hero_face.glb" && failFirstFace) {
+        failFirstFace = false;
+        throw new Error("Kasvomallin lataus katkesi");
+      }
       const bytes = await readFile(new URL(`../assets/${file}`, import.meta.url));
       const jsonLength = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength).getUint32(12, true);
       const gltf = JSON.parse(new TextDecoder().decode(bytes.subarray(20, 20 + jsonLength)));
