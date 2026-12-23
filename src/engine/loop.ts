@@ -187,6 +187,8 @@ export function simulate(realDt: number) {
 
   world.update(g.realTime, talking ? realDt : dt, camera, g.player.pos);
   sfx.updateWind();
+  // Tauko, kaatuminen ja aloitusvalikko vaientavat rummut; tauon jälkeen ne jatkuvat samasta kohdasta.
+  sfx.updateShamanDrum(g.running && !paused && !g.gameOver ? g.encounter.bogSongElapsed?.() ?? null : null);
   if (g.running && !paused) {
     sfx.birds(realDt, birdSongLevel(g.player.pos.x, g.player.pos.z));
     sfx.updateAmbientEvents(realDt, g.player.pos, world.songbirdDistance, shoreSoundDistance);

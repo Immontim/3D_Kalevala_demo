@@ -57,6 +57,8 @@ skripteillä `tools/fetch-*.ps1`.
 
 - `audio/moose-hit.mp3` — 3D Kalevalaa varten generoitu ja Timon hyväksymä hirven osumaääni ElevenLabs Sound Effectsillä. `audio/boar-hit-1.mp3`, `audio/boar-hit-2.mp3` ja `audio/pig-oink.mp3` ovat Timon toimittamia ElevenLabs-kirjaston ääniä. Käyttö [ElevenLabsin EU-ehtojen](https://elevenlabs.io/terms-of-use-eu) mukaisesti.
 
+- `audio/shaman-drum.mp3` — Timon toimittama noitarummutus ("Shaman drumming with increasing tempo", 23.12.2026). Luotu ElevenLabsilla (tiedoston C2PA-merkintä). Käyttö [ElevenLabsin EU-ehtojen](https://elevenlabs.io/terms-of-use-eu) mukaisesti. Muokkaus: ensimmäinen kolmen sekunnin kierto toistetaan, jolloin kesto on 18 s.
+
 - `audio/shield-hit.mp3`, `audio/shield-crack-1.mp3` ja `audio/shield-crack-2.mp3` — Timon peliä varten toimittamat ElevenLabs Sound Effects -äänet. Käyttö [ElevenLabsin EU-ehtojen](https://elevenlabs.io/terms-of-use-eu) mukaisesti.
 
 - `audio/wood-block-1.mp3`–`wood-block-3.mp3`, `helmet-hit.mp3`, `flesh-cut-*.mp3`, `flesh-stab-*.mp3`, `body-thud-*.mp3`, `wood-chop.mp3`, `stone-strike.mp3`, `spear-thrust-*.mp3`, `axe-swing-*.mp3`, `boar-grunt.mp3` ja `bear-growl-*.mp3` — johdettu tätä peliä varten yllä luetelluista ElevenLabs-äänistä ja generoidusta kohinasta skriptillä `tools/combat-sounds.py`. Käyttö samojen [ElevenLabsin EU-ehtojen](https://elevenlabs.io/terms-of-use-eu) mukaisesti.

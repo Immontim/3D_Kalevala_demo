@@ -10,6 +10,7 @@ import { createManaState, loseManaDuel, manaProgress, MANA_SONG, stepMana, type 
 import { louhiPost, orbitPoint, walkFacing, type Spot } from "../louhiMove";
 import { t, type TextKey } from "../i18n";
 import {
+  bogSongElapsed,
   LOUHI_ENCOUNTER,
   createLouhiEncounterState,
   stepLouhiEncounter,
@@ -411,6 +412,8 @@ export const louhiEncounter: Encounter = {
     if (!guardActors.delete(enemy)) return;
     applyEffects(step({ type: "guard-down", now: g.realTime }));
   },
+
+  bogSongElapsed() { return bogSongElapsed(state, g.realTime); },
 
   songPattern(songId: SongId) {
     return songId === "sleep" && manaActive() ? { rival: MANA_SONG.rivalRunes } : {};
