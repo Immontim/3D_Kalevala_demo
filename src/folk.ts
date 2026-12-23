@@ -20,6 +20,7 @@ import { DogBrain, type DogConfig, type DogPlace, type DogSenses, type Walker } 
 import { PigBrain, type PigPen } from "./pigLife";
 import { ClipVillager, type ClipSet } from "./clipVillager";
 import { applyOutfit, wornPart, type FolkOutfit } from "./folkOutfit";
+import { dressFolk, loadFolkDress, type FolkDress } from "./folkDress";
 
 const loader = new GLTFLoader();
 const cache = new Map<string, Promise<GLTF>>();
@@ -551,7 +552,7 @@ class Villager implements Living, FolkBody, VillagerHandle {
     this.baseY = this.root.position.y;
   }
 
-  constructor(private def: VillagerDef, source: THREE.Object3D, clips: readonly THREE.AnimationClip[] = []) {
+  constructor(private def: VillagerDef, source: THREE.Object3D, clips: readonly THREE.AnimationClip[] = [], dress: FolkDress | null = null) {
     const clone = SkeletonUtils.clone(source);
     const rig = clone.getObjectByName("RIG") ?? clone;
     this.swordSource = source.getObjectByName("sword") ?? null;
@@ -564,6 +565,7 @@ class Villager implements Living, FolkBody, VillagerHandle {
         child.removeFromParent();
       }
     }
+    if (dress) dressFolk(clone, dress, `char_${def.character}`);
     prepareMeshes(clone);
     if (def.outfit) applyOutfit(clone, def.outfit);
     // Marketfolk jakaa materiaalit. Värjää vain tämän sepän villavaatteet ja parta.
@@ -1057,21 +1059,31 @@ class Villager implements Living, FolkBody, VillagerHandle {
     }
   }
 
+  /** Lepoasennossa kädet yhdessä edessä (pitkähameiset ja muori). */
+  private get handsInFront() { return (this.def.armL?.fore[0] ?? 0) < 0; }
+
+  /** Olkaluun asento kierrettynä hahmon sivuakselin ympäri; negatiivinen kulma vie käden eteen. */
+  private pitchArm(bone: THREE.Object3D, target: THREE.Quaternion, angle: number) {
+    const axis = v1.set(1, 0, 0).applyQuaternion(this.root.quaternion)
+      .applyQuaternion(bone.parent!.getWorldQuaternion(q4).invert());
+    return q5.setFromAxisAngle(axis.normalize(), angle).multiply(target);
+  }
+
   /** Kädet kohti tavoiteasentoa; kävellessä olkavarret heiluvat vastakkaisen jalan tahdissa. */
   private slerpArms(targetArms: Map<string, THREE.Quaternion>, blend: number) {
     const w = this.action === "idle" ? this.gait.weight : 0;
     const run = THREE.MathUtils.smoothstep(this.move.speed, FOLK_GAIT.walkSpeed, FOLK_GAIT.runSpeed);
-    const amp = THREE.MathUtils.lerp(FOLK_GAIT.armSwing, FOLK_GAIT.armSwingRun, run) * w;
+    // Edessä yhdessä pidetyt kädet (pitkähameiset): täysi heilahdus veisi käden hameen sisään.
+    const front = this.handsInFront;
+    const amp = THREE.MathUtils.lerp(FOLK_GAIT.armSwing, FOLK_GAIT.armSwingRun, run) * w * (front ? 0.3 : 1);
+    const ahead = front ? 0.12 * w : 0;
     const lead = Math.cos(Math.PI * 2 * this.gait.phase);     // +1 = vasen jalka edessä → vasen käsi taakse
     for (const [name, target] of targetArms) {
       const bone = this.actionBones.get(name);
       if (!bone) continue;
       const side = name === "upper_arm_L" ? 1 : name === "upper_arm_R" ? -1 : 0;
       if (side && amp > 1e-4) {
-        // Heilahdus hahmon sivuakselin ympäri, ilmaistuna olkaluun vanhemman kehyksessä.
-        const axis = v1.set(1, 0, 0).applyQuaternion(this.root.quaternion)
-          .applyQuaternion(bone.parent!.getWorldQuaternion(q4).invert());
-        bone.quaternion.slerp(q5.setFromAxisAngle(axis.normalize(), side * lead * amp).multiply(target), blend);
+        bone.quaternion.slerp(this.pitchArm(bone, target, side * lead * amp - ahead), blend);
       } else bone.quaternion.slerp(target, blend);
     }
     if (this.arms) for (const side of ["L", "R"] as const) {
@@ -1274,7 +1286,10 @@ class Villager implements Living, FolkBody, VillagerHandle {
       if (!used[side]) {
         // Vapaa käsi liukuu omaan lepoasentoonsa.
         const rest = 1 - Math.exp(-7 * dt);
-        arm.upper.quaternion.copy(u.slerp(this.idleArms.get(`upper_arm_${side}`) ?? u, rest));
+        const target = this.idleArms.get(`upper_arm_${side}`) ?? u;
+        // Selkä kallistuu eleeseen: vapaa käsi nousee saman verran eikä jää selän taakse. Hameen edessä vähän enemmän.
+        const lift = lean + spineLean + (this.handsInFront ? 0.12 : 0);
+        arm.upper.quaternion.copy(u.slerp(lift ? this.pitchArm(arm.upper, target, -lift) : target, rest));
         arm.fore.quaternion.copy(f.slerp(this.idleArms.get(`forearm_${side}`) ?? f, rest));
         arm.hand.quaternion.copy(h);
         return;
@@ -1521,7 +1536,7 @@ class Villager implements Living, FolkBody, VillagerHandle {
 
 /** Tuo kyläläisen näkymään, kun malli on ladattu. */
 export function spawnVillager(scene: THREE.Scene, def: VillagerDef): Promise<void> {
-  return load(def.url).then((gltf) => {
+  return Promise.all([load(def.url), def.clips ? null : loadFolkDress(def.character, load)]).then(([gltf, dress]) => {
     if (def.clips) {
       const c = new ClipVillager({ ...def, clips: def.clips }, gltf.scene, gltf.animations);
       scene.add(c.root);
@@ -1537,7 +1552,7 @@ export function spawnVillager(scene: THREE.Scene, def: VillagerDef): Promise<voi
       }
       return;
     }
-    const v = new Villager(def, gltf.scene, gltf.animations);
+    const v = new Villager(def, gltf.scene, gltf.animations, dress);
     scene.add(v.root);
     living.push(v);
     if (def.id) {

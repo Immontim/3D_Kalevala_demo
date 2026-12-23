@@ -19,6 +19,8 @@ import heroGripShieldUrl from "../assets/hero_grip_shield.glb?url";
 import heroBeltUrl from "../assets/hero_belt.glb?url";
 import heroShieldUrl from "../assets/hero_shield.glb?url";
 import { FINGER_OPEN, loadGltf } from "./folk";
+import { attachPart, withoutPieces } from "./dressParts";
+import { dressFolk, loadFolkDress, type FolkDress } from "./folkDress";
 import type { Loadout } from "./combat";
 import { SIDESTEP, sidestepPose } from "./sidestep";
 import { landedFoot, wetFootfall } from "./summerRain";
@@ -541,44 +543,9 @@ function pohjaMaterial(src: THREE.MeshStandardMaterial, tunic: PohjaTunic) {
   return mat;
 }
 
-const beltless = new WeakMap<THREE.BufferGeometry, THREE.BufferGeometry>();
 /** Pinta ilman vyön korkeudella olevia yhtenäisiä kappaleita (vanha vyö ja solki). Kengät ja huotra jäävät. */
-function withoutBelt(src: THREE.BufferGeometry, belt: number) {
-  const cached = beltless.get(src);
-  if (cached) return cached;
-  const pos = src.getAttribute("position"), index = src.index;
-  if (!index) return src;
-  // Särmällä jaetut verteksit ovat eri indeksejä samassa paikassa.
-  const ids = new Map<string, number>(), at: number[] = [], up: number[] = [];
-  for (let i = 0; i < pos.count; i++) {
-    const key = [pos.getX(i), pos.getY(i), pos.getZ(i)].map((v) => Math.round(v * 1e4)).join();
-    if (!ids.has(key)) { ids.set(key, up.length); up.push(up.length); }
-    at.push(ids.get(key)!);
-  }
-  const top = (i: number): number => { while (up[i] !== i) i = up[i] = up[up[i]]; return i; };
-  for (let i = 0; i < index.count; i += 3) {
-    const a = top(at[index.getX(i)]);
-    up[top(at[index.getX(i + 1)])] = a;
-    up[top(at[index.getX(i + 2)])] = a;
-  }
-  const box = new Map<number, THREE.Box3>(), p = new THREE.Vector3();
-  for (let i = 0; i < pos.count; i++) {
-    const k = top(at[i]);
-    if (!box.has(k)) box.set(k, new THREE.Box3());
-    box.get(k)!.expandByPoint(p.fromBufferAttribute(pos, i));
-  }
-  const kept: number[] = [];
-  for (let i = 0; i < index.count; i += 3) {
-    const b = box.get(top(at[index.getX(i)]))!;
-    const isBelt = b.min.y > belt - 0.08 && b.max.y < belt + 0.08 && (b.max.x - b.min.x > 0.2 || Math.abs(b.max.x + b.min.x) < 0.1);
-    if (!isBelt) kept.push(index.getX(i), index.getX(i + 1), index.getX(i + 2));
-  }
-  const geometry = new THREE.BufferGeometry();
-  for (const [name, attr] of Object.entries(src.attributes)) geometry.setAttribute(name, attr);
-  geometry.setIndex(kept);
-  beltless.set(src, geometry);
-  return geometry;
-}
+const withoutBelt = (src: THREE.BufferGeometry, belt: number) => withoutPieces(src, (b) =>
+  b.min.y > belt - 0.08 && b.max.y < belt + 0.08 && (b.max.x - b.min.x > 0.2 || Math.abs(b.max.x + b.min.x) < 0.1));
 
 /** Vaihtaa Pohjan soturin vanhat vaatteet uusiin. Jos jokin osa puuttuu, vanha asu jää kokonaan. */
 function dressPohja(clone: THREE.Object3D, source: THREE.Object3D, body: PohjaBody, bodyName: string, look: FighterLook) {
@@ -672,66 +639,6 @@ function attachGloves(clone: THREE.Object3D, source: THREE.Object3D, key: string
     return black;
   });
 }
-
-/**
- * Liittää erillisestä tiedostosta tulevan skinnatun varusteen (hansikkaat, kengät) taistelijan vartaloon. Kappale
- * sidotaan vartalon omaan luurankoon luiden nimien mukaan ja vartalon omilla käänteisillä sitomismatriiseilla, joten se
- * seuraa vartaloa kuten sen oma pinta. Palauttaa false, jos kappaletta ei voitu liittää.
- */
-function attachPart(clone: THREE.Object3D, source: THREE.Object3D, partName: string | string[], bodyName: string,
-  material: (m: THREE.MeshStandardMaterial) => THREE.MeshStandardMaterial = (m) => m): boolean {
-  const templates = [partName].flat().map(name => source.getObjectByName(name));
-  let body: THREE.SkinnedMesh | null = null;
-  clone.getObjectByName(bodyName)?.traverse((o) => {
-    if (!body && (o as THREE.SkinnedMesh).isSkinnedMesh) body = o as THREE.SkinnedMesh;
-  });
-  const bodyMesh = body as THREE.SkinnedMesh | null;
-  if (!bodyMesh?.parent) {
-    console.warn(`Varustetta ${partName} ei voitu liittää vartaloon ${bodyName}`);
-    return false;
-  }
-  const skeleton = bodyMesh.skeleton;
-  // Varustetiedostossa on useita luurankoja, joten GLTFLoader yksilöi luiden nimet; alkuperäinen nimi on userData.name:ssa.
-  const boneName = (b: THREE.Object3D) => (b.userData.name as string | undefined) ?? b.name;
-  const index = new Map(skeleton.bones.map((b, i) => [boneName(b), i]));
-  const toBody = new THREE.Matrix4();
-  // Kiinnitä moniosainen varuste vasta kun kaikki osat sopivat samaan luurankoon.
-  const parts: THREE.SkinnedMesh[] = [];
-  for (const template of templates) {
-    const before = parts.length;
-    template?.traverse(o => { if (o instanceof THREE.SkinnedMesh) parts.push(o); });
-    if (parts.length === before) {
-      console.warn(`Varusteesta ${partName} puuttuu osa`);
-      return false;
-    }
-  }
-  const missing = parts.flatMap(part => part.skeleton.bones).find(b => !index.has(boneName(b)));
-  if (missing) {
-    console.warn(`Varusteen ${partName} luu ${boneName(missing)} puuttuu vartalosta ${bodyName}`);
-    return false;
-  }
-  for (const src of parts) {
-    const bones: THREE.Bone[] = [];
-    const inverses: THREE.Matrix4[] = [];
-    for (const b of src.skeleton.bones) {
-      const i = index.get(boneName(b))!;
-      bones.push(skeleton.bones[i]);
-      inverses.push(skeleton.boneInverses[i].clone());
-    }
-    // Molemmat tiedostot on viety samassa mallikoordinaatistossa; jos sitomismatriisit eroavat, siirretään verkko.
-    toBody.copy(bodyMesh.bindMatrixInverse).multiply(src.bindMatrix);
-    const geometry = toBody.equals(IDENTITY) ? src.geometry : src.geometry.clone().applyMatrix4(toBody);
-    const mesh = new THREE.SkinnedMesh(geometry, material(src.material as THREE.MeshStandardMaterial));
-    mesh.name = src.name;
-    mesh.position.copy(bodyMesh.position);
-    mesh.quaternion.copy(bodyMesh.quaternion);
-    mesh.scale.copy(bodyMesh.scale);
-    bodyMesh.parent!.add(mesh);
-    mesh.bind(new THREE.Skeleton(bones, inverses), bodyMesh.bindMatrix);
-  }
-  return true;
-}
-const IDENTITY = new THREE.Matrix4();
 
 const DOWN = new THREE.Vector3(0, -1, 0);
 const ORIGIN = new THREE.Vector3();
@@ -942,12 +849,13 @@ export class Fighter {
       (look.heroBody2 || look.heroFace2) && maleHero ? loadHeroClothing(look) : undefined,
       look.character === "pohja" && !look.traveller ? loadGltf(pohjaDressUrl).catch(() => loadGltf(pohjaDressUrl)).catch((e) => {
         console.warn("Pohjan soturien vaatteet eivät latautuneet, käytetään vanhoja.", e);
-      }) : undefined])
-      .then(([male, body, axes, gloves, shoeFile, shieldFile, heroGear, clothes, dress]) => {
+      }) : undefined,
+      look.character === "urho" ? loadFolkDress("urho", loadGltf) : null])
+      .then(([male, body, axes, gloves, shoeFile, shieldFile, heroGear, clothes, dress, folkDress]) => {
         if (this.disposed) return;
         const shield = shieldFile?.scene.getObjectByName("shield_hero");
         if (pilot && !shield) console.warn("Hero 2.0 -kilpi puuttuu, käytetään alkuperäistä kilpeä.");
-        this.build(male.scene, body?.scene, axes?.scene, gloves?.scene, shoeFile?.scene, shield, heroGear, clothes, dress?.scene);
+        this.build(male.scene, body?.scene, axes?.scene, gloves?.scene, shoeFile?.scene, shield, heroGear, clothes, dress?.scene, folkDress);
       })
       .catch((e) => console.error("Hahmomallin lataus epäonnistui", e));
     if (spear) debugSpearFighters.add(this);
@@ -969,7 +877,7 @@ export class Fighter {
   }
 
   private build(source: THREE.Object3D, bodySource?: THREE.Object3D, axeSource?: THREE.Object3D, glovesSource?: THREE.Object3D,
-    shoesSource?: THREE.Object3D, shieldSource?: THREE.Object3D, heroGear?: HeroGear, clothes?: HeroClothing, pohjaDress?: THREE.Object3D) {
+    shoesSource?: THREE.Object3D, shieldSource?: THREE.Object3D, heroGear?: HeroGear, clothes?: HeroClothing, pohjaDress?: THREE.Object3D, folkDress?: FolkDress | null) {
     // Naissankarilla ja Pohjan tanakalla/hoikalla vartalo tulee omasta tiedostostaan, varusteet
     // (aseet, kilvet) miehen tiedostosta. Naisen kypärä tulee miehen tiedostosta, Pohjan vartaloiden omastaan.
     const female = !!(this.look.female && bodySource);
@@ -1034,6 +942,7 @@ export class Fighter {
     if (shoePart && useModular && !build && this.look.shoes !== false) attachPart(clone, shoesSource!, shoePart, bodyName);
     // Uuden helman alla reisi mahtuu liikkumaan, joten kilpitorjunnan koko askel on käytössä.
     if (pohjaDress && dressPohja(clone, pohjaDress, build ?? "pohja", bodyName, this.look)) this.braceK = 1;
+    if (folkDress && dressFolk(clone, folkDress, bodyName)) this.braceK = 1;
     const hasTunic = clothes && useModular && dressHero(clone, bodyName, clothes);
     if (hasTunic) this.braceK = 1;
     // Peukalolla ei ole luuta. Miekkakäsi tarvitsee oman, kahvan ympärille veistetyn ihon.

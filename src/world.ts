@@ -3575,7 +3575,7 @@ function populateLakeFarmLife(scene: THREE.Scene, collision: CollisionWorld, pro
     station(FARM_CHILD_SPOTS, "yard", { dwell: [5, 9], run: true }),
   ], {
     url: smithfolkChildUrl, character: "lapsi", scale: 1.04,
-    outfit: { colors: { C_Wool: [2.2, 3.2, 2.4], C_Hair: [2.2, 1.8, 1.4] } },
+    outfit: { colors: { Kyla_wool: [0.78, 0.93, 0.66], C_Wool: [2.2, 3.2, 2.4], C_Hair: [2.2, 1.8, 1.4] } },
   }, 0.3);
   spawn("talonlapsi_b", FARM_TODDLER_SPOTS, pick(["pigs", "pigs", "hens", "table", "fish"]), [
     station(FARM_TODDLER_SPOTS, "pigs", { weight: 2.5, dwell: [14, 26] }),
@@ -3584,7 +3584,7 @@ function populateLakeFarmLife(scene: THREE.Scene, collision: CollisionWorld, pro
     station(FARM_TODDLER_SPOTS, "fish", { dwell: [8, 14] }),
   ], {
     url: smithfolkChildUrl, character: "lapsi", scale: 0.8, pace: 0.85,
-    outfit: { colors: { C_Wool: [5, 2.6, 1.5], C_Hair: [2.2, 3.6, 5.5] } },
+    outfit: { colors: { Kyla_wool: [1.5, 0.72, 0.45], C_Wool: [5, 2.6, 1.5], C_Hair: [2.2, 3.6, 5.5] } },
   }, 0.26);
 
   jobs.push(spawnDog(scene, collision, dogAt, { style: "companion", spots: [...FARM_DOG_SPOTS] }, {

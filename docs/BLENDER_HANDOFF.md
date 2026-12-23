@@ -6,8 +6,12 @@ Kanoninen Blender-mallien ja asset-putkien nykytila. Työtavat ovat `docs/BLENDE
 
 ## Nykytila
 
-Päivitetty 2026-12-23 (Claude, `claude/louhi-manan-laulu`, tarkista merge-tila).
+Päivitetty 2026-12-24 (Claude, `claude/kylan-vaatteet`, tarkista merge-tila).
 
+- **Kylän väen vaatteet** (pelissä v10.20). `folk_dress.py` → `kyla_dress_m.glb` + `kyla_dress.json` (8 miestä, 6,9 Mt),
+  `folk_dress_f.py` → `kyla_dress_f.glb` + `.json` (4 naista, 4,6 Mt); enintään 16 000 kolmiota/hahmo. Molemmat ajetaan
+  taustalla; `-- silti` (naisilla `salli`) vie, vaikka läpäisyraja ylittyy. JSON kertoo piilotettavat materiaalit ja pudotettavat
+  kappaleet. Vartalot, päät ja varusteet tulevat yhä vanhoista tiedostoista. Avoimet viat `VILLAGE_DRESS_GOAL.md`:ssä.
 - **Kotiranta ja muori** (pelissä v10.11, omistaja ei ole nähnyt). `kotiranta.py` → `kotitalo.glb` (`koti_palanut`,
   seinälinjat ±3,1 × ±1,7 m, ovi ja etuseinä kuten `mokki`) ja `muorinkota.glb` (harja 3,6 m, eteinen −Y). Hiilen
   verteksiväri on vaalea ja sinertävä, koska puutekstuuri kertoo sen ruskeaksi. `char_muori.py` → `muori.glb`
@@ -77,11 +81,6 @@ Päivitetty 2026-12-23 (Claude, `claude/louhi-manan-laulu`, tarkista merge-tila)
   `BLENDER_WORKFLOW.md`, "Tarkistus"): kaikki kypärät (`helmet_*`) ja kilpien metalliosat, tietäjän viitta ja kotelo,
   jousineidon huotra sekä osa emännän vaatteista ja koristenauhoista. Kypärän metalli on lisäksi yksipuolinen.
 
-- **Nuori urho** (`char_urho`, `char_build.py`: `build_urho`): `tuck_waist` jatkaa paidan vyön alle ja `skirt(follow=0.85)`
-  saa helman seuraamaan reisiä. Vanhalla sankarilla on yhä vanha helma ja vyön reuna; samat funktiot käyvät.
-  Yhden hahmon voi vaihtaa taustalla `characters.blend`in kopiossa: `CM` olemassa olevista materiaaleista, `build_urho(Ctx())`,
-  `export_characters(out)`; muut GLB:n osat pysyivät täsmälleen samoina. Syvässä pistossa reisi näkyy vielä osittain.
-
 - **Markkinapaikka** (pelissä v08.16:sta): `market_boat.glb`, `market.glb`, `market_goods.glb`, `marketfolk.glb` ja
   `marketfolk_f.glb`; skriptit, solmut ja mitat `docs/MARKET_INTEGRATION.md`. Toinen viltti on koodilla (tyhjä `viltti`-malli puuttuu).
 - **Pohjan soturit ja kirveet** (`pohja_tanakka.glb`, `pohja_hoikka.glb`, `kirveet.glb`; `char_pohja.py`):
@@ -138,7 +137,7 @@ Päivitetty 2026-12-23 (Claude, `claude/louhi-manan-laulu`, tarkista merge-tila)
   `yard.glb` (`yard.py`): `sikolatti` 2,9 × 2,4 m ja `kanakoppi` (orsi 0,6 m), etusivu −Y, origo pohjan keskellä.
 - **Taloesineet** (`household.glb`, `household.py`). Pöytä 2,12 × 0,94 m, pinta 0,76 m. Vuode `BED_TOP` 0,50 m.
 - **Tietäjä** (`villagers.glb`, `char_folk.py` → `run_folk()`): `char_tietaja` (29 700 kolmiota, sama `RIG`) ja `sauva`
-  (ote origossa, linnunpää -Y, nokka +Z). Viitta ja kotelo painotettu vartaloon; vasen käsi viitan alla.
+  (ote origossa, linnunpää -Y, nokka +Z). Vaatteet ja kotelo: `folk_dress.py`.
 - **Louhi** (`char_louhi.py` → `run_louhi()` rakentaa hahmon `characters.blend`iin, kokoelma LOUHI; GLB:n vie nykyään
   `louhi_clips.py`, ks. yllä): `char_louhi` (27 500 kolmiota, naisvartalo ja lepoasento kuin emännällä): musta mekko,
   sininen esiliina, kultaiset solet ja ketjut, helmikaulakoru, puukko, peuran kallo sarvineen päässä (osa hahmoa),
@@ -175,15 +174,6 @@ Päivitetty 2026-12-23 (Claude, `claude/louhi-manan-laulu`, tarkista merge-tila)
   kierry kahvan ympärille. Helmat voivat venyä haara-asennossa.
   Rengaspanssari on varjossa lähes musta. Kypärän kupu on sileä ja
   tekstuuri sama metallilevy kuin muissa osissa.
-- Tietäjän vasen käsi tulee levällään olevassa lepoasennossa viitan läpi;
-  suunniteltu lepoasento pitää käden viitan alla.
-- Emännän pitkä helma kävelyssä (v08.14, koodikävely): pullistuu askeleessa hieman eteen, ei repeämää
-  lähikuvassa. Jousineidon viittaa ei ole vielä kävelytetty. `char_emanta`n hihansuut ja vyö
-  saavat painot lähimmistä vartaloverteksistä (myös reisi ja kyynärvarsi), joten kädet alas laskettuina
-  hihansuut venyvät renkaiksi (`char_market_f.py` korjaa omissaan; vanhaa ei korjattu).
-- Markkinahahmot: lepoasennossa alas lasketut kädet menevät helman/vyön läpi (−14…−27 mm, sama kuin vanhoilla),
-  hartiavaate ja sepän viitta seuraavat vain rintaa (kädet läpi laulu- ja iskuasennoissa), kauppiaan
-  ääri-kävelyssä helmapusku −31 mm.
 - Eläinten tyyli ei ole yhtenäinen: kukko ja kanat ovat käsinmaalattuja,
   koira sileä ja ihmishahmoja lelumaisempi. Possu on porsaan mittasuhteissa.
   Koiran 191 luuta on yhdelle koiralle hyväksyttävä, ei laumalle.
@@ -208,6 +198,8 @@ Päivitetty 2026-12-23 (Claude, `claude/louhi-manan-laulu`, tarkista merge-tila)
 - **Loukkaantunut jousineito**: `lying`-asento (kuin kuollut tietäjä), ei jousta. Tarvitaan istuva/kyljellään-asento.
 
 ## Seuraava Blender-tehtävä
+
+Ehdotettu omistajalle: muorin, matkaväen ja runolaulajan kangas samalle tasolle (`VILLAGE_DRESS_GOAL.md`).
 
 **Rotkon pesä ja kätkö** omistajan rotkotestin jälkeen: havupesä ja luita lipan alle, kätkön kivilaatta ja pronssiesineet
 näkyviksi, puronuoman kivet, maapuu ja kallohonka. Jousi ja

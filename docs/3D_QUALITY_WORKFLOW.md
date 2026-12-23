@@ -281,3 +281,8 @@ Hahmokohtaista videota ei tarvita: helman ja laskosten käytös arvioidaan pelin
 - **Metalli.** `fighter.ts` antaa ympäristöheijastuksen vain, kun `metalness > 0.5`. Kaukaa näkyy tekstuurin
   keskiarvo: mustat reiät tummentavat koko pinnan, joten mittaa myös keskikirkkaus.
 - **Näyttö.** Aurinko, varjo ja vastavalo, lähikuvat hartiasta, vyöstä ja helmasta sekä kuva taistelukameran etäisyydeltä.
+- **Olkapää.** Yli 120 asteen nosto yhdessä nivelessä kuroo hihan kiinni. Vaatteen apuluu `upper_arm_half_*` (peli kääntää
+  sen puolet olkavarren liikkeestä) jakaa taitteen. Hartiaviitan sivuille samat painot kuin hihalle.
+- **Hame ja kädet.** Käsien uppoaminen hameeseen korjataan pelin asennossa, ei kankaassa.
+- **Kuvaus.** Kirjoita GLB kerran kierroksen lopuksi: jokainen kirjoitus lataa pelisivun uudelleen ja katkaisee kuvasarjan.
+- **Vanha varuste uudelleen tehtynä** (kontti, soljet): vertaa myös pinnan materiaalia vanhaan, ei vain muotoa.
