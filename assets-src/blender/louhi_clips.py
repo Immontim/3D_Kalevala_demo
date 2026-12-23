@@ -18,6 +18,8 @@ Leikkeet (30 fps, juuri paikallaan, kasvot -Y):
   rumpu   1,3 s kerta    rummun nosto, vasaran veto ja lyönti (osuma STRIKE_AT s), paluu seisoo-ruutuun 0.
   laulu   4 s silmukka   suolaulu: rumpu koholla, pää taakse, vartalo huojuu; vasara lepää.
   osuma   0,5 s kerta    säpsähdys taaksepäin, paluu seisoo-ruutuun 0.
+  levitys 2,8 s kerta    manan laulun alku: kädet levittyvät hitaasti sivuille, päättyy manaus-ruutuun 0.
+  manaus  5 s silmukka   manan laulu: kädet levällään, pää takana, hidas huojunta.
 """
 import bpy, math, os, sys
 from mathutils import Vector as V, Matrix
@@ -60,6 +62,7 @@ class Louhi:
         FC["measure"](self.rig)
         self.skirt = add_skirt_bones(self.rig)
         self.skirt_verts = reweight_skirt(self.ob)
+        self.waist = free_waist(self.ob)
         shoe_points(self)
         FC["reset"](self.rig)
         self.drum, self.beater = DR["build_all"]()
@@ -192,6 +195,36 @@ def reweight_skirt(ob):
                 ob.vertex_groups[n].add([v.index], h * w / tot, 'REPLACE')
         picked.append(v.index)
     return picked
+
+
+def free_waist(ob):
+    """Vyön ja puvun sivut irti käsivarresta: lepoasennossa käsi riippuu vyötärön vieressä, ja sen painot venyttivät vyön
+    siiviksi, kun kädet levitetään. Kyynär- ja kämmenpainot pois kankaasta ja nahasta, olkavarsi pois kainalon alta."""
+    me = ob.data
+    mat_of = {}
+    for p in me.polygons:
+        for v in p.vertices:
+            mat_of[v] = me.materials[p.material_index].name
+    names = {g.index: g.name for g in ob.vertex_groups}
+    n = 0
+    for v in me.vertices:
+        m = mat_of.get(v.index, "")
+        if "Skin" in m or v.co.z > 1.22:
+            continue
+        gs = {names[g.group]: g.weight for g in v.groups}
+        arm = [k for k in gs if k.startswith(("upper_arm", "forearm", "hand", "finger", "thumb"))]
+        rest = {k: w for k, w in gs.items() if k not in arm and w > 0}
+        if not arm or sum(gs[k] for k in arm) < 1e-4:
+            continue
+        for k in arm:
+            ob.vertex_groups[k].remove([v.index])
+        tot = sum(rest.values())
+        if tot < 0.05:
+            rest, tot = {"spine": 1.0} if v.co.z > 1.0 else {"hips": 1.0}, 1.0
+        for k, w in rest.items():
+            ob.vertex_groups[k].add([v.index], w / tot, 'REPLACE')
+        n += 1
+    return n
 
 
 SKIRT_PIVOT = 0.93            # helmaluiden pää (kääntöpiste)
@@ -418,6 +451,51 @@ def laulu(t):
     return P
 
 
+# ---------- manan laulu ----------
+DRUM_WIDE = ((0.60, -0.12, 1.44), (0.05, -0.98, 0.18), (0.22, 0.10, 1.0))
+BEATER_WIDE = ((-0.60, -0.12, 1.44), (-0.42, -0.22, 0.88))      # otteen paikka ja varren suunta
+LEVITYS = 2.8
+
+
+def beater_at(grip, shaft, face=(0.0, -1.0, 0.0)):
+    shaft = V(shaft).normalized()
+    return tuple(V(grip) + shaft * BEATER_HEAD), tuple(shaft), face
+
+
+def manaus(t):
+    """Manan laulu (silmukka 5 s): kädet levällään, rinta auki ja pää takana; kädet nousevat ja laskevat hitaasti."""
+    w = math.sin(TAU * t)
+    br = math.sin(TAU * 2 * t)
+    P = body(t, 0.7)
+    P["hrot"] = (0.0, 0.03 * w, 0.03 * w)
+    P["spine"] = (-0.05, 0.0, -0.02 * w)
+    P["chest"] = (-0.09 + 0.012 * br, 0.0, -0.02 * w)
+    P["neck"] = (-0.05, 0.0, 0.0)
+    P["head"] = (-0.16 + 0.05 * br, 0.05 * w, 0.02 * w)
+    h, n, u = DRUM_WIDE
+    P["drum"] = ((h[0], h[1], h[2] + 0.025 * w), n, u)
+    g, d = BEATER_WIDE
+    P["beater"] = beater_at((g[0], g[1], g[2] - 0.025 * w), d)
+    P["pole_L"] = (0.5, 0.5, -1.0)
+    P["pole_R"] = (-0.5, 0.5, -1.0)
+    return P
+
+
+def levitys(sec):
+    """Kädet lepoasennosta edestä kaartaen levälleen; vartalo oikenee ja pää nousee samalla."""
+    a, b = seisoo_sec(sec), manaus(0.0)
+    k = FC["ease"](min(1.0, sec / LEVITYS))
+    P = {key: lerp(a[key], b[key], k) for key in a if key in b and key not in ("drum", "beater")}
+    P["drum"] = keyed([(0.0, DRUM_REST), (1.3, ((0.40, -0.33, 1.20), (-0.16, -0.97, 0.12), (0.12, 0.05, 1.0))),
+                       (LEVITYS, DRUM_WIDE)], sec)
+    grip, d = keyed([(0.0, BEATER_HANG), (1.3, ((-0.42, -0.30, 1.14), (-0.10, -0.70, 0.45))), (LEVITYS, BEATER_WIDE)], sec)
+    face = lerp(beater_hang(0.0)[2], (0.0, -1.0, 0.0), k)
+    P["beater"] = beater_at(grip, d, face)
+    P["pole_L"] = lerp((1.0, 0.4, -0.5), (0.5, 0.5, -1.0), k)
+    P["pole_R"] = lerp((-1.0, 0.4, -0.5), (-0.5, 0.5, -1.0), k)
+    return P
+
+
 # ---------- säpsähdys ----------
 def osuma(sec):
     rest = seisoo_sec(sec)
@@ -439,6 +517,8 @@ CLIPS = [   # nimi, asento(t), kesto s, silmukka, avainväli ruutuina; silmukoid
     ("rumpu", rumpu, 1.3, False, 1),
     ("laulu", laulu, 4.0, True, 2),
     ("osuma", osuma, 0.5, False, 1),
+    ("levitys", levitys, LEVITYS, False, 2),
+    ("manaus", manaus, 5.0, True, 3),
 ]
 
 
@@ -541,6 +621,7 @@ def previews(L):
     rep["kavely_etu"] = pose_sheet(L, os.path.join(d, "l_kavely_etu.png"), [kavely(k / 6) for k in range(6)], (-1.0, -3.4, 0.7))
     rep["rumpu"] = pose_sheet(L, os.path.join(d, "l_rumpu.png"), [rumpu(x) for x in (0.0, 0.3, 0.38, 0.52, 0.62, 0.9)], (-1.6, -2.8, 1.25))
     rep["laulu_osuma"] = pose_sheet(L, os.path.join(d, "l_laulu.png"), [laulu(0.0), laulu(0.25), laulu(0.5), osuma(0.12)], (-1.6, -2.8, 1.25))
+    rep["manaus"] = pose_sheet(L, os.path.join(d, "l_manaus.png"), [levitys(x) for x in (0.0, 0.7, 1.4, 2.1, 2.8)] + [manaus(0.25)], (-1.0, -3.6, 1.25))
     return rep
 
 
@@ -681,7 +762,7 @@ def export(L, acts, path):
 def run():
     L = Louhi()
     bpy.context.scene.render.fps = FPS
-    report = {}
+    report = {"vyotaro": L.waist, "materiaalit": [m.name for m in L.ob.data.materials]}
     if PREVIEW:
         report["kuvat"] = previews(L)
     if os.environ.get("LOUHI_ONLY") == "kuvat":

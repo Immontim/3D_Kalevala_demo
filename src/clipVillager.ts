@@ -5,6 +5,7 @@
 import * as THREE from "three";
 import * as SkeletonUtils from "three/examples/jsm/utils/SkeletonUtils.js";
 import type { VillagerAction } from "./folk";
+import { SnowVanish } from "./snowVanish";
 
 /** GLB:n leikkeiden nimet. Kävely on paikallaan tehty silmukka, jonka jalka ei liu'u nopeudella `walkSpeed`. */
 export interface ClipSet {
@@ -14,6 +15,9 @@ export interface ClipSet {
   sing?: string;
   hit?: string;
   drum?: string;
+  /** Manan laulu: käsien levitys (kertaliike) ja sen jälkeinen laulusilmukka. */
+  manaStart?: string;
+  mana?: string;
   /** Kertaliikkeiden tapahtumat: leikkeen nimi → [tapahtuma, aika s]. */
   events?: Record<string, readonly [string, number]>;
 }
@@ -29,11 +33,10 @@ export interface ClipVillagerDef {
 }
 
 const UP = new THREE.Vector3(0, 1, 0);
-const VANISH_SECONDS = 2.2;
 const q1 = new THREE.Quaternion(), q2 = new THREE.Quaternion();
 const v1 = new THREE.Vector3();
 
-type OneShot = "hit" | "drum";
+type OneShot = "hit" | "drum" | "mana";
 
 export class ClipVillager {
   readonly root = new THREE.Group();
@@ -41,16 +44,16 @@ export class ClipVillager {
   private readonly actions = new Map<string, THREE.AnimationAction>();
   private current: THREE.AnimationAction | null = null;
   private readonly head: THREE.Object3D | null;
-  private base: "idle" | "sing" = "idle";
+  private base: "idle" | "sing" | "mana" = "idle";
   private oneShot: { kind: OneShot; action: THREE.AnimationAction; fired: Set<string> } | null = null;
   private speed = 0;
   private look = 0;
   private faceYaw: number | null = null;
   private readonly pending: string[] = [];
   vanishing = false;
-  private vanishT = 0;
-  private baseScale = 1;
-  private baseY = 0;
+  private readonly snow: SnowVanish;
+  /** Viimeksi nähty kulkija: tuuli puhaltaa hänestä katsoen sivulle, jotta hiutaleet näkyvät. */
+  private readonly watcher = new THREE.Vector3();
   onGone: (() => void) | null = null;
 
   constructor(private readonly def: ClipVillagerDef, source: THREE.Object3D, clips: readonly THREE.AnimationClip[]) {
@@ -67,6 +70,7 @@ export class ClipVillager {
       m.frustumCulled = false;
     });
     this.root.add(model);
+    this.snow = new SnowVanish(model);
     this.root.position.set(def.x, def.y, def.z);
     this.root.rotation.y = def.yaw;
     this.mixer = new THREE.AnimationMixer(model);
@@ -85,7 +89,7 @@ export class ClipVillager {
   get busy() { return this.oneShot !== null; }
   get currentAction(): VillagerAction { return this.oneShot?.kind ?? this.base; }
 
-  /** Kohtaamisen ohjaus: paikka, suunta ja nopeus (m/s; kävelyleike nopeudesta). */
+  /** Kohtaamisen ohjaus: paikka, suunta ja nopeus (m/s; kävelyleike nopeudesta, negatiivinen = takaperin). */
   drive(x: number, z: number, yaw: number, speed: number) {
     this.root.position.x = x;
     this.root.position.z = z;
@@ -104,8 +108,10 @@ export class ClipVillager {
   }
 
   setAction(action: VillagerAction) {
-    if (action === "hit" || action === "drum") {
-      const name = action === "hit" ? this.def.clips.hit : this.def.clips.drum;
+    if (action === "hit" || action === "drum" || action === "mana") {
+      const clips = this.def.clips;
+      const name = action === "hit" ? clips.hit : action === "drum" ? clips.drum : clips.manaStart;
+      if (action === "mana") this.base = "mana";
       const a = name ? this.actions.get(name) : undefined;
       if (!a) return;
       a.reset();
@@ -123,11 +129,11 @@ export class ClipVillager {
     return this.pending.splice(0);
   }
 
+  /** Hahmo jähmettyy ja hajoaa ylhäältä alas lumihiutaleiksi (snowVanish.ts). */
   startVanish() {
     this.vanishing = true;
-    this.vanishT = 0;
-    this.baseScale = this.root.scale.x;
-    this.baseY = this.root.position.y;
+    const away = Math.atan2(this.x - this.watcher.x, this.z - this.watcher.z) + 1.25;
+    this.snow.start({ x: Math.sin(away), z: Math.cos(away) });
   }
 
   debug(id: string) {
@@ -149,15 +155,10 @@ export class ClipVillager {
 
   update(dt: number, focus: THREE.Vector3 | null) {
     if (this.vanishing) {
-      // Louhi vaipuu uneen: hahmo pienenee ja painuu maahan, kunnes se poistuu.
-      this.vanishT += dt;
-      const k = Math.min(1, this.vanishT / VANISH_SECONDS);
-      this.root.scale.setScalar(Math.max(0.001, this.baseScale * (1 - k * k)));
-      this.root.position.y = this.baseY - k * k * 0.5;
-      this.mixer.update(dt);
-      if (k >= 1) this.onGone?.();
+      if (this.snow.update(dt)) { this.snow.dispose(); this.onGone?.(); }
       return;
     }
+    if (focus) this.watcher.copy(focus);
     const clips = this.def.clips;
     if (this.faceYaw !== null && !this.oneShot) {
       const d = Math.atan2(Math.sin(this.faceYaw - this.yaw), Math.cos(this.faceYaw - this.yaw));
@@ -176,8 +177,9 @@ export class ClipVillager {
       if (t >= shot.action.getClip().duration - 0.02 || !shot.action.isRunning()) this.oneShot = null;
     }
     if (!this.oneShot) {
-      const moving = this.speed > 0.05;
-      const name = moving ? clips.walk : this.base === "sing" && clips.sing ? clips.sing : clips.idle;
+      const moving = Math.abs(this.speed) > 0.05;
+      const still = this.base === "sing" ? clips.sing : this.base === "mana" ? clips.mana : undefined;
+      const name = moving ? clips.walk : still ?? clips.idle;
       this.play(name, 0.3);
       if (moving) this.current?.setEffectiveTimeScale(this.speed / clips.walkSpeed);
       else this.current?.setEffectiveTimeScale(1);
@@ -189,7 +191,7 @@ export class ClipVillager {
   /** Pää kääntyy kulkijaan leikkeen asennon päälle (vain seisoessa levossa). */
   private lookAt(dt: number, focus: THREE.Vector3 | null) {
     let want = 0;
-    if (focus && !this.oneShot && this.base === "idle" && this.speed <= 0.05) {
+    if (focus && !this.oneShot && this.base === "idle" && Math.abs(this.speed) <= 0.05) {
       const dx = focus.x - this.x, dz = focus.z - this.z;
       const d = Math.hypot(dx, dz);
       let a = Math.atan2(dx, dz) - this.yaw;

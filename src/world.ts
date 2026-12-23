@@ -3809,6 +3809,7 @@ function populateCairnLife(scene: THREE.Scene, collision: CollisionWorld) {
 /** Louhen GLB:n leikkeet. Rummun lyöntileikkeen osumahetki lähettää noitasäkeen (engine/louhi.ts). */
 export const LOUHI_CLIPS = {
   idle: "seisoo", walk: "kavely", walkSpeed: 0.55, sing: "laulu", hit: "osuma", drum: "rumpu",
+  manaStart: "levitys", mana: "manaus",
   events: { rumpu: ["strike", 0.52] },
 } as const satisfies ClipSet;
 

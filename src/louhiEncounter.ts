@@ -56,9 +56,10 @@ export interface LouhiEncounterConfig {
 export const LOUHI_ENCOUNTER: Readonly<LouhiEncounterConfig> = {
   guardCount: 2,
   initialAbilityDelay: 6,
-  // Louhi seuraa nyt sankaria eikä tämä pääse pois kantamalta: suolaulun väli pidempi kuin paikallaan seisovalla.
+  // Sankari ei pääse Louhen kantamalta: suolaulun väli pidempi kuin paikallaan seisovalla.
   abilityCooldown: 20,
-  castRange: 8,
+  // Louhi seuraa noin kahdeksan metrin päästä (louhiMove.ts), joten kantama on hieman sitä pidempi.
+  castRange: 10,
   bogCastSeconds: 18,
   bogSeconds: 4,
   bogDamagePerSecond: 5,

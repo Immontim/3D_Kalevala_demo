@@ -1,7 +1,7 @@
 import * as THREE from "three";
 import { SONG_SLOT_ACTIONS, codeLabel } from "../bindings";
 import { renderVerbatim, t } from "../i18n";
-import { BASE_RUNES, RuneKind, SONG, SONGS, SONG_SLOTS, SongId, SongNote, SongPattern, SongScore, baseHits, beatGap, healOnHit, pressNote, slotPositions, songNotes, songOutcome, songScore, songSlots, staminaOnHit } from "../songLogic";
+import { BASE_RUNES, RuneKind, SONG, SONGS, SONG_SLOTS, SongId, SongNote, SongPattern, SongScore, baseHits, beatGap, healOnHit, pressNote, slotPositions, songNotes, songOutcome, songScore, songSlots, staminaOnHit, stolenNote } from "../songLogic";
 import { ARENA } from "../world";
 import { setState } from "./actor";
 import { talkTo } from "./dialogue";
@@ -96,7 +96,7 @@ export const slotEls: HTMLDivElement[] = SONG_SLOTS.map((id, i) => {
 export function songAvailable(id: SongId | null): id is SongId {
   if (id === null) return false;
   const flags = campaignStore().get().engine.flags;
-  if (!songSlots(flags).includes(id)) return false;
+  if (!songSlots(flags).includes(id) || g.encounter.songBlocked?.(id)) return false;
   if (heroAtPeace()) {
     if (id === "heal" && (!flags["archer.wounded"] || flags["archer.healed"] || flags["archer.dead"])) return false;
     // Rauhassa laulaa voi vain rauhan laulun (Pohjolan uni) tai laulun, jonka kohde on kuuluvilla (parannus jousineidolle).
@@ -131,6 +131,9 @@ export const SONG_AUDIENCE_RANGE = 6;
  * puhuteltava. Näin pihan koira tai kana vuoteen vieressä ei vie parannuslaulua neidolta.
  */
 function songListener(id: SongId) {
+  const fixed = g.encounter.songListener?.(id);
+  const heard = fixed ? TALKABLES.find((t) => t.id === fixed) : undefined;
+  if (heard) return heard;
   const targets = SONGS[id].peaceTargets;
   if (targets) {
     const target = nearestTalkable(g.player.pos, SONG_AUDIENCE_RANGE, TALKABLES.filter((t) => targets.includes(t.id)));
@@ -287,8 +290,15 @@ export function judge(i: number, hit: boolean) {
   s.runes[i].classList.add(hit ? "hit" : "miss");
   s.zones[i].classList.add(hit ? "hit" : "miss");
   if (note.kind === "rival") {
-    // Louhen riimu: osuma on virhe (vähennys tulee laulun lopputulokseen), ohi mennyt on oikein eikä soi.
-    if (hit) { sfx.pluck(i + 1, false, note.lane); flash("#b0281c", 0.22); }
+    // Louhen riimu: osuma on virhe ja vie seuraavan oman riimun; ohi mennyt on oikein eikä soi.
+    if (!hit) return;
+    sfx.pluck(i + 1, false, note.lane);
+    flash("#b0281c", 0.22);
+    const lost = stolenNote(s.notes, s.results);
+    if (lost < 0) return;
+    s.notes[lost].stolen = true;
+    s.runes[lost].classList.add("stolen");
+    judge(lost, false);
     return;
   }
   sfx.pluck(i + 1, hit, note.lane);
@@ -384,7 +394,7 @@ export function endSong(id: SongId, success: boolean, rootTime: number, score: S
     }
     // Vaikutus tulee sääntöjen kautta (Louhen karkotus); ilman kuulijaa laulu vain kaikuu.
     if (success && posted.saved && posted.result.messages.length) {
-      sfx.swamp();
+      sfx.snowGust();
       fx.shake = 0.2;
       showWorldMessages(posted.result.messages, 3.6);
     }
@@ -407,10 +417,13 @@ export function endSong(id: SongId, success: boolean, rootTime: number, score: S
   } else {
     showMsg(t("song.failed"), t("song.rhythmFailed"), 1.6);
   }
+  g.encounter.onPlayerSongEnd?.(id, success);
 }
 
 /** Vastustajan isku osui kesken laulun: loitsu raukeaa ja aika palaa heti normaaliksi. */
 export function interruptSong() {
+  const id = songState?.id;
   closeSong(true);
   showMsg(t("song.failed"), t("song.interrupted"), 1.6);
+  if (id) g.encounter.onPlayerSongEnd?.(id, false);
 }

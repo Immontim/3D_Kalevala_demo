@@ -6,13 +6,12 @@ Kanoninen Blender-mallien ja asset-putkien nykytila. Työtavat ovat `docs/BLENDE
 
 ## Nykytila
 
-Päivitetty 2026-12-22 (Claude, `claude/kodin-mallit`, tarkista merge-tila).
+Päivitetty 2026-12-23 (Claude, `claude/louhi-manan-laulu`, tarkista merge-tila).
 
-- **Kotiranta ja muori** (pelissä v10.11, omistaja ei ole nähnyt). `kotiranta.py` (5 s) → `kotitalo.glb` (`koti_palanut`, 9 300 kolmiota,
-  seinälinjat ±3,1 × ±1,7 m, ovi ja etuseinä kuten `mokki`) ja `muorinkota.glb` (10 100, harja 3,6 m, eteinen −Y). Hiilen
-  verteksiväri on vaalea ja sinertävä, koska puutekstuuri kertoo sen ruskeaksi. `char_muori.py` (45 s) → `muori.glb`
-  (3,1 Mt, 1,53 m, näkyvissä 36 000 kolmiota, budjetin yli) matkaväen putkella; ajotapa skriptin alussa. Kävelyleikkeessä kääre
-  puhkaisee helman 4 cm, mutta peli ei käytä leikettä.
+- **Kotiranta ja muori** (pelissä v10.11, omistaja ei ole nähnyt). `kotiranta.py` → `kotitalo.glb` (`koti_palanut`,
+  seinälinjat ±3,1 × ±1,7 m, ovi ja etuseinä kuten `mokki`) ja `muorinkota.glb` (harja 3,6 m, eteinen −Y). Hiilen
+  verteksiväri on vaalea ja sinertävä, koska puutekstuuri kertoo sen ruskeaksi. `char_muori.py` → `muori.glb`
+  (3,1 Mt, 36 000 kolmiota, budjetin yli); ajotapa skriptin alussa. Kävelyssä kääre puhkaisee helman, peli ei käytä sitä.
 
 - **Hero 2.0** Aja `blender --background --factory-startup --python-exit-code 1 --python assets-src/blender/hero_sword.py -- preview`.
   Samoin `hero_belt` ja `hero_shield`. Paikalliset .blend → assets/*.glb. Kilpi Ø760 mm, etu −Y, ote (0,30,0) mm.
@@ -35,7 +34,8 @@ Päivitetty 2026-12-22 (Claude, `claude/kodin-mallit`, tarkista merge-tila).
   miehen nilkan koukistuessa. Naista ei ole nähty liikkeessä.
 
 - **Louhen rumpu ja leikkeet** (v09.27): `louhi_drum.py`, `louhi_clips.py` (`characters.blend`in kopiolla, helmaluut) →
-  `louhi.glb`; `rumpu`-osuma 0,52 s. Kantaiskussa kenkä näkyy helman alta.
+  `louhi.glb` (2,2 Mt); `rumpu`-osuma 0,52 s. Kantaiskussa kenkä näkyy helman alta. Manan laulu: `levitys` 2,8 s ja
+  `manaus` 5 s (silmukka). `free_waist()` poistaa käsivarsien painot vyöltä ja mekon kyljistä, muuten ne venyvät siiviksi.
 
 - **Taisteluhansikkaat** (`gloves.glb`, 702 kt; `gloves.py`, taustalla alle minuutti). Solmut `hanskat_hero|pohja|f|tanakka|hoikka`
   (noin 3 200 kolmiota/vartalo) luurangoissa `RIG_*` samoilla luiden nimillä; suojan alku ja loppu vartaloittain `FILES`issa.

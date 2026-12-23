@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { ARC_ASPECT, BASE_RUNES, MAX_LANE_RUN, HEAL_VERSES, PAUSE_MIN_SHARE, SLEEP_VERSES, SONG, SONGS, SONG_SLOTS, SONG_UNLOCK_FLAG, SONG_VERSES, STRENGTH_VERSES, arcExtent, arcLayout, arcMid, arcPath, halfLength, ringRadii, beatGap, fadeOpacity, healOnHit, inZone, pressNote, slotPositions, songBeats, songNotes, songScore, baseHits, SongNote, stepBogDot, songLead, songOutcome, songSlots, staminaOnHit, versePlace, zoneHalf } from "./songLogic";
+import { ARC_ASPECT, BASE_RUNES, MAX_LANE_RUN, HEAL_VERSES, PAUSE_MIN_SHARE, SLEEP_VERSES, SONG, SONGS, SONG_SLOTS, SONG_UNLOCK_FLAG, SONG_VERSES, STRENGTH_VERSES, arcExtent, arcLayout, arcMid, arcPath, halfLength, ringRadii, beatGap, fadeOpacity, healOnHit, inZone, pressNote, slotPositions, songBeats, songNotes, songScore, stolenNote, baseHits, SongNote, stepBogDot, songLead, songOutcome, songSlots, staminaOnHit, versePlace, zoneHalf } from "./songLogic";
 
 describe("laulun osuma-alueet", () => {
   it("jokainen alue on edellistä lyhyempi", () => {
@@ -211,10 +211,21 @@ describe("riimuradat", () => {
     expect(pressNote(notes, [null, null], 0, 1)).toEqual({ index: 0, hit: true });
     expect(pressNote(notes, [null, null], 1, 1)).toEqual({ index: 1, hit: false });
   });
-  it("Louhen riimu vähentää osuman, bonus lasketaan erikseen", () => {
+  it("Louhen riimuun osuminen vie seuraavan oman riimun, eikä menetetyn painaminen vie lisää", () => {
+    const notes: SongNote[] = [note("own", 0, 1), note("rival", 0, 2), note("bonus", 1, 3), note("own", 1, 4), note("own", 0, 5)];
+    expect(stolenNote(notes, [true, true, null, null, null])).toBe(3);
+    expect(stolenNote(notes, [true, true, true, true, true])).toBe(-1);
+    notes[3].stolen = true;
+    expect(pressNote(notes, [true, true, true, false, null], 1, 4)).toBeNull();
+    expect(pressNote(notes, [true, true, true, false, null], 0, 4)).toEqual({ index: 4, hit: false });
+  });
+  it("viimeinen riimu ei ole Louhen", () => {
+    for (let seed = 1; seed < 60; seed++) expect(songNotes({ own: 8, rival: 4 }, 0, seeded(seed)).at(-1)!.kind).toBe("own");
+  });
+  it("Louhen ja bonusriimut lasketaan erikseen omista osumista", () => {
     const notes = [note("own", 0, 1), note("own", 1, 2), note("rival", 0, 3), note("bonus", 1, 4)];
     expect(songScore(notes, [true, true, false, true])).toEqual({ hits: 2, total: 2, rivalHits: 0, bonusHits: 1 });
-    expect(songScore(notes, [true, true, true, false])).toEqual({ hits: 1, total: 2, rivalHits: 1, bonusHits: 0 });
+    expect(songScore(notes, [true, true, true, false])).toEqual({ hits: 2, total: 2, rivalHits: 1, bonusHits: 0 });
     expect(songScore(notes, [false, false, true, false]).hits).toBe(0);
   });
   it("raja ja teho suhteutetaan riimujen määrään", () => {

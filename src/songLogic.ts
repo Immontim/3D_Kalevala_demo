@@ -46,8 +46,6 @@ export const SONG = {
   healPerHit: 5,
   /** Voimistava laulu: kestävyyttä jokaisesta osumasta, heti osuman hetkellä. */
   staminaPerHit: 5,
-  /** Louhen riimuun osuminen vie näin monta omaa osumaa. */
-  rivalPenalty: 1,
   /** Laulun voimaa takaisin jokaisesta osutusta bonusriimusta, kun laulu päättyy (keskeytynyt laulu ei palauta). */
   bonusPower: 15,
   /** Pohjolan uni hidastaa elossa olevien vastustajien kaikkea toimintaa onnistuneen laulun jälkeen. */
@@ -122,12 +120,14 @@ export interface SongNote {
   half: number;
   /** Järjestysnumero oman lajin sisällä (oma riimu k laulaa säkeen k). */
   order: number;
+  /** Louhen riimuun osuminen vei tämän riimun: se on jo menetetty, eikä sen painaminen vie enää seuraavaa. */
+  stolen?: boolean;
 }
 
 /** Samalla radalla on peräkkäin enintään näin monta riimua, jotta kumpikin nappi pysyy käytössä. */
 export const MAX_LANE_RUN = 3;
 
-/** Arpoo laulun riimut: lajien järjestys, radat ja ajat. Ensimmäinen riimu on aina oma. */
+/** Arpoo laulun riimut: lajien järjestys, radat ja ajat. Ensimmäinen riimu on aina oma, eikä viimeinen ole Louhen. */
 export function songNotes(pattern: SongPattern, playAt: number, rng: () => number = Math.random): SongNote[] {
   const count = (n: number | undefined, fallback: number) => Math.max(0, Math.round(n ?? fallback));
   const own = Math.max(1, count(pattern.own, BASE_RUNES));
@@ -138,6 +138,11 @@ export function songNotes(pattern: SongPattern, playAt: number, rng: () => numbe
   for (let i = kinds.length - 1; i > 1; i--) {
     const j = 1 + Math.floor(rng() * i);
     [kinds[i], kinds[j]] = [kinds[j], kinds[i]];
+  }
+  // Louhen riimun hinta on seuraava oma riimu, joten sen perässä pitää olla jotain menetettävää.
+  if (kinds.at(-1) === "rival") {
+    const swap = kinds.lastIndexOf("own");
+    if (swap > 0) [kinds[swap], kinds[kinds.length - 1]] = [kinds[kinds.length - 1], kinds[swap]];
   }
   const beats = songBeats(kinds.length, playAt, rng);
   const seen: Record<RuneKind, number> = { own: 0, rival: 0, bonus: 0 };
@@ -159,14 +164,21 @@ export function songNotes(pattern: SongPattern, playAt: number, rng: () => numbe
 export function pressNote(
   notes: readonly SongNote[], results: readonly (boolean | null)[], lane: SongLane, now: number,
 ): { index: number; hit: boolean } | null {
-  const inside = notes.findIndex((n, i) => results[i] === null && n.lane === lane && Math.abs(now - n.at) <= n.half);
+  const underMarker = (n: SongNote) => n.lane === lane && Math.abs(now - n.at) <= n.half;
+  const inside = notes.findIndex((n, i) => results[i] === null && underMarker(n));
   if (inside >= 0) return { index: inside, hit: true };
+  if (notes.some((n) => n.stolen && underMarker(n))) return null;
   const next = notes.findIndex((n, i) => results[i] === null && n.kind !== "rival");
   return next >= 0 ? { index: next, hit: false } : null;
 }
 
+/** Oma riimu, jonka osuma Louhen riimuun vie: seuraava vielä ratkaisematon. −1 = omia ei ole enää jäljellä. */
+export function stolenNote(notes: readonly SongNote[], results: readonly (boolean | null)[]): number {
+  return notes.findIndex((n, i) => n.kind === "own" && results[i] === null);
+}
+
 export interface SongScore {
-  /** Omat osumat, joista on vähennetty osumat Louhen riimuihin. */
+  /** Osumat omiin riimuihin. */
   hits: number;
   /** Omien riimujen määrä. */
   total: number;
@@ -175,10 +187,9 @@ export interface SongScore {
 }
 export function songScore(notes: readonly SongNote[], results: readonly (boolean | null)[]): SongScore {
   const pressed = (kind: RuneKind) => notes.filter((n, i) => n.kind === kind && results[i] === true).length;
-  const rivalHits = pressed("rival");
   return {
-    hits: Math.max(0, pressed("own") - rivalHits * SONG.rivalPenalty),
-    total: notes.filter((n) => n.kind === "own").length, rivalHits, bonusHits: pressed("bonus"),
+    hits: pressed("own"),
+    total: notes.filter((n) => n.kind === "own").length, rivalHits: pressed("rival"), bonusHits: pressed("bonus"),
   };
 }
 

@@ -5,7 +5,9 @@ import * as THREE from "three";
 import { angleBetween, inStrikeZone } from "../combat";
 import { clipVillager, setVillagerAction, villagerPosition } from "../folk";
 import type { ClipVillager } from "../clipVillager";
-import { addCurse } from "../map/longEffects";
+import { activeLongEffects, addCurse } from "../map/longEffects";
+import { createManaState, loseManaDuel, manaProgress, MANA_SONG, stepMana, type ManaEffect, type ManaState } from "../manaSong";
+import { louhiPost, orbitPoint, walkFacing, type Spot } from "../louhiMove";
 import { t, type TextKey } from "../i18n";
 import {
   LOUHI_ENCOUNTER,
@@ -21,12 +23,16 @@ import { setState, type Actor } from "./actor";
 import { $ } from "./dom";
 import { addEnemy } from "./enemies";
 import type { Encounter } from "./encounter";
+import { exitState } from "./exit";
+import { cancelDraw } from "./hunt";
+import { clearInputs } from "./input";
+import { clearManaVerses, dropManaVerse, updateManaVerses } from "./manaVerses";
 import { emitSparks } from "./effects";
 import { flash, showMsg } from "./hud";
 import { killActor } from "./melee";
 import { ENEMIES } from "./skirmish";
-import { songState } from "./song";
-import { fx, g, sfx } from "./state";
+import { songState, startSong } from "./song";
+import { aim, fx, g, sfx } from "./state";
 import { campaignStore } from "./store";
 import { world } from "./view";
 import { WITCH_VERSE } from "../witchVerseLogic";
@@ -48,12 +54,21 @@ const guardActors = new Set<Actor>();
 let drumTold = false;
 
 /**
- * Louhen liike taistelussa: seuraa sankaria hitaasti ja pysähtyy noin viiden metrin päähän (Pohjolan uni
- * kantaa kuusi metriä). Ei peräänny, joten sankari pääsee lähelle. Pysyy `LEASH` metrin säteellä paikastaan
- * kuljettavalla alueella eikä kävele laulun, rummun lyönnin tai sankarin oman laulun aikana.
+ * Louhen liike taistelussa: hän hakeutuu soturiensa taakse noin kahdeksan metrin päähän sankarista (louhiMove.ts).
+ * Hän on selvästi sankaria (3,4 m/s) hitaampi, joten rohkea pääsee iholle. Ei kävele laulun, rummun lyönnin tai
+ * sankarin oman laulun aikana. `resume`/`stop` = matka paikasta, jolla liike alkaa ja loppuu; `replan` = paikan haku (s).
  */
-export const LOUHI_MOVE = { speed: 0.55, stop: 5.0, resume: 6.0, leash: 8.5, radius: 0.4, turnRate: 1.6 } as const;
+export const LOUHI_MOVE = { speed: 1.15, stop: 0.35, resume: 1.3, radius: 0.4, turnRate: 2.6, replan: 0.35 } as const;
 let walking = false;
+let post: Spot | null = null;
+let postAge = 0;
+
+/** Manan laulu soturien kaaduttua (manaSong.ts); null = ei käynnissä. */
+let mana: ManaState | null = null;
+/** Pelaaja kaatuu juuri manan lauluun: kohtaus hoitaa kuoleman itse. */
+let manaFall = false;
+let deathReturn: { at: number; go: () => void } | null = null;
+const DEATH_RETURN_DELAY = 4.2;
 
 export function configureLouhiEncounter(louhiPresent: boolean) {
   state = createLouhiEncounterState(louhiPresent ? "present" : "banished");
@@ -61,6 +76,10 @@ export function configureLouhiEncounter(louhiPresent: boolean) {
   guardActors.clear();
   drumTold = false;
   walking = false;
+  post = null;
+  mana = null;
+  manaFall = false;
+  deathReturn = null;
   clearVerses();
 }
 
@@ -121,7 +140,8 @@ function applyEffects(effects: readonly LouhiEncounterEffect[]) {
       case "battle-cleared":
         dissolveVerses();
         setVillagerAction("louhi", "idle");
-        showMsg(t("world.louhi.guardsDown"), t("world.louhi.guardsDownSub"), 3);
+        showMsg(t("world.louhi.guardsDown"), "", MANA_SONG.delay + 0.6);
+        if (present()) mana = createManaState();
         break;
     }
   }
@@ -159,14 +179,13 @@ const tmpLouhi = new THREE.Vector3();
 const yawTo = (fromX: number, fromZ: number, x: number, z: number) => Math.atan2(x - fromX, z - fromZ);
 const wrap = (a: number) => Math.atan2(Math.sin(a), Math.cos(a));
 
-/** Askel, joka ei vie esteeseen eikä kuljettavan alueen tai talutusnuoran ulkopuolelle; liukuu tarvittaessa akselia pitkin. */
+/** Askel, joka ei vie esteeseen eikä kuljettavan alueen ulkopuolelle; liukuu tarvittaessa akselia pitkin. */
 function freeStep(x: number, z: number, dx: number, dz: number): { x: number; z: number } {
   // Louhen oma paikka on kuljettavan alueen reunan takana: askel kelpaa, jos se on alueella tai vie sitä kohti.
   const depth0 = walkableDepth(LAYOUT, x, z);
   const ok = (px: number, pz: number) => {
     const depth = walkableDepth(LAYOUT, px, pz);
     return (depth > LOUHI_MOVE.radius || depth > depth0)
-      && Math.hypot(px - LOUHI_AT.x, pz - LOUHI_AT.z) <= LOUHI_MOVE.leash
       && world.collision.discFree(px, pz, LOUHI_MOVE.radius, (c) => c.id === "folk:louhi");
   };
   if (ok(x + dx, z + dz)) return { x: x + dx, z: z + dz };
@@ -175,41 +194,125 @@ function freeStep(x: number, z: number, dx: number, dz: number): { x: number; z:
   return { x, z };
 }
 
-/** Louhen paikka ja suunta tälle askeleelle. Taistelun ulkopuolella hän palaa hitaasti paikalleen. */
-function steerLouhi(body: ClipVillager, dt: number) {
-  if (body.vanishing) return;
-  const fighting = state.battle === "active" && state.presence === "present" && g.player.state !== "dead";
-  const busy = body.busy || state.action.kind === "casting" || songState !== null;
-  let goal: { x: number; z: number } | null = null;
-  let face = body.yaw;
-  if (fighting) {
-    const p = g.player.pos;
-    const d = Math.hypot(p.x - body.x, p.z - body.z);
-    walking = !busy && (walking ? d > LOUHI_MOVE.stop : d > LOUHI_MOVE.resume);
-    face = yawTo(body.x, body.z, p.x, p.z);
-    if (walking) goal = p;
-  } else if (state.battle === "cleared" && Math.hypot(body.x - LOUHI_AT.x, body.z - LOUHI_AT.z) > 0.25 && !busy) {
-    goal = LOUHI_AT;
-    face = yawTo(body.x, body.z, LOUHI_AT.x, LOUHI_AT.z);
-    walking = true;
-  } else {
-    walking = false;
-    if (!fighting) return;            // rauhassa dialogi kääntää Louhea (turnToward), ei ohjaus
+/** Askelyritykset esteen ohi: ensin suoraan, sitten yhä jyrkemmin samalle puolelle kuin viimeksi. */
+const DETOURS = [0, 0.6, 1.2, 1.8] as const;
+let detourSide: 1 | -1 = 1;
+
+function walkToward(x: number, z: number, to: Spot, length: number): Spot {
+  const dir = yawTo(x, z, to.x, to.z);
+  for (const side of [detourSide, -detourSide as 1 | -1]) {
+    for (const off of DETOURS) {
+      const a = dir + side * off;
+      const moved = freeStep(x, z, Math.sin(a) * length, Math.cos(a) * length);
+      if (Math.hypot(moved.x - x, moved.z - z) > length * 0.6) { detourSide = side; return moved; }
+    }
   }
-  const turn = wrap(face - body.yaw);
-  const step = LOUHI_MOVE.turnRate * dt;
-  const yaw = body.yaw + Math.max(-step, Math.min(step, turn));
+  return { x, z };
+}
+
+/** Seisomapaikaksi kelpaava kohta kalmistolla. */
+const standable = (x: number, z: number) => walkableDepth(LAYOUT, x, z) > LOUHI_MOVE.radius
+  && world.collision.discFree(x, z, LOUHI_MOVE.radius, (c) => c.id === "folk:louhi");
+
+/** Louhen paikka ja suunta tälle askeleelle: soturien takana noin kahdeksan metriä sankarista (louhiMove.ts). */
+function steerLouhi(body: ClipVillager, dt: number) {
+  if (body.vanishing || dt <= 0) return;
+  const singing = mana !== null && mana.phase !== "waiting";
+  const fighting = state.battle === "active" && state.presence === "present" && g.player.state !== "dead";
+  if (!fighting && !mana) { walking = false; return; }      // rauhassa dialogi kääntää Louhea (turnToward), ei ohjaus
+  const p = g.player.pos;
+  const toPlayer = yawTo(body.x, body.z, p.x, p.z);
+  const busy = body.busy || singing || state.action.kind === "casting" || songState !== null;
+  postAge += dt;
+  if (fighting && !busy && (!post || postAge > LOUHI_MOVE.replan)) {
+    postAge = 0;
+    post = louhiPost(p, g.enemies.map((e) => ({ x: e.pos.x, z: e.pos.z })), body, standable);
+  }
+  const off = post ? Math.hypot(post.x - body.x, post.z - body.z) : 0;
+  walking = fighting && !busy && post !== null && (walking ? off > LOUHI_MOVE.stop : off > LOUHI_MOVE.resume);
+  const target = walking && post ? orbitPoint(p, body, post) : null;
+  const facing = target ? walkFacing(yawTo(body.x, body.z, target.x, target.z), toPlayer) : { yaw: toPlayer, direction: 1 as const };
+  const turn = wrap(facing.yaw - body.yaw);
+  const limit = LOUHI_MOVE.turnRate * dt;
+  const yaw = body.yaw + Math.max(-limit, Math.min(limit, turn));
   let { x, z } = body;
   let speed = 0;
-  // Kävellään vasta, kun katse on suunnilleen menosuuntaan; muuten käännytään ensin.
-  if (goal && Math.abs(turn) < 0.6 && dt > 0) {
-    const dir = yawTo(x, z, goal.x, goal.z);
-    const moved = freeStep(x, z, Math.sin(dir) * LOUHI_MOVE.speed * dt, Math.cos(dir) * LOUHI_MOVE.speed * dt);
-    speed = Math.hypot(moved.x - x, moved.z - z) / dt;
+  // Kävellään vasta, kun vartalo on suunnilleen menosuunnassa; muuten käännytään ensin.
+  if (target && Math.abs(turn) < 0.7) {
+    const moved = walkToward(x, z, target, Math.min(LOUHI_MOVE.speed * dt, off));
+    speed = (Math.hypot(moved.x - x, moved.z - z) / dt) * facing.direction;
     x = moved.x;
     z = moved.z;
   }
   body.drive(x, z, yaw, speed);
+}
+
+// ---------- manan laulu ----------
+
+const present = () => state.presence === "present";
+const manaActive = () => mana !== null && mana.phase !== "done" && present();
+
+function endMana() {
+  mana = null;
+  faceLeft = 0;
+  clearManaVerses();
+  sfx.stopManaDrone();
+}
+
+function applyMana(effects: readonly ManaEffect[]) {
+  for (const effect of effects) {
+    switch (effect.kind) {
+      case "spread-arms":
+        setVillagerAction("louhi", "mana");
+        showMsg(t("world.louhi.mana"), t(knowsSleep() && !mana?.duelLost ? "world.louhi.manaAnswer" : "world.louhi.manaFlee"), MANA_SONG.spread);
+        break;
+      case "open-duel":
+        clearInputs();
+        cancelDraw();
+        startSong("sleep");
+        faceLeft = 0.9;
+        break;
+      case "verse":
+        dropManaVerse(effect.index);
+        sfx.drum(0.55);
+        break;
+      case "player-falls":
+        manaFall = true;
+        g.player.hp = 0;
+        killActor(g.player);
+        break;
+    }
+  }
+}
+
+function knowsSleep() { return campaignStore().get().engine.flags["song.sleep.learned"] === true; }
+
+/** Kaksinlaulun alussa sankari kääntyy Louheen, jotta laulajat näkevät toisensa. */
+let faceLeft = 0;
+function faceLouhi(realDt: number) {
+  const body = clipVillager("louhi");
+  if (faceLeft <= 0 || !body) return;
+  faceLeft -= realDt;
+  const p = g.player;
+  const turn = wrap(yawTo(p.pos.x, p.pos.z, body.x, body.z) - aim.yaw) * (1 - Math.exp(-7 * realDt));
+  aim.yaw += turn;
+  p.yaw = aim.yaw;
+}
+
+function updateMana(dt: number) {
+  if (!mana || !manaActive()) return;
+  const out = stepMana(mana, {
+    dt,
+    ready: songState === null && g.player.state !== "rooted",
+    knowsSleep: knowsSleep(),
+    escaping: exitState().fading,
+  });
+  mana = out.state;
+  applyMana(out.effects);
+  if (!mana) return;
+  const progress = manaProgress(mana);
+  if (mana.phase !== "waiting") sfx.setManaDrone(progress);
+  updateManaVerses(dt, progress);
 }
 
 /** Rummun osumahetki: ääni ja uusi säe kohti sankaria. */
@@ -251,7 +354,11 @@ function applyVerseHit(hit: VerseHit) {
 /** Restart: Louhi takaisin paikalleen ja säkeet pois (maailmaa ei rakenneta uudelleen). */
 function resetLouhiBody() {
   clearVerses();
+  endMana();
+  manaFall = false;
+  deathReturn = null;
   walking = false;
+  post = null;
   const body = clipVillager("louhi");
   if (!body || body.vanishing) return;
   body.drive(LOUHI_AT.x, LOUHI_AT.z, yawTo(LOUHI_AT.x, LOUHI_AT.z, CUPSTONE.x, CUPSTONE.z), 0);
@@ -259,16 +366,26 @@ function resetLouhiBody() {
 }
 
 export const louhiEncounter: Encounter = {
-  peaceful: true,
+  // Manan laulun aikana ei ole rauha, vaikka sotureita ei enää ole: ase pysyy kädessä eikä Louhelle puhuta.
+  get peaceful() { return !manaActive(); },
 
   start() {
     $("wave").textContent = "";
     resetLouhiBody();
+    // Manan lauluun kaatunut aloittaa kohtaamisen alusta (vain suoraan avattu kohtaus; kartalta tullut palaa kartalle).
+    if (state.battle === "cleared" && present()) state = createLouhiEncounterState();
     if (state.battle === "active") restartActiveBattle();
     else showMsg(t("cairnfield.title"), t("cairnfield.sub"), 3);
   },
 
-  update(dt, _realDt) {
+  update(dt, realDt = dt) {
+    if (deathReturn && g.realTime >= deathReturn.at) {
+      const { go } = deathReturn;
+      deathReturn = null;
+      endMana();
+      go();
+      return;
+    }
     if (g.player.state === "dead") return;
     const louhi = villagerPosition("louhi", tmpLouhi) ?? tmpLouhi.set(LOUHI_AT.x, 0, LOUHI_AT.z);
     const effects = step({
@@ -279,6 +396,8 @@ export const louhiEncounter: Encounter = {
       playerRooted: g.player.state === "rooted",
     });
     applyEffects(effects);
+    updateMana(dt);
+    faceLouhi(realDt);
     const body = clipVillager("louhi");
     if (body) {
       steerLouhi(body, dt);
@@ -293,8 +412,42 @@ export const louhiEncounter: Encounter = {
     applyEffects(step({ type: "guard-down", now: g.realTime }));
   },
 
+  songPattern(songId: SongId) {
+    return songId === "sleep" && manaActive() ? { rival: MANA_SONG.rivalRunes } : {};
+  },
+  songListener(songId: SongId) { return songId === "sleep" && manaActive() ? "louhi" : null; },
+  songBlocked(songId: SongId) { return songId === "sleep" && manaActive() && mana!.duelLost; },
+
+  onPlayerSongEnd(songId: SongId, _success: boolean) {
+    // Onnistunut laulu on tässä vaiheessa jo karkottanut Louhen (onNpcRemoved), joten manan laulua ei enää ole.
+    if (songId !== "sleep" || !mana || !manaActive()) return;
+    const out = loseManaDuel(mana);
+    mana = out.state;
+    if (clipVillager("louhi")?.currentAction !== "mana") setVillagerAction("louhi", "mana");   // laulu alkoi ennen käsien nostoa
+    applyMana(out.effects);
+    showMsg(t("world.louhi.manaLost"), t("world.louhi.manaFlee"), 3.6);
+  },
+
+  onPlayerDeath(goToMap) {
+    clearManaVerses();
+    sfx.stopManaDrone();
+    if (!manaFall) return false;
+    manaFall = false;
+    const cursed = activeLongEffects(campaignStore().get()).some((effect) => effect.id === "pohja_breath");
+    if (!cursed && !campaignStore().update((s) => addCurse(s, "pohja_breath")).ok) {
+      console.warn("Manan laulu: kirouksen tallennus epäonnistui");
+    }
+    deathReturn = { at: g.realTime + DEATH_RETURN_DELAY, go: goToMap };
+    sfx.swamp();
+    showMsg(t("world.louhi.manaFall"), t(cursed ? "world.louhi.manaFallSub" : "world.louhi.manaFallCursed"), 9999);
+    return true;
+  },
+  deathPending() { return deathReturn !== null; },
+
   onPlayerSongStart(songId: SongId, listenerId: string | null) {
     if (songId !== "sleep") return;
+    // Pelaaja ehti aloittaa Pohjolan unen itse, ennen kuin Louhen kädet olivat ylhäällä.
+    if (mana && manaActive()) { mana = { ...mana, phase: "duel", clock: 0 }; return; }
     applyEffects(step({ type: "player-sleep-started", now: g.realTime, nearLouhi: listenerId === "louhi" }));
   },
 
@@ -341,8 +494,9 @@ export const louhiEncounter: Encounter = {
   onNpcRemoved(npcId: string) {
     if (npcId !== "louhi") return;
     dissolveVerses();
+    endMana();
     applyEffects(step({ type: "louhi-removed", now: g.realTime }));
   },
 };
 
-export function louhiEncounterState() { return state; }
+export function louhiEncounterState() { return { ...state, mana, post }; }

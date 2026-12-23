@@ -70,10 +70,10 @@ describe("Louhen kalmistokohtaamisen tilakone", () => {
     const active = challenge(createLouhiEncounterState(), 10).state;
     const early = stepLouhiEncounter(active, { type: "tick", now: 15.9, playerDistance: 4, playerRooted: false });
     expect(early.effects).toEqual([]);
-    const far = stepLouhiEncounter(active, { type: "tick", now: 16, playerDistance: 8.1, playerRooted: false });
+    const far = stepLouhiEncounter(active, { type: "tick", now: 16, playerDistance: 10.1, playerRooted: false });
     expect(far.effects).toEqual([]);
 
-    const started = stepLouhiEncounter(active, { type: "tick", now: 16, playerDistance: 8, playerRooted: false });
+    const started = stepLouhiEncounter(active, { type: "tick", now: 16, playerDistance: 10, playerRooted: false });
     expect(started.state.action).toEqual({ kind: "casting", ability: "bog-song", startedAt: 16, completesAt: 34 });
     expect(started.effects).toEqual([{ kind: "louhi-cast-started", ability: "bog-song", completesAt: 34 }]);
   });
