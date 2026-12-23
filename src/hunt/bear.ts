@@ -5,6 +5,7 @@
 // Sankari voi paeta: karhu luovuttaa, kun sankari on pitkään kaukana tai polunsuulla, ja palaa pesälleen.
 // Omistajan linjaus 2026-12-19 (docs/ROTKO_INTEGRATION.md).
 
+import type { Sneaking } from "./senses";
 export type BearState =
   | "sleep" | "wake" | "idle" | "approach" | "threat" | "charge" | "recover" | "swipe" | "swipeLow" | "flinch"
   | "return" | "dead";
@@ -110,7 +111,7 @@ export interface BearEnv {
 }
 
 export interface BearHero {
-  x: number; z: number; alive: boolean; hittable: boolean; sneaking?: boolean;
+  x: number; z: number; alive: boolean; hittable: boolean; sneaking?: Sneaking;
   /** Keihäs torjunta-asennossa karhuun päin (engine/bear.ts). */
   braced?: boolean;
 }

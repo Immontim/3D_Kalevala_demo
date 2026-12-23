@@ -6,6 +6,19 @@ Kaavio paljastaa juonen käänteet. Pelissä loki näyttää tehtävän sen muka
 
 ```mermaid
 flowchart TD
+  subgraph Home["Poltettu koti"]
+    homestart["Uusi matka: kotiranta on poltettu"] --> family["Etsi äiti ja sisko (jää auki)"]
+    homestart -->|Lähtö kodista| aunt["Äidin tädin, rohtomuorin, asumus paljastuu"]
+    aunt --> asksong["Jos Suolaulua ei osata: pyydä muorilta laulua"]
+    asksong --> herbbog["Yrttisuo: kalman kyy ja suonsilmän suopursu"]
+    herbbog --> learnbog["Vie rohdot muorille ja harjoittele Suolaulu"]
+    aunt --> auntask["Kysy muorilta nuolista ja nokimerkistä, jos olet tutkinut ne"]
+    auntask --> nearfarm["Muori neuvoo lähimpään vanhaan taloon"]
+    homestart --> cache["Lovetun männyn kätkö: puolikas rengas ja solki"]
+  end
+  nearfarm --> rumor
+  homestart -->|Ilman muoria| rumor
+
   subgraph Main["Vainolaiset ja Pohjolan uni"]
     rumor["Emäntä kertoo vainolaishuhun"] --> tip1["Jompikumpi emäntä neuvoo ensimmäisen leirin"]
     tip1 --> check{"Onko leiri miehitetty?"}
@@ -63,6 +76,8 @@ flowchart TD
     lesson -->|Alle 4/8| bronze
   end
 ```
+
+Kotiranta ja muori ovat vain uudella matkalla. Muori on vapaaehtoinen: pääjuoni alkaa kummalta tahansa emännältä. Muorin ohje poistuu lokista, kun vainolaishuhu on kuultu. Siskon ja äidin etsintä jää auki, koska sen ratkaisu tehdään myöhemmin. Suolaulun opettelu (`swamp-song`) koskee vain soturin ja metsästäjän taustaa (lippu `song.bog.unknown`), ja se jää lokiin kunnes laulu on opittu. Dialogit ovat tiedostossa [world/homeDialogue.ts](../src/world/homeDialogue.ts).
 
 Ensimmäinen käynti kumman tahansa tietäjän luona lukitsee yhteisen pelikohtaisen hintajaon: toinen pyytää verenseisautuslaulusta hirvaansarvet ja toinen nassakan suolaa. Arvonta tehdään vain kerran, ja vanhan tallenteen jo sovittu sarvikauppa säilyy. Laulun voi oppia jo ennen neidon haavoittumista. Haavasta kysytään vain, jos neito on haavoittunut ja pelaaja tietää siitä. Emäntä ohjaa edelleen vain rannan tietäjälle.
 

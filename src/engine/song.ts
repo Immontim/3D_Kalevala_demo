@@ -104,6 +104,11 @@ export function songAvailable(id: SongId | null): id is SongId {
   return !SONGS[id].needsEnemy || focusEnemy() !== null;
 }
 
+/** Osaako sankari yhtään laulua? Soturi ja metsästäjä aloittavat ilman. */
+export function knowsSongs(): boolean {
+  return songSlots(campaignStore().get().engine.flags).some((id) => id !== null);
+}
+
 /** Onko pelaajalla opittu laulu, jonka voi laulaa rauhassa? Muuten rauhassa ei avata laulurengasta turhaan. */
 export function canSingAtPeace(): boolean {
   return songSlots(campaignStore().get().engine.flags).some((id) => id !== null && songAvailable(id));

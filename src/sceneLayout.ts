@@ -4,6 +4,8 @@ import type { SceneId } from "./app/route";
 import { SMITHY_WALK_RADIUS } from "./smithyLayout";
 import { SAGE_AREA, SAGE_EXIT } from "./sageHomeLayout";
 import { FARM_BOUNDS, FARM_EXIT } from "./lakeFarmLayout";
+import { HERB_EXIT, herbRim } from "./herbBogLayout";
+import { MUORI_AREA, MUORI_EXIT } from "./muoriLayout";
 import { rotkoLayout } from "./rotkoLayout";
 
 export interface Vec2 { x: number; z: number }
@@ -284,6 +286,24 @@ function lakeFarmScene(): SceneLayout {
   };
 }
 
+/** Muorin asumus (muoriLayout.ts): metsäaukio, jolle polku tulee pohjoisesta. */
+function muoriScene(): SceneLayout {
+  return {
+    bounds: circlePolygon(MUORI_AREA.x, MUORI_AREA.z, MUORI_AREA.radius),
+    arena: { x: 0, z: 0, radius: 10 },
+    exits: [{ id: "path", ...MUORI_EXIT, yaw: Math.PI, width: 2.4, mapDir: "n" }],
+  };
+}
+
+/** Yrttisuo (herbBogLayout.ts): laaja avoin suo, jolle tulee yksi polku pohjoisesta. */
+function herbBogScene(): SceneLayout {
+  return {
+    bounds: Array.from({ length: 72 }, (_, i) => herbRim((i / 72) * Math.PI * 2)),
+    arena: { x: 0, z: 0, radius: 12 },
+    exits: [{ id: "path", ...HERB_EXIT, yaw: Math.PI, width: 2.6, mapDir: "n" }],
+  };
+}
+
 /** Tietäjän kotipaikka: ellipsi, johon mahtuvat koju, penkit ja käräjäkivimäki. Polku tulee pohjoisesta. */
 function sageHomeScene(): SceneLayout {
   const { x, z, rx, rz } = SAGE_AREA;
@@ -304,6 +324,8 @@ export const SCENE_LAYOUTS: Record<SceneId, SceneLayout> = {
   // Ranta: polku tulee kaakosta mökin itäpuolelta, jotta saapuessa näkyy tuli ja järvi (mökki ei peitä).
   lakeside: circleScene(ringExit("path", 150, 11.4, 2.4, "n")),
   lakeruin: circleScene(ringExit("path", 150, 11.4, 2.4, "n")),
+  // Kotiranta: sama rantapiha kuin tietäjän mökillä, polku metsään koillisesta.
+  home: circleScene(ringExit("path", 150, 11.4, 2.4, "n")),
   cairnfield: circleScene(ringExit("path", 180, 11.4, 2.4, "n")),
   wilds: {
     bounds: WILDS_BOUNDS,
@@ -328,6 +350,8 @@ export const SCENE_LAYOUTS: Record<SceneId, SceneLayout> = {
   market: marketScene(),
   sagehome: sageHomeScene(),
   lakefarm: lakeFarmScene(),
+  muori: muoriScene(),
+  herbbog: herbBogScene(),
   // Rotkolaakso (rotkoLayout.ts): pohja seinien välissä, polunsuu etelässä ja karhun lippa perällä.
   rotko: rotkoLayout(),
 };

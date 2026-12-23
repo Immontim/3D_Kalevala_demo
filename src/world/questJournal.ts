@@ -1,7 +1,7 @@
 import type { Language } from "../i18n";
 import { itemCount, type CampaignState, type SiteInstance } from "../map/campaign";
 import { HEALING_ESKER_ID } from "../map/huntGrounds";
-import { LAKE_FARM_SITE_ID, LOUHI_CAIRN_ID, OFFERING_CAIRN_ID, SAGE_SITE_ID, instanceSiteDefinition, siteUnlocked } from "../map/sites";
+import { LAKE_FARM_SITE_ID, LOUHI_CAIRN_ID, MUORI_SITE_ID, HERB_BOG_SITE_ID, OFFERING_CAIRN_ID, SAGE_SITE_ID, instanceSiteDefinition, siteUnlocked } from "../map/sites";
 import { FIRST_RAIDER_CAMP_ID, SECOND_RAIDER_CAMP_ID, raiderCharmTaken } from "../map/storySites";
 import { resolveSiteId } from "./instances";
 import { counterValue } from "./state";
@@ -72,6 +72,56 @@ function healingLessonStep({ state, has, knows }: QuestContext, forest: boolean)
 
 /** Ensimmäinen voimassa oleva vaihe per tehtävä. Tila kuuluu dialogeille ja säännöille. */
 const QUESTS: Readonly<Record<string, (context: QuestContext) => QuestStep | undefined>> = {
+  // Matkan henkilökohtainen syy pysyy auki: siskon ja äidin tarina jatkuu myöhemmin.
+  "find-family": ({ has }) => {
+    if (!has("home.arrived")) return;
+    return has("home.tracksSeen") ? {
+      fi: "Äiti ja sisko vietiin kotirannasta veneellä elossa. Etsi heidät.",
+      en: "Mother and sister were taken from the home shore by boat, alive. Find them.",
+    } : {
+      fi: "Koti on poltettu ja isä tapettu. Etsi äiti ja sisko.",
+      en: "Your home is burned and your father killed. Find your mother and sister.",
+    };
+  },
+  "old-aunt": ({ has }) => {
+    if (!has("home.left") || has("rumor.heard")) return;
+    return has("muori.farmDirected") ? {
+      fi: "Muori neuvoi lähimpään taloon. Kysy emännältä, mitä teillä liikkuu.",
+      en: "The old woman pointed out the nearest farm. Ask the housewife what moves on the roads.",
+      siteId: "@nearestYard",
+    } : {
+      fi: "Äidin täti, rohtomuori, asuu yksin metsässä kotirannan lähellä. Kysy häneltä hyökkääjistä.",
+      en: "Mother’s aunt, an old herb woman, lives alone in the forest near the home shore. Ask her about the attackers.",
+      siteId: MUORI_SITE_ID,
+    };
+  },
+  "swamp-song": ({ has }) => {
+    if (!has("song.bog.unknown") || !has("muori.herbsAsked")) return;
+    if (has("muori.herbsGiven")) return {
+      fi: "Muori sai rohtonsa. Harjoittele hänen luonaan Suolaulu.",
+      en: "The old woman has her remedies. Practise the Swamp Song with her.",
+      siteId: MUORI_SITE_ID,
+    };
+    const viper = has("herbs.viper"), plant = has("herbs.marshTea");
+    if (viper && plant) return {
+      fi: "Kalman kyy ja suonsilmän suopursu ovat mukana. Vie ne muorille.",
+      en: "You have the grave viper and the marsh tea. Bring them to the old woman.",
+      siteId: MUORI_SITE_ID,
+    };
+    return viper ? {
+      fi: "Kalman kyy on mukana. Hae vielä suopursu perimmäisen suonsilmän partaalta.",
+      en: "You have the grave viper. Now find marsh tea beside the farthest bog pool.",
+      siteId: HERB_BOG_SITE_ID,
+    } : plant ? {
+      fi: "Suopursu on mukana. Hae vielä kalman kyy kiven kupeesta.",
+      en: "You have the marsh tea. Now find the grave viper beside a stone.",
+      siteId: HERB_BOG_SITE_ID,
+    } : {
+      fi: "Muori opettaa Suolaulun, jos tuot hänelle läheiseltä suolta kalman kyyn ja suonsilmän suopursun.",
+      en: "The old woman will teach you the Swamp Song if you bring her a grave viper and marsh tea from the nearby bog.",
+      siteId: HERB_BOG_SITE_ID,
+    };
+  },
   "raider-trail": ({ state, has, knows }) => {
     if (!has("rumor.heard") || has("sage.charmSeen") || raiderCharmTaken(state)) return;
     if (has("raiders.defeated")) return {

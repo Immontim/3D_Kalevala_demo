@@ -12,8 +12,10 @@ import { frame, initLoop } from "./engine/loop";
 import { initPauseMenu } from "./ui/pauseMenu";
 import { loadSavedTuning } from "./tuning";
 import { skirmish } from "./engine/skirmish";
-import { cairnfieldVisit, lakeFarmVisit, lakeruinVisit, lakesideVisit, marketVisit, smithyVisit, visit, wildsVisit, eskerVisit, rotkoVisit } from "./engine/encounter";
+import { cairnfieldVisit, muoriVisit, lakeFarmVisit, lakeruinVisit, lakesideVisit, marketVisit, smithyVisit, visit, wildsVisit, eskerVisit, rotkoVisit } from "./engine/encounter";
 import { rotkoPickables } from "./engine/bear";
+import { herbBogPickables, herbBogVisit } from "./engine/herbBog";
+import { configureHome, homePickables, homeVisit } from "./engine/homeVisit";
 import { sageHomeVisit } from "./engine/sageLesson";
 import { ARENA, ARENA_PEACEFUL, cairnState, marketState, raiderCampState, sceneLoadout, setMarketDisplayStock, setSiteInstance, yardState } from "./world";
 import { g } from "./engine/state";
@@ -68,7 +70,7 @@ export function initScene3d(route: Extract<AppRoute, { mode: "scene" }>) {
   PLAYER_LOOK.helmet = campaign.player.equipment.head === "iron_helmet";
   PLAYER_LOOK.ringMail = campaign.player.equipment.torso !== null;
   PLAYER_LOOK.greaves = campaign.player.equipment.legs === "iron_greaves";
-  PLAYER_LOOK.shoes = campaign.player.equipment.feet === "leather_shoes";
+  PLAYER_LOOK.shoes = campaign.player.equipment.feet !== null;
   PLAYER_LOOK.gloves = gloveColour(campaign.player.equipment);
   loadSavedTuning(); // ennen kuin yhtään hahmoa luodaan
   // Pihakohtaus saa instanssinsa parametrit (esinetunnisteet, jousineito) kampanjasta ennen rakentamista.
@@ -97,6 +99,7 @@ export function initScene3d(route: Extract<AppRoute, { mode: "scene" }>) {
     setExitMapDir(ambushExitMapDir);
   }
   if (merchant) configureMerchant(route.site);
+  if (route.scene === "home") configureHome(campaign.engine.flags["home.arrived"] === true);
   initView();
   initCampaignStore(campaign, saveCampaign, route.returnToMap && !!route.site);
   if (route.scene === "market") {
@@ -122,7 +125,7 @@ export function initScene3d(route: Extract<AppRoute, { mode: "scene" }>) {
   });
   initHunt();
   setAmbushCorpseLootHandler(openAmbushLoot);
-  setPickableSource(() => [...huntPickables(), ...ambushCorpsePickables(), ...raiderCampPickables(), ...(ARENA === "rotko" ? rotkoPickables() : [])]);
+  setPickableSource(() => [...huntPickables(), ...ambushCorpsePickables(), ...raiderCampPickables(), ...(ARENA === "rotko" ? rotkoPickables() : ARENA === "home" ? homePickables() : ARENA === "herbbog" ? herbBogPickables() : [])]);
   g.encounter = raiderCampState.active ? raiderCamp
     : merchant ? merchantEncounter
     : ARENA === "ambush" ? ambush
@@ -137,7 +140,10 @@ export function initScene3d(route: Extract<AppRoute, { mode: "scene" }>) {
               : ARENA === "rotko" ? rotkoVisit
                 : ARENA === "market" ? marketVisit
                 : ARENA === "sagehome" ? sageHomeVisit
-                : ARENA === "lakefarm" ? lakeFarmVisit : visit;
+                : ARENA === "lakefarm" ? lakeFarmVisit
+                : ARENA === "home" ? homeVisit
+                : ARENA === "muori" ? muoriVisit
+                : ARENA === "herbbog" ? herbBogVisit : visit;
   initInput();
   initLoot();
   initDialogue(merchant ? createMerchantTrade(route.site) : null);

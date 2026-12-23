@@ -76,3 +76,5 @@ export const rotkoVisit: Encounter = makeVisit("rotko.title", "rotko.sub");
 export const marketVisit: Encounter = makeVisit("market.title", "market.sub");
 /** Koivuranta: kolmas talo järven rannalla. */
 export const lakeFarmVisit: Encounter = makeVisit("lakefarm.title", "lakefarm.sub");
+/** Muorin asumus metsässä kotirannan lähellä. */
+export const muoriVisit: Encounter = makeVisit("muori.title", "muori.sub");

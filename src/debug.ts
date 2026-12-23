@@ -1,4 +1,5 @@
 import * as THREE from "three";
+import { viperDebug } from "./engine/herbBog";
 import { addBear, bearDebug, hurtBearDebug } from "./engine/bear";
 import { cloneBindings } from "./bindings";
 import { COMBAT } from "./combat";
@@ -79,6 +80,7 @@ export function initDebug() {
     get boars() { return { boars: boarDebug(), blood: bloodDrops(), danger: g.danger }; },
     spawnBoar(x: number, z: number, yaw = 0) { return addBoar(x, z, yaw).id; },
     /** Rotkon karhu (tila, elämä, paikka, leike); `hurtBear` vahingoittaa, `resetBear` palauttaa pesään. */
+    get viper() { return viperDebug(); },
     get bear() { return bearDebug(); },
     hurtBear(amount = 1, heavy = false) { return hurtBearDebug(amount, heavy); },
     resetBear() { addBear(); return bearDebug(); },

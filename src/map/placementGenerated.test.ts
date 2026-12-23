@@ -5,7 +5,7 @@ import { marketReserve } from "./journeyFeature";
 import {
   CAMP_INSTANCE_ID, SMITHY_INSTANCE_ID, YARD_INSTANCE_IDS,
   centreBounds, seaCells, travelMinutes, validateCampPlacement, validateMarketPlacement,
-  validateLakeFarmPlacement, validateSageHomePlacement, validateShorePlacement, validateSmithyPlacement, validateYardPlacement,
+  validateHerbBogPlacement, validateHomePlacement, validateLakeFarmPlacement, validateMuoriPlacement, validateSageHomePlacement, validateShorePlacement, validateSmithyPlacement, validateYardPlacement,
 } from "./placement";
 import { newSiteInstances, placementContext, placementWith } from "./siteInstances";
 import { SHORE_SITE_IDS } from "./sites";
@@ -44,6 +44,16 @@ describe("30×30-kartan dataohjattu paikkasijoittelu", () => {
       const farm = all.find((site) => site.kind === "lakefarm");
       expect(farm, `Koivuranta ${seed}`).toBeDefined();
       expect(validateLakeFarmPlacement(farm!, context, all), `Koivuranta ${seed}`).toEqual([]);
+
+      const shoreHome = all.find((site) => site.kind === "home");
+      expect(shoreHome, `kotiranta ${seed}`).toBeDefined();
+      expect(validateHomePlacement(shoreHome!, context, all), `kotiranta ${seed}`).toEqual([]);
+      const muori = all.find((site) => site.kind === "muori");
+      expect(muori, `muori ${seed}`).toBeDefined();
+      expect(validateMuoriPlacement(muori!, context, all), `muori ${seed}`).toEqual([]);
+      const herbBog = all.find((site) => site.kind === "herbbog");
+      expect(herbBog, `yrttisuo ${seed}`).toBeDefined();
+      expect(validateHerbBogPlacement(herbBog!, context, all), `yrttisuo ${seed}`).toEqual([]);
 
       const minutes = travelMinutes(generated.map, generated.start);
       for (const site of all) {

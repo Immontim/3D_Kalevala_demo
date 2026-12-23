@@ -82,7 +82,7 @@ function syncHeroLook() {
   PLAYER_LOOK.helmet = state.player.equipment.head === "iron_helmet";
   PLAYER_LOOK.ringMail = state.player.equipment.torso !== null;
   PLAYER_LOOK.greaves = state.player.equipment.legs === "iron_greaves";
-  PLAYER_LOOK.shoes = state.player.equipment.feet === "leather_shoes";
+  PLAYER_LOOK.shoes = state.player.equipment.feet !== null;
   PLAYER_LOOK.gloves = gloveColour(state.player.equipment);
   refreshHeroLook();
 }

@@ -6,7 +6,13 @@ Kanoninen Blender-mallien ja asset-putkien nykytila. Työtavat ovat `docs/BLENDE
 
 ## Nykytila
 
-Päivitetty 2026-12-22 (Codex, pohja `origin/main` `8a1053e`, `codex/hero-face`, tämän handoffin commit, tarkista merge-tila).
+Päivitetty 2026-12-22 (Claude, `claude/kodin-mallit`, tarkista merge-tila).
+
+- **Kotiranta ja muori** (pelissä v10.11, omistaja ei ole nähnyt). `kotiranta.py` (5 s) → `kotitalo.glb` (`koti_palanut`, 9 300 kolmiota,
+  seinälinjat ±3,1 × ±1,7 m, ovi ja etuseinä kuten `mokki`) ja `muorinkota.glb` (10 100, harja 3,6 m, eteinen −Y). Hiilen
+  verteksiväri on vaalea ja sinertävä, koska puutekstuuri kertoo sen ruskeaksi. `char_muori.py` (45 s) → `muori.glb`
+  (3,1 Mt, 1,53 m, näkyvissä 36 000 kolmiota, budjetin yli) matkaväen putkella; ajotapa skriptin alussa. Kävelyleikkeessä kääre
+  puhkaisee helman 4 cm, mutta peli ei käytä leikettä.
 
 - **Hero 2.0** Aja `blender --background --factory-startup --python-exit-code 1 --python assets-src/blender/hero_sword.py -- preview`.
   Samoin `hero_belt` ja `hero_shield`. Paikalliset .blend → assets/*.glb. Kilpi Ø760 mm, etu −Y, ote (0,30,0) mm.
@@ -15,7 +21,7 @@ Päivitetty 2026-12-22 (Codex, pohja `origin/main` `8a1053e`, `codex/hero-face`,
   sekä `hero_grip` (18 810, korvaa C_Skinin). Lähde characters.glb, sama lepoasento ja 23 luuta.
   `hero_face.py` tuo hero_skin ja hero_hair. Pää 18 380, hiukset ja parta 16 280 kolmiota.
   Sama ajo tuottaa hero_face.blend ja hero_face.glb, preview tarvitsee hero_tunic.glb:n.
-  Uudelleentuonti OK, ei deployattu. [Kuvatestit, riskit ja jatko](HERO_2_HANDOFF.md).
+  [Kuvatestit, riskit ja jatko](HERO_2_HANDOFF.md).
 - **Rotkolaakso** `rotko.py` → `rotko.glb` (4,3 Mt). `rotko_seina_a|b|c`, `rotko_lippa`, `lohkare_a–d`,
   `louhikko_a`, `aarniokuusi_a/b`. Avoimet levyt, kasvot −Y. Tummennus verteksiväreillä, kallion toisto
   2,2 m välein, reunat näkyvät ylhäältä. Oma oksakorttiatlas. Sijoittelu [rotko-ohjeessa](ROTKO_INTEGRATION.md).
@@ -54,9 +60,8 @@ Päivitetty 2026-12-22 (Codex, pohja `origin/main` `8a1053e`, `codex/hero-face`,
   `characters.blend`in kopiolla). Kaikki tiedot: `docs/TRAVELLERS_INTEGRATION.md`. Uusi hahmo = rivi `PEOPLE`-tauluun ja
   oma `build_<nimi>`; uusi asu = rivi `OUTFITS`iin (`travel_export.py`).
 
-- **Tietäjän koti** (`assets/sagehome.glb`, 0,9 Mt; `sagehome.py`, taustalla alle minuutti; pelissä v09.06:sta): `koju`
-  (3 700 kolmiota, seinät 2,5 × 2,3 m, harja 2,5 m, ovi −Y), `poyta_matala` (levy 0,62 m), `penkki_matala` (istuinpinta
-  0,38 m, runolaulajan leikkeille) ja `karajakivi_a`–`c` (728, laki 0,42–0,48 m). Karttakuvake: `tools/sagehome-icon.py`.
+- **Tietäjän koti** (`assets/sagehome.glb`, 0,9 Mt; `sagehome.py`, taustalla alle minuutti; pelissä v09.06:sta): `koju`,
+  `poyta_matala`, `penkki_matala` ja `karajakivi_a`–`c`. Mitat skriptin alussa.
 - **Pensaat** (`bushes.glb`, `bushes.py`): jyrkässä rinteessä alareunasta näkyy varsia alarinteen puolella.
 
 - **Runolaulaja eli toinen tietäjä** (`assets/runolaulaja.glb`, 2,4 Mt; `char_runolaulaja.py` + `runo_kirjonta.py`, taustalla
@@ -156,6 +161,9 @@ Päivitetty 2026-12-22 (Codex, pohja `origin/main` `8a1053e`, `codex/hero-face`,
   rungon lohkoja (`HAM_D`). Kuolinasennossa runko lepää maassa (`DEATH_SINK`, `fit_death_head`).
   Riskit: peppu ulkonee 0,08 × säkä kintereen taakse, pakaran ja säären välissä 2–3 cm:n reunus, turkin raidat
   säteilevät hännästä (ympärysmitan mukainen UV hylättiin), säkäkyttyrä puuttuu, pää putkimainen, kuollut ruho jäykkä.
+- **Kyy ja suopursu** (`kyy.py` → `animals/kyy.glb`, `suopursu.py` → `suopursu.glb`; pelissä v10.10). Kyy on yksi verkko
+  ilman luurankoa (5 360 kolmiota), asennot muotoavaimina `lepo`, `isku`, `kuollut`, perusasento valpas, isku kohti +Z.
+  Pelissä 1,45-kertainen. Suopursu 4 974 kolmiota, 0,8 m, verteksivärit, molemminpuolinen.
 - **Taustalinnut** (`linnut.glb`, `birds.py`): juuret `peippo`, `rastas`, `korppi`; osat `<laji>_runko`/`_siivet`/`_paa`.
   Y ylös, nokka +Z, jalat y = 0. Saranat ja mitat skriptissä; siipiverkon `fold` taittaa siivet suppuun.
 
@@ -193,19 +201,16 @@ Päivitetty 2026-12-22 (Codex, pohja `origin/main` `8a1053e`, `codex/hero-face`,
 
 - **Metsästys (v06.04, `src/hunt/models.ts`)**: jousi (1,44 m, kahva origossa, lavat ±z, jänne −y käden
   kehyksessä; jänne on koodin Line, joka seuraa oikeaa kättä) ja nuoli (0,78 m, perä origossa, kärki +z).
-  Blender-versiot samoilla mitoilla, origoilla ja suunnilla. Miessankarilla ei ole nuoliviiniä.
+  Blender-versiot samoin mitoin ja suunnin. Miessankarilla ei ole nuoliviiniä.
 
 - **Loukkaantunut jousineito**: `lying`-asento (kuin kuollut tietäjä), ei jousta. Tarvitaan istuva/kyljellään-asento.
-
 
 ## Seuraava Blender-tehtävä
 
 **Rotkon pesä ja kätkö** omistajan rotkotestin jälkeen: havupesä ja luita lipan alle, kätkön kivilaatta ja pronssiesineet
-näkyviksi (nyt kätkö on pelkkä tutkittava kohta lohkareen takana), puronuoman kivet, maapuu ja kallohonka. Jousi ja
+näkyviksi, puronuoman kivet, maapuu ja kallohonka. Jousi ja
 nuoli (`src/hunt/models.ts`:n korvikkeet) odottavat.
-Jäniksen jatko (talviturkki tekstuurinvaihtona, hiotut kuolema- ja kyyhötysasennot) vasta pelissä nähdyn
-palautteen jälkeen.
-
+Jäniksen jatko (talviturkki, asennot) vasta pelipalautteen jälkeen.
 
 ## Ei vielä aloiteta
 

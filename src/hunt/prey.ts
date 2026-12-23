@@ -3,7 +3,7 @@
 // eri tavoin. Jänis on ensimmäinen laji; uusi laji = uusi rivi SPECIES-taulukkoon.
 import type { TextKey } from "../i18n";
 import type { FoodId } from "../map/campaign";
-import { SNEAK_SIGHT_SCALE } from "./senses";
+import { sneakSightScale, type Sneaking } from "./senses";
 
 export type SpeciesId = "hare";
 
@@ -101,7 +101,7 @@ export interface Prey {
 
 /** Havainto: näkyvä hahmo tai ääni. Äänen loudness = kantama metreinä. */
 export type Stimulus =
-  | { kind: "sight"; x: number; z: number; sneaking?: boolean }
+  | { kind: "sight"; x: number; z: number; sneaking?: Sneaking }
   | { kind: "sound"; x: number; z: number; loudness: number };
 
 export interface PreyEnv {
@@ -126,7 +126,7 @@ export function perceives(def: SpeciesDef, prey: Prey, s: Stimulus): boolean {
   const dx = s.x - prey.x, dz = s.z - prey.z;
   const dist = Math.hypot(dx, dz);
   if (s.kind === "sound") return dist <= s.loudness * def.senses.hearing.acuity;
-  const scale = s.sneaking && prey.state !== "alert" && prey.state !== "flee" ? SNEAK_SIGHT_SCALE : 1;
+  const scale = prey.state !== "alert" && prey.state !== "flee" ? sneakSightScale(s.sneaking) : 1;
   if (dist > def.senses.sight.range * scale) return false;
   return inView(def, prey, dx, dz);
 }
@@ -145,7 +145,7 @@ function waryOf(def: SpeciesDef, prey: Prey, stimuli: readonly Stimulus[]): { x:
     if (s.kind !== "sight") continue;
     const dx = s.x - prey.x, dz = s.z - prey.z;
     const d = Math.hypot(dx, dz);
-    const range = def.watch.waryRange * (s.sneaking ? SNEAK_SIGHT_SCALE : 1);
+    const range = def.watch.waryRange * sneakSightScale(s.sneaking);
     if (d > range || d >= best || !inView(def, prey, dx, dz)) continue;
     best = d;
     out = { x: s.x, z: s.z };

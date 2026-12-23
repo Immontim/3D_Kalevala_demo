@@ -408,7 +408,7 @@ def build_person(name):
         tris[prop] = (sum(len(p.vertices) - 2 for p in ob.data.polygons), len(ob.data.materials))
     if S["sukupuoli"] == "m":
         mounted("kavelysauva", "hand_R", staff_parts(*((1.02, 0.44) if name == "kulkukauppias" else (1.08, 0.46))), grip_frame(C, "R"))
-    else:
+    elif "kori" in B.piv:
         M0 = grip_frame(C, "L", V((0.385, -0.058, 0.769)), V((0.283, -0.795, -0.537)))
         # kori riippuu pystyssä: kiinnityspiste on kori-luussa, jonka leike pitää pystyssä
         mounted("kasikori", "kori", basket_parts(), M0)

@@ -137,6 +137,7 @@ Kaikkia malleja on muokattu (skripti `assets-src/blender/animals.py`).
 | `kana.glb` | [Halva the Chicken](https://sketchfab.com/3d-models/halva-the-chicken-ab37ae9021dc4aa29c4cee9778646470) | [Pia Heugel](https://sketchfab.com/piaheugel) | Vain värikartta, 1024 px, hieman himmennetty |
 | `possu.glb` | [Piglet](https://sketchfab.com/3d-models/piglet-8343f141936f4c799ed980a3c7c3ae27) | [grs](https://sketchfab.com/sgrosjean) | Kevennetty 17 600 → 7 000 kolmioon, väri tummennettu ruskeaksi, vain värikartta 1024 px; seisominen ja tonkiminen lisätty itse (`animal_clips.py`) |
 | `karhu.glb` | [Realistic Animated Bear 3D Model](https://sketchfab.com/3d-models/realistic-animated-bear-3d-model-bffc3c87d2d148ff8533e1cc8a11c9f1) | [WildMesh_3D](https://sketchfab.com/WildMesh_3D) | Skaalattu 0,75-kertaiseksi (suomalainen ruskeakarhu), 81 leikkeestä 24 lyhyillä nimillä, juuriliike poistettu liikkumisleikkeistä, karheus nostettu ja tekstuurit WebP-muodossa (skripti `assets-src/blender/karhu.py`); turkkia tummennetaan pelissä |
+| `kyy.glb` | [Snake model](https://sketchfab.com/3d-models/snake-model-ce642db7a44b4cbb9bbae22b977df0ae) | dercruz926 | Kevennetty 98 700 kolmiosta 5 360:een, skaalattu 2,3 m pitkäksi, tekstuurit korvattu omalla sahalaitakuviolla ja tehty kolme uutta asentoa muotoavaimina (lepo, isku, kuollut; skripti `assets-src/blender/kyy.py`) |
 | `kukko_kana.glb` | [Handpainted rooster and hen](https://sketchfab.com/3d-models/handpainted-rooster-and-hen-34b79d3f8adb43c583d08babf3ef6dc0) | [Enkarra](https://sketchfab.com/Enkarra) | Jaettu kahdeksi malliksi (`kukko`, `kana_b`), värejä himmennetty, tekstuuri 1024 px |
 
 Kaikki on lisäksi skaalattu luonnolliseen kokoon ja käännetty nokka suuntaan -Y.
@@ -207,6 +208,16 @@ Nuotiot ja keittotuli: kekonuotio, halkoristikko, tähtinuotio ja savipata tulik
 Blenderissä (skripti `assets-src/blender/fires.py`). Poly Haven (CC0): kivipinta `mossy_rock` ilman sammalta kuten
 kalmistossa, kaarna `pine_bark`, pata `clay_plaster`; puun ja tuohen tekstuurit kuten `household.glb`:ssä.
 Ei uusia ulkopuolisia lähteitä.
+
+## `suopursu.glb`
+
+Itse tehty (skripti `assets-src/blender/suopursu.py`): geometria ja verteksivärit, ei ulkopuolisia lähteitä.
+
+## `kotitalo.glb`, `muorinkota.glb`, `muori.glb`
+
+Uuden matkan alun rakennukset ja rohtomuori. Itse tehty (`assets-src/blender/kotiranta.py`, `char_muori.py`). Rakennusten
+tekstuurit kuten `homestead.glb`:ssä, `household.glb`:ssä ja `lakeruin.glb`:ssä, muorin vartalo (CC0), kankaat ja muut lähteet kuten
+`matkanainen.glb`:ssä. Ei uusia ulkopuolisia lähteitä.
 
 ## `sagehome.glb`
 

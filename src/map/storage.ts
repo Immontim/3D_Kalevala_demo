@@ -54,17 +54,20 @@ export function randomSeed(): number {
   return Math.floor(Math.random() * 0xfffffffe) + 1;
 }
 
-/** Uusi matka: pihapiirit arvotaan siemenestä ja tallennetaan konkretisoituina. */
+/** Uusi matka: pihapiirit arvotaan siemenestä ja tallennetaan konkretisoituina. Sankari aloittaa kotirannastaan. */
 export function newCampaign(seed: number = randomSeed()): CampaignState {
   const generated = generateMap(seed);
+  const siteInstances = newSiteInstances(seed, generated.map, generated.start);
+  const { x, y } = siteInstances.find(({ kind }) => kind === "home") ?? generated.start;
   // Metsästysapajat arvotaan pihojen ja leirin jälkeen, jotta ne väistävät niitä.
   return ensureHuntGrounds(createCampaign({
     mapId: GENERATED_MAP_ID,
     width: generated.map.width,
     height: generated.map.height,
-    ...generated.start,
+    x,
+    y,
     worldSeed: seed,
-    siteInstances: newSiteInstances(seed, generated.map, generated.start),
+    siteInstances,
   }), generated.map, generated.start, generated.map);
 }
 

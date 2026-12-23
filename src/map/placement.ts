@@ -31,6 +31,9 @@ export const CAMP_INSTANCE_ID = "camp";
 export const MARKET_INSTANCE_ID = "market";
 export const SAGE_HOME_INSTANCE_ID = "sagehome";
 export const LAKE_FARM_INSTANCE_ID = "lakefarm";
+export const HOME_INSTANCE_ID = "home";
+export const MUORI_INSTANCE_ID = "muori";
+export const HERB_BOG_INSTANCE_ID = "herbbog";
 
 /**
  * Sepän paja on tavallisella kulkukelpoisella pihamaalla, kohtuullisen matkan päässä alusta ja
@@ -542,7 +545,7 @@ export function validateSageHomePlacement(
   const cost = travelMinutes(context.map, context.start)[mapIndex(context.map, site.x, site.y)];
   if (!(cost <= rules.maxStartMinutes)) problems.push(`${label}: ei saavuteta kohtuullisessa ajassa`);
   for (const other of others) {
-    if (other.kind === "sagehome" || other.kind === "lakefarm") continue;
+    if (other.kind === "sagehome" || other.kind === "lakefarm" || STORY_START_KINDS.has(other.kind)) continue;
     const transient = other.kind === "hunt" || other.kind === "esker" || other.kind === "raiderCamp";
     if (chebyshev(site, other) < (transient ? rules.minTransientDistance : rules.minOtherDistance)) problems.push(`${label}: liian lähellä paikkaa ${other.id}`);
   }
@@ -603,7 +606,7 @@ export function validateLakeFarmPlacement(
   const cost = travelMinutes(context.map, context.start)[mapIndex(context.map, site.x, site.y)];
   if (!(cost <= rules.maxStartMinutes)) problems.push(`${label}: ei saavuteta kohtuullisessa ajassa`);
   for (const other of others) {
-    if (other.kind === "lakefarm") continue;
+    if (other.kind === "lakefarm" || STORY_START_KINDS.has(other.kind)) continue;
     const transient = other.kind === "hunt" || other.kind === "esker" || other.kind === "raiderCamp";
     if (chebyshev(site, other) < (transient ? rules.minTransientDistance : rules.minOtherDistance)) problems.push(`${label}: liian lähellä paikkaa ${other.id}`);
   }
@@ -636,4 +639,204 @@ export function placeLakeFarmInstance(
   const count = Math.max(1, Math.ceil(candidates.length * LAKE_FARM_PLACEMENT.farShare));
   const pick = candidates[Math.floor(rngStream(seed, "lakefarm")() * count)];
   return { id: LAKE_FARM_INSTANCE_ID, kind: "lakefarm", x: pick.x, y: pick.y, archer: false };
+}
+
+/** Uuden matkan alun paikat sijoitetaan viimeisinä: muut paikat eivät väistä niitä. */
+const STORY_START_KINDS: ReadonlySet<string> = new Set(["home", "muori", "herbbog"]);
+
+/** Kotiranta: meren rannalla kartan alkuperäisen aloituspaikan lähellä. Uusi matka alkaa sieltä. */
+export const HOME_PLACEMENT = {
+  /** Enintään näin kaukana aloituspaikasta (Chebyshev). */
+  maxStartDistance: 8,
+  minOtherDistance: 3,
+  /** Lähimmän rannan lisäksi arvontaan otetaan tätä kauempana olevat rannat. */
+  spread: 2,
+} as const;
+
+/** Muorin asumus: metsässä lyhyen kävelyn päässä kotirannasta. */
+export const MUORI_PLACEMENT = {
+  terrains: ["forest", "deepForest"] as readonly TerrainId[],
+  /** Kävellen kotirannasta (ruutuja); jos sopivaa metsää ei ole, haetaan `farSteps` asti. */
+  minSteps: 3,
+  maxSteps: 6,
+  farSteps: 10,
+  minOtherDistance: 3,
+  minTransientDistance: 2,
+} as const;
+
+/** Lyhin matka ruutuina kulkukelpoista maata pitkin; Infinity = ei pääse. */
+export function walkSteps(map: WorldMapDefinition, from: MapPosition): number[] {
+  const steps = Array<number>(map.cells.length).fill(Infinity);
+  if (!mapCell(map, from.x, from.y)) return steps;
+  steps[mapIndex(map, from.x, from.y)] = 0;
+  const queue: MapPosition[] = [{ x: from.x, y: from.y }];
+  for (let head = 0; head < queue.length; head++) {
+    const { x, y } = queue[head];
+    const next = steps[mapIndex(map, x, y)] + 1;
+    for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+      const cell = mapCell(map, x + dx, y + dy);
+      if (!cell || !mapCellTravel(cell).passable) continue;
+      const i = mapIndex(map, x + dx, y + dy);
+      if (steps[i] <= next) continue;
+      steps[i] = next;
+      queue.push({ x: x + dx, y: y + dy });
+    }
+  }
+  return steps;
+}
+
+const isTransient = (kind: string) => kind === "hunt" || kind === "esker" || kind === "raiderCamp";
+
+/** Kotirannan sijoittelun rikkomukset (tyhjä = kelpaa). `others` sisältää myös varatun markkinarannan. */
+export function validateHomePlacement(
+  site: MapPosition,
+  context: PlacementContext,
+  others: readonly SiteInstance[],
+  avoid: readonly MapPosition[] = [],
+): string[] {
+  const rules = HOME_PLACEMENT;
+  const problems: string[] = [];
+  const label = `kotiranta (${site.x},${site.y})`;
+  if (!mapCell(context.map, site.x, site.y)) return [`${label}: ruutu on kartan ulkopuolella`];
+  if (!isSeaShoreCell(context.map, site.x, site.y)) problems.push(`${label}: ei ole meren rannalla`);
+  if (chebyshev(site, context.start) > rules.maxStartDistance) problems.push(`${label}: liian kaukana etelän aloitusrannasta`);
+  for (const other of others) {
+    if (STORY_START_KINDS.has(other.kind) || isTransient(other.kind)) continue;
+    if (chebyshev(site, other) < rules.minOtherDistance) problems.push(`${label}: liian lähellä paikkaa ${other.id}`);
+  }
+  if (avoid.some((p) => chebyshev(site, p) < 2)) problems.push(`${label}: karttaerikoisuuden vieressä`);
+  // Reitinhaku on kallein tarkistus: se tehdään vain muuten kelvolliselle ruudulle.
+  if (problems.length === 0 && !Number.isFinite(walkSteps(context.map, context.start)[mapIndex(context.map, site.x, site.y)])) problems.push(`${label}: ei saavuteta`);
+  return problems;
+}
+
+/** Arpoo kotirannan aloituspaikkaa lähimmistä merenrannoista. Muut paikat ovat jo paikoillaan. */
+export function placeHomeInstance(
+  seed: number,
+  context: PlacementContext,
+  others: readonly SiteInstance[],
+  avoid: readonly MapPosition[] = [],
+): SiteInstance | null {
+  const candidates: MapPosition[] = [];
+  for (let y = 0; y < context.map.height; y++) {
+    for (let x = 0; x < context.map.width; x++) {
+      if (validateHomePlacement({ x, y }, context, others, avoid).length === 0) candidates.push({ x, y });
+    }
+  }
+  if (candidates.length === 0) return null;
+  const nearest = Math.min(...candidates.map((p) => chebyshev(p, context.start)));
+  const close = candidates.filter((p) => chebyshev(p, context.start) <= nearest + HOME_PLACEMENT.spread);
+  const pick = close[Math.floor(rngStream(seed, "home")() * close.length)];
+  return { id: HOME_INSTANCE_ID, kind: "home", x: pick.x, y: pick.y, archer: false };
+}
+
+/** Muorin asumuksen sijoittelun rikkomukset (tyhjä = kelpaa). Kotirannan pitää olla `others`-listassa. */
+export function validateMuoriPlacement(
+  site: MapPosition,
+  context: PlacementContext,
+  others: readonly SiteInstance[],
+  avoid: readonly MapPosition[] = [],
+  maxSteps: number = MUORI_PLACEMENT.farSteps,
+): string[] {
+  const rules = MUORI_PLACEMENT;
+  const problems: string[] = [];
+  const label = `muorin asumus (${site.x},${site.y})`;
+  const cell = mapCell(context.map, site.x, site.y);
+  if (!cell) return [`${label}: ruutu on kartan ulkopuolella`];
+  if (!rules.terrains.includes(cell.terrainId) || cell.crossingId || cell.siteId) problems.push(`${label}: maasto ${cell.terrainId} ei kelpaa`);
+  const home = others.find(({ kind }) => kind === "home");
+  if (!home) return [...problems, `${label}: kotiranta puuttuu`];
+  for (const other of others) {
+    if (STORY_START_KINDS.has(other.kind)) continue;
+    if (chebyshev(site, other) < (isTransient(other.kind) ? rules.minTransientDistance : rules.minOtherDistance)) problems.push(`${label}: liian lähellä paikkaa ${other.id}`);
+  }
+  if (chebyshev(site, home) < 2) problems.push(`${label}: kotirannan vieressä`);
+  if (chebyshev(site, home) > maxSteps) problems.push(`${label}: liian kaukana kotirannasta`);
+  if (avoid.some((p) => chebyshev(site, p) < rules.minTransientDistance)) problems.push(`${label}: karttaerikoisuuden vieressä`);
+  if (problems.length > 0) return problems;
+  const steps = walkSteps(context.map, home)[mapIndex(context.map, site.x, site.y)];
+  if (steps < rules.minSteps || steps > maxSteps) problems.push(`${label}: kotirannasta ${steps} ruutua`);
+  return problems;
+}
+
+/** Arpoo muorin asumuksen kotirannan lähimetsästä. Null, jos metsää ei ole: pääjuoni etenee ilman muoriakin. */
+export function placeMuoriInstance(
+  seed: number,
+  context: PlacementContext,
+  others: readonly SiteInstance[],
+  avoid: readonly MapPosition[] = [],
+): SiteInstance | null {
+  for (const maxSteps of [MUORI_PLACEMENT.maxSteps, MUORI_PLACEMENT.farSteps]) {
+    const candidates: MapPosition[] = [];
+    for (let y = 0; y < context.map.height; y++) {
+      for (let x = 0; x < context.map.width; x++) {
+        if (validateMuoriPlacement({ x, y }, context, others, avoid, maxSteps).length === 0) candidates.push({ x, y });
+      }
+    }
+    if (candidates.length === 0) continue;
+    const pick = candidates[Math.floor(rngStream(seed, "muori")() * candidates.length)];
+    return { id: MUORI_INSTANCE_ID, kind: "muori", x: pick.x, y: pick.y, archer: false };
+  }
+  return null;
+}
+
+/** Muorin yrttisuo: mieluiten karttaruutu, jolla on suota, muuten metsää lyhyen kävelyn päässä muorista. */
+export const HERB_BOG_PLACEMENT = {
+  bogSteps: 7,
+  forest: ["forest", "deepForest"] as readonly TerrainId[],
+  forestSteps: 4,
+  farSteps: 10,
+} as const;
+
+/** Yrttisuon sijoittelun rikkomukset (tyhjä = kelpaa). Muorin pitää olla `others`-listassa. */
+export function validateHerbBogPlacement(
+  site: MapPosition,
+  context: PlacementContext,
+  others: readonly SiteInstance[],
+  avoid: readonly MapPosition[] = [],
+  steps?: readonly number[],
+): string[] {
+  const problems: string[] = [];
+  const label = `yrttisuo (${site.x},${site.y})`;
+  const cell = mapCell(context.map, site.x, site.y);
+  if (!cell) return [`${label}: ruutu on kartan ulkopuolella`];
+  if ((cell.terrainId !== "bog" && !HERB_BOG_PLACEMENT.forest.includes(cell.terrainId)) || cell.crossingId || cell.siteId) problems.push(`${label}: maasto ${cell.terrainId} ei kelpaa`);
+  const muori = others.find(({ kind }) => kind === "muori");
+  if (!muori) return [...problems, `${label}: muori puuttuu`];
+  for (const other of others) {
+    // Rantapaikat ja paja pitävät oman väljyytensä myös myöhemmin sijoitettuun suohon.
+    const min = other.kind === "lakeside" || other.kind === "cairn" ? SHORE_PLACEMENT.minOtherDistance
+      : other.kind === "smithy" ? SMITHY_PLACEMENT.minOtherDistance : 2;
+    if (other.kind !== "herbbog" && chebyshev(site, other) < min) problems.push(`${label}: liian lähellä paikkaa ${other.id}`);
+  }
+  if (avoid.some((p) => chebyshev(site, p) < 1)) problems.push(`${label}: karttaerikoisuuden päällä`);
+  if (problems.length > 0) return problems;
+  const walk = (steps ?? walkSteps(context.map, muori))[mapIndex(context.map, site.x, site.y)];
+  if (walk > HERB_BOG_PLACEMENT.farSteps) problems.push(`${label}: muorilta ${walk} ruutua`);
+  return problems;
+}
+
+export function placeHerbBogInstance(
+  seed: number,
+  context: PlacementContext,
+  others: readonly SiteInstance[],
+  avoid: readonly MapPosition[] = [],
+): SiteInstance | null {
+  const muori = others.find(({ kind }) => kind === "muori");
+  if (!muori) return null;
+  const steps = walkSteps(context.map, muori);
+  const candidates: (MapPosition & { bog: boolean; steps: number })[] = [];
+  for (let y = 0; y < context.map.height; y++) {
+    for (let x = 0; x < context.map.width; x++) {
+      if (steps[mapIndex(context.map, x, y)] > HERB_BOG_PLACEMENT.farSteps || validateHerbBogPlacement({ x, y }, context, others, avoid, steps).length > 0) continue;
+      candidates.push({ x, y, bog: mapCell(context.map, x, y)!.terrainId === "bog", steps: steps[mapIndex(context.map, x, y)] });
+    }
+  }
+  const { bogSteps, forestSteps } = HERB_BOG_PLACEMENT;
+  const pool = [
+    candidates.filter((c) => c.bog && c.steps <= bogSteps), candidates.filter((c) => c.steps <= forestSteps), candidates,
+  ].find((list) => list.length > 0);
+  if (!pool) return null;
+  const pick = pool[Math.floor(rngStream(seed, "herbbog")() * pool.length)];
+  return { id: HERB_BOG_INSTANCE_ID, kind: "herbbog", x: pick.x, y: pick.y, archer: false };
 }

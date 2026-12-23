@@ -13,5 +13,8 @@ export function friendlySceneSubtitleKey(scene: SceneId): TextKey {
   if (scene === "market") return "market.sub";
   if (scene === "sagehome") return "sagehome.sub";
   if (scene === "lakefarm") return "lakefarm.sub";
+  if (scene === "home") return "home.sub";
+  if (scene === "muori") return "muori.sub";
+  if (scene === "herbbog") return "herbbog.sub";
   return "yard.sub";
 }
