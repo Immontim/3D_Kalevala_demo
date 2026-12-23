@@ -43,14 +43,7 @@ Päivitetty 2026-12-23 (Codex, pohja `origin/main` `5935f3a`, `codex/hero-face-c
   (1108, mukana katkaistu lataus), `bunx tsc --noEmit`, `bun run lint`, `bun run build`, `bun run preview` OK.
   Säilytä molempien otteiden C_Skin-raja y < 1,2 m ja kypärän Hero_scalp-piilotus.
   Kilpi seuraa miekkaa rauhassa, metsästyksessä jää pois. [Riskit ja jatko](HERO_2_HANDOFF.md).
-- **Uusi matka** `placement.ts` withHome lisää home, muori, herbbog. generator.start ankkurina.
-  backgroundChoice → journeyIntro → kotiranta. Taustat background.ts ja backgroundText.ts, hunter_shoes 0,55.
-  homeProps.ts, homeDialogue.ts ja homeVisit.ts. npc.leftBehind isa paljastaa muorin, joka ei nimeä tekijää.
-  @nearestYard = muoria lähin vanha talo. Koti käyttää leveämpää koti_palanut-mallia, muorilla kaksi estettä.
-  [Alkuvideo](OPENING_MEDIA.md) on tekstinä pelissä. [Vedos](../assets-src/intro/01-paluu-vedos.mp4)
-  720p24, 6,04 s, äänetön. Tarkista melan palautus ennen jatkoa. Pakkaa lopuksi. Maksulliset otokset vain luvalla.
-  Suolaulu puuttuu vain jos song.bog.unknown on tosi. Yrttisuo herbBogLayout.ts, hunt/viper.ts,
-  engine/herbBog.ts, __game.viper, herbs.*-liput. Kyyn ampuminen, kilpitorjunta ja englanti kokeilematta.
+- [Alkuvideo](OPENING_MEDIA.md): maksulliset otokset vain omistajan luvalla.
 - **Markkina** `map/marketSeason.ts` arpoo aukiolon, viiveet ja vieraat siemenestä.
   `marketSite.ts` advanceMarket siirtää karttasiirron jälkeen, world.market säilyttää kierroksen ja ruudun.
   siteInstances vain auki ollessa. marketReserve varaa vanhan rannan. Käytä journeyFeaturea.
