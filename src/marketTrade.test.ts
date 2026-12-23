@@ -62,6 +62,26 @@ describe("market barter", () => {
     expect(sellerStock(result.state, "forge").arrow).toBe(15);
   });
 
+  it("Kalevalan seppä myy kilven markkinahintaan ja vanha varasto saa kilvet kerran", () => {
+    const state = createCampaign();
+    state.player.inventory.stacks.push({ itemId: "broken_bronze_ring_half", quantity: 1 }, { itemId: "broken_bronze_ring_quarter", quantity: 1 });
+    const half = { itemId: "broken_bronze_ring_half", quantity: 1 } as const;
+    const request = [{ itemId: "round_shield", quantity: 1 }] as const;
+    expect(evaluateTrade(state, "forge", { offer: [half], request })).toEqual({ ok: false, reason: "too-small" });
+    const offer = [half, { itemId: "broken_bronze_ring_quarter", quantity: 1 }] as const;
+    for (const seller of ["forge", "smith"] as const) {
+      expect(evaluateTrade(state, seller, { offer, request })).toMatchObject({ ok: true, overpay: false });
+    }
+    const result = evaluateTrade(state, "forge", { offer, request });
+    if (!result.ok) throw new Error(result.reason);
+    expect(itemCount(result.state.player.inventory, "round_shield")).toBe(1);
+    expect(sellerStock(parseCampaign(serializeCampaign(result.state))!, "forge")).toEqual({ round_shield: 1, arrow: 15 });
+
+    const saved = (catalogue: number) => parseCampaign({ ...state, marketStock: { forge: { catalogue, cycle: 0, items: { arrow: 5 } } } })!;
+    expect(sellerStock(saved(4), "forge")).toEqual({ round_shield: 2, arrow: 5 });
+    expect(sellerStock(saved(5), "forge")).toEqual({ arrow: 5 });
+  });
+
   it("values salvage at the smith and still lets the player sell a spare equipped weapon type", () => {
     const state = createCampaign();
     state.player.inventory.stacks.push(
