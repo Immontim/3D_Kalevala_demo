@@ -1,19 +1,23 @@
 # Hero 2.0 – jatko Claudelle ja Codexille
 
+[3D-laadun työnkulku](3D_QUALITY_WORKFLOW.md) sisältää paikallisen referenssiluettelon,
+gauntlet-kierroksen tehtäväpohjat ja kilpitorjunnan vertailukokeen. Timo tekee ElevenLabs-ajot.
+
 ## Nykytila
 
-2026-12-22 · pohja `origin/main` `a32185c` · `codex/hero-default` · v10.08.01.
-Toteutus on tämän handoffin commit (`git log -1 -- docs/HERO_2_HANDOFF.md`).
-Tarkista merge ennen jatkoa ajamalla `git fetch origin` ja `git merge-base --is-ancestor <commit> origin/main`.
+2026-12-23 · tarkistettu päähaarasta `2d1eabd`. Miessankarin oletusmalli ja
+kasvojen latauksen uusintayritys ovat päähaarassa. Vertailuvalinnat ja varamalli kuvataan
+[pelin handoffissa](AGENT_HANDOFF.md). Tarkista ennen arviointia, että odotettu pää näkyy.
 
 - **Koodi ja mallit valmiit.** [Pelikytkentä](AGENT_HANDOFF.md), [mitat ja vienti](BLENDER_HANDOFF.md).
   Alkuperäinen hahmotiedosto säilyy. Taivaanraudalla on oma miekka. Vanhan vartalon C_Metal ja C_Leather
   piilotetaan yhdessä vain jos molemmat löytyvät. Tarkista tämä riippuvuus ennen vartalon vaihtamista.
-- **Deployattu** ei. Omistaja avaa ja yhdistää PR:n.
-- **Käsin testattu** Codexin sisäisessä selaimessa Windowsissa, omistajan arvio puuttuu.
+- **Julkaisu** Kasvomalli varmistettu GitHub Pagesista. Viimeisintä julkaisua ei tarkistettu tässä dokumenttityössä.
+- **Käsin testattu** Codexin sisäisessä selaimessa Windowsissa. Timo havaitsi koepelissä vanhan pään
+  uudella vartalolla. Tarkka syy jäi avoimeksi. Vertailuvalinta `heroBody=2` näyttää tämän yhdistelmän tarkoituksella.
   Kotipiha `?scene=yard` (uusi oletus) ja `?scene=yard&hero=1` (alkuperäinen), asevalinta 1.
   Molemmat 60 FPS pelin mittarilla. Karttasiirtymät reittitesteissä. Vanha vaate jää panssarin alle osakohtaisesti.
-- **Tarkistukset** `bun run test --maxWorkers=4` (1 079/1 079),
+- **Oletusvaihdon tarkistukset** `bun run test --maxWorkers=4` (1 079/1 079),
   `bunx tsc --noEmit`, `bun run lint`, `bun run build` OK. Vite varoittaa suuresta 3D-paketista.
   `bun run dev --host 127.0.0.1 --port 5198`, ei konsolivirheitä. Aiemmassa Fighter-näkymässä
   kasvot rinnakkain, kypärä ja rengaspaita. Koko taistelua tai kaikkia varusteyhdistelmiä ei pelattu.
