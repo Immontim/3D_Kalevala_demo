@@ -107,16 +107,28 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: #1a1714; col
 #song.heal #verse { color: #ffd0c8; text-shadow: 0 0 12px rgba(230, 90, 80, 0.8), 0 2px 4px #000; }
 #verse { font-size: clamp(18px, 3vw, 30px); font-style: italic; color: #fbe7b0; text-shadow: 0 0 12px rgba(240, 190, 90, 0.8), 0 2px 4px #000;
   min-height: 1.4em; margin-bottom: 14px; text-align: center; padding: 0 16px; }
-#track { position: relative; width: min(560px, 90vw); height: 54px; border-top: 1px solid rgba(240, 199, 102, 0.5);
+#track { position: relative; width: min(560px, 90vw); height: 100px; border-top: 1px solid rgba(240, 199, 102, 0.5);
   border-bottom: 1px solid rgba(240, 199, 102, 0.5); background: rgba(20, 14, 6, 0.55); overflow: hidden; }
+/* Kaksi rataa: ylhäällä yläsointu (oikea nappi), alhaalla alasointu (vasen nappi). */
+#track::before { content: ""; position: absolute; left: 0; right: 0; top: 50%; border-top: 1px solid rgba(240, 199, 102, 0.28); }
+.laneLabel { position: absolute; left: 8px; transform: translateY(-50%); font-size: 12px; color: var(--muted); text-shadow: 0 1px 3px #000; }
+.lane1 { --lane: 25%; }
+.lane0 { --lane: 75%; }
+.laneLabel, .rune, .zone { top: var(--lane); }
 #marker { position: absolute; left: 25%; top: 4px; bottom: 4px; width: 4px; margin-left: -2px; background: #f0c766; box-shadow: 0 0 12px #f0c766; }
-.rune { position: absolute; top: 50%; width: 40px; height: 40px; margin: -20px 0 0 -20px; display: grid; place-items: center;
+.rune { position: absolute; width: 40px; height: 40px; margin: -20px 0 0 -20px; display: grid; place-items: center;
   font-size: 28px; color: #f0c766; text-shadow: 0 0 8px #f0c766; }
 .rune.hit { color: #fff; text-shadow: 0 0 16px #fff4c0; }
-/* Osuma-alue riimun alla: välilyönnin pitää osua tähän, ei täsmälleen riimuun. */
-.zone { position: absolute; top: 5px; bottom: 5px; border-radius: 4px; background: rgba(96, 176, 190, 0.34);
+/* Osuma-alue riimun alla: painalluksen pitää osua tähän, ei täsmälleen riimuun. */
+.zone { position: absolute; height: 40px; margin-top: -20px; box-sizing: border-box; border-radius: 4px; background: rgba(96, 176, 190, 0.34);
   border: 1px solid rgba(150, 220, 230, 0.75); box-shadow: inset 0 0 10px rgba(120, 210, 225, 0.35); }
 .zone.hit { background: rgba(240, 199, 102, 0.5); border-color: #ffe9a8; box-shadow: 0 0 14px rgba(240, 199, 102, 0.8); }
+.zone.rival { background: rgba(170, 40, 30, 0.4); border-color: rgba(240, 110, 90, 0.8); box-shadow: inset 0 0 10px rgba(230, 80, 60, 0.4); }
+.rune.rival { color: #ff8a74; text-shadow: 0 0 8px #d03a26; }
+.zone.bonus { background: rgba(80, 170, 90, 0.36); border-color: rgba(150, 235, 150, 0.8); box-shadow: inset 0 0 10px rgba(120, 220, 120, 0.4); }
+.rune.bonus { color: #c4f7b8; text-shadow: 0 0 8px #6fd070; }
+.zone.bonus.hit { background: rgba(130, 230, 130, 0.6); border-color: #d5ffc8; box-shadow: 0 0 14px rgba(120, 220, 120, 0.9); }
+.zone.rival.hit { background: rgba(220, 40, 25, 0.75); border-color: #ffb0a0; box-shadow: 0 0 14px rgba(230, 60, 40, 0.9); }
 .zone.miss { background: rgba(70, 60, 50, 0.35); border-color: rgba(120, 105, 85, 0.5); box-shadow: none; }
 .rune.miss { color: #6b5a40; text-shadow: none; }
 /* Säekaaret: säe lentää nauhalta kaarelleen (--dx/--dy = lähtöpiste suhteessa paikkaansa). */

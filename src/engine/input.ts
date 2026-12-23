@@ -75,7 +75,8 @@ export function clearInputs() {
   cancelDraw();
   releaseStrikes();
   inputs.strikeQueued = null;
-  inputs.dodgeQueued = inputs.songQueued = inputs.beatQueued = inputs.bowQueued = false;
+  inputs.dodgeQueued = inputs.songQueued = inputs.bowQueued = false;
+  inputs.beatsQueued.length = 0;
   inputs.sneakQueued = false;
   inputs.weaponSlotQueued = null;
   inputs.pickQueued = null;
@@ -127,7 +128,7 @@ export function initInput() {
     keys.add(e.code);
     if (freeCam.active) { if (e.code === "Space" || e.code === "Tab") e.preventDefault(); return; } // tarkastelutila: ei pelitoimintoja
     if (pressCode(e.code)) e.preventDefault();
-    if (e.code === "Space") { inputs.beatQueued = true; e.preventDefault(); }
+    if (e.code === "Space") e.preventDefault();
     if (e.code === "KeyR" && g.gameOver) restart();
     if ((e.code === "Enter" || e.code === "NumpadEnter") && g.gameOver) toStartMenu();
   });
@@ -139,7 +140,11 @@ export function initInput() {
     if (bindUi.capture) return;
     if (g.running && !choosing && !dialogueOpen && !lootOpen && !document.pointerLockElement) lockPointer();
     if (freeCam.active) return;
-    if (e.button === 0) inputs.beatQueued = true;
+    // Laulun aikana napit soittavat ratoja: vasen = alasointu, oikea = yläsointu. Ne eivät lyö eivätkä torju.
+    if (songState && (e.button === 0 || e.button === 2)) {
+      if (!paused) inputs.beatsQueued.push(e.button === 0 ? 0 : 1);
+      return;
+    }
     pressCode(mouseCode(e.button));
   });
   window.addEventListener("mouseup", (e) => releaseCode(mouseCode(e.button)));
@@ -174,10 +179,10 @@ export function initInput() {
     const act = b.dataset.act;
     b.addEventListener("pointerdown", (e) => {
       e.preventDefault();
-      if (act === "attack") { pressStrike("slash"); inputs.beatQueued = true; }
-      if (act === "block") inputs.blockHeld = true;
+      if (act === "attack") { pressStrike("slash"); inputs.beatsQueued.push(0); }
+      if (act === "block") { inputs.blockHeld = true; inputs.beatsQueued.push(1); }
       if (act === "dodge") inputs.dodgeQueued = true;
-      if (act === "song") { inputs.songQueued = true; inputs.beatQueued = true; }
+      if (act === "song") inputs.songQueued = true;
     });
     const release = () => {
       if (act === "block") inputs.blockHeld = false;
@@ -186,6 +191,5 @@ export function initInput() {
     b.addEventListener("pointerup", release);
     b.addEventListener("pointerleave", release);
   });
-  $("song").addEventListener("pointerdown", () => (inputs.beatQueued = true));
-  canvas.addEventListener("touchstart", () => (inputs.beatQueued = true), { passive: true });
+  canvas.addEventListener("touchstart", () => { if (g.gameOver) inputs.beatsQueued.push(0); }, { passive: true });
 }

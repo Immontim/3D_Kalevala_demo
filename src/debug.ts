@@ -16,7 +16,8 @@ import { exitState } from "./engine/exit";
 import { pause, paused, resume, simulate } from "./engine/loop";
 import { setShowcase, showcase } from "./engine/showcase";
 import { ENEMIES, currentWave, skipToWave, skirmish } from "./engine/skirmish";
-import { choosing, slotEls, songState } from "./engine/song";
+import { choosing, setSongPattern, slotEls, songState } from "./engine/song";
+import type { SongLane, SongPattern } from "./songLogic";
 import { songArcsDebug } from "./engine/songArcs";
 import { aim, fx, g, inputs } from "./engine/state";
 import { composer, renderer, scene, world } from "./engine/view";
@@ -109,7 +110,7 @@ export function initDebug() {
       };
     },
     get songArcs() { return songArcsDebug(); },
-    get song() { return songState ? { results: [...songState.results], done: songState.endAt >= 0, realTime: g.realTime, playAt: songState.playAt, beats: songState.beats } : null; },
+    get song() { return songState ? { results: [...songState.results], done: songState.endAt >= 0, realTime: g.realTime, playAt: songState.playAt, notes: songState.notes } : null; },
     fillSong() { g.songPower = COMBAT.songMax; },
     get meters() { return JSON.parse(JSON.stringify(meterOff)); },
     pause() { pause(); },
@@ -263,13 +264,19 @@ export function initDebug() {
     /** Sekunteja (reaaliaikaa) seuraavaan laulun tahtiin, tai null. */
     get nextBeatIn() {
       if (!songState) return null;
-      const i = songState.results.findIndex((r) => r === null);
-      return i < 0 ? null : songState.beats[i] - g.realTime;
+      const s = songState, i = s.results.findIndex((r, k) => r === null && s.notes[k].kind !== "rival");
+      return i < 0 ? null : s.notes[i].at - g.realTime;
     },
     /** Automaattinen tauko fokuksen kadotessa päälle tai pois (savutestit). */
     autoPause(on: boolean) { g.autoPause = on; if (!on && paused) resume(); },
-    /** Vie välilyönnin painalluksen laululle (savutestit). */
-    beat() { inputs.beatQueued = true; },
+    /** Vie painalluksen laululle: rata 0 = alasointu, 1 = yläsointu; ilman rataa seuraavan riimun rata (savutestit). */
+    beat(lane?: SongLane) {
+      const s = songState;
+      const next = s?.notes.find((n, i) => s.results[i] === null && n.kind !== "rival");
+      inputs.beatsQueued.push(lane ?? next?.lane ?? 0);
+    },
+    /** Seuraavien laulujen riimut, esim. songPattern({ own: 6, rival: 3, bonus: 2 }); null = kohtaamisen omat. */
+    songPattern(pattern: SongPattern | null) { setSongPattern(pattern); },
     /** Suo näkyviin annettuun kohtaan tai pois (kuvakaappaukset). */
     bog(pos: number[] | null) { fx.bogDemo = pos ? new THREE.Vector3(pos[0], groundHeight(pos[0], pos[2]), pos[2]) : null; },
     /** Pelin sekunteja siihen, kun vihollisen isku laukeaa, tai null. */

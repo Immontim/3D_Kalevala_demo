@@ -2,7 +2,7 @@
 // seuraa, kun vastustaja kaatuu. Moottori itse ei tiedä aalloista mitään. Aaltotaistelu
 // (skirmish.ts) on yksi kohtaus; rauhallinen kohtaus ilman vastustajia on toinen.
 import type { Actor } from "./actor";
-import type { SongId } from "../songLogic";
+import type { SongId, SongPattern } from "../songLogic";
 import { t, type TextKey } from "../i18n";
 import { $ } from "./dom";
 import { showMsg } from "./hud";
@@ -16,6 +16,8 @@ export interface Encounter {
   onEnemyDown(e: Actor): void;
   /** Liittolainen (g.ally) kaatui. */
   onAllyDown?(a: Actor): void;
+  /** Laulun riimut tässä kohtaamisessa: omat, Louhen ja bonusriimut. Ilman tätä kahdeksan omaa. */
+  songPattern?(songId: SongId): SongPattern;
   /** Laulun elinkaarikoukut paikallisille kohtaamisreaktioille. */
   onPlayerSongStart?(songId: SongId, listenerId: string | null): void;
   /** True tarkoittaa, että kohtaaminen katkaisi laulun tämän riimun jälkeen. */

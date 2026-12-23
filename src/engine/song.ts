@@ -1,7 +1,7 @@
 import * as THREE from "three";
 import { SONG_SLOT_ACTIONS, codeLabel } from "../bindings";
 import { renderVerbatim, t } from "../i18n";
-import { SONG, SONGS, SONG_SLOTS, SongId, beatGap, healOnHit, inZone, slotPositions, songBeats, songOutcome, songSlots, staminaOnHit, zoneHalf } from "../songLogic";
+import { BASE_RUNES, RuneKind, SONG, SONGS, SONG_SLOTS, SongId, SongNote, SongPattern, SongScore, baseHits, beatGap, healOnHit, pressNote, slotPositions, songNotes, songOutcome, songScore, songSlots, staminaOnHit } from "../songLogic";
 import { ARENA } from "../world";
 import { setState } from "./actor";
 import { talkTo } from "./dialogue";
@@ -21,7 +21,7 @@ import { camera, setSongLook, world } from "./view";
 
 // ---------- Laulu ----------
 // Kulku: 1) maailma hidastuu, 2) pelaaja ottaa lauluasennon normaalinopeudella,
-// 3) rytmipeli: välilyönti, kun merkki on riimun osuma-alueella, 4) loitsu laukeaa tai ei.
+// 3) rytmipeli kahdella radalla: hiiren vasen nappi alaradalle, oikea yläradalle, 4) loitsu laukeaa tai ei.
 // Jos hidastettu vastustaja ehtii osua, laulu katkeaa heti.
 /** Tietäjän opetus: sama rytmipeli, mutta maailma ei hidastu ja säe näytetään etukäteen. */
 export interface SongLesson { npcId: string; name: string }
@@ -46,14 +46,23 @@ export interface SongState {
   /** Rytmipeli alkaa, kun lauluasento on otettu. */
   playAt: number;
   shown: boolean;
-  beats: number[];
+  notes: SongNote[];
+  /** true = riimuun painettiin sen alueella (Louhen riimulle virhe), false = meni ohi, null = kesken. */
   results: (boolean | null)[];
+  /** Yhden osuman paino: vaikutukset on säädetty kahdeksan riimun laululle. */
+  hitWeight: number;
   runes: HTMLDivElement[];
   zones: HTMLDivElement[];
   /** Kun kaikki riimut on arvioitu: hetki, jolloin loitsu laukeaa. */
   endAt: number;
 }
 export let songState: SongState | null = null;
+
+/** Louhen ja bonusriimun merkit; omat riimut kulkevat RUNES-järjestyksessä. */
+const KIND_RUNES: Record<Exclude<RuneKind, "own">, string> = { rival: "ᚦ", bonus: "ᛋ" };
+/** Savutestin riimumäärät (`__game.songPattern`); null = kohtaamisen omat. */
+let patternOverride: SongPattern | null = null;
+export function setSongPattern(pattern: SongPattern | null) { patternOverride = pattern; }
 
 export const RUNES = ["ᚠ", "ᚹ", "ᛃ", "ᛟ", "ᚱ", "ᛉ", "ᛏ", "ᛗ"];
 
@@ -193,30 +202,32 @@ export function startSong(id: SongId, lesson: SongLesson | null = null) {
   const track = $("track");
   track.querySelectorAll(".rune, .zone").forEach((r) => r.remove());
   const playAt = g.realTime + SONG.intro;
-  // Riimut tulevat pareittain, ja parien väliin arvotaan tauko (SONG.pairPause).
-  const beats = songBeats(verses.length, playAt);
-  const zones = beats.map(() => {
+  // Riimut tulevat pareittain, ja parien väliin arvotaan tauko (SONG.pairPause). Rata arvotaan riimuittain.
+  const pattern = patternOverride ?? (lesson ? null : g.encounter.songPattern?.(id)) ?? {};
+  const notes = songNotes({ own: verses.length, ...pattern }, playAt);
+  const add = (cls: string, n: SongNote, text = "") => {
     const d = document.createElement("div");
-    d.className = "zone";
+    d.className = `${cls} lane${n.lane} ${n.kind}`;
+    d.textContent = text;
     track.appendChild(d);
     return d;
-  });
-  const runes = beats.map((_, i) => {
-    const d = document.createElement("div");
-    d.className = "rune";
-    d.textContent = RUNES[i % RUNES.length];
-    track.appendChild(d);
-    return d;
-  });
+  };
+  const zones = notes.map((n) => add("zone", n));
+  const runes = notes.map((n) => add("rune", n, n.kind === "own" ? RUNES[n.order % RUNES.length] : KIND_RUNES[n.kind]));
+  const ownCount = notes.filter((n) => n.kind === "own").length;
   const effect = lesson ? 1 : heroStats(campaignStore().get().player).songEffectMultiplier;
-  songState = { id, effect, lesson, verseShown: -1, healed: 0, restored: 0, start: g.realTime, playAt, shown: false, beats, results: beats.map(() => null), runes, zones, endAt: -1 };
+  songState = { id, effect, lesson, verseShown: -1, healed: 0, restored: 0, start: g.realTime, playAt, shown: false, notes, results: notes.map(() => null), hitWeight: BASE_RUNES / ownCount, runes, zones, endAt: -1 };
   $("verse").textContent = "";
   beginSongArcs(id, verses);
   // Käräjäkivillä haalistus on kevyempi, jotta kivestä nouseva savu näkyy sinisenä.
   setSongLook(true, lesson && id === "strength" ? 0.4 : 1);
   $("song").classList.toggle("heal", id === "heal");
   $("song").classList.toggle("strength", id === "strength");
-  $("songHint").textContent = t(lesson ? "song.lesson.hint" : "song.rhythmHint");
+  $("songHint").textContent = [
+    t(lesson ? "song.lesson.hint" : "song.rhythmHint"),
+    notes.some((n) => n.kind === "rival") ? t("song.rivalHint") : "",
+    notes.some((n) => n.kind === "bonus") ? t("song.bonusHint") : "",
+  ].filter(Boolean).join(" ");
   setState(g.player, "idle");
   showMsg(SONGS[id].name, "", 1);
   if (!lesson) g.encounter.onPlayerSongStart?.(id, songListener(id)?.id ?? null);
@@ -231,63 +242,76 @@ export function updateSong() {
   const trackW = $("track").clientWidth;
   const markerX = trackW * 0.25;
   const pxPerSec = trackW * 0.45 * SONG.speed;
-  s.beats.forEach((bt, i) => {
+  s.notes.forEach((n, i) => {
     if (songState !== s) return;
-    const x = markerX + (bt - g.realTime) * pxPerSec;
-    const w = 2 * zoneHalf(i) * pxPerSec;
+    const x = markerX + (n.at - g.realTime) * pxPerSec;
+    const w = 2 * n.half * pxPerSec;
     s.runes[i].style.left = `${x}px`;
     s.zones[i].style.left = `${x - w / 2}px`;
     s.zones[i].style.width = `${w}px`;
-    if (s.results[i] === null && g.realTime > bt + zoneHalf(i)) judge(i, false);
+    if (s.results[i] === null && g.realTime > n.at + n.half) judge(i, false);
   });
   if (songState !== s) return;
   // Opetuksessa tietäjä laulaa säkeen etukäteen: seuraava arvioimaton säe näkyy ruudulla.
   if (s.lesson) {
-    const n = s.results.findIndex((r) => r === null);
-    if (n >= 0 && n !== s.verseShown) { s.verseShown = n; renderVerbatim($("verse"), SONGS[s.id].verses[n]); }
+    const n = s.notes.find((note, i) => note.kind === "own" && s.results[i] === null)?.order ?? -1;
+    const verse = SONGS[s.id].verses[n];
+    if (verse && n !== s.verseShown) { s.verseShown = n; renderVerbatim($("verse"), verse); }
   }
-  // Tikitys ennen jokaista riimua.
-  const next = s.beats.findIndex((b, i) => s.results[i] === null && b > g.realTime);
+  // Tikitys ennen jokaista riimua, johon pitää osua. Louhen riimusta tikitys ei houkuttele painamaan.
+  const next = s.notes.findIndex((n, i) => s.results[i] === null && n.kind !== "rival" && n.at > g.realTime);
   if (next >= 0) {
-    const tick = Math.floor((s.beats[next] - g.realTime) / (beatGap() / 2));
+    const tick = Math.floor((s.notes[next].at - g.realTime) / (beatGap() / 2));
     if (tick !== lastTick && tick <= 1) { sfx.tick(); lastTick = tick; }
   }
-  // Painallus arvioidaan aina seuraavaa riimua vastaan: alueen ulkopuolelle osunut painallus on huti.
-  if (inputs.beatQueued) {
-    const i = s.results.findIndex((r) => r === null);
-    if (i >= 0) judge(i, inZone(g.realTime - s.beats[i], i));
+  // Väärälle radalle tai alueen ulkopuolelle osunut painallus vie seuraavan riimun (pressNote).
+  for (const lane of inputs.beatsQueued) {
+    const press = pressNote(s.notes, s.results, lane, g.realTime);
+    if (press) judge(press.index, press.hit);
+    if (songState !== s) return;
   }
   if (songState !== s) return;
   if (s.endAt < 0 && s.results.every((r) => r !== null)) s.endAt = g.realTime + SONG.outro;
   if (s.endAt >= 0 && g.realTime >= s.endAt) {
-    const out = songOutcome(s.results as boolean[], s.effect);
-    if (s.lesson) endLesson(s.id, s.lesson, out.success, out.hits);
-    else endSong(s.id, out.success, out.rootTime, out.hits, s.id === "strength" ? s.restored : s.healed, out.dotPerSec);
+    const score = songScore(s.notes, s.results);
+    const out = songOutcome(score.hits, s.effect, score.total);
+    if (s.lesson) endLesson(s.id, s.lesson, out.success, baseHits(score.hits, score.total));
+    else endSong(s.id, out.success, out.rootTime, score, s.id === "strength" ? s.restored : s.healed, out.dotPerSec);
   }
 }
 
 export function judge(i: number, hit: boolean) {
   const s = songState!;
+  const note = s.notes[i];
   s.results[i] = hit;
   s.runes[i].classList.add(hit ? "hit" : "miss");
   s.zones[i].classList.add(hit ? "hit" : "miss");
-  sfx.pluck(i + 1, hit);
+  if (note.kind === "rival") {
+    // Louhen riimu: osuma on virhe (vähennys tulee laulun lopputulokseen), ohi mennyt on oikein eikä soi.
+    if (hit) { sfx.pluck(i + 1, false, note.lane); flash("#b0281c", 0.22); }
+    return;
+  }
+  sfx.pluck(i + 1, hit, note.lane);
+  if (note.kind === "bonus") {
+    if (hit) flash("#8fe08a", 0.14);   // voima palautuu vasta laulun päättyessä (endSong)
+    return;
+  }
   // Säe singahtaa kaarelleen sankarin ylle (kulta = osuma, tuhka = ohi). Nauhan yläpuolinen
   // säerivi on käytössä vain opetuksessa, jossa tietäjä laulaa seuraavan säkeen etukäteen.
-  revealVerse(i, hit);
+  revealVerse(note.order, hit);
   if (hit && s.id === "heal" && !s.lesson) {
     // Parannus tulee heti jokaisesta osumasta, joten katkennutkin laulu ehtii auttaa.
     const before = g.player.hp;
-    g.player.hp = healOnHit(g.player.hp, g.player.stats.maxHp, s.effect);
+    g.player.hp = healOnHit(g.player.hp, g.player.stats.maxHp, s.effect * s.hitWeight);
     s.healed += g.player.hp - before;
     flash("#e8736a", 0.16);
   } else if (hit && s.id === "strength" && !s.lesson) {
     const before = g.player.stamina;
-    g.player.stamina = staminaOnHit(g.player.stamina, g.player.stats.maxStamina, s.effect);
+    g.player.stamina = staminaOnHit(g.player.stamina, g.player.stats.maxStamina, s.effect * s.hitWeight);
     s.restored += g.player.stamina - before;
     flash("#4a78d0", 0.16);
   } else if (hit) flash("#f0c766", 0.14);
-  if (!s.lesson && g.encounter.onPlayerSongBeat?.(s.id, i + 1)) {
+  if (!s.lesson && g.encounter.onPlayerSongBeat?.(s.id, note.order + 1)) {
     closeSong(true);
     g.encounter.afterPlayerSongInterrupted?.();
   }
@@ -319,15 +343,16 @@ export function endLesson(id: SongId, lesson: SongLesson, success: boolean, hits
   else showMsg(t("song.lesson.failed"), t("song.lesson.failedSub"), 2.2);
 }
 
-export function endSong(id: SongId, success: boolean, rootTime: number, hits: number, restored: number, dotPerSec = 0) {
+export function endSong(id: SongId, success: boolean, rootTime: number, score: SongScore, restored: number, dotPerSec = 0) {
   const effect = songState?.effect ?? 1;
+  const { hits, total } = score;
   closeSong();
-  const total = SONGS[id].verses.length;
+  if (score.bonusHits > 0) gainSongPower(score.bonusHits * SONG.bonusPower);
   // Laulu kerrotaan moottorille. Lähin kuulija (esim. Louhi kalmistolla) kulkee mukana: sääntö
   // `louhi.banished` vaatii hänen olevan kuuluvilla.
   const listener = songListener(id);
   const posted = worldRuntime().post({
-    type: "song.performed", songId: id, context: "cast", success, hits, sceneId: ARENA,
+    type: "song.performed", songId: id, context: "cast", success, hits: baseHits(hits, total), sceneId: ARENA,
     ...(listener ? { nearNpcId: listener.id } : {}),
   });
   // Sääntöjen pyytämät toimet: hahmo poistuu kohtauksesta heti (pysyvyys tulee säännön asettamasta lipusta).
