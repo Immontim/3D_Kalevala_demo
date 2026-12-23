@@ -4,7 +4,7 @@ Pelikoodi ja integraatio. Mallit [Blender-handoffissa](BLENDER_HANDOFF.md).
 
 ## Nykytila
 
-Päivitetty 2026-12-23 (Codex, pohja `origin/main` `5935f3a`, `codex/intro-savu-kotiranta`, tämän handoffin commit, tarkista merge-tila).
+Päivitetty 2026-12-23 (Codex, pohja `origin/main` `77b551e`, `codex/intro-kertoja`, tämän handoffin commit, tarkista merge-tila).
 
 - **Uuden matkan alku, vaiheet 1–4 (v10.09–v10.12).** Koodi valmis, ei deployattu, omistaja ei ole testannut. Paikat
   `home`, `muori` ja `herbbog` vain uudella matkalla (`placement.ts`, `withHome`). `generator.start` on yhä sijoittelun
@@ -17,9 +17,9 @@ Päivitetty 2026-12-23 (Codex, pohja `origin/main` `5935f3a`, `codex/intro-savu-
     `bun install --frozen-lockfile` ja `bun run build` OK. Käsin IAB `bun run preview` (1280 × 720 ja 1600 × 1270),
     valinnat toimivat, ei konsolivirheitä. Matalassa ikkunassa kuvien alaosa rajautuu.
     `hunter_shoes` → `sneakSightScale` 0,55.
-  - [Alkuvideon vedos](../assets-src/intro/intro-vedos.mp4) ja erillinen `melonta.wav` valmiit. Leikkaukset 6 ja 12 s.
-    Video Understanding, otokset 2–3 tarkistettu sekunnin välein. FFmpeg-dekoodaus ja kuuntelu OK (20 s, 480 kuvaa,
-    720p24, H.264/AAC, 8,31 Mt). Kertoja puuttuu. Arvioi veden äänen taso uudelleen puheen kanssa.
+  - [Suomeksi kerrottu vedos](../assets-src/intro/intro-fi.mp4) valmis. FFmpeg-dekoodaus, leikkauskuvat ja kuuntelu OK
+    (25 s, 600 kuvaa, 720p24, H.264/AAC, 8,89 Mt). Tarkista hidastetun melonnan rytmi ennen käyttöönottoa.
+    Suomenkielinen tiedostonimi `intro-fi.mp4` säilyttää englanniksi tekstialustuksen, kun video siirretään peliin.
     Ei pelikoodimuutosta, deployta tai pelitestiä. Peli näyttää tekstin. Uudet maksulliset otokset vain luvalla.
   - Suolaulu: `song.bog.unknown` = ei osata; puuttuva lippu = osataan (vanhat matkat). Oppiminen asettaa sen epätodeksi.
   - Yrttisuo `?scene=herbbog`: `herbBogLayout.ts`, väijytyssuon maasto (`PATH_SCENERY`, `POOLS`). Kyy `hunt/viper.ts` +
