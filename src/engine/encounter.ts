@@ -16,6 +16,8 @@ export interface Encounter {
   onEnemyDown(e: Actor): void;
   /** Liittolainen (g.ally) kaatui. */
   onAllyDown?(a: Actor): void;
+  /** Louhen suolaulun kulunut aika (s): rummutus soi sen tahdissa. null = ei laulua. */
+  bogSongElapsed?(): number | null;
   /** Laulun riimut tässä kohtaamisessa: omat, Louhen ja bonusriimut. Ilman tätä kahdeksan omaa. */
   songPattern?(songId: SongId): SongPattern;
   /** Kuulija, jolle laulu menee matkasta riippumatta (kaksinlaulu Louhen kanssa); null = tavallinen haku. */

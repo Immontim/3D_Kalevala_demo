@@ -18,6 +18,7 @@ import pigOinkUrl from "../assets/audio/pig-oink.mp3?url";
 import shieldHitUrl from "../assets/audio/shield-hit.mp3?url";
 import shieldCrack1Url from "../assets/audio/shield-crack-1.mp3?url";
 import shieldCrack2Url from "../assets/audio/shield-crack-2.mp3?url";
+import shamanDrumUrl from "../assets/audio/shaman-drum.mp3?url";
 import woodBlock1Url from "../assets/audio/wood-block-1.mp3?url";
 import woodBlock2Url from "../assets/audio/wood-block-2.mp3?url";
 import woodBlock3Url from "../assets/audio/wood-block-3.mp3?url";
@@ -156,7 +157,7 @@ export class Sfx {
   private speech: { source: AudioBufferSourceNode; gain: GainNode } | null = null;
   private speechToken = 0;
 
-  start(ambience: { shore: boolean; songbirds: boolean; rain?: boolean }) {
+  start(ambience: { shore: boolean; songbirds: boolean; rain?: boolean; louhi?: boolean }) {
     if (this.ctx) return;
     this.ctx = new AudioContext();
     const master = this.ctx.createGain();
@@ -178,6 +179,7 @@ export class Sfx {
     void this.loadSample(this.ctx, "pigOink", pigOinkUrl);
     if (ambience.shore) void this.loadSample(this.ctx, "shore", shoreSplashesUrl);
     if (ambience.songbirds) void this.loadSample(this.ctx, "bird", distantBirdsUrl);
+    if (ambience.louhi) void this.loadSample(this.ctx, "shamanDrum", shamanDrumUrl);
     if (ambience.rain) this.startRain();
     for (const [name, sample] of Object.entries(COMBAT_SAMPLES)) {
       void this.loadSample(this.ctx, name, sample.url);
@@ -515,6 +517,34 @@ export class Sfx {
     gain.gain.exponentialRampToValueAtTime(0.0001, t + 0.8);
     oscs.forEach((o) => o.stop(t + 0.9));
     this.drone = null;
+  }
+
+  private shamanDrum: { source: AudioBufferSourceNode; gain: GainNode; startedAt: number } | null = null;
+
+  /**
+   * Louhen suolaulun rummutus. Kutsutaan joka ruudulla: `elapsed` = laulun kulunut aika (s), null = hiljaisuus.
+   * Äänite on laulun mittainen (18 s) ja jatkuu tauon jälkeen laulun kohdasta.
+   */
+  updateShamanDrum(elapsed: number | null) {
+    const ctx = this.ctx, buffer = this.buffers.get("shamanDrum");
+    if (!ctx || !buffer) return;
+    const now = ctx.currentTime;
+    const playing = this.shamanDrum;
+    if (playing) {
+      // Äänikello seisoo ikkunan ollessa taustalla: tahti korjataan vasta, kun ääni taas kulkee.
+      const drift = elapsed === null ? 0 : Math.abs(now - playing.startedAt - elapsed);
+      if (elapsed !== null && (ctx.state !== "running" || drift < 0.5)) return;
+      const { source, gain } = playing;
+      gain.gain.cancelScheduledValues(now);
+      gain.gain.setValueAtTime(gain.gain.value, now);
+      gain.gain.linearRampToValueAtTime(0, now + 0.12);
+      source.stop(now + 0.15);
+      this.shamanDrum = null;
+    }
+    if (elapsed === null || elapsed >= buffer.duration || ctx.state !== "running") return;
+    this.shamanDrum = {
+      ...this.playClip(buffer, { volume: 0.7, rate: 1, offset: elapsed }), startedAt: now - elapsed,
+    };
   }
 
   private manaDrone: { gain: GainNode; oscs: OscillatorNode[] } | null = null;
