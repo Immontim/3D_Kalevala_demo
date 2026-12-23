@@ -4,7 +4,7 @@ Pelikoodi ja integraatio. Mallit [Blender-handoffissa](BLENDER_HANDOFF.md).
 
 ## Nykytila
 
-Päivitetty 2026-12-23 (Codex, pohja `origin/main` `77b551e`, `codex/intro-kertoja`, tämän handoffin commit, tarkista merge-tila).
+Päivitetty 2026-12-23 (Codex, pohja `origin/main` `3b18229`, `codex/intro-peliin`, tämän handoffin commit, tarkista merge-tila).
 
 - **Uuden matkan alku, vaiheet 1–4 (v10.09–v10.12).** Koodi valmis, ei deployattu, omistaja ei ole testannut. Paikat
   `home`, `muori` ja `herbbog` vain uudella matkalla (`placement.ts`, `withHome`). `generator.start` on yhä sijoittelun
@@ -17,10 +17,10 @@ Päivitetty 2026-12-23 (Codex, pohja `origin/main` `77b551e`, `codex/intro-kerto
     `bun install --frozen-lockfile` ja `bun run build` OK. Käsin IAB `bun run preview` (1280 × 720 ja 1600 × 1270),
     valinnat toimivat, ei konsolivirheitä. Matalassa ikkunassa kuvien alaosa rajautuu.
     `hunter_shoes` → `sneakSightScale` 0,55.
-  - [Suomeksi kerrottu vedos](../assets-src/intro/intro-fi.mp4) valmis. FFmpeg-dekoodaus, leikkauskuvat ja kuuntelu OK
-    (25 s, 600 kuvaa, 720p24, H.264/AAC, 8,89 Mt). Tarkista hidastetun melonnan rytmi ennen käyttöönottoa.
-    Suomenkielinen tiedostonimi `intro-fi.mp4` säilyttää englanniksi tekstialustuksen, kun video siirretään peliin.
-    Ei pelikoodimuutosta, deployta tai pelitestiä. Peli näyttää tekstin. Uudet maksulliset otokset vain luvalla.
+  - [Suomenkielinen alkuvideo](../assets/video/intro-fi.mp4) käytössä taustavalinnan jälkeen. Englanniksi tekstialustus.
+    Integraatio valmis ilman koodimuutosta, ei deployattu. `bun run test --maxWorkers=4` (1108), `bun run lint`,
+    `bun run build` OK. Käsin IAB 1280 × 720, preview toisto loppuun ja dev Esc-ohitus, molemmista kotirannan
+    aloitusruutuun (60 FPS), ei konsolivirheitä. EN-polku ja tuotantohostin latausaika testaamatta.
   - Suolaulu: `song.bog.unknown` = ei osata; puuttuva lippu = osataan (vanhat matkat). Oppiminen asettaa sen epätodeksi.
   - Yrttisuo `?scene=herbbog`: `herbBogLayout.ts`, väijytyssuon maasto (`PATH_SCENERY`, `POOLS`). Kyy `hunt/viper.ts` +
     `engine/herbBog.ts`, debug `__game.viper`. Rohdot ovat lippuja `herbs.*`, eivät tavaroita. 4,1 ms/kuva (1024 × 768).
