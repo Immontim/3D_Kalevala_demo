@@ -4,9 +4,13 @@ Pelikoodi ja integraatio. Mallit [Blender-handoffissa](BLENDER_HANDOFF.md).
 
 ## Nykytila
 
-Päivitetty 2026-12-23 (Claude, pohja `origin/main` `295a641`, `claude/louhi-manan-laulu`, tarkista merge-tila).
+Päivitetty 2026-12-23 (Claude, pohja `origin/main` `2fc4cad`, `claude/pohja-vaatteet`, tarkista merge-tila).
 
-- **Louhen taistelu ja manan laulu v10.16.00** (`?scene=cairnfield`). Koodi valmis, ei deployattu, omistaja ei ole testannut.
+- **Pohjan soturien vaatteet v10.17.00.** Koodi valmis, ei deployattu, omistaja ei ole testannut. `fighter.ts` `dressPohja`,
+  `POHJA_DRESS` (sävyt, kiilto), `withoutBelt`. Vanha asu jää varalle. Selaimessa kokeiltu kuvasarjoina ja askeltamalla,
+  ei normaalinopeudella. [Tulokset ja rajat](POHJA_WARRIORS.md#vaatteet-v101700).
+
+- **Louhen taistelu ja manan laulu v10.16.00** (`?scene=cairnfield`). Omistaja ei ole testannut.
   - Kulku `engine/louhi.ts` + `louhiMove.ts` (`LOUHI_POST`), rytmi `louhiEncounter.ts` (`tick.gameNow`),
     säe `witchVerseLogic.ts` + `engine/witchVerse.ts`, keho `clipVillager.ts`.
   - Manan laulu `manaSong.ts` (puhdas) + `engine/manaVerses.ts`: soturien kaaduttua kädet leviävät 2,8 s. Jos
@@ -17,8 +21,7 @@ Päivitetty 2026-12-23 (Claude, pohja `origin/main` `295a641`, `claude/louhi-man
   - Karkotus `snowVanish.ts`: hiutaleet kiinnitetään kohtaukseen, koska pisteet ovat maailman koordinaateissa.
   - Savutesti `__game.louhi` (`state`, `body`, `provoke()`, `drum()`, `act("mana")`), `__game.beat(rata)`,
     `__game.view(...)`; taustapaneelissa `autoPause(false)` ja `tick(n)`. `louhi.banished` jää tallennukseen: nollaa ennen uutta koetta.
-  - Skriptillä kokeiltu selaimessa: seuraaminen, voitto, häviö, pako, kaatuminen kartalle ja jo kirottu. Testaamatta:
-    käsituntuma ja äänet. `renderBench`: hajoamisessa 5,9–6,4 ms/kuva, sen jälkeen 5,6 (1024 × 768). 1138 testiä, lint ja build OK.
+  - Skriptillä kokeiltu selaimessa; testaamatta käsituntuma ja äänet.
 - **Laulun riimuradat v10.15.00.** Omistaja ei ole testannut. `songLogic.ts`, `engine/song.ts`. Rata 0 = vasen nappi,
   1 = oikea; `inputs.beatsQueued`. Kokeilu `__game.songPattern({ own, rival, bonus })`.
 - **Taistelun äänet v10.13.00.** Ei deployattu, kukaan ei ole kuunnellut pelissä. `combatSounds.ts`, `audio.ts`,
@@ -167,16 +170,14 @@ Päivitetty 2026-12-23 (Claude, pohja `origin/main` `295a641`, `claude/louhi-man
 - Generoidut kartat, matkavauhti ja kylläisyys 3,6/päivä kaipaavat pidempää pelitestiä (kerää Esc-valikon arviot).
 - Jokigrafiikassa ei vielä haaroja, koskia, venettä eikä vesianimaatiota; generaattori tukee 1–2 siltaa.
 - Kävely: kävelijät eivät väistä toisiaan eivätkä kanoja (odottavat 2 s ja kulkevat läpi); koira väistää
-  itse eikä laukkaa. Vasarapäivänä seppä ojentaa vasemman kätensä. Emännän helma pullistuu askeleessa hieman.
-- Paperinukke ei kerrostu vaatekappaleittain; vain metsästäjän tossuilla on pelivaikutus. Iso kontti ei näy selässä. Rauhassa kypärä on tarkoituksella pois. Naissankari ja pihan jousineito-NPC näyttävät samalta.
+  itse eikä laukkaa. Vasarapäivänä seppä ojentaa vasemman kätensä.
+- Paperinukke ei kerrostu vaatekappaleittain; vain metsästäjän tossuilla on pelivaikutus. Iso kontti ei näy selässä. Rauhassa kypärä on tarkoituksella pois.
 - Jousineito: vain polunsuu ja valikon paluu ovat "lähtö" (`npc.leftBehind`); sivun lataus ei. Kuollut neito
   jää vuoteelle silmät auki. `COOP_ROOST` ei seuraa kaltevaa kattoa.
 - Emäntien pöytäruoka ei uusiudu (`takenInstanceIds` pysyvä), joten ruokaa saa kerran taloa kohden.
   Kalaonni on siemenestä ja kuunkierrosta, ei käyntikohtainen. Väen paikat on valittu käsin ja
   tarkistettu törmäysmaailmasta; pihan rakennusten siirto vaatii niiden tarkistuksen (`__world.yard.spots`).
-- Paluusilta ei vielä kuljeta palkintoja (`rewards`) inventaarioon.
 - Varkaudelle reagoi vain tietäjä rannalla. Pudotetun esineen tallennusmuoto on varattu, UI ja 3D-instanssi puuttuvat.
-- Kartta–3D-siirtymä lataa sivun uudelleen; muu vaatisi scene/world-singletonien refaktoroinnin.
 - 3D-taistelun tasapaino (suuntatorjunta, keihään kantama, usean vastustajan rytmi, nuotio) on arviota. Älä palauta
   id- tai järjestyspohjaista vuoroa: omistaja haluaa tilannepohjaisen hyökkäyskaton.
 - Louhen kilpisoturit ovat tarkoituksella vaarallisia; laulun keskeytys ja tasapaino odottavat omistajan
@@ -185,8 +186,7 @@ Päivitetty 2026-12-23 (Claude, pohja `origin/main` `295a641`, `claude/louhi-man
   paikallaan ilman askelleikettä ja aloittaa kuljettavan alueen reunan takaa; askel sallitaan alueelle päin.
 - Lähitaistelutorjunta ratkeaa tilan (`block`) eikä asennon mukaan: hetken vielä nouseva asento torjuu.
   `BLOCK_RAISE.spear` koskee myös keihästä kantavaa sankaria.
-- Rauhallisen pihan väki ei reagoi taisteluun. Eläinten ja kyläläisten
-  mallikohtaiset avoimet asiat ovat `docs/BLENDER_HANDOFF.md`:ssä.
+- Rauhallisen pihan väki ei reagoi taisteluun.
 - Vihollisten kulkua syvän veden reunalla ja kannaksen jyrkillä rinteillä
   ei ole pelattu; rinteillä ei ole kulkurajaa.
 - **FPS:** vanhalta peliläppäriltä ei ole tarkkaa mittausta. Laatuasetusta ei ole. Instanssinippuja ei rajata
@@ -201,13 +201,12 @@ Päivitetty 2026-12-23 (Claude, pohja `origin/main` `295a641`, `claude/louhi-man
 - Pronssipalat eivät pinoudu.
 - Markkinakaupan hinnat ja tavaramäärät odottavat pelitestiä. Tavarat uusiutuvat nyt noin 50 päivän välein, joten
   suojavarusteita on koko matkalla tarjolla aiempaa enemmän. Ennen ensimmäisiä markkinoita suolaa ei saa mistään.
-- Moottori on v0: ei ajastimia, `unless`-peruutusta eikä efektien ketjureaktioita.
-  Tuntematon engine-versionumero luetaan sallivasti; semantiikkamuutos tarvitsee versionhaaran.
+- Moottorin tuntematon versionumero luetaan sallivasti; semantiikkamuutos tarvitsee versionhaaran.
 - Hylätty tallennus näkyy vain alapalkissa; viimeisin jää talteen (`raw`), palautus käsin.
 
 ## Seuraava tehtävä
 
-Omistajan pelitesti: Louhen taistelu (manan laulun pakoaika, riimujen vaikeus, äänet) ja uusi matka: kantaako alku (tausta, kotiranta, muori, yrttisuo) pääjuoneen, löytyvätkö ensimmäiset markkinat ajoissa ja kantautuuko tieto niistä, sekä
+Omistajan pelitesti: Pohjan soturien uudet vaatteet taistelussa (kiilto, väreily, helma), Louhen taistelu (manan laulun pakoaika, riimujen vaikeus, äänet) ja uusi matka: kantaako alku (tausta, kotiranta, muori, yrttisuo) pääjuoneen, löytyvätkö ensimmäiset markkinat ajoissa ja kantautuuko tieto niistä, sekä
 Koivurannan suola, sarvet ja paikkavihjeet. Kirjaa samalla kehitystahti (taso pelastuksissa ja Louhen luona) ja
 selviääkö tason 1 sankari kahden soturin väijytyksestä.
 

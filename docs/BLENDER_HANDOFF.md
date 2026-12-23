@@ -78,7 +78,7 @@ Päivitetty 2026-12-23 (Claude, `claude/louhi-manan-laulu`, tarkista merge-tila)
   jousineidon huotra sekä osa emännän vaatteista ja koristenauhoista. Kypärän metalli on lisäksi yksipuolinen.
 
 - **Nuori urho** (`char_urho`, `char_build.py`: `build_urho`): `tuck_waist` jatkaa paidan vyön alle ja `skirt(follow=0.85)`
-  saa helman seuraamaan reisiä. Sankarilla ja Pohjan soturilla on yhä vanha helma ja vyön reuna; samat funktiot käyvät.
+  saa helman seuraamaan reisiä. Vanhalla sankarilla on yhä vanha helma ja vyön reuna; samat funktiot käyvät.
   Yhden hahmon voi vaihtaa taustalla `characters.blend`in kopiossa: `CM` olemassa olevista materiaaleista, `build_urho(Ctx())`,
   `export_characters(out)`; muut GLB:n osat pysyivät täsmälleen samoina. Syvässä pistossa reisi näkyy vielä osittain.
 
@@ -87,7 +87,7 @@ Päivitetty 2026-12-23 (Claude, `claude/louhi-manan-laulu`, tarkista merge-tila)
 - **Pohjan soturit ja kirveet** (`pohja_tanakka.glb`, `pohja_hoikka.glb`, `kirveet.glb`; `char_pohja.py`):
   toteutusohje ja mittaukset `docs/POHJA_WARRIORS.md`. Pelissä v08.07:stä (taistelijoina; integraatio
   AGENT_HANDOFF). Osat, kypärät ja keihään otekanavat toimivat sellaisinaan; kirves kierretään pelissä
-  ylälyönnissä, joten mallia ei tarvinnut kääntää. Riski: ääri-kävelyssä reisi puskee helman läpi (ei nähty).
+  ylälyönnissä. Vaatteet `pohja_dress.glb` (`pohja_dress.py`) korvaavat pelissä vanhan asun kaikilla kolmella vartalolla.
 - **Sepän pihapiiri B1–B5** (`smithy.glb`, `smithfolk.glb`, `smithfolk_child.glb`; `smithy.py`, `char_smith.py`,
   `char_smith_child.py`): pelissä v08.06:sta; sijoitus ja pisteet `docs/SMITHY_INTEGRATION.md`. Riskit: kaukalo
   näyttää hieman laatikolta, vesi on läpinäkymätön tumma pinta.

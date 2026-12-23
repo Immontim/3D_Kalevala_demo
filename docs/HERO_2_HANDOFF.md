@@ -73,7 +73,8 @@ v10.14.00, `claude/shield-raise`. A = `d952cd4`, B = branch, sama syöte väijyt
   Pidä molempien otteiden pää erillään raajoista myös vartalon vaihtuessa.
 - Myöhemmin omaan instanssiin avattava pelinsisäinen hahmo-, animaatio- ja laulustudio, jossa vanhaa ja uutta sankaria voi verrata rinnakkain. Kaikkia lauluja voi toistaa
   rajattomasti myös tulevilla oikeilla lauluraidoilla. [Tiekartta ja hyväksymiskoe](ROADMAP.md#hero-20).
-- Älä vielä toteuta studiota, uudista muuta hahmoa tai tilaa uusia maksullisia videoita.
+- Älä vielä toteuta studiota tai tilaa uusia maksullisia videoita. Muista hahmoista omistaja on hyväksynyt vain Pohjan
+  soturien vaatteet (v10.17.00, [POHJA_WARRIORS](POHJA_WARRIORS.md#vaatteet-v101700)).
 
 ## Seuraava tehtävä
 

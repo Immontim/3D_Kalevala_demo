@@ -115,7 +115,7 @@ että ulompi kerros painuu sisemmän alle.
 
 - Lepoasennossa leikkaukset ovat kainaloissa ja selässä vyön alareunassa samaan tapaan kuin sankarilla.
   Kuvissa ne eivät näy.
-- **Ääri-kävelyssä** (reisi 0,6 rad eteen) eteen heilahtava reisi puskee housut helman ja rengaspaidan
+- **Vanhassa asussa ääri-kävelyssä** (reisi 0,6 rad eteen) eteen heilahtava reisi puskee housut helman ja rengaspaidan
   läpi. Sankarilla on sama rajoite: samassa asennossa tunika pullistuu rengashelman läpi. Leikkautuvia
   verteksejä on uusilla hahmoilla vähemmän, mutta painuma on tanakalla syvempi. Jos pelin kävely jää alle
   noin 0,4 radiaanin, ongelmaa ei pitäisi näkyä, mutta tätä ei ole kokeiltu pelissä.
@@ -134,3 +134,22 @@ Hahmot rakennetaan taustalla `characters.blend`in **kopiossa**, joten lähdetied
 on skriptin alussa (`run_axes`, `run_pohja("tanakka" | "hoikka", preview_dir, out_dir)`). Älä aja kahta
 ajoa rinnakkain samasta kansiosta: `img_from_px` kirjoittaa välitiedoston yhteiseen tekstuurikansioon.
 Mittasuhteet ovat `BUILDS`-taulukossa. Uusi vartalotyyppi syntyy lisäämällä sinne uusi rivi.
+
+## Vaatteet v10.17.00
+
+`assets/pohja_dress.glb` (2,7 Mt) korvaa pelissä rengaspaidan, nutut, housut, kääreet ja vyön. Kolme luurankoa, solmut `<h>_mail`,
+`_tunic` (hihat, helma, kaulus), `_tunic_yla` (vartalo, vain ilman rengaspaitaa), `_legs` ja `_belt`; `<h>` = `pohja`, `tanakka`, `hoikka`.
+Alkuperäisellä on aina rengaspaita, joten sillä ei ole `_tunic_yla`a. Tumman ja vaalean nutun väri ja nauhan rivi tulevat pelikoodista.
+
+- **Ajo** noin 3 min: `blender --background --factory-startup --python-exit-code 1 --python assets-src/blender/pohja_dress.py -- salli preview`.
+  `koe` ei koske GLB:hen. Läpäisyt mitataan pelin asennoissa (`pohja_poses.json`: 39 asentoa/vartalo, Blenderin koordinaatit).
+  Jos pelin asennot tai vartalot muuttuvat, tiedosto on vietävä uudelleen; ohje `3D_QUALITY_WORKFLOW.md`, luku 8.
+- **Vanhan viat ja syyt.** Paita oli tumma, koska `C_Mail`in metallisuus oli tasan 0,5 eikä peli antanut sille heijastusta. Renkaat
+  venyivät, koska kuvio oli kääritty vartalon ympäri lieriönä. Nyt kuvio seuraa pinnan matkaa, ja hartioissa venymä on 95 %:lla pinnasta alle 15 %.
+- **Väri** `POHJA_DRESS.mail` on lämmin, koska taivaan heijastus sinertää teräksen. Tekstuurin keskikirkkaus 0,38 on mitoitettu siihen.
+- **Suorituskyky** pihapiiri ja seitsemän soturia, vuorotellen mitattuna: vanha 8,5 ja uusi 8,6 ms/kuva (mediaani, kuormitettu kone).
+- **Arvio.** Erillinen agentti palautti ensimmäisen ehdokkaan (kainalon aukko, tasainen pussitus, helman kiila). Toinen kierros korjasi ne. Viimeinen
+  huomio, ruskea läikkä kainalossa, todettiin tunnisteväreillä nutun omaksi sisäpinnaksi nuotion valossa.
+- **Tunnetut rajat.** Skriptin 34 tiukkaa mittarajaa jää rikki, siksi `salli`. Näistä paidan pisteitä painuu alkuperäisen olkaviittaan
+  enintään 30 mm (alle 1,2 % pinnasta) ja housut nutusta 13 mm keihäänpistossa. Tanakan käsi uppoaa vatsaan iskussa, koska asento on
+  tehty hoikemmalle. Kypärän kulmikas pinta, paljaan jalan näköiset kengät, hiukset ja kasvot ovat vanhoja malleja.

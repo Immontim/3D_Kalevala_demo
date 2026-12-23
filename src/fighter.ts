@@ -5,6 +5,7 @@ import charactersUrl from "../assets/characters.glb?url";
 import villagersFUrl from "../assets/villagers_f.glb?url";
 import pohjaTanakkaUrl from "../assets/pohja_tanakka.glb?url";
 import pohjaHoikkaUrl from "../assets/pohja_hoikka.glb?url";
+import pohjaDressUrl from "../assets/pohja_dress.glb?url";
 import kirveetUrl from "../assets/kirveet.glb?url";
 import tikariUrl from "../assets/tikari.glb?url";
 import glovesUrl from "../assets/gloves.glb?url";
@@ -502,6 +503,110 @@ function attachHeroFace(clone: THREE.Object3D, source: THREE.Object3D, bodyName:
   return body.children.find((o): o is THREE.Mesh => o instanceof THREE.Mesh && o.material.name === "Hero_scalp");
 }
 
+// Pohjan soturien vaatteet (pohja_dress.py): sama nuttu tummana ja vaaleana, väri ja nauhan rivi materiaalista.
+const POHJA_DRESS = {
+  /** Vyön keskikorkeus vartalon lepoasennossa (m): vanha vyö ja solki tunnistetaan siitä. */
+  belt: { pohja: 1.0, tanakka: 0.93, hoikka: 1.13 },
+  wool: { tumma: 0x645d57, vaalea: 0xb3a68f },
+  /** Rengaspaidan sävy pelin valossa: lämmin perusväri kumoaa taivaan sinen, joka muuten värjää teräksen. */
+  mail: { color: 0xe8d8c4, env: 0.65, roughness: 0.75, normal: 1.3 },
+  /** Kypärän vanha verteksiväri on lähes musta; kerroin nostaa sen raudan harmaaksi. */
+  helmet: [2.9, 2.5, 2.0],
+};
+type PohjaBody = keyof typeof POHJA_DRESS.belt;
+const pohjaMaterials = new Map<string, THREE.MeshStandardMaterial>();
+
+function pohjaMaterial(src: THREE.MeshStandardMaterial, tunic: PohjaTunic) {
+  const key = `${src.name}/${tunic}`;
+  let mat = pohjaMaterials.get(key);
+  if (mat) return mat;
+  mat = src.clone();
+  if (src.name === "Pohja_wool") mat.color.setHex(POHJA_DRESS.wool[tunic]);
+  if (src.name === "Pohja_trim" && tunic === "vaalea") {
+    // Nauha-atlaksen ylärivi (glTF: v kasvaa alaspäin).
+    for (const slot of ["map", "normalMap", "roughnessMap", "metalnessMap"] as const) {
+      const tex = mat[slot]?.clone();
+      if (!tex) continue;
+      tex.offset.y -= 0.5;
+      mat[slot] = tex;
+    }
+  }
+  if (src.name === "Pohja_mail") {
+    mat.color.setHex(POHJA_DRESS.mail.color);
+    mat.roughness = POHJA_DRESS.mail.roughness;
+    mat.normalScale.setScalar(POHJA_DRESS.mail.normal);
+    for (const tex of [mat.map, mat.normalMap, mat.roughnessMap]) if (tex) tex.anisotropy = 8;
+  }
+  pohjaMaterials.set(key, mat);
+  return mat;
+}
+
+const beltless = new WeakMap<THREE.BufferGeometry, THREE.BufferGeometry>();
+/** Pinta ilman vyön korkeudella olevia yhtenäisiä kappaleita (vanha vyö ja solki). Kengät ja huotra jäävät. */
+function withoutBelt(src: THREE.BufferGeometry, belt: number) {
+  const cached = beltless.get(src);
+  if (cached) return cached;
+  const pos = src.getAttribute("position"), index = src.index;
+  if (!index) return src;
+  // Särmällä jaetut verteksit ovat eri indeksejä samassa paikassa.
+  const ids = new Map<string, number>(), at: number[] = [], up: number[] = [];
+  for (let i = 0; i < pos.count; i++) {
+    const key = [pos.getX(i), pos.getY(i), pos.getZ(i)].map((v) => Math.round(v * 1e4)).join();
+    if (!ids.has(key)) { ids.set(key, up.length); up.push(up.length); }
+    at.push(ids.get(key)!);
+  }
+  const top = (i: number): number => { while (up[i] !== i) i = up[i] = up[up[i]]; return i; };
+  for (let i = 0; i < index.count; i += 3) {
+    const a = top(at[index.getX(i)]);
+    up[top(at[index.getX(i + 1)])] = a;
+    up[top(at[index.getX(i + 2)])] = a;
+  }
+  const box = new Map<number, THREE.Box3>(), p = new THREE.Vector3();
+  for (let i = 0; i < pos.count; i++) {
+    const k = top(at[i]);
+    if (!box.has(k)) box.set(k, new THREE.Box3());
+    box.get(k)!.expandByPoint(p.fromBufferAttribute(pos, i));
+  }
+  const kept: number[] = [];
+  for (let i = 0; i < index.count; i += 3) {
+    const b = box.get(top(at[index.getX(i)]))!;
+    const isBelt = b.min.y > belt - 0.08 && b.max.y < belt + 0.08 && (b.max.x - b.min.x > 0.2 || Math.abs(b.max.x + b.min.x) < 0.1);
+    if (!isBelt) kept.push(index.getX(i), index.getX(i + 1), index.getX(i + 2));
+  }
+  const geometry = new THREE.BufferGeometry();
+  for (const [name, attr] of Object.entries(src.attributes)) geometry.setAttribute(name, attr);
+  geometry.setIndex(kept);
+  beltless.set(src, geometry);
+  return geometry;
+}
+
+/** Vaihtaa Pohjan soturin vanhat vaatteet uusiin. Jos jokin osa puuttuu, vanha asu jää kokonaan. */
+function dressPohja(clone: THREE.Object3D, source: THREE.Object3D, body: PohjaBody, bodyName: string, look: FighterLook) {
+  const base = clone.getObjectByName(bodyName);
+  const parts = ["tunic", "legs", "belt", body === "pohja" || look.ringMail ? "mail" : "tunic_yla"].map((n) => `${body}_${n}`);
+  const tunic = look.tunic ?? "tumma";
+  if (!base || !attachPart(clone, source, parts, bodyName, (m) => pohjaMaterial(m, tunic))) return false;
+  for (const o of base.children) {
+    if (!(o instanceof THREE.Mesh)) continue;
+    const name = (o.material as THREE.Material).name;
+    if (/^C_(Mail|Wool|Jersey|Trim)/.test(name)) o.visible = false;
+    if (name === "C_Leather" || name === "C_Metal") o.geometry = withoutBelt(o.geometry, POHJA_DRESS.belt[body]);
+  }
+  for (const n of ["mail", "nuttu_tumma", "nuttu_vaalea"]) clone.getObjectByName(`char_${body}_${n}`)?.removeFromParent();
+  clone.getObjectByName(`helmet_${body}`)?.traverse((o) => {
+    if (!(o instanceof THREE.Mesh)) return;
+    const src = o.material as THREE.MeshStandardMaterial;
+    let mat = pohjaMaterials.get("helmet");
+    if (!mat) {
+      mat = src.clone();
+      mat.color.setRGB(...(POHJA_DRESS.helmet as [number, number, number]));
+      pohjaMaterials.set("helmet", mat);
+    }
+    o.material = mat;
+  });
+  return true;
+}
+
 interface HeroGear {
   sword: THREE.Object3D;
   sheath: THREE.Object3D;
@@ -834,12 +939,15 @@ export class Fighter {
       look.gloves ? loadGltf(glovesUrl) : null, shoes ? loadGltf(shoesUrl).catch(() => null) : null,
       pilot ? loadGltf(heroShieldUrl).catch(() => null) : null,
       look.heroGear2 && maleHero ? loadHeroGear() : undefined,
-      (look.heroBody2 || look.heroFace2) && maleHero ? loadHeroClothing(look) : undefined])
-      .then(([male, body, axes, gloves, shoeFile, shieldFile, heroGear, clothes]) => {
+      (look.heroBody2 || look.heroFace2) && maleHero ? loadHeroClothing(look) : undefined,
+      look.character === "pohja" && !look.traveller ? loadGltf(pohjaDressUrl).catch(() => loadGltf(pohjaDressUrl)).catch((e) => {
+        console.warn("Pohjan soturien vaatteet eivät latautuneet, käytetään vanhoja.", e);
+      }) : undefined])
+      .then(([male, body, axes, gloves, shoeFile, shieldFile, heroGear, clothes, dress]) => {
         if (this.disposed) return;
         const shield = shieldFile?.scene.getObjectByName("shield_hero");
         if (pilot && !shield) console.warn("Hero 2.0 -kilpi puuttuu, käytetään alkuperäistä kilpeä.");
-        this.build(male.scene, body?.scene, axes?.scene, gloves?.scene, shoeFile?.scene, shield, heroGear, clothes);
+        this.build(male.scene, body?.scene, axes?.scene, gloves?.scene, shoeFile?.scene, shield, heroGear, clothes, dress?.scene);
       })
       .catch((e) => console.error("Hahmomallin lataus epäonnistui", e));
     if (spear) debugSpearFighters.add(this);
@@ -861,7 +969,7 @@ export class Fighter {
   }
 
   private build(source: THREE.Object3D, bodySource?: THREE.Object3D, axeSource?: THREE.Object3D, glovesSource?: THREE.Object3D,
-    shoesSource?: THREE.Object3D, shieldSource?: THREE.Object3D, heroGear?: HeroGear, clothes?: HeroClothing) {
+    shoesSource?: THREE.Object3D, shieldSource?: THREE.Object3D, heroGear?: HeroGear, clothes?: HeroClothing, pohjaDress?: THREE.Object3D) {
     // Naissankarilla ja Pohjan tanakalla/hoikalla vartalo tulee omasta tiedostostaan, varusteet
     // (aseet, kilvet) miehen tiedostosta. Naisen kypärä tulee miehen tiedostosta, Pohjan vartaloiden omastaan.
     const female = !!(this.look.female && bodySource);
@@ -924,6 +1032,8 @@ export class Fighter {
       attachGloves(clone, glovesSource, key, bodyName, this.look.gloves);
     }
     if (shoePart && useModular && !build && this.look.shoes !== false) attachPart(clone, shoesSource!, shoePart, bodyName);
+    // Uuden helman alla reisi mahtuu liikkumaan, joten kilpitorjunnan koko askel on käytössä.
+    if (pohjaDress && dressPohja(clone, pohjaDress, build ?? "pohja", bodyName, this.look)) this.braceK = 1;
     const hasTunic = clothes && useModular && dressHero(clone, bodyName, clothes);
     if (hasTunic) this.braceK = 1;
     // Peukalolla ei ole luuta. Miekkakäsi tarvitsee oman, kahvan ympärille veistetyn ihon.
@@ -949,7 +1059,12 @@ export class Fighter {
       m.receiveShadow = true;
       m.frustumCulled = false;
       const mat = m.material as THREE.MeshStandardMaterial;
-      if (mat.metalness > 0.5) { envTargets.add(mat); mat.envMapIntensity = 0.45; if (envMap) mat.envMap = envMap; }
+      // Vanhan rengaspaidan (C_Mail) metallisuus on tasan 0,5.
+      if (mat.metalness >= 0.5) {
+        envTargets.add(mat);
+        mat.envMapIntensity = mat.name === "Pohja_mail" ? POHJA_DRESS.mail.env : 0.45;
+        if (envMap) mat.envMap = envMap;
+      }
     });
     this.body.add(clone);
     this.rig = rig;
