@@ -4,6 +4,34 @@ Pelikoodi ja integraatio. Mallit [Blender-handoffissa](BLENDER_HANDOFF.md).
 
 ## Nykytila
 
+Päivitetty 2026-12-23 (Codex, pohja `origin/main` `5935f3a`, `codex/intro-savu-kotiranta`, tämän handoffin commit, tarkista merge-tila).
+
+- **Uuden matkan alku, vaiheet 1–4 (v10.09–v10.12).** Koodi valmis, ei deployattu, omistaja ei ole testannut. Paikat
+  `home`, `muori` ja `herbbog` vain uudella matkalla (`placement.ts`, `withHome`). `generator.start` on yhä sijoittelun
+  ankkuri, mutta sankari aloittaa kotirannasta. Kartalla ensin `map/backgroundChoice.ts`, sitten `map/journeyIntro.ts`.
+  - `home` = `RUIN` + `HOME`-erot (`homeProps.ts`), saapuminen veneellä. Jäljet ovat dialogeja (`world/homeDialogue.ts`)
+    ja katsekohteita (`engine/homeVisit.ts`). `npc.leftBehind isa` paljastaa muorin. Muori ei nimeä nokimerkin tekijää.
+    `@nearestYard` = muoria lähin vanha talo. `CABIN` on kotona leveämpi (`koti_palanut`),
+    muorin kodalla on kaksi estettä (`MUORI_HOUSE`, `MUORI_PORCH`). Piirto 5,7 ja 4,8 ms/kuva (1024 × 768).
+  - Taustat `map/background.ts`, tekstit `backgroundText.ts`. Valintakuvat valmiit, ei koodimuutosta eikä deployattu.
+    `bun install --frozen-lockfile` ja `bun run build` OK. Käsin IAB `bun run preview` (1280 × 720 ja 1600 × 1270),
+    valinnat toimivat, ei konsolivirheitä. Matalassa ikkunassa kuvien alaosa rajautuu.
+    `hunter_shoes` → `sneakSightScale` 0,55.
+  - [Alkuvideon vedos](../assets-src/intro/intro-vedos.mp4) ja erillinen `melonta.wav` valmiit. Leikkaukset 6 ja 12 s.
+    Video Understanding, otokset 2–3 tarkistettu sekunnin välein. FFmpeg-dekoodaus ja kuuntelu OK (20 s, 480 kuvaa,
+    720p24, H.264/AAC, 8,31 Mt). Kertoja puuttuu. Arvioi veden äänen taso uudelleen puheen kanssa.
+    Ei pelikoodimuutosta, deployta tai pelitestiä. Peli näyttää tekstin. Uudet maksulliset otokset vain luvalla.
+  - Suolaulu: `song.bog.unknown` = ei osata; puuttuva lippu = osataan (vanhat matkat). Oppiminen asettaa sen epätodeksi.
+  - Yrttisuo `?scene=herbbog`: `herbBogLayout.ts`, väijytyssuon maasto (`PATH_SCENERY`, `POOLS`). Kyy `hunt/viper.ts` +
+    `engine/herbBog.ts`, debug `__game.viper`. Rohdot ovat lippuja `herbs.*`, eivät tavaroita. 4,1 ms/kuva (1024 × 768).
+    Kyyn ampuminen, kilven torjunta ja englanninkielinen käyttöliittymä ovat selaimessa kokeilematta.
+- **Hero 2.0 v10.08.01** Koodi valmis, ei deployattu. Miessankarin oletus on koko Hero 2.0.
+  `hero=1` palauttaa alkuperäisen myös muiden valitsimien kanssa. Vaiheet sisältävät edeltävät osat.
+  `heroShield=2` kilpi, `heroGear=2` vyö ja miekka huotrineen, `heroBody=2` asu ja miekkanyrkki,
+  `heroFace=2` pää. `fighter.ts` rajaa kummankin otteen C_Skinin raajoihin
+  (lepoasennon y < 1,2 m) vasta pään kiinnityttyä. Kypärä piilottaa Hero_scalpin.
+  Miekkakäden asento koskee myös vastustajia. Kilpi seuraa miekkaa rauhassa, metsästyksessä jää pois.
+  Leveämpi nuolisuoja, samat lähitorjunnan kulmat. [Selainkoe, riskit ja jatko](HERO_2_HANDOFF.md).
 Päivitetty 2026-12-23 (Codex, pohja `origin/main` `5935f3a`, `codex/hero-face-check`, tämän handoffin commit, tarkista merge-tila).
 
 - **Hero 2.0 v10.12.03** Koodi valmis, ei deployattu. Miehellä oletus koko malli, `hero=1` alkuperäinen.
