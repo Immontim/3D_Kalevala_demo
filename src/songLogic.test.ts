@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { ARC_ASPECT, HEAL_VERSES, PAUSE_MIN_SHARE, SLEEP_VERSES, SONG, SONGS, SONG_SLOTS, SONG_UNLOCK_FLAG, SONG_VERSES, STRENGTH_VERSES, arcExtent, arcLayout, arcMid, arcPath, halfLength, ringRadii, beatGap, fadeOpacity, healOnHit, inZone, slotPositions, songBeats, stepBogDot, songLead, songOutcome, songSlots, staminaOnHit, versePlace, zoneHalf } from "./songLogic";
+import { ARC_ASPECT, BASE_RUNES, MAX_LANE_RUN, HEAL_VERSES, PAUSE_MIN_SHARE, SLEEP_VERSES, SONG, SONGS, SONG_SLOTS, SONG_UNLOCK_FLAG, SONG_VERSES, STRENGTH_VERSES, arcExtent, arcLayout, arcMid, arcPath, halfLength, ringRadii, beatGap, fadeOpacity, healOnHit, inZone, pressNote, slotPositions, songBeats, songNotes, songScore, baseHits, SongNote, stepBogDot, songLead, songOutcome, songSlots, staminaOnHit, versePlace, zoneHalf } from "./songLogic";
 
 describe("laulun osuma-alueet", () => {
   it("jokainen alue on edellistä lyhyempi", () => {
@@ -23,12 +23,11 @@ describe("laulun osuma-alueet", () => {
 });
 
 describe("laulun lopputulos", () => {
-  const hits = (n: number) => SONG_VERSES.map((_, i) => i < n);
   it("tahto vahvistaa vaikutusta kerran ja säilyttää osumarajan sekä juurtumisajan", () => {
-    const bog = songOutcome(hits(8), 1.28);
+    const bog = songOutcome(8, 1.28);
     expect(bog.rootTime).toBe(6);
     expect(bog.dotPerSec * bog.rootTime).toBeCloseTo(38.4);
-    expect(songOutcome(hits(3), 1.28).success).toBe(false);
+    expect(songOutcome(3, 1.28).success).toBe(false);
     expect(healOnHit(10, 80, 1.28)).toBeCloseTo(16.4);
     expect(staminaOnHit(10, 75, 1.28)).toBeCloseTo(16.4);
     expect(staminaOnHit(70, 75, 1.28)).toBe(75);
@@ -38,13 +37,13 @@ describe("laulun lopputulos", () => {
     expect(SONG.minHits).toBe(4);
   });
   it("kesto kasvaa osumien määrän mukaan", () => {
-    expect(songOutcome(hits(4)).rootTime).toBe(4 * SONG.rootTimePerHit);
-    expect(songOutcome(hits(6)).rootTime).toBe(6 * SONG.rootTimePerHit);
-    expect(songOutcome(hits(8)).rootTime).toBe(6);
+    expect(songOutcome(4).rootTime).toBe(4 * SONG.rootTimePerHit);
+    expect(songOutcome(6).rootTime).toBe(6 * SONG.rootTimePerHit);
+    expect(songOutcome(8).rootTime).toBe(6);
   });
   it("liian vähillä osumilla loitsu epäonnistuu", () => {
-    expect(songOutcome(hits(3))).toMatchObject({ success: false, rootTime: 0 });
-    expect(songOutcome(hits(0)).success).toBe(false);
+    expect(songOutcome(3)).toMatchObject({ success: false, rootTime: 0 });
+    expect(songOutcome(0).success).toBe(false);
   });
 });
 
@@ -108,8 +107,8 @@ describe("laulut ja laulupaikat", () => {
     expect(songSlots({ "song.heal.learned": true, "song.sleep.learned": true, "song.strength.learned": true }))
       .toEqual(["bog", "heal", "sleep", "strength", null]);
   });
-  it("hidastus laulun aikana on 1/15", () => {
-    expect(SONG.slowmo).toBeCloseTo(1 / 15);
+  it("hidastus laulun aikana on 1/12 (viidennes pois alkuperäisestä 1/15:stä)", () => {
+    expect(SONG.slowmo).toBeCloseTo(1 / 12);
   });
   it("onnistunut Pohjolan uni puolittaa vastustajien toimintanopeuden kuudeksi sekunniksi", () => {
     expect(SONG.sleepSlowScale).toBe(0.5);
@@ -165,6 +164,69 @@ describe("riimuparien tauko", () => {
   });
 });
 
+describe("riimuradat", () => {
+  /** Toistettava arpoja. */
+  const seeded = (seed: number) => () => { seed = (seed * 1103515245 + 12345) % 2147483648; return seed / 2147483648; };
+  const note = (kind: SongNote["kind"], lane: SongNote["lane"], at: number): SongNote => ({ kind, lane, at, half: 0.1, order: 0 });
+
+  it("oletuslaulussa on kahdeksan omaa riimua ja molemmat radat ovat käytössä", () => {
+    for (let seed = 1; seed < 60; seed++) {
+      const notes = songNotes({}, 0, seeded(seed));
+      expect(notes).toHaveLength(BASE_RUNES);
+      expect(notes.every((n) => n.kind === "own")).toBe(true);
+      expect(new Set(notes.map((n) => n.lane)).size).toBe(2);
+      for (let i = MAX_LANE_RUN; i < notes.length; i++) {
+        expect(new Set(notes.slice(i - MAX_LANE_RUN, i + 1).map((n) => n.lane)).size).toBe(2);
+      }
+    }
+  });
+  it("radat vaihtelevat laulusta toiseen", () => {
+    const patterns = new Set(Array.from({ length: 40 }, (_, s) => songNotes({}, 0, seeded(s + 1)).map((n) => n.lane).join("")));
+    expect(patterns.size).toBeGreaterThan(20);
+  });
+  it("kohtaaminen voi määrätä omien, Louhen ja bonusriimujen määrät", () => {
+    for (let seed = 1; seed < 40; seed++) {
+      const notes = songNotes({ own: 6, rival: 4, bonus: 2 }, 5, seeded(seed));
+      const of = (kind: string) => notes.filter((n) => n.kind === kind);
+      expect([of("own").length, of("rival").length, of("bonus").length]).toEqual([6, 4, 2]);
+      expect(notes[0].kind).toBe("own");
+      expect(of("own").map((n) => n.order)).toEqual([0, 1, 2, 3, 4, 5]);
+      for (let i = 1; i < notes.length; i++) expect(notes[i].at - notes[i].half).toBeGreaterThan(notes[i - 1].at + notes[i - 1].half);
+      expect(notes.at(-1)!.half).toBeCloseTo(zoneHalf(BASE_RUNES - 1));   // pitkä laulu ei kutistu mahdottomaksi
+    }
+  });
+  it("osuma vaatii oikean radan, ja väärä nappi vie riimun", () => {
+    const notes = [note("own", 0, 1), note("own", 1, 2)];
+    expect(pressNote(notes, [null, null], 0, 1.05)).toEqual({ index: 0, hit: true });
+    expect(pressNote(notes, [null, null], 1, 1.05)).toEqual({ index: 0, hit: false });
+    expect(pressNote(notes, [null, null], 0, 0.5)).toEqual({ index: 0, hit: false });
+    expect(pressNote(notes, [true, true], 0, 2)).toBeNull();
+  });
+  it("molempien nappien painaminen yhtä aikaa ei kannata", () => {
+    const notes = [note("own", 0, 1), note("own", 1, 2)];
+    expect(pressNote(notes, [true, null], 1, 1.05)).toEqual({ index: 1, hit: false });
+  });
+  it("Louhen riimuun osuu vain sen omalla radalla, ja huti vie seuraavan oman riimun", () => {
+    const notes = [note("rival", 0, 1), note("own", 1, 2)];
+    expect(pressNote(notes, [null, null], 0, 1)).toEqual({ index: 0, hit: true });
+    expect(pressNote(notes, [null, null], 1, 1)).toEqual({ index: 1, hit: false });
+  });
+  it("Louhen riimu vähentää osuman, bonus lasketaan erikseen", () => {
+    const notes = [note("own", 0, 1), note("own", 1, 2), note("rival", 0, 3), note("bonus", 1, 4)];
+    expect(songScore(notes, [true, true, false, true])).toEqual({ hits: 2, total: 2, rivalHits: 0, bonusHits: 1 });
+    expect(songScore(notes, [true, true, true, false])).toEqual({ hits: 1, total: 2, rivalHits: 1, bonusHits: 0 });
+    expect(songScore(notes, [false, false, true, false]).hits).toBe(0);
+  });
+  it("raja ja teho suhteutetaan riimujen määrään", () => {
+    expect(songOutcome(6, 1, 12)).toMatchObject({ success: true, rootTime: 3 });
+    expect(songOutcome(5, 1, 12).success).toBe(false);
+    expect(songOutcome(4, 1, 4).rootTime).toBe(songOutcome(8).rootTime);
+    expect(baseHits(6, 8)).toBe(6);
+    expect(baseHits(9, 12)).toBe(6);
+    expect(baseHits(8, 12)).toBe(5);
+  });
+});
+
 describe("säekaaret", () => {
   it("säepari jakaa kaaren: parillinen vasemmalle, pariton oikealle, pari ulospäin", () => {
     expect(versePlace(0)).toEqual({ ring: 0, side: 0 });
@@ -204,18 +266,17 @@ describe("säekaaret", () => {
 });
 
 describe("suon vahinko", () => {
-  const hits = (n: number) => SONG_VERSES.map((_, i) => i < n);
   it("vahinko tulee vain onnistuneeseen suohon, kun osumia on yli kaksi", () => {
     expect(SONG.bogDotMinHits).toBe(3);
-    expect(songOutcome(hits(8)).dotPerSec).toBe(5);
-    expect(songOutcome(hits(4)).dotPerSec).toBe(5);
+    expect(songOutcome(8).dotPerSec).toBe(5);
+    expect(songOutcome(4).dotPerSec).toBe(5);
     // Kolme osumaa ylittää vahingon rajan, mutta oletuksilla suo vaatii neljä.
-    expect(songOutcome(hits(3)).dotPerSec).toBe(0);
+    expect(songOutcome(3).dotPerSec).toBe(0);
     const old = SONG.minHits;
     SONG.minHits = 3;
-    expect(songOutcome(hits(3))).toMatchObject({ success: true, dotPerSec: 5 });
+    expect(songOutcome(3)).toMatchObject({ success: true, dotPerSec: 5 });
     SONG.minHits = 1;
-    expect(songOutcome(hits(2))).toMatchObject({ success: true, dotPerSec: 0 });
+    expect(songOutcome(2)).toMatchObject({ success: true, dotPerSec: 0 });
     SONG.minHits = old;
   });
   it("tikit tulevat sekunnin välein ja koko vahinko on 10 × kesto", () => {

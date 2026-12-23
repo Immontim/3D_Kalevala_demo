@@ -4,12 +4,17 @@ Pelikoodi ja integraatio. Mallit [Blender-handoffissa](BLENDER_HANDOFF.md).
 
 ## Nykytila
 
-Päivitetty 2026-12-23 (Claude, pohja `origin/main` `053a246`, `claude/combat-sounds`, tarkista merge-tila).
+Päivitetty 2026-12-23 (Claude, pohja `origin/main` `278f172`, `claude/laulun-riimuradat`, tarkista merge-tila).
 
-- **Taistelun äänet v10.13.00.** Koodi valmis, ei deployattu, kukaan ei ole kuunnellut pelissä. Valinta `combatSounds.ts`, soitto
-  `audio.ts`, johdetut tiedostot `tools/combat-sounds.py <ffmpeg>`. Yhä syntetisoituja: laulu (bordun, kantele, tahti), Louhen
-  rumpu ja säe, suo, kyyn sihinä. Testit, lint ja build OK; selaimessa 11 ase- ja iskuyhdistelmää valitsi oikean äänen.
-
+- **Laulun riimuradat v10.15.00.** Koodi valmis, ei deployattu, omistaja ei ole testannut. Puhdas logiikka `songLogic.ts`
+  (`songNotes`, `pressNote`, `songScore`), näkymä `engine/song.ts`. Rata 0 = vasen nappi, 1 = oikea; `inputs.beatsQueued`.
+  - Kohtaaminen antaa määrät koukulla `Encounter.songPattern(songId)` → `{ own, rival, bonus }`. **Mikään kohtaaminen ei
+    vielä käytä sitä.** Louhen riimuun osuminen vie yhden oman osuman (`rivalPenalty`), bonus antaa 15 laulun voimaa
+    (`bonusPower`) vain loppuun asti lauletusta laulusta. Rajat ja teho suhteutetaan kahdeksaan riimuun (`baseHits`).
+  - Kokeilu: `__game.songPattern({ own: 6, rival: 3, bonus: 2 })`, `__game.beat(rata)`. Kaikki 1123 testiä, lint ja build OK.
+    Selaimessa testattu skriptillä oikeat ja väärät napit, välilyönti, riimulajit ja opetus. Käsituntuma ja keskeytys testaamatta.
+- **Taistelun äänet v10.13.00.** Ei deployattu, kukaan ei ole kuunnellut pelissä. `combatSounds.ts`, `audio.ts`,
+  `tools/combat-sounds.py <ffmpeg>`. Yhä syntetisoituja: laulu, Louhen rumpu ja säe, suo, kyyn sihinä.
 - **Uuden matkan alku, vaiheet 1–4 (v10.09–v10.12).** Koodi valmis, ei deployattu, omistaja ei ole testannut. Paikat
   `home`, `muori` ja `herbbog` vain uudella matkalla (`placement.ts`, `withHome`). `generator.start` on yhä sijoittelun
   ankkuri, mutta sankari aloittaa kotirannasta. Kartalla ensin `map/backgroundChoice.ts`, sitten `map/journeyIntro.ts`.
@@ -18,7 +23,7 @@ Päivitetty 2026-12-23 (Claude, pohja `origin/main` `053a246`, `claude/combat-so
     veneen ura `shoreMarks.ts`, merkki kuusessa `HOME_TREE`, kätkö saalisikkunassa `engine/homeCache.ts`. 60 FPS. `npc.leftBehind isa` paljastaa muorin. Muori ei nimeä nokimerkin tekijää.
     `@nearestYard` = muoria lähin vanha talo. `CABIN` on kotona leveämpi (`koti_palanut`),
     muorin kodalla on kaksi estettä (`MUORI_HOUSE`, `MUORI_PORCH`). Piirto 5,7 ja 4,8 ms/kuva (1024 × 768).
-  - Taustat `map/background.ts`, tekstit `backgroundText.ts`. Valintakuvat valmiit, ei koodimuutosta eikä deployattu.
+  - Taustat `map/background.ts`, tekstit `backgroundText.ts`. Valintakuvat valmiit, ei deployattu.
     Matalassa ikkunassa kuvien alaosa rajautuu.
     `hunter_shoes` → `sneakSightScale` 0,55.
   - [Suomenkielinen alkuvideo](../assets/video/intro-fi.mp4) käytössä taustavalinnan jälkeen. Englanniksi tekstialustus.
@@ -27,16 +32,12 @@ Päivitetty 2026-12-23 (Claude, pohja `origin/main` `053a246`, `claude/combat-so
   - Yrttisuo `?scene=herbbog`: `herbBogLayout.ts`, väijytyssuon maasto (`PATH_SCENERY`, `POOLS`). Kyy `hunt/viper.ts` +
     `engine/herbBog.ts`, debug `__game.viper`. Rohdot ovat lippuja `herbs.*`, eivät tavaroita. 4,1 ms/kuva (1024 × 768).
     Kyyn ampuminen, kilven torjunta ja englanninkielinen käyttöliittymä ovat selaimessa kokeilematta.
-- **Kilpitorjunta v10.14.00** (Claude 2026-12-23, pohja `origin/main` `d952cd4`, `claude/shield-raise`, tarkista merge-tila).
-  Koodi valmis, ei deployattu, omistaja ei ole testannut. `fighter.ts` `shieldArm` vie kahvan aina nyrkin otekanavaan
-  (kaikki kilvenkantajat), `SHIELD_BRACE` tuenta, `SHIELD_LOWER` lasku. Taistelun säännöt ja `BLOCK_RAISE` ennallaan.
-  [Mittaukset, arvio ja jatko](HERO_2_HANDOFF.md#kilpitorjunta).
-- **Hero 2.0 v10.12.03** Koodi valmis, ei deployattu. Miehellä oletus koko malli, `hero=1` alkuperäinen myös muiden valitsimien kanssa.
-  Välivaiheet `heroShield=2`, `heroGear=2`, `heroBody=2` (vanha pää), `heroFace=2` (kaikki).
-  `folk.ts` poistaa epäonnistumiset välimuistista. `fighter.ts` yrittää kasvoja ja asua kahdesti.
-  Kaksi virhettä jättää vanhan osan. Omistajan kuvassa syy avoin. Tarkista URL ja konsoli jos toistuu.
-  Säilytä otteiden C_Skin-raja y < 1,2 m ja kypärän Hero_scalp-piilotus. Miekkakäden asento koskee myös vastustajia.
-  Kilpi seuraa miekkaa rauhassa, metsästyksessä jää pois. [Riskit ja jatko](HERO_2_HANDOFF.md).
+- **Kilpitorjunta v10.14.00** Ei deployattu, omistaja ei ole testannut. `fighter.ts` `shieldArm`, `SHIELD_BRACE`, `SHIELD_LOWER`.
+  Säännöt ja `BLOCK_RAISE` ennallaan. [Mittaukset ja jatko](HERO_2_HANDOFF.md#kilpitorjunta).
+- **Hero 2.0 v10.12.03** Ei deployattu. Miehellä oletus koko malli, `hero=1` alkuperäinen. `folk.ts` ja `fighter.ts` yrittävät
+  latausta kahdesti, sitten vanha osa jää. Säilytä otteiden C_Skin-raja y < 1,2 m ja kypärän Hero_scalp-piilotus.
+  Välivaiheet `heroShield=2`, `heroGear=2`, `heroBody=2`, `heroFace=2`. Miekkakäden asento koskee myös vastustajia. Kilpi seuraa
+  miekkaa rauhassa, metsästyksessä jää pois. [Riskit ja jatko](HERO_2_HANDOFF.md).
 - [Alkuvideo](OPENING_MEDIA.md): maksulliset otokset vain omistajan luvalla.
 - **Markkina** `map/marketSeason.ts` arpoo aukiolon, viiveet ja vieraat siemenestä.
   `marketSite.ts` advanceMarket siirtää karttasiirron jälkeen, world.market säilyttää kierroksen ja ruudun.
@@ -91,9 +92,6 @@ Päivitetty 2026-12-23 (Claude, pohja `origin/main` `053a246`, `claude/combat-so
   Metsä-GLB:n muuttuessa tarkista `birds.ts`:n runkopisteet (`__world.birds.list`).
 - **Tehtäväloki** (`world/questJournal.ts`, `docs/QUEST_JOURNAL.md`). Juoniketjut odottavat pelitestiä.
   3D:n kohdepainike käyttää tavallista lähtösääntöä. Se voi tappaa parantamatta jätetyn jousineidon.
-- **Koira ja possu.** `dogLife.ts`: piha `companion`, paja `runner`, ranta ja markkinat `loafer`.
-  `pigLife.ts`, `animalMove.ts`. Koiran este ja puhuteltava liikkuvat (`walkerPresence`, `animal: true`).
-  Pikkusällin silityspaikka seuraa koiraa (`Station.live`, `petStation`). Debug: `__world.animals()`, `__world.dogGreet()`.
 - **Jousiryhmän yhteistyö.** `archerSupport.ts`: 3 laukausta, enintään 10 s, purku lähitaistelijalle 5,2 m:stä.
   `enemyBow.ts` väistää toverit, mutta lentävä nuoli voi osua heihin. Tiheiden maastojen rytmi odottaa pelitestiä.
 - **Polun kauppias:** `ambush`-maasto `merchant-...`-tunnisteella, väijytysten suojajakso; neidon haavaan lasketaan
@@ -132,8 +130,6 @@ Päivitetty 2026-12-23 (Claude, pohja `origin/main` `053a246`, `claude/combat-so
 - **Metsä ja kamera.** `Forest` vaihtaa lähimallit `forest_lod.glb`:hen Bayer-kaistalla (`nearR` 48,
   erämaa 38; `farR` 135). Kamera vetäytyy rungon eteen; `foliageFade.ts` häivyttää lähilehvästöä.
   Debug: `__world.forest`, `__world.forestNear(r)`, `__game.drawLoad()`.
-- **3D-varusteet ja suoja.** Modulaariset base/mail/greaves-solmut, `shoes.glb`:n kengät, hansikkaat ja `sword_sky_iron`. Rengaspaita × 0,85,
-  säärisuojat ja hanskat kumpikin × 0,95. Vain ylälyönti irrottaa kypärän (koko isku torjutaan). Arvot `combat.ts`:n `ARMOUR`issa.
 - **Louhen yhteenotto ja karkotus.** Haaste tai Pohjolan unen 2.–3. riimu kutsuu kerran kaksi soturia; Louhi on
   vahingoittumaton, suolaulu 8 m:n sisältä. Pohjolan uni taistelussa ≤ 6 m → `song.performed` → `louhi.banished`.
   Toiminnat `idle|sing|hit|drum`.
@@ -162,9 +158,6 @@ Päivitetty 2026-12-23 (Claude, pohja `origin/main` `053a246`, `claude/combat-so
   nääntyneenä 40 % ennen pitkävaikutuksia. Vaikutus on idempotentti eikä koske ystävällisiä kohtauksia. Paluukuorma
   `laulun-miekka.scene-return.v3` kulutetaan kerran. Valikko, polunsuu ja voitto välittävät
   `revealedSiteIds`-listan käynnin tunnetuista uusista paikoista. `rewards` on tyhjä varaus.
-- **Taistelun kestävyys:** kevyt isku 6, raskas 12, torjunta 4 ja torjunta-asento 1,5/s. Peruspalautuminen 1/s.
-  Pelaajan lisähinta koskee myös ohilyöntejä, raskaita iskuja ja kilpityöntöjä. Tauko lasketaan viime iskun
-  laukeamisesta. Jos kestävyys ei riitä lisähinnalliseen kevyeen iskuun, pelaaja lyö heikon iskun.
 - **Riippuvuustarkistus:** 2026-12-22: TypeScript 7.1.2 ja Vite 8.4.5 päivitetty, `bun audit` puhdas.
   Rajojen ulkopuolella: three ja @types/three 0.188 (vaatii oman renderöintitestin).
 - Debug: kartalla `window.__map` (tila, `move`, `enterSite`, paluukuorma),

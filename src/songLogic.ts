@@ -4,7 +4,7 @@ import { VerbatimText, t, verbatim } from "./i18n";
 
 export const SONG = {
   /** Maailman nopeus laulun aikana (vastustaja liikkuu, mutta näin hitaasti). */
-  slowmo: 1 / 15,
+  slowmo: 1 / 12,
   /**
    * Aika laulun valinnasta rytmipelin alkuun (sekunteja, reaaliaikaa). Lauluasento otetaan jo
    * valinnan aikana, joten tämä on vain lyhyt hengähdys.
@@ -46,6 +46,10 @@ export const SONG = {
   healPerHit: 5,
   /** Voimistava laulu: kestävyyttä jokaisesta osumasta, heti osuman hetkellä. */
   staminaPerHit: 5,
+  /** Louhen riimuun osuminen vie näin monta omaa osumaa. */
+  rivalPenalty: 1,
+  /** Laulun voimaa takaisin jokaisesta osutusta bonusriimusta, kun laulu päättyy (keskeytynyt laulu ei palauta). */
+  bonusPower: 15,
   /** Pohjolan uni hidastaa elossa olevien vastustajien kaikkea toimintaa onnistuneen laulun jälkeen. */
   sleepSlowScale: 0.5,
   sleepSlowSeconds: 6,
@@ -84,14 +88,103 @@ export function songBeats(count: number, playAt: number, rng: () => number = Mat
   return out;
 }
 
-/** Osuma-alueen puolikas sekunteina riimulle i (0 = ensimmäinen). */
-export function zoneHalf(i: number): number {
-  return (SONG.zoneFirst * Math.pow(SONG.zoneShrink, i)) / SONG.speed;
+/** Peruslaulun riimumäärä. Rajat ja vaikutukset on säädetty tälle, ja muut määrät suhteutetaan siihen. */
+export const BASE_RUNES = 8;
+
+/**
+ * Osuma-alueen puolikas sekunteina riimulle i (0 = ensimmäinen). Viimeinen alue on aina yhtä lyhyt kuin
+ * kahdeksan riimun laulussa, joten pitkä laulu ei kutistu mahdottomaksi.
+ */
+export function zoneHalf(i: number, count = BASE_RUNES): number {
+  const step = count > 1 ? (i * (BASE_RUNES - 1)) / (count - 1) : 0;
+  return (SONG.zoneFirst * Math.pow(SONG.zoneShrink, step)) / SONG.speed;
 }
 
 /** offset = painalluksen aika miinus riimun aika (sekunteja, reaaliaikaa). */
-export function inZone(offset: number, i: number): boolean {
-  return Math.abs(offset) <= zoneHalf(i);
+export function inZone(offset: number, i: number, count = BASE_RUNES): boolean {
+  return Math.abs(offset) <= zoneHalf(i, count);
+}
+
+// ---------- Riimuradat ----------
+
+/** Rata: 0 = alasointu (hiiren vasen nappi, alempi rata), 1 = yläsointu (oikea nappi, ylempi rata). */
+export type SongLane = 0 | 1;
+/** own = laulajan oma riimu, rival = Louhen riimu (ei saa osua), bonus = palauttaa laulun voimaa. */
+export type RuneKind = "own" | "rival" | "bonus";
+/** Montako riimua kutakin lajia laulussa on. Kohtaaminen voi antaa oman (`Encounter.songPattern`). */
+export interface SongPattern { own?: number; rival?: number; bonus?: number }
+export interface SongNote {
+  kind: RuneKind;
+  lane: SongLane;
+  /** Hetki, jolloin riimu on merkin kohdalla (reaaliaikaa). */
+  at: number;
+  /** Osuma-alueen puolikas sekunteina. */
+  half: number;
+  /** Järjestysnumero oman lajin sisällä (oma riimu k laulaa säkeen k). */
+  order: number;
+}
+
+/** Samalla radalla on peräkkäin enintään näin monta riimua, jotta kumpikin nappi pysyy käytössä. */
+export const MAX_LANE_RUN = 3;
+
+/** Arpoo laulun riimut: lajien järjestys, radat ja ajat. Ensimmäinen riimu on aina oma. */
+export function songNotes(pattern: SongPattern, playAt: number, rng: () => number = Math.random): SongNote[] {
+  const count = (n: number | undefined, fallback: number) => Math.max(0, Math.round(n ?? fallback));
+  const own = Math.max(1, count(pattern.own, BASE_RUNES));
+  const kinds: RuneKind[] = [
+    ...Array<RuneKind>(own).fill("own"), ...Array<RuneKind>(count(pattern.rival, 0)).fill("rival"),
+    ...Array<RuneKind>(count(pattern.bonus, 0)).fill("bonus"),
+  ];
+  for (let i = kinds.length - 1; i > 1; i--) {
+    const j = 1 + Math.floor(rng() * i);
+    [kinds[i], kinds[j]] = [kinds[j], kinds[i]];
+  }
+  const beats = songBeats(kinds.length, playAt, rng);
+  const seen: Record<RuneKind, number> = { own: 0, rival: 0, bonus: 0 };
+  const lanes: SongLane[] = [];
+  return kinds.map((kind, i) => {
+    let lane: SongLane = rng() < 0.5 ? 0 : 1;
+    const run = lanes.slice(-MAX_LANE_RUN);
+    if (run.length === MAX_LANE_RUN && run.every((l) => l === lane)) lane = lane === 0 ? 1 : 0;
+    lanes.push(lane);
+    return { kind, lane, at: beats[i], half: zoneHalf(i, kinds.length), order: seen[kind]++ };
+  });
+}
+
+/**
+ * Mihin riimuun painallus radalla osuu? Saman radan osuma-alueella oleva riimu ratkeaa osumaksi (myös
+ * Louhen riimu). Muuten painallus on huti ja vie seuraavan oman tai bonusriimun, joten nappeja ei voi hakata.
+ * results[i] = null, kun riimu on vielä ratkaisematta.
+ */
+export function pressNote(
+  notes: readonly SongNote[], results: readonly (boolean | null)[], lane: SongLane, now: number,
+): { index: number; hit: boolean } | null {
+  const inside = notes.findIndex((n, i) => results[i] === null && n.lane === lane && Math.abs(now - n.at) <= n.half);
+  if (inside >= 0) return { index: inside, hit: true };
+  const next = notes.findIndex((n, i) => results[i] === null && n.kind !== "rival");
+  return next >= 0 ? { index: next, hit: false } : null;
+}
+
+export interface SongScore {
+  /** Omat osumat, joista on vähennetty osumat Louhen riimuihin. */
+  hits: number;
+  /** Omien riimujen määrä. */
+  total: number;
+  rivalHits: number;
+  bonusHits: number;
+}
+export function songScore(notes: readonly SongNote[], results: readonly (boolean | null)[]): SongScore {
+  const pressed = (kind: RuneKind) => notes.filter((n, i) => n.kind === kind && results[i] === true).length;
+  const rivalHits = pressed("rival");
+  return {
+    hits: Math.max(0, pressed("own") - rivalHits * SONG.rivalPenalty),
+    total: notes.filter((n) => n.kind === "own").length, rivalHits, bonusHits: pressed("bonus"),
+  };
+}
+
+/** Osumat kahdeksan riimun asteikolla. Tarinasäännöt (esim. 6/8 jousineidolle) lukevat tätä. */
+export function baseHits(hits: number, total: number): number {
+  return Math.floor((hits * BASE_RUNES) / Math.max(1, total) + 1e-9);
 }
 
 export interface SongOutcome {
@@ -103,12 +196,15 @@ export interface SongOutcome {
   dotPerSec: number;
 }
 
-/** Kesto kasvaa osumien määrän mukaan; liian vähillä osumilla loitsu ei laukea lainkaan. */
-export function songOutcome(results: boolean[], effectMultiplier = 1): SongOutcome {
-  const hits = results.filter(Boolean).length;
-  const success = hits >= SONG.minHits;
-  const dot = success && hits >= SONG.bogDotMinHits ? SONG.bogDotPerSec * effectMultiplier : 0;
-  return { success, hits, rootTime: success ? hits * SONG.rootTimePerHit : 0, dotPerSec: dot };
+/**
+ * Kesto kasvaa osumien määrän mukaan; liian vähillä osumilla loitsu ei laukea lainkaan. Rajat ja kesto
+ * suhteutetaan riimujen määrään, joten täysi laulu on yhtä vahva kaikilla määrillä.
+ */
+export function songOutcome(hits: number, effectMultiplier = 1, total = BASE_RUNES): SongOutcome {
+  const scaled = (hits * BASE_RUNES) / Math.max(1, total);
+  const success = scaled >= SONG.minHits;
+  const dot = success && scaled >= SONG.bogDotMinHits ? SONG.bogDotPerSec * effectMultiplier : 0;
+  return { success, hits, rootTime: success ? scaled * SONG.rootTimePerHit : 0, dotPerSec: dot };
 }
 
 /** Suon vahinko yhdellä vastustajalla: jäljellä oleva aika ja aika edellisestä tikistä (pelin sekunteja). */
@@ -134,7 +230,7 @@ export function stepBogDot(dot: BogDot, dt: number, interval = SONG.bogDotInterv
   return { ticks, damage };
 }
 
-/** Kalevalan 3. runo (1849, vapaa käyttää). Yksi säe per riimu: säkeiden määrä on riimujen määrä. */
+/** Kalevalan 3. runo (1849, vapaa käyttää). Yksi säe per oma riimu. */
 export const SONG_VERSES: readonly VerbatimText[] = [
   verbatim("Lauloi vanha Väinämöinen:", "fi", "Kalevala, runo 3"),
   verbatim("järvet läikkyi, maa järisi,", "fi", "Kalevala, runo 3"),

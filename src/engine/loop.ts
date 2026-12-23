@@ -112,7 +112,7 @@ export function simulate(realDt: number) {
   fpsAcc += realDt; fpsFrames++;
   if (fpsAcc > 0.5) { $("fps").textContent = String(Math.round(fpsFrames / fpsAcc)); fpsAcc = 0; fpsFrames = 0; }
 
-  if (g.gameOver && isTouch && inputs.beatQueued) restart();
+  if (g.gameOver && isTouch && inputs.beatsQueued.length) restart();
 
   // Laulu hidastaa maailman nopeasti; paluu normaaliin on pehmeämpi.
   const targetScale = songState && !songState.lesson ? SONG.slowmo : 1;
@@ -208,7 +208,8 @@ export function simulate(realDt: number) {
 
   inputs.strikeQueued = null;
   inputs.useQueued = false;
-  inputs.dodgeQueued = inputs.songQueued = inputs.beatQueued = inputs.bowQueued = false;
+  inputs.dodgeQueued = inputs.songQueued = inputs.bowQueued = false;
+  inputs.beatsQueued.length = 0;
   inputs.sneakQueued = false;
   inputs.pickQueued = null;
 }

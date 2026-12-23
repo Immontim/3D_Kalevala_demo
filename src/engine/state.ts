@@ -3,6 +3,7 @@
 import * as THREE from "three";
 import type { StrikeStyle } from "../combat";
 import type { Action } from "../bindings";
+import type { SongLane } from "../songLogic";
 import type { Debris } from "../fighter";
 import { Sfx } from "../audio";
 import type { Actor } from "./actor";
@@ -65,7 +66,8 @@ export const inputs = {
   dodgeQueued: false,
   sneakQueued: false,
   songQueued: false,
-  beatQueued: false,
+  /** Laulun painallukset tällä ruudulla: rata 0 = vasen nappi, 1 = oikea. */
+  beatsQueued: [] as SongLane[],
   /** Jousi esiin tai pois. */
   bowQueued: false,
   /** Asepikavalinta 0–4; säilyy jonossa, kunnes sankari voi aloittaa vaihdon. */

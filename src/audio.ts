@@ -517,14 +517,14 @@ export class Sfx {
     this.drone = null;
   }
 
-  /** Kanteleen näppäys: soi tahdissa. Sävel valitaan pentatonisesta asteikosta. */
-  pluck(step: number, good: boolean) {
+  /** Kanteleen näppäys: soi tahdissa. Sävel valitaan pentatonisesta asteikosta; alarata (0) soi oktaavia matalammalta. */
+  pluck(step: number, good: boolean, lane: 0 | 1 = 1) {
     if (!this.ctx) return;
     const ctx = this.ctx;
     const scale = [220, 247.5, 275, 330, 366.7, 440];
     const o = ctx.createOscillator();
     o.type = good ? "triangle" : "square";
-    o.frequency.value = good ? scale[step % scale.length] * 2 : 180;
+    o.frequency.value = good ? scale[step % scale.length] * (lane === 1 ? 2 : 1) : 180;
     const g = ctx.createGain();
     this.env(g, good ? 0.35 : 0.12, 0.003, good ? 0.9 : 0.15);
     o.connect(g).connect(this.channels.effects);
