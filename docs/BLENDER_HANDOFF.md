@@ -18,7 +18,7 @@ Päivitetty 2026-12-22 (Claude, `claude/kodin-mallit`, tarkista merge-tila).
   Samoin `hero_belt` ja `hero_shield`. Paikalliset .blend → assets/*.glb. Kilpi Ø760 mm, etu −Y, ote (0,30,0) mm.
   Miekka + huotra 3 848 kolmiota, kärki glTF +Z 805 mm. Vyö 4 004, hips +45 mm. Kiinnitys `attachHeroGear`.
   Samalla ajolla `hero_wraps` (3 680), `hero_tunic` (21 216 + hihna, tuo hero_wool.py:n ja vaatii vyön)
-  sekä `hero_grip` (18 810, korvaa C_Skinin). Lähde characters.glb, sama lepoasento ja 23 luuta.
+  sekä `hero_grip` (18 810, korvaa C_Skinin) ja `hero_grip_shield` (19 442, sama + peilattu vasen nyrkki). Lähde characters.glb, sama lepoasento ja 23 luuta.
   `hero_face.py` tuo hero_skin ja hero_hair. Pää 18 380, hiukset ja parta 16 280 kolmiota.
   Sama ajo tuottaa hero_face.blend ja hero_face.glb, preview tarvitsee hero_tunic.glb:n.
   [Kuvatestit, riskit ja jatko](HERO_2_HANDOFF.md).

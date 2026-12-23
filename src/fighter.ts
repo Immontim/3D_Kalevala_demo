@@ -14,6 +14,7 @@ import heroWrapsUrl from "../assets/hero_wraps.glb?url";
 import heroSwordUrl from "../assets/hero_sword.glb?url";
 import heroFaceUrl from "../assets/hero_face.glb?url";
 import heroGripUrl from "../assets/hero_grip.glb?url";
+import heroGripShieldUrl from "../assets/hero_grip_shield.glb?url";
 import heroBeltUrl from "../assets/hero_belt.glb?url";
 import heroShieldUrl from "../assets/hero_shield.glb?url";
 import { FINGER_OPEN, loadGltf } from "./folk";
@@ -394,7 +395,16 @@ const BONE_NAMES = [
 type BoneName = (typeof BONE_NAMES)[number];
 const ARM_BONES = new Set<BoneName>(["upper_arm_L", "forearm_L", "hand_L", "upper_arm_R", "forearm_R", "hand_R"]);
 
+const X_AXIS = new THREE.Vector3(1, 0, 0);
+const Y_AXIS = new THREE.Vector3(0, 1, 0);
 const Z_AXIS = new THREE.Vector3(0, 0, 1);
+
+/** Ranteen kierto, joka vie nyrkin otekanavan virtuaalikehyksen Z-akselille ja rystyset ranteen jatkeeksi. */
+function gripWrist(grip: { c: THREE.Vector3; d: THREE.Vector3 }) {
+  const wrist = new THREE.Quaternion().setFromUnitVectors(grip.d, Z_AXIS);
+  const offset = grip.c.clone().applyQuaternion(wrist);
+  return wrist.premultiply(new THREE.Quaternion().setFromAxisAngle(Z_AXIS, -Math.atan2(offset.x, -offset.y)));
+}
 
 const characterAssets = new GLTFLoader().loadAsync(charactersUrl);
 /** Valmistuu, kun hahmomallit on ladattu. */
@@ -404,6 +414,7 @@ charactersReady.catch((e) => console.error("Hahmomallien lataus epäonnistui", e
 interface HeroClothing {
   face?: THREE.Object3D;
   grip?: THREE.Object3D;
+  gripShield?: THREE.Object3D;
   tunic?: THREE.Object3D;
   wraps?: THREE.Object3D;
 }
@@ -418,13 +429,15 @@ async function loadHeroClothing(look: FighterLook): Promise<HeroClothing> {
       return undefined;
     }
   };
-  const [tunic, wraps, grip, face] = await Promise.all([
+  const bareFist = !(look.axe || look.dagger || look.unarmed || look.loadout === "spear" || look.gloves);
+  const [tunic, wraps, grip, gripShield, face] = await Promise.all([
     look.ringMail ? undefined : part(heroTunicUrl),
     look.greaves ? undefined : part(heroWrapsUrl),
-    look.axe || look.dagger || look.unarmed || look.loadout === "spear" || look.gloves ? undefined : part(heroGripUrl),
+    bareFist ? part(heroGripUrl) : undefined,
+    bareFist && look.loadout === "sword_shield" ? part(heroGripShieldUrl) : undefined,
     look.heroFace2 ? part(heroFaceUrl) : undefined,
   ]);
-  return { tunic, wraps, grip, face };
+  return { tunic, wraps, grip, gripShield, face };
 }
 
 function dressHero(clone: THREE.Object3D, bodyName: string, clothes: HeroClothing) {
@@ -711,17 +724,24 @@ export class Fighter {
   private axeRollAngle = 0;
   private swordGrip?: { wrist: THREE.Quaternion; mount: THREE.Quaternion };
   private swordRoll = -Math.PI / 2;
-  private swordSkin?: { free: THREE.Object3D; closed: THREE.Object3D };
+  private swordSkin?: { free: THREE.Object3D; closed: THREE.Object3D; both?: THREE.Object3D };
   private mountSheath: THREE.Object3D | null = null;
   private mountBack: THREE.Object3D | null = null;
   /** Kilven kevyt joustava kantoliike; varsinainen Blender-kiinnityspiste säilyy muuttumattomana. */
   private shieldBackCarrier: THREE.Group | null = null;
   private strap: THREE.Object3D | null = null;
   private shieldHolder: THREE.Group | null = null;
-  /** Kilven asento kyynärvarteen nähden torjunnassa (pinta kyynärvarren suuntaan). */
-  private shieldFront = new THREE.Quaternion();
   /** 0 = kilpi edessä torjumassa, 1 = kilpi roikkuu kahvastaan kyljellä pinta ulospäin. */
   private shieldHang = 1;
+  /** Kilpikäden ranne: vie nyrkin todellisen otekanavan virtuaalikehyksen Z-akselille. */
+  private shieldWrist = new THREE.Quaternion();
+  /** Torjunnan tuenta (0..1, jousi): lantio laskee ja paino siirtyy takajalalle hieman kilven perässä. */
+  private brace = 0;
+  private braceVel = 0;
+  /** Tuennan osuus: vanhojen vaatteiden helma ei peitä koukistuvaa reittä, joten niillä kyykky on matalampi. */
+  private braceK = SHIELD_BRACE.oldClothes;
+  /** Aika (s) torjunnan päättymisestä: kilven lasku lähtee pehmeästi. */
+  private sinceBlock = 9;
   private shieldModel: THREE.Object3D | null = null;
   private shieldUniforms: ShieldUniforms[] = [];
   private shieldMats: THREE.MeshStandardMaterial[] = [];
@@ -905,11 +925,16 @@ export class Fighter {
     }
     if (shoePart && useModular && !build && this.look.shoes !== false) attachPart(clone, shoesSource!, shoePart, bodyName);
     const hasTunic = clothes && useModular && dressHero(clone, bodyName, clothes);
+    if (hasTunic) this.braceK = 1;
     // Peukalolla ei ole luuta. Miekkakäsi tarvitsee oman, kahvan ympärille veistetyn ihon.
     if (clothes?.grip && useModular) {
       const free = clone.getObjectByName(bodyName)?.children.find(o => o instanceof THREE.Mesh && o.material.name === "C_Skin");
       if (free && attachPart(clone, clothes.grip, "hero_grip", bodyName)) {
         this.swordSkin = { free, closed: clone.getObjectByName("hero_grip")! };
+        // Kilven kanssa molemmat kädet ovat nyrkissä. Hajonnut kilpi palauttaa vapaan vasemman käden.
+        if (clothes.gripShield && attachPart(clone, clothes.gripShield, "hero_grip_shield", bodyName)) {
+          this.swordSkin.both = clone.getObjectByName("hero_grip_shield")!;
+        }
         this.syncSwordSkin();
       }
     }
@@ -1044,7 +1069,6 @@ export class Fighter {
         // Keskikahvakilpi: pinta osoittaa kyynärvarren suuntaan (rystyset edellä), joten
         // koukistetulla kädellä kilpi on pystyssä vartalon edessä.
         holder.quaternion.copy(aInv).multiply(qA.setFromEuler(eul.set(Math.PI / 2, 0, 0)));
-        this.shieldFront.copy(holder.quaternion);
         holder.position.copy(vTmp.set(0.0, -0.36, 0.0).applyQuaternion(aInv));
         shield.position.set(0, 0, 0);
         holder.add(shield);
@@ -1154,8 +1178,12 @@ export class Fighter {
 
   private syncSwordSkin() {
     if (!this.swordSkin) return;
-    this.swordSkin.closed.visible = this.meleeReady && !this.bowMode;
-    this.swordSkin.free.visible = !this.swordSkin.closed.visible;
+    const { free, closed, both } = this.swordSkin;
+    const armed = this.meleeReady && !this.bowMode;
+    const shield = armed && !!both && this.hasShield && this.shieldReady;
+    if (both) both.visible = shield;
+    closed.visible = armed && !shield;
+    free.visible = !armed;
   }
 
   private applyEquipmentCarry() {
@@ -1429,17 +1457,14 @@ export class Fighter {
         if (this.look.loadout !== "spear") {
           // Ohjaa nyrkin todellinen otekanava poseerauksen +Z-akselille, rystyset ranteen jatkeeksi.
           // Vastakierto pidikkeessä pitää terän suunnan samana eri vartaloilla.
-          const grip = this.gripV.R;
-          const wrist = new THREE.Quaternion().setFromUnitVectors(grip.d, Z_AXIS);
-          const offset = grip.c.clone().applyQuaternion(wrist);
-          wrist.premultiply(qA.setFromAxisAngle(Z_AXIS, -Math.atan2(offset.x, -offset.y)));
+          const wrist = gripWrist(this.gripV.R);
           const mount = b.canon.clone().invert().multiply(wrist.clone().invert());
           this.swordGrip = { wrist, mount };
           this.weapon.quaternion.copy(mount).multiply(qA.setFromAxisAngle(Z_AXIS, this.swordRoll));
-          return;
+          continue;
         }
         this.weapon.quaternion.setFromUnitVectors(new THREE.Vector3(0, 0, 1), dLoc);
-      }
+      } else this.shieldWrist.copy(gripWrist(this.gripV.L));
     }
   }
 
@@ -1698,6 +1723,36 @@ export class Fighter {
     return out;
   }
 
+  /**
+   * Kilpikäsi: kilpi kääntyy, ja nyrkki seuraa sen vaakasuoraa kahvaa. fo = kyynärvarren virtuaalikehys,
+   * joka saa osan kierrosta; palm = käden kehys. Kahvan keskikohta pysyy aina nyrkin otekanavassa.
+   */
+  private shieldArm(fo: THREE.Quaternion, palm: THREE.Quaternion) {
+    const holder = this.shieldHolder!;
+    // Levossa ranne antaa periksi ja kilpi roikkuu kahvastaan pystyssä kyljellä, pinta ulospäin
+    // ja hieman eteen. Torjunnassa se kääntyy takaisin kyynärvarren eteen.
+    const hang = new THREE.Quaternion().setFromEuler(eul.set(0, this.leftX * SHIELD_HANG_YAW, 0));
+    const hw = this.shieldHang * this.shieldHang * (3 - 2 * this.shieldHang);
+    const shield = fo.clone().multiply(qA.setFromAxisAngle(X_AXIS, Math.PI / 2)).slerp(hang, hw);
+    // Peukalon puoli osoittaa roikkuessa eteen ja torjunnassa vartalon keskelle (kämmen alaspäin).
+    const bar = new THREE.Vector3(-this.leftX, 0, 0).applyQuaternion(shield);
+    const local = bar.clone().applyQuaternion(qA.copy(fo).invert());
+    const twist = Math.atan2(local.x, local.z);
+    const wrist = new THREE.Vector3(0, -this.armLen[1], 0).applyQuaternion(fo);
+    palm.copy(fo).multiply(qA.setFromAxisAngle(Y_AXIS, twist));
+    // Loppu kulmasta tulee ranteen taivutuksesta, enintään SHIELD_WRIST_MAX.
+    const channel = Z_AXIS.clone().applyQuaternion(palm);
+    const bend = channel.angleTo(bar);
+    qB.setFromUnitVectors(channel, bar);
+    if (bend > SHIELD_WRIST_MAX) qB.slerp(IDENT, 1 - SHIELD_WRIST_MAX / bend);
+    palm.premultiply(qB).multiply(this.shieldWrist);
+    fo.multiply(qA.setFromAxisAngle(Y_AXIS, twist * FOREARM_TWIST));
+    const toBone = qA.copy(fo).multiply(this.bones.get("forearm_L")!.canon).invert();
+    holder.position.copy(this.gripV.L.c).applyQuaternion(palm).add(wrist)
+      .sub(vTmp.set(0, 0, SHIELD_HANDLE_Z).applyQuaternion(shield)).applyQuaternion(toBone);
+    holder.quaternion.copy(toBone).multiply(shield);
+  }
+
   private boneY(name: BoneName) {
     return this.bones.get(name)!.bone.getWorldPosition(vTmp).y - this.body.getWorldPosition(new THREE.Vector3()).y;
   }
@@ -1733,7 +1788,11 @@ export class Fighter {
     const dir = this.stepDir, duty = this.duty;
     const onLeft = Math.cos(TAU * (this.walkPhase - duty / 2)); // +1 = paino vasemmalla jalalla
     const leftLead = Math.cos(TAU * this.walkPhase); // +1 = vasen jalka edessä
-    const pelvisX = idle * G.idleShift * calm + this.leftX * onLeft * G.hipShift * w;
+    const pelvisX = idle * G.idleShift * calm + this.leftX * onLeft * G.hipShift * w
+      - this.leftX * SHIELD_BRACE.side * this.brace * this.braceK * life * (1 - w) * (1 - this.sideW);
+    // Tuenta: lantio laskee ja siirtyy takajalan päälle, jalkaterät pysyvät paikoillaan.
+    const brace = this.brace * this.braceK * life * (1 - 0.6 * w) * (1 - this.sideW);
+    const pelvisZ = -SHIELD_BRACE.back * brace;
     const hipRoll = idle * G.idleRoll * calm + this.leftX * onLeft * G.hipRoll * w
       + (ss ? Math.sign(ss.x) * this.leftX * SIDESTEP.roll * sideBell : 0);
     const hipYaw = Math.sin(t * 0.83 + 2) * G.idleYaw * calm - this.leftX * leftLead * G.hipYaw * w * dir.y;
@@ -1743,11 +1802,11 @@ export class Fighter {
     const flinch = Math.sin(Math.PI * flinchPhase) * (1 - flinchPhase) ** 2 * life;
     const hitPitch = hitForward * flinch * 0.42, hitRoll = -hitSide * flinch * 0.38;
     const S = new THREE.Quaternion().setFromEuler(eul.set(
-      p.spinePitch + breath + lean + SNEAK_GAIT.lean * sneak + hitPitch,
+      p.spinePitch + breath + lean + SHIELD_BRACE.lean * brace + SNEAK_GAIT.lean * sneak + hitPitch,
       p.spineYaw - hipYaw * G.counter, fp.spineRoll * fw - hipRoll * G.counter + hitRoll,
     ));
     const H = new THREE.Quaternion().setFromEuler(eul.set(
-      p.headPitch - breath * 0.6 - lean * 0.7 - SNEAK_GAIT.headCounter * sneak - hitPitch * 0.4,
+      p.headPitch - breath * 0.6 - SHIELD_BRACE.lean * 0.8 * brace - lean * 0.7 - SNEAK_GAIT.headCounter * sneak - hitPitch * 0.4,
       -p.spineYaw * 0.5 + hipYaw * G.counter * 0.8 + fp.headYaw * fw, hipRoll * G.counter * 0.8 - hitRoll * 0.35,
     ));
     const half = new THREE.Quaternion().slerpQuaternions(IDENT, S, 0.5);
@@ -1760,7 +1819,7 @@ export class Fighter {
     const arm = (side: "L" | "R", shX: number, shZ: number, el: number, hand: THREE.Quaternion | null) => {
       const sh = new THREE.Quaternion().copy(S).multiply(qA.setFromEuler(eul.set(shX, 0, shZ)));
       const fo = sh.clone().multiply(qA.setFromEuler(eul.set(el, 0, 0)));
-      const palm = hand ? fo.clone().multiply(hand) : fo;
+      const palm = hand ? fo.clone().multiply(hand) : fo.clone();
       if (hand && side === "R" && this.swordGrip && this.meleeReady && !this.bowMode) {
         // Pidä miekan liikerata ennallaan. Siirrä rannetta otteen muutoksen verran ja
         // ratkaise kyynärpää alkuperäisessä taivutustasossa, olkapää origona.
@@ -1777,6 +1836,7 @@ export class Fighter {
         sh.multiply(qA.setFromAxisAngle(DOWN, roll * 0.35));
         fo.multiply(qA.setFromAxisAngle(DOWN, roll * 0.8));
       }
+      if (side === "L" && this.shieldHolder && this.shieldReady && this.hasShield && !this.bowMode) this.shieldArm(fo, palm);
       this.setBone(`upper_arm_${side}`, sh);
       this.setBone(`forearm_${side}`, fo);
       this.setBone(`hand_${side}`, palm);
@@ -1810,20 +1870,14 @@ export class Fighter {
       ).clone()
       : null;
     const ls = freeSwing * (1 - aw);
-    arm("L", p.lShX + ls + swingL - sway, p.lShZ - ls * 0.35 + sway * 0.6, p.lEl - Math.abs(ls) * 0.3 - G.armElbow * fwdL * w * aw, freeHand);
+    // Kilpi työntyy ensin hieman eteen, ja kyynärpää joustaa kun vartalo asettuu sen taakse.
+    const armGive = SHIELD_BRACE.give * (1 - this.shieldHang) * THREE.MathUtils.clamp(this.braceVel / 7, 0, 1);
+    arm("L", p.lShX + ls + swingL - sway, p.lShZ - ls * 0.35 + sway * 0.6, p.lEl + armGive - Math.abs(ls) * 0.3 - G.armElbow * fwdL * w * aw, freeHand);
     eul.order = "XYZ";
     if (this.shieldBackCarrier) {
       const step = backShield ? leftLead * w * life : 0;
       this.shieldBackCarrier.position.set(step * 0.028, Math.abs(step) * 0.007, 0);
       this.shieldBackCarrier.quaternion.setFromEuler(eul.set(0, -step * 0.12, step * 0.05));
-    }
-    if (this.shieldHolder) {
-      // Levossa ranne antaa periksi ja kilpi roikkuu kahvastaan pystyssä kyljellä, pinta ulospäin
-      // ja hieman eteen. Torjunnassa se kääntyy takaisin kyynärvarren eteen.
-      const hang = qA.setFromEuler(eul.set(0, this.leftX * SHIELD_HANG_YAW, 0));
-      qB.copy(this.bones.get("forearm_L")!.world).invert().multiply(hang);
-      const hw = this.shieldHang * this.shieldHang * (3 - 2 * this.shieldHang);
-      this.shieldHolder.quaternion.slerpQuaternions(this.shieldFront, qB, hw);
     }
     if (this.look.loadout === "spear") this.spearArms();
     if (this.bowMode && this.bowHolder && this.bowIk.w > 0.001) this.bowArms();
@@ -1860,7 +1914,7 @@ export class Fighter {
       // Sivuaskeleessa kumpikin jalka askeltaa enimmäkseen oman puolensa ulkopuolella, jotta jalat eivät mene ristiin.
       const sideSign = side === "L" ? this.leftX : -this.leftX;
       out.x += (dir.x * along + sideSign * 0.25 * Math.abs(dir.x)) * stepLen * w - pelvisX - sideSign * narrow;
-      out.z += dir.y * along * stepLen * w;
+      out.z += dir.y * along * stepLen * w - pelvisZ;
       out.y += out.up * lift;
       if (ss && sp) {
         // Väistöaskel: jalka on vartaloon nähden siinä, mihin se on omaa käyräänsä pitkin ehtinyt.
@@ -1889,6 +1943,7 @@ export class Fighter {
     // Väistöaskeleen leveässä haara-asennossa lantio laskee täyden matkan, jotta maassa oleva jalka ylettyy eikä liu'u.
     const dropK = THREE.MathUtils.lerp(0.55, 1, this.sideW);
     for (const f of [fL, fR]) drop = Math.max(drop, dropK * (1 - f.up * w) * (-f.y - Math.sqrt(Math.max(0.01, reach * reach - f.x * f.x - f.z * f.z))));
+    drop += SHIELD_BRACE.drop * brace;
     const leg = (side: "L" | "R", tgt: { x: number; y: number; z: number; up: number }) => {
       const x = tgt.x, y = tgt.y + drop, z = tgt.z;
       const r = Math.min(reach, Math.max(Math.abs(l1 - l2) + 0.01, Math.hypot(x, y, z)));
@@ -1905,7 +1960,7 @@ export class Fighter {
       const sh = th.clone().multiply(qA.setFromEuler(eul.set(kn, 0, 0)));
       this.setBone(`shin_${side}`, sh);
       // Ilmassa jalkaterä seuraa säärtä enemmän, jolloin varpaat osoittavat alas ponnistuksen jälkeen.
-      this.setBone(`foot_${side}`, qA.slerpQuaternions(sh, IDENT, 0.7 - 0.3 * tgt.up * w));
+      this.setBone(`foot_${side}`, qA.slerpQuaternions(sh, IDENT, 0.7 - 0.3 * tgt.up * w + 0.3 * THREE.MathUtils.clamp(brace, 0, 1)));
     };
     leg("L", fL);
     leg("R", fR);
@@ -1913,7 +1968,7 @@ export class Fighter {
     // Lantio seuraa jalkoja: alempi jalka pysyy maassa kyykyssä ja askeleessa.
     const hips = this.bones.get("hips")!.bone;
     hips.position.copy(this.hipsRest);
-    this.rig.position.set(pelvisX, 0, 0);
+    this.rig.position.set(pelvisX, 0, pelvisZ);
     this.rig.updateMatrixWorld(true);
     const low = Math.min(this.boneY("foot_L"), this.boneY("foot_R"));
     this.rig.position.y = this.footRestY - low - this.sink;
@@ -1931,7 +1986,7 @@ export class Fighter {
 
   /** Liu'uttaa asentoa kohti kohdeasentoa. rate = kuinka nopeasti (1/s). */
   animate(target: Pose, rate: number, dt: number, moveSpeed: number, sneaking = false) {
-    const k = 1 - Math.exp(-rate * dt);
+    let k = 1 - Math.exp(-rate * dt);
     if (this.fall > 0) target = this.fallen.pose;
     else if (!this.meleeReady && target === POSES.guard) target = POSES.rest;
     else if (!this.shieldReady && target === POSES.guard && this.look.loadout === "spear") target = POSES.restSpear;
@@ -1945,7 +2000,23 @@ export class Fighter {
       ? (BLOCK_POSES.has(target) ? SHIELD_BLOCK : SHIELD_ARM.has(target) ? SHIELD_GUARD : null)
       : spearHeld ? SPEAR.get(target) ?? null
         : this.look.loadout === "sword" ? SWORD_FREE_ARM.get(target) ?? null : null;
-    this.shieldHang += ((SHIELD_FRONT.has(target) ? 0 : 1) - this.shieldHang) * k;
+    // Kilpitorjunta: kilpi nousee BLOCK_RAISE-tahdissa ja vartalo asettuu sen taakse hieman jäljessä.
+    const shieldUp = this.hasShield && this.shieldReady && BLOCK_POSES.has(target);
+    this.sinceBlock = shieldUp ? 0 : this.sinceBlock + dt;
+    // Laskussa kilvellä on massaa: liike kiihtyy alussa. Uusi isku tai torjunta käyttää omaa nopeuttaan.
+    const lowering = this.hasShield && target === POSES.guard && this.sinceBlock < SHIELD_LOWER.time;
+    if (lowering) k = 1 - Math.exp(-rate * dt * THREE.MathUtils.lerp(SHIELD_LOWER.start, 1, THREE.MathUtils.smoothstep(this.sinceBlock, 0, SHIELD_LOWER.ease)));
+    const b = shieldUp ? SHIELD_BRACE.up : SHIELD_BRACE.down;
+    for (let left = dt; left > 1e-6; left -= 1 / 60) {
+      const h = Math.min(left, 1 / 60);
+      this.braceVel += ((shieldUp ? 1 : 0) - this.brace) * b.rate * b.rate * h - 2 * b.damping * b.rate * this.braceVel * h;
+      this.brace += this.braceVel * h;
+    }
+    // Nostossa kilpi kääntyy ensin vartalon eteen, laskussa se painuu ensin alas ja kääntyy vasta sitten kyljelle.
+    const kHang = 1 - Math.pow(1 - k, shieldUp ? 1.35 : lowering ? 0.75 : 1);
+    this.shieldHang += ((SHIELD_FRONT.has(target) ? 0 : 1) - this.shieldHang) * kHang;
+    // Laskeva lantio vie kilpeä alaspäin: käsi nousee sen verran nopeammin, että suoja on valmis entisessä ajassa.
+    const kLift = 1 - Math.pow(1 - k, SHIELD_BRACE.lift);
     if (this.swordGrip) {
       // Valmiudessa ja ylälyönnissä särmä on eteenpäin. Sivalluksessa +X on jo lyönnin suunta.
       const goal = target === POSES.slashWindup || target === POSES.slashStrike ? 0 : -Math.PI / 2;
@@ -1977,7 +2048,7 @@ export class Fighter {
       const goal = axeArm && key in axeArm ? axeArm[key]!
         : over && key in over ? over[key as keyof typeof over]!
           : gestureArm?.[key] ?? target[key];
-      this.pose[key] += (goal - this.pose[key]) * k;
+      this.pose[key] += (goal - this.pose[key]) * (shieldUp && (key === "lShX" || key === "lEl") ? kLift : k);
     }
     if (dt > 1e-6) this.strideVel += ((this.pose.stride - strideWas) / dt - this.strideVel) * (1 - Math.exp(-30 * dt));
     if (this.look.loadout === "spear") {
@@ -2075,9 +2146,21 @@ const SHIELD_GUARD: Partial<Pose> = { lShX: 0.1, lShZ: 0.34, lEl: -0.3 };
 /** Roikkuvan kilven pinnan suunta: 90° = suoraan sivulle, pienempi = hieman eteen. */
 const SHIELD_HANG_YAW = 1.3;
 const SHIELD_BLOCK: Partial<Pose> = {
-  lShX: -1.1, lShZ: -0.1, lEl: -0.8, spineYaw: -0.3, crouch: 0.14,
+  lShX: -1.1, lShZ: -0.1, lEl: -0.8, spineYaw: -0.3,
+  // Sama haara-asento kuin valmiudessa, joten jalkaterät eivät liu'u. Lantion laskee SHIELD_BRACE.
+  crouch: POSES.guard.crouch, stride: POSES.guard.stride,
   rShX: -0.5, rShZ: -0.35, rEl: -1.2, rHandX: 0.9, rHandY: 0,
 };
+/** Torjunnan tuenta: lantion lasku, siirto taakse ja takajalan puolelle (m), nojaus ja kyynärpään jousto (rad). */
+const SHIELD_BRACE = {
+  drop: 0.065, back: 0.06, side: 0.03, lean: 0.09, give: 0.14, lift: 1.3, oldClothes: 0.3,
+  up: { rate: 15, damping: 0.62 }, down: { rate: 9, damping: 1 },
+};
+/** Kilven lasku: alun osuus nopeudesta, kiihdytyksen kesto ja vaikutusaika (s). */
+const SHIELD_LOWER = { start: 0.15, ease: 0.22, time: 0.8 };
+/** Kahvan keskikohta kilven omassa z-suunnassa (m, etupinta +z): sama kaikissa kilvissä. */
+const SHIELD_HANDLE_Z = -0.03;
+const SHIELD_WRIST_MAX = 0.6;
 const BLOCK_POSES = new Set<Pose>([POSES.block, POSES.blockSide, POSES.blockThrust]);
 /** Asennot, joissa kilpi on edessä: torjunnat ja kilpi-isku. Muissa se roikkuu kyljellä. */
 const SHIELD_FRONT = new Set<Pose>([...BLOCK_POSES, POSES.bashWindup, POSES.bashStrike]);

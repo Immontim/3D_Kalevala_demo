@@ -3,6 +3,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { Fighter, POSES, type FighterLook } from "./fighter";
 import { ARROW_COMBAT, arrowDamage } from "./projectileDamage";
 import { segmentEllipsoid, shieldNotchAt } from "./projectileTargets";
+import { blockPoseRate } from "./combat";
 import { applyTuning, resetTuning } from "./tuning";
 
 // Pelin GLB-mallit samoine luineen ja mesheineen, tekstuurit jätetään lataamatta Node-testissä.
@@ -91,7 +92,8 @@ describe("Hero 2.0 -kasvot", () => {
     const scalp = parts("Hero_scalp")[0];
     const head = fighter.root.getObjectByName("head");
     expect(parts("C_Hair")[0].visible).toBe(false);
-    expect(parts("C_Skin")).toHaveLength(2);
+    // Vapaat kädet, miekkanyrkki ja molemmat nyrkit.
+    expect(parts("C_Skin")).toHaveLength(3);
     for (const skin of parts("C_Skin")) {
       const pos = skin.geometry.getAttribute("position");
       const indices = skin.geometry.index!;
@@ -182,6 +184,85 @@ describe("miekan ote", () => {
         }
       }
     }
+  });
+});
+
+describe("kilpitorjunta", () => {
+  const hero = { character: "hero", loadout: "sword_shield", heroShield2: true, heroGear2: true, heroBody2: true, heroFace2: true } as const;
+  const HANDLE = new Vector3(0, 0, -0.03);
+
+  it("pitää kahvan nyrkin otekanavassa valmiudessa, nostossa, laskussa ja kävellessä", async () => {
+    for (const body of [
+      hero, { character: "hero", female: true, loadout: "sword_shield" }, { character: "pohja", loadout: "sword_shield" },
+      { character: "pohja", build: "hoikka", loadout: "sword_shield" }, { character: "pohja", build: "tanakka", loadout: "sword_shield", axe: "parta" },
+    ] as const) {
+      const fighter = await readyLook(body);
+      const shield = fighter.root.getObjectByName(`shield_${body.character}`)!;
+      const hand = fighter.root.getObjectByName("hand_L")!;
+      const at = () => {
+        fighter.root.updateMatrixWorld(true);
+        return {
+          grip: hand.worldToLocal(shield.localToWorld(HANDLE.clone())),
+          bar: new Vector3(1, 0, 0).transformDirection(shield.matrixWorld).applyQuaternion(hand.getWorldQuaternion(new Quaternion()).invert()),
+        };
+      };
+      for (let i = 0; i < 60; i++) fighter.animate(POSES.guard, 8, 1 / 60, 0);
+      const first = at();
+      expect(first.grip.length()).toBeLessThan(0.12);
+      for (const [pose, rate, frames, speed] of [
+        [POSES.block, 22, 30, 0], [POSES.guard, 8, 40, 0], [POSES.block, 22, 3, 0], [POSES.guard, 8, 20, 0],
+        [POSES.blockSide, 22, 30, 1.2], [POSES.bashWindup, 20, 10, 0], [POSES.bashStrike, 30, 10, 0], [POSES.guard, 5, 40, 0],
+      ] as const) {
+        for (let i = 0; i < frames; i++) {
+          if (speed) fighter.root.position.z += speed / 60;
+          fighter.animate(pose, rate, 1 / 60, speed);
+          const now = at();
+          expect(now.grip.distanceTo(first.grip)).toBeLessThan(0.001);
+          expect(now.bar.angleTo(first.bar)).toBeLessThan(0.2);
+        }
+      }
+    }
+  });
+
+  it("nostaa kilven entisessä tahdissa ja pitää jalkaterät paikoillaan tuennassa", async () => {
+    const fighter = await readyLook(hero);
+    const shield = fighter.root.getObjectByName("shield_hero")!;
+    const height = () => { fighter.root.updateMatrixWorld(true); return shield.getWorldPosition(new Vector3()).y; };
+    for (let i = 0; i < 90; i++) fighter.animate(POSES.guard, 8, 1 / 60, 0);
+    const low = height(), feet = fighter.feetDebug()!;
+    const slide = () => {
+      const now = fighter.feetDebug()!;
+      return Math.max(...(["L", "R"] as const).map(s => Math.hypot(now[s][0] - feet[s][0], now[s][2] - feet[s][2])));
+    };
+    // Vanhassa liikkeessä kilpi oli viidennessä ruudussa 76 %:ssa nousustaan (mitattu 2026-12-23).
+    const heights: number[] = [];
+    let slip = 0;
+    for (let i = 0; i < 60; i++) {
+      fighter.animate(POSES.block, blockPoseRate("sword_shield"), 1 / 60, 0);
+      heights.push(height());
+      slip = Math.max(slip, slide());
+    }
+    expect((heights[4] - low) / (heights[59] - low)).toBeGreaterThan(0.76);
+    const braced = fighter.feetDebug()!;
+    expect(feet.hips[1] - braced.hips[1]).toBeGreaterThan(0.05);
+    // Lasku lähtee pehmeästi, mutta kilpi on alhaalla alle puolessa sekunnissa.
+    fighter.animate(POSES.guard, 8, 1 / 60, 0);
+    expect(heights[59] - height()).toBeLessThan(0.02);
+    for (let i = 0; i < 29; i++) { fighter.animate(POSES.guard, 8, 1 / 60, 0); slip = Math.max(slip, slide()); }
+    expect(height() - low).toBeLessThan(0.05);
+    expect(slip).toBeLessThan(0.015);
+  });
+
+  it("palauttaa vapaan vasemman käden, kun kilpi hajoaa", async () => {
+    const fighter = await readyLook(hero);
+    const sword = fighter.root.getObjectByName("hero_grip")!, both = fighter.root.getObjectByName("hero_grip_shield")!;
+    expect([sword.visible, both.visible]).toEqual([false, true]);
+    fighter.hideShield();
+    expect([sword.visible, both.visible]).toEqual([true, false]);
+    fighter.restoreShield();
+    expect([sword.visible, both.visible]).toEqual([false, true]);
+    fighter.setEquipmentCarry(false, false, false);
+    expect([sword.visible, both.visible]).toEqual([false, false]);
   });
 });
 

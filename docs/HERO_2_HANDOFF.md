@@ -50,9 +50,25 @@ ovat liikkeen verrokit. Kuvakulmat eivät ole mittapiirustuksia. Referenssejä e
   Vartalon uusia GLB-tiedostoja yhteensä 2,08 Mt. Kilven kanssa noin 68 000 kolmiota, yli hahmotavoitteen.
 - Säilytä kilven saumatesti. Aiemmin nuoli pääsi lankkujen välistä, nyt limitys 0,1 mm.
 
+## Kilpitorjunta
+
+v10.14.00, `claude/shield-raise`. A = `d952cd4`, B = branch, sama syöte väijytyksessä ruutu ruudulta (`__game.step`).
+
+- **Vian syy** Kahva on kaikissa kilvissä vaakasuorassa, mutta torjunnassa nyrkin kanava oli pystyssä. Nyt kämmen kääntyy
+  alaspäin kahvan mukaan. Hylättiin kilven 90° kierto, koska vihollisten kilvet ovat soikeita.
+- **Mitattu** Ote pysyy alle 1 mm:n päässä kanavasta. Jalan luisto A 4 cm, B alle 1,5 cm. Lantio laskee 9 cm.
+  Kilpi 83 ms:ssa vähintään 76 % noususta kuten A. Vartaloon tähdätyistä koesäteistä kilpi pysäytti
+  94 % (A 77 %). Päähän tähdätyistä pysähtyi 31 % (A 63 %) ja päähän osui 3 % (A 0 %), loput menivät ohi. Viholliset tähtäävät vartaloon.
+- **Tempo** Videossa nosto kestää noin sekunnin. Pelissä säilytetään `BLOCK_RAISE`, joten videosta otettiin vain vaiheiden järjestys.
+- **Arvio** Erillinen agentti palautti ensimmäisen ehdokkaan, koska vihollisten reisi puhkesi helmasta kyykyssä. Siksi
+  `SHIELD_BRACE.oldClothes` pienentää tuennan 30 %:iin ilman uutta tunikaa. Takakantapää painuu nyt maahan.
+  Korjattua versiota agentti ei arvioinut uudelleen. Normaalinopeutta ei ole arvioitu videolta.
+- **Rajat** Kilpi peittää yhä silmät edestä, videossa ne näkyvät. Laskeminen heikentäisi pään nuolisuojaa.
+  Osuman reaktiota kilpeen ei ole. Vihollisilla ja naissankarilla on vanha nyrkki oikeassa asennossa.
+
 ## Päätökset ja rajat
 
-- Säilytä vertailu. Pisto taivuttaa vielä rannetta, kilpikäsi on vanha. Hihan ja huotran kontakti,
+- Säilytä vertailu. Pisto taivuttaa vielä rannetta. Hihan ja huotran kontakti,
   ääriasennot sekä nopeiden vaihtojen saumat tarkistamatta. Uusi nyrkki ei animoi sormia erikseen.
   Pidä molempien otteiden pää erillään raajoista myös vartalon vaihtuessa.
 - Myöhemmin omaan instanssiin avattava pelinsisäinen hahmo-, animaatio- ja laulustudio, jossa vanhaa ja uutta sankaria voi verrata rinnakkain. Kaikkia lauluja voi toistaa

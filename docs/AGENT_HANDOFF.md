@@ -27,22 +27,15 @@ Päivitetty 2026-12-23 (Claude, pohja `origin/main` `053a246`, `claude/combat-so
   - Yrttisuo `?scene=herbbog`: `herbBogLayout.ts`, väijytyssuon maasto (`PATH_SCENERY`, `POOLS`). Kyy `hunt/viper.ts` +
     `engine/herbBog.ts`, debug `__game.viper`. Rohdot ovat lippuja `herbs.*`, eivät tavaroita. 4,1 ms/kuva (1024 × 768).
     Kyyn ampuminen, kilven torjunta ja englanninkielinen käyttöliittymä ovat selaimessa kokeilematta.
-- **Hero 2.0 v10.08.01** Koodi valmis, ei deployattu. Miessankarin oletus on koko Hero 2.0.
-  `hero=1` palauttaa alkuperäisen myös muiden valitsimien kanssa. Vaiheet sisältävät edeltävät osat.
-  `heroShield=2` kilpi, `heroGear=2` vyö ja miekka huotrineen, `heroBody=2` asu ja miekkanyrkki,
-  `heroFace=2` pää. `fighter.ts` rajaa kummankin otteen C_Skinin raajoihin
-  (lepoasennon y < 1,2 m) vasta pään kiinnityttyä. Kypärä piilottaa Hero_scalpin.
-  Miekkakäden asento koskee myös vastustajia. Kilpi seuraa miekkaa rauhassa, metsästyksessä jää pois.
-  Leveämpi nuolisuoja, samat lähitorjunnan kulmat. [Selainkoe, riskit ja jatko](HERO_2_HANDOFF.md).
-Päivitetty 2026-12-23 (Codex, pohja `origin/main` `5935f3a`, `codex/hero-face-check`, tämän handoffin commit, tarkista merge-tila).
-
-- **Hero 2.0 v10.12.03** Koodi valmis, ei deployattu. Miehellä oletus koko malli, `hero=1` alkuperäinen.
+- **Kilpitorjunta v10.14.00** (Claude 2026-12-23, pohja `origin/main` `d952cd4`, `claude/shield-raise`, tarkista merge-tila).
+  Koodi valmis, ei deployattu, omistaja ei ole testannut. `fighter.ts` `shieldArm` vie kahvan aina nyrkin otekanavaan
+  (kaikki kilvenkantajat), `SHIELD_BRACE` tuenta, `SHIELD_LOWER` lasku. Taistelun säännöt ja `BLOCK_RAISE` ennallaan.
+  [Mittaukset, arvio ja jatko](HERO_2_HANDOFF.md#kilpitorjunta).
+- **Hero 2.0 v10.12.03** Koodi valmis, ei deployattu. Miehellä oletus koko malli, `hero=1` alkuperäinen myös muiden valitsimien kanssa.
   Välivaiheet `heroShield=2`, `heroGear=2`, `heroBody=2` (vanha pää), `heroFace=2` (kaikki).
   `folk.ts` poistaa epäonnistumiset välimuistista. `fighter.ts` yrittää kasvoja ja asua kahdesti.
   Kaksi virhettä jättää vanhan osan. Omistajan kuvassa syy avoin. Tarkista URL ja konsoli jos toistuu.
-  IAB kotiranta, ase 1, 60 FPS, ei konsolivirheitä. `bun install --frozen-lockfile`, `bun run test --maxWorkers=4`
-  (1108, mukana katkaistu lataus), `bunx tsc --noEmit`, `bun run lint`, `bun run build`, `bun run preview` OK.
-  Säilytä molempien otteiden C_Skin-raja y < 1,2 m ja kypärän Hero_scalp-piilotus.
+  Säilytä otteiden C_Skin-raja y < 1,2 m ja kypärän Hero_scalp-piilotus. Miekkakäden asento koskee myös vastustajia.
   Kilpi seuraa miekkaa rauhassa, metsästyksessä jää pois. [Riskit ja jatko](HERO_2_HANDOFF.md).
 - [Alkuvideo](OPENING_MEDIA.md): maksulliset otokset vain omistajan luvalla.
 - **Markkina** `map/marketSeason.ts` arpoo aukiolon, viiveet ja vieraat siemenestä.
