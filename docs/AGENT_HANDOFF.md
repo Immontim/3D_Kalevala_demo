@@ -4,15 +4,18 @@ Pelikoodi ja integraatio. Mallit [Blender-handoffissa](BLENDER_HANDOFF.md).
 
 ## Nykytila
 
-Päivitetty 2026-12-23 (Claude, pohja `origin/main` `a51d273`, `claude/louhi-rummutus`, tarkista merge-tila).
+Päivitetty 2026-12-24 (Claude, pohja `origin/main` `89fb899`, `claude/kylan-vaatteet`, tarkista merge-tila).
 
+- **Kylän väen vaatteet v10.20.00.** Koodi valmis, ei deployattu, omistaja ei ole testannut. `folkDress.ts` lataa ja pukee,
+  `dressParts.ts` liittää osat (myös Pohjan soturit) ja luo olkapään apuluun `upper_arm_half_*`. Väri vaihdetaan
+  materiaalista `Kyla_wool`. `handsInFront` pitää pitkähameisen kädet hameen edessä. Kokeiltu asentokuvina, ei
+  normaalinopeudella. Naiset eivät saa laulaa kädet levällään: hihat puhkaisevat viitat. [Tulokset](VILLAGE_DRESS_GOAL.md#tulokset).
 - **Tasapainoarvot v10.18.01** omistajan pelitestistä (`WEAPONS.spear.strikeStamina`, `strikeExtra`). Lisähinta koskee myös vihollisia.
-- **Sepän kilvet ja avoin loki v10.18.00.** Koodi valmis, ei deployattu, omistaja ei ole testannut. Osto kokeiltu selaimessa.
+- **Sepän kilvet ja avoin loki v10.18.00.** Ei deployattu, omistaja ei ole testannut.
   Näytteet `SMITHY_SHIELDS_LOCAL`, näkyvyys `setMarketDisplayStock`. Lokin kutistus ei säily sivulatauksen yli; alle
   1600 px:n ikkunassa avoin loki peittää osan varusteista.
 - **Pohjan soturien vaatteet v10.17.00.** Koodi valmis, ei deployattu, omistaja ei ole testannut. `fighter.ts` `dressPohja`,
-  `POHJA_DRESS` (sävyt, kiilto), `withoutBelt`. Vanha asu jää varalle. Selaimessa kokeiltu kuvasarjoina ja askeltamalla,
-  ei normaalinopeudella. [Tulokset ja rajat](POHJA_WARRIORS.md#vaatteet-v101700).
+  `POHJA_DRESS` (sävyt, kiilto), `withoutBelt`. Vanha asu jää varalle. Ei kokeiltu normaalinopeudella. [Tulokset ja rajat](POHJA_WARRIORS.md#vaatteet-v101700).
 
 - **Louhen taistelu ja manan laulu v10.16.00** (`?scene=cairnfield`). Omistaja ei ole testannut.
   - Kulku `engine/louhi.ts` + `louhiMove.ts` (`LOUHI_POST`), rytmi `louhiEncounter.ts` (`tick.gameNow`),
@@ -36,8 +39,7 @@ Päivitetty 2026-12-23 (Claude, pohja `origin/main` `a51d273`, `claude/louhi-rum
   `home`, `muori` ja `herbbog` vain uudella matkalla (`placement.ts`, `withHome`). `generator.start` on yhä sijoittelun
   ankkuri, mutta sankari aloittaa kotirannasta. Kartalla ensin `map/backgroundChoice.ts`, sitten `map/journeyIntro.ts`.
   - `home` = `RUIN` + `HOME`-erot (`homeProps.ts`), saapuminen veneellä. Jäljet ovat dialogeja (`world/homeDialogue.ts`)
-    ja katsekohteita (`engine/homeVisit.ts`). v10.12.05 (Claude, `claude/kotirannan-jaljet`, koodi valmis, ei deployattu):
-    veneen ura `shoreMarks.ts`, merkki kuusessa `HOME_TREE`, kätkö saalisikkunassa `engine/homeCache.ts`. 60 FPS. `npc.leftBehind isa` paljastaa muorin. Muori ei nimeä nokimerkin tekijää.
+    ja katsekohteita (`engine/homeVisit.ts`). Veneen ura `shoreMarks.ts`, merkki kuusessa `HOME_TREE`, kätkö saalisikkunassa `engine/homeCache.ts`. `npc.leftBehind isa` paljastaa muorin. Muori ei nimeä nokimerkin tekijää.
     `@nearestYard` = muoria lähin vanha talo. `CABIN` on kotona leveämpi (`koti_palanut`),
     muorin kodalla on kaksi estettä (`MUORI_HOUSE`, `MUORI_PORCH`).
   - Taustat `map/background.ts`, tekstit `backgroundText.ts`. Valintakuvat valmiit, ei deployattu.
@@ -173,17 +175,15 @@ Päivitetty 2026-12-23 (Claude, pohja `origin/main` `a51d273`, `claude/louhi-rum
 - Kilpiä saa sepältä ja saaliina. Kulumisvaiheet 1–2 ovat kaukaa hienovaraisia. Hajoava kypärä lentää päästä
   kuten ehjä (`__game.breakHelmet()`). Hajoamista ja taistelua nuotion ääressä ei ole pelattu.
 - Sepän työliikkeet ovat koodilla tehtyjä asentoja. Työpäivänä koira on sisällä (repliikki).
-- Generoidut kartat, matkavauhti ja kylläisyys 3,6/päivä kaipaavat pidempää pelitestiä (kerää Esc-valikon arviot).
-- Jokigrafiikassa ei vielä haaroja, koskia, venettä eikä vesianimaatiota; generaattori tukee 1–2 siltaa.
 - Kävely: kävelijät eivät väistä toisiaan eivätkä kanoja (odottavat 2 s ja kulkevat läpi); koira väistää
   itse eikä laukkaa. Vasarapäivänä seppä ojentaa vasemman kätensä.
-- Paperinukke ei kerrostu vaatekappaleittain; vain metsästäjän tossuilla on pelivaikutus. Iso kontti ei näy selässä. Rauhassa kypärä on tarkoituksella pois.
+- Paperinukke ei kerrostu vaatekappaleittain. Iso kontti ei näy selässä. Rauhassa kypärä on tarkoituksella pois.
 - Jousineito: vain polunsuu ja valikon paluu ovat "lähtö" (`npc.leftBehind`); sivun lataus ei. Kuollut neito
   jää vuoteelle silmät auki. `COOP_ROOST` ei seuraa kaltevaa kattoa.
 - Emäntien pöytäruoka ei uusiudu (`takenInstanceIds` pysyvä), joten ruokaa saa kerran taloa kohden.
   Kalaonni on siemenestä ja kuunkierrosta, ei käyntikohtainen. Väen paikat on valittu käsin ja
   tarkistettu törmäysmaailmasta; pihan rakennusten siirto vaatii niiden tarkistuksen (`__world.yard.spots`).
-- Varkaudelle reagoi vain tietäjä rannalla. Pudotetun esineen tallennusmuoto on varattu, UI ja 3D-instanssi puuttuvat.
+- Varkaudelle reagoi vain tietäjä rannalla.
 - 3D-taistelun tasapaino (suuntatorjunta, keihään kantama, usean vastustajan rytmi, nuotio) on arviota. Älä palauta
   id- tai järjestyspohjaista vuoroa: omistaja haluaa tilannepohjaisen hyökkäyskaton.
 - Louhen kilpisoturit ovat tarkoituksella vaarallisia; laulun keskeytys ja tasapaino odottavat omistajan
@@ -192,7 +192,6 @@ Päivitetty 2026-12-23 (Claude, pohja `origin/main` `a51d273`, `claude/louhi-rum
   paikallaan ilman askelleikettä ja aloittaa kuljettavan alueen reunan takaa; askel sallitaan alueelle päin.
 - Lähitaistelutorjunta ratkeaa tilan (`block`) eikä asennon mukaan: hetken vielä nouseva asento torjuu.
   `BLOCK_RAISE.spear` koskee myös keihästä kantavaa sankaria.
-- Rauhallisen pihan väki ei reagoi taisteluun.
 - Vihollisten kulkua syvän veden reunalla ja kannaksen jyrkillä rinteillä
   ei ole pelattu; rinteillä ei ole kulkurajaa.
 - **FPS:** vanhalta peliläppäriltä ei ole tarkkaa mittausta. Laatuasetusta ei ole. Instanssinippuja ei rajata
@@ -212,7 +211,7 @@ Päivitetty 2026-12-23 (Claude, pohja `origin/main` `a51d273`, `claude/louhi-rum
 
 ## Seuraava tehtävä
 
-Omistajan pelitesti: Pohjan soturien uudet vaatteet taistelussa (kiilto, väreily, helma), Louhen taistelu (manan laulun pakoaika, riimujen vaikeus, äänet) ja uusi matka: kantaako alku (tausta, kotiranta, muori, yrttisuo) pääjuoneen, löytyvätkö ensimmäiset markkinat ajoissa ja kantautuuko tieto niistä, sekä
+Omistajan pelitesti: kylän väen uudet vaatteet pihalla ja torilla, Pohjan soturien vaatteet taistelussa, Louhen taistelu (manan laulun pakoaika, riimujen vaikeus, äänet) ja uusi matka: kantaako alku (tausta, kotiranta, muori, yrttisuo) pääjuoneen, löytyvätkö ensimmäiset markkinat ajoissa ja kantautuuko tieto niistä, sekä
 Koivurannan suola, sarvet ja paikkavihjeet. Kirjaa samalla kehitystahti (taso pelastuksissa ja Louhen luona) ja
 selviääkö tason 1 sankari kahden soturin väijytyksestä.
 
@@ -230,7 +229,6 @@ selviääkö tason 1 sankari kahden soturin väijytyksestä.
 - Inventaarion pudotus-UI ja pudotettujen esineiden 3D-instanssit.
 - 3D-kohtausten mount/dispose ilman sivun uudelleenlatausta.
 - Git LFS (omistajan päätös 2026-11-10: ei vielä).
-- Isojen skannattujen puiden lataus ja kevennys.
 - Varkaus markkinoilla.
 - Kylä ja vihollisten pako. Muut riistalajit ja ruoanlaitto. Hirven
   osumakohtien painotus ja heittokeihäs vasta harjun pelitestin jälkeen.

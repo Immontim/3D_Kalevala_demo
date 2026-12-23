@@ -49,4 +49,24 @@ hyväksyttyä sen tai kun jäljelle jäänyt vika on kirjattu tähän omistajall
 
 ## Tulokset
 
-Täydennetään vaiheittain.
+Valmis 2026-12-24, v10.20.00. Riippumaton arvioija hyväksyi kaikki kaksitoista hahmoa pelikuvista, tietäjän yhtä
+vikaa lukuun ottamatta: kontista puuttui tuohipunos. Se palautettiin, ja pääagentti tarkisti korjauksen itse.
+Jousineito ja toriemäntä hyväksyttiin ehdolla, että he eivät laula kädet levällään. Pelikoodin mukaan he eivät laula.
+Urho, tietäjä, jousineito ja toriemäntä palautettiin kahdesti. Seppä, kauppias ja lapsi menivät läpi heti.
+
+- **Nopeus** (1024 × 768, vanha ja uusi vuorotellen): piha 3,4–3,7 → 3,6–4,0 ms, tori 4,0–4,5 → 3,9 ms. Raja on 16,7 ms.
+- **Vanha asu varalla:** kokeiltu käännöksellä, josta vaatetiedostot puuttuivat.
+- **Lataus:** uutta ladattavaa on yhteensä 11,5 Mt, miehet 6,9 ja naiset 4,6. Ne ladataan vasta, kun hahmo tarvitaan.
+
+### Jäljelle jääneet viat
+
+- Naisten viitat eivät kestä käsien levittämistä. Pelissä he eivät laula.
+- Huivin ja otsanauhan välissä on ohut tumma viiva. Arkinaisen huivi on lähes hiusten värinen.
+- Jousineidon helma nousee kävelyssä reiden kohdalla jyrkästi.
+- Tietäjän vasen hiha leikkaa kumarruksessa viitan etureunaa, ja alushelma on asukuvaa harmaampi.
+- Torisepän hartiaviitan reunassa on kumarruksessa pieni sahalaita. Kauppiaan kaularengas on irti niskasta, kuten ennen.
+
+### Muori, matkaväki ja runolaulaja
+
+Leikkaus ja nauhat ovat kunnossa, mutta kangas on sileää, laskoksia on vähän ja paita seuraa ihoa. He jäävät nyt muista
+jälkeen (`uudemmat.png`, sama valo). Ehdotus: sama käsittely omana työnään omistajan luvalla.
