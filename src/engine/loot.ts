@@ -31,6 +31,7 @@ export interface CorpseLootInteraction {
   source?: string;
   hint?: string;
   emptyText?: string;
+  takenText?: string;
   resolve(): void;
 }
 let active: CorpseLootInteraction | null = null;
@@ -104,7 +105,7 @@ function renderLoot() {
   take.disabled = !canTake;
 
   if (!canTake) {
-    setStatus(claimed ? t("loot.taken") : active.emptyText ?? t("loot.empty"));
+    setStatus(claimed ? active.takenText ?? t("loot.taken") : active.emptyText ?? t("loot.empty"));
     if (claimed) active.resolve();
     return;
   }

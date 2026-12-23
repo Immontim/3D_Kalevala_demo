@@ -76,6 +76,8 @@ export type Effect =
   | { kind: "message"; text: TextKey; sub?: TextKey }
   /** Pyytää 3D:tä aloittamaan laulun opettelun (rytmiharjoitus). Ei muuta tilaa itse. */
   | { kind: "startSongLesson"; songId: string }
+  /** Avaa kotirannan kätkön saalisikkunaan. */
+  | { kind: "openHomeCache" }
   /** Paljastaa kartalle paikan: lisää sen tunnetuksi ja paljastaa ruudun ympäristöineen. */
   | { kind: "revealSite"; siteId: string }
   | { kind: "revealMerchantDirection"; destination: MerchantDestination }
@@ -111,6 +113,7 @@ export interface OutMessage { text: TextKey; sub?: TextKey }
 /** Efektin pyyntö kutsujalle (UI tekee sen tilanmuutoksen jälkeen). Moottori ei tee sitä itse. */
 export type OutAction =
   | { kind: "songLesson"; songId: string }
+  | { kind: "openHomeCache" }
   | { kind: "removeNpc"; npcId: string }
   | { kind: "npcState"; npcId: string; state: string }
   | { kind: "merchantPoint"; dx: number; dz: number }

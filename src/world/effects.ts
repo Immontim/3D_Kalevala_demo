@@ -121,6 +121,9 @@ export function applyEffects(state: CampaignState, effects: readonly Effect[], d
       case "startSongLesson":
         actions.push({ kind: "songLesson", songId: effect.songId });
         break;
+      case "openHomeCache":
+        actions.push({ kind: "openHomeCache" });
+        break;
       case "revealSite": {
         const siteId = resolveSiteId(current, effect.siteId);
         const revealed = siteId ? revealSiteOnMap(current, siteId) : null;

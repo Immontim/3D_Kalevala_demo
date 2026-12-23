@@ -10,7 +10,8 @@ Päivitetty 2026-12-23 (Codex, pohja `origin/main` `3b18229`, `codex/intro-pelii
   `home`, `muori` ja `herbbog` vain uudella matkalla (`placement.ts`, `withHome`). `generator.start` on yhä sijoittelun
   ankkuri, mutta sankari aloittaa kotirannasta. Kartalla ensin `map/backgroundChoice.ts`, sitten `map/journeyIntro.ts`.
   - `home` = `RUIN` + `HOME`-erot (`homeProps.ts`), saapuminen veneellä. Jäljet ovat dialogeja (`world/homeDialogue.ts`)
-    ja katsekohteita (`engine/homeVisit.ts`). `npc.leftBehind isa` paljastaa muorin. Muori ei nimeä nokimerkin tekijää.
+    ja katsekohteita (`engine/homeVisit.ts`). v10.12.05 (Claude, `claude/kotirannan-jaljet`, koodi valmis, ei deployattu):
+    veneen ura `shoreMarks.ts`, merkki kuusessa `HOME_TREE`, kätkö saalisikkunassa `engine/homeCache.ts`. 60 FPS. `npc.leftBehind isa` paljastaa muorin. Muori ei nimeä nokimerkin tekijää.
     `@nearestYard` = muoria lähin vanha talo. `CABIN` on kotona leveämpi (`koti_palanut`),
     muorin kodalla on kaksi estettä (`MUORI_HOUSE`, `MUORI_PORCH`). Piirto 5,7 ja 4,8 ms/kuva (1024 × 768).
   - Taustat `map/background.ts`, tekstit `backgroundText.ts`. Valintakuvat valmiit, ei koodimuutosta eikä deployattu.
@@ -42,14 +43,7 @@ Päivitetty 2026-12-23 (Codex, pohja `origin/main` `5935f3a`, `codex/hero-face-c
   (1108, mukana katkaistu lataus), `bunx tsc --noEmit`, `bun run lint`, `bun run build`, `bun run preview` OK.
   Säilytä molempien otteiden C_Skin-raja y < 1,2 m ja kypärän Hero_scalp-piilotus.
   Kilpi seuraa miekkaa rauhassa, metsästyksessä jää pois. [Riskit ja jatko](HERO_2_HANDOFF.md).
-- **Uusi matka** `placement.ts` withHome lisää home, muori, herbbog. generator.start ankkurina.
-  backgroundChoice → journeyIntro → kotiranta. Taustat background.ts ja backgroundText.ts, hunter_shoes 0,55.
-  homeProps.ts, homeDialogue.ts ja homeVisit.ts. npc.leftBehind isa paljastaa muorin, joka ei nimeä tekijää.
-  @nearestYard = muoria lähin vanha talo. Koti käyttää leveämpää koti_palanut-mallia, muorilla kaksi estettä.
-  [Alkuvideo](OPENING_MEDIA.md) on tekstinä pelissä. [Vedos](../assets-src/intro/01-paluu-vedos.mp4)
-  720p24, 6,04 s, äänetön. Tarkista melan palautus ennen jatkoa. Pakkaa lopuksi. Maksulliset otokset vain luvalla.
-  Suolaulu puuttuu vain jos song.bog.unknown on tosi. Yrttisuo herbBogLayout.ts, hunt/viper.ts,
-  engine/herbBog.ts, __game.viper, herbs.*-liput. Kyyn ampuminen, kilpitorjunta ja englanti kokeilematta.
+- [Alkuvideo](OPENING_MEDIA.md): maksulliset otokset vain omistajan luvalla.
 - **Markkina** `map/marketSeason.ts` arpoo aukiolon, viiveet ja vieraat siemenestä.
   `marketSite.ts` advanceMarket siirtää karttasiirron jälkeen, world.market säilyttää kierroksen ja ruudun.
   siteInstances vain auki ollessa. marketReserve varaa vanhan rannan. Käytä journeyFeaturea.

@@ -14,6 +14,7 @@ import { $ } from "./dom";
 import { showMsg, showWorldMessages } from "./hud";
 import { clearInputs, lockPointer } from "./input";
 import { paused, toStartMenu } from "./loop";
+import { openHomeCache } from "./homeCache";
 import { beginLesson } from "./sageLesson";
 import { SONGS, type SongId } from "../songLogic";
 import { g, sfx } from "./state";
@@ -192,11 +193,12 @@ function choose(index: number) {
   }
   showWorldMessages(outcome.messages);
   const lesson = outcome.actions.find((a) => a.kind === "songLesson");
+  const cache = outcome.actions.some((action) => action.kind === "openHomeCache");
   const npcId = active.view.npcId;
   if (outcome.next) {
     showNode(outcome.next);
     render();
-  } else closeDialogue();
+  } else closeDialogue(cache);   // saalisikkuna tarvitsee hiiren: sitä ei lukita välillä
   for (const action of outcome.actions) {
     if (action.kind === "startEncounter") {
       if (action.encounterId === "louhi") provokeLouhi();
@@ -205,6 +207,7 @@ function choose(index: number) {
     else if (action.kind === "merchantPoint") pointMerchantToward(action.dx, action.dz);
     else if (action.kind === "returnToMap") toStartMenu();
   }
+  if (cache) openHomeCache();
   // Opetus alkaa vasta, kun dialogi on suljettu ja valinnan tila tallennettu.
   if (lesson && Object.prototype.hasOwnProperty.call(SONGS, lesson.songId)) {
     beginLesson(lesson.songId as SongId, { npcId, name: speaker });
