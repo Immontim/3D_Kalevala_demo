@@ -67,7 +67,7 @@
 .quest-journal-list > li:not(:last-child) { border-bottom: 1px solid var(--journal-line); }
 .quest-journal-list > li:last-child { padding-bottom: 2px; }
 .quest-journal-list p { margin: 0; }
-.quest-journal button.quest-journal-site {
+.quest-journal .quest-journal-site {
   display: inline-flex;
   align-items: center;
   gap: 7px;
@@ -81,8 +81,9 @@
   background: var(--journal-button);
   border: 1px solid var(--journal-line);
   border-radius: 0;
-  cursor: pointer;
 }
+.quest-journal button.quest-journal-site { cursor: pointer; }
+.quest-journal div.quest-journal-site { padding-left: 0; background: none; border: 0; }
 .quest-journal-icon {
   flex: 0 0 34px;
   width: 34px;

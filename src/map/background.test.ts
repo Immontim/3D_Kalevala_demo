@@ -3,6 +3,7 @@ import { MOOSE } from "../hunt/moose";
 import { HUNTER_SNEAK_SIGHT_SCALE, sneakSightScale } from "../hunt/senses";
 import { allocatePoints, gainXp, heroStats } from "../progression";
 import { songSlots } from "../songLogic";
+import { attributeRows } from "../ui/heroProgress";
 import { HERO_BACKGROUNDS, applyBackground, needsBackground } from "./background";
 import { combatLoadout, parseCampaign, serializeCampaign } from "./campaign";
 import { newCampaign } from "./storage";
@@ -17,6 +18,23 @@ describe("sankarin tausta", () => {
       expect(applyBackground(state, "sage", "male")).toBe(state);
       expect(combatLoadout(state.player.equipment)).not.toBeNull();
     }
+  });
+
+  it("näkyy pelaajalle yhtenä pisteenä valitussa ominaisuudessa, muut ovat nollassa", () => {
+    const shown = (background: (typeof HERO_BACKGROUNDS)[number]) =>
+      attributeRows(applyBackground(newCampaign(42), background, "male").player).map(({ level }) => level);
+    expect(shown("warrior")).toEqual([1, 0, 0]);
+    expect(shown("hunter")).toEqual([0, 1, 0]);
+    expect(shown("sage")).toEqual([0, 0, 1]);
+  });
+
+  it("nolla pistettä ei anna mitään etua, ja tausta vahvistaa vain omaa ominaisuuttaan", () => {
+    const neutral = { hp: 80, hpMultiplier: 1, weaponMultiplier: 1, regenMultiplier: 1, songGainMultiplier: 1, songEffectMultiplier: 1, initialSongPower: 0 };
+    const stats = (background: (typeof HERO_BACKGROUNDS)[number]) => heroStats(applyBackground(newCampaign(42), background, "male").player);
+    expect(heroStats(newCampaign(42).player)).toMatchObject(neutral);
+    expect(stats("warrior")).toMatchObject({ ...neutral, weaponMultiplier: 1.04 });
+    expect(stats("hunter")).toMatchObject({ ...neutral, hp: 82, hpMultiplier: 1.03, regenMultiplier: 1.04 });
+    expect(stats("sage")).toMatchObject({ ...neutral, songGainMultiplier: 1.08, songEffectMultiplier: 1.04, initialSongPower: 5 });
   });
 
   it("piste ei kuulu tasonnousun pisteisiin", () => {

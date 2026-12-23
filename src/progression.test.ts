@@ -12,7 +12,7 @@ describe("Sankarin kehitys", () => {
       const { player } = gainXp(createCampaign(), threshold + 7);
       expect(heroStats(player)).toMatchObject({
         level: index + 1, hp: 80 + index * 6, stamina: 75 + index * 5,
-        freePoints: index, xpInLevel: 7, initialSongPower: 5,
+        freePoints: index, xpInLevel: 7, initialSongPower: 0,
       });
     }
     expect(heroStats(gainXp(createCampaign(), 9999).player)).toMatchObject({ level: 8, freePoints: 7, xpRequired: 0 });
@@ -26,7 +26,7 @@ describe("Sankarin kehitys", () => {
       expect(allocatePoints(loaded, { strength, resilience: 0, will: 0 })).toBe(loaded);
     }
     const spent = allocatePoints(loaded, { strength: 0, resilience: 0, will: 2 });
-    expect(heroStats(spent.player)).toMatchObject({ freePoints: 0, initialSongPower: 15 });
+    expect(heroStats(spent.player)).toMatchObject({ freePoints: 0, initialSongPower: 10 });
     expect(heroStats(state.player).freePoints).toBe(2);
     expect(parseCampaign({ ...spent, player: { ...spent.player, xp: 0 } })).toBeNull();
   });
@@ -38,7 +38,7 @@ describe("Sankarin kehitys", () => {
     expect(build(7, 0, 0).weaponMultiplier).toBeCloseTo(1.28);
     expect(build(0, 7, 0).hp).toBe(148);
     expect(build(0, 7, 0).regenMultiplier).toBeCloseTo(1.28);
-    expect(build(0, 0, 7).initialSongPower).toBe(40);
+    expect(build(0, 0, 7).initialSongPower).toBe(35);
     expect(build(0, 0, 7).songEffectMultiplier).toBeCloseTo(1.28);
     expect(build(0, 0, 7).songGainMultiplier).toBeCloseTo(1.56);
   });

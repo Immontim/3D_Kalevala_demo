@@ -22,7 +22,6 @@ const TEXT = {
     collapse: "Kutista tehtäväloki",
     empty: "Ei avoimia tehtäviä.",
     locate: "Näytä kartalla",
-    leaveAndLocate: "Poistu kohtauksesta ja näytä kartalla",
     archerYard: "Jousineidon kotipiha",
     otherYard: "Toinen talo",
     offering: "Uhrikalmisto",
@@ -36,7 +35,6 @@ const TEXT = {
     collapse: "Collapse quest journal",
     empty: "No active quests.",
     locate: "Show on map",
-    leaveAndLocate: "Leave the scene and show on map",
     archerYard: "Archer maiden’s farm",
     otherYard: "Other farm",
     offering: "Offering ground",
@@ -100,7 +98,8 @@ export interface QuestJournalView {
 }
 
 export function mountQuestJournal(root: HTMLElement, options: {
-  onSite: (site: SiteInstance) => void;
+  /** Ilman tätä paikka on pelkkä merkintä: 3D-kohtauksesta ei siirrytä kartalle lokin kautta. */
+  onSite?: (site: SiteInstance) => void;
   onToggle?: () => void;
 }): QuestJournalView {
   const text = TEXT[getLanguage()];
@@ -167,19 +166,22 @@ export function mountQuestJournal(root: HTMLElement, options: {
       item.append(description);
       const { site } = entry;
       if (site) {
-        const target = document.createElement("button");
+        const { onSite } = options;
+        const target = document.createElement(onSite ? "button" : "div");
         const name = document.createElement("span");
-        target.type = "button";
         target.className = "quest-journal-site";
-        target.dataset.questId = entry.id;
         name.textContent = siteName(site);
-        const label = `${options.onToggle ? text.locate : text.leaveAndLocate} · ${name.textContent}`;
-        target.setAttribute("aria-label", label);
-        target.title = label;
-        target.addEventListener("click", () => options.onSite(site));
         target.append(siteIcon(site), name);
         item.append(target);
-        if (entry.id === focusedQuest) updatedFocus = target;
+        if (onSite && target instanceof HTMLButtonElement) {
+          target.type = "button";
+          target.dataset.questId = entry.id;
+          const label = `${text.locate} · ${name.textContent}`;
+          target.setAttribute("aria-label", label);
+          target.title = label;
+          target.addEventListener("click", () => onSite(site));
+          if (entry.id === focusedQuest) updatedFocus = target;
+        }
       }
       return item;
     }));

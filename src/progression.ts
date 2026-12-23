@@ -63,7 +63,7 @@ export function heroStats(player: Progression) {
     regenMultiplier: 1 + 0.04 * (resilience - 1),
     songGainMultiplier: 1 + 0.08 * (will - 1),
     songEffectMultiplier: 1 + 0.04 * (will - 1),
-    initialSongPower: 5 * will,
+    initialSongPower: 5 * (will - 1),
   };
 }
 

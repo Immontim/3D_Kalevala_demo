@@ -1021,10 +1021,7 @@ export function initMap() {
     const dir = EXIT_TO_MAP_DIR[sceneReturn.exitDir];
     if (moveOnMap(journeyMap, currentMapState(), dir).moved) move(dir, true);
   }
-  if (!loaded.rejected) {
-    showSiteHints(sceneReturn?.revealedSiteIds ?? []);
-    if (sceneReturn?.focusSiteId) focusQuestSite(sceneReturn.focusSiteId);
-  }
+  if (!loaded.rejected) showSiteHints(sceneReturn?.revealedSiteIds ?? []);
   window.addEventListener("keydown", onKeyDown);
   if (shouldShowEnding(campaign)) openEnding();
   else openJourneyStart();

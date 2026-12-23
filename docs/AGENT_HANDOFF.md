@@ -42,6 +42,7 @@ Päivitetty 2026-12-23 (Codex, pohja `origin/main` `2d22e6f`, `codex/background-
   kokeile kohtausoikotiestä. Debug `__game.bear`, `hurtBear`, `resetBear`. Korjaukset ja läppärin FPS
   testaamatta omistajalla. Kätkö `rotko-cache:<siemen>:loot:<i>`, kaato `rotko.bearSlain`, 120 XP.
 - **Kehitys** `progression.ts` johtaa XP:stä tasot 1–8 ja vapaat pisteet. Vahvistettu jako on pysyvä.
+  Tallennuksessa perustaso on 1, pelaajalle näytetään pisteet (taso − 1, `ui/heroProgress.ts`).
   Debug `__map.raiseLevel`, `__game.raiseLevel`. Ei reload-estoa. Koko matkan rytmi ja Louhi testaamatta.
 - **Tietäjät ja urhon miekkalahja.** Ensimmäinen tietäjäkäynti lukitsee `healing.assigned` /
   `healing.lakesideSalt` (toinen pyytää sarvet, toinen `salt_pouch`in); maksut `sage.healPaid` / `sagehome.healPaid`,

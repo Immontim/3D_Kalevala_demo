@@ -14,7 +14,7 @@ describe("inventoryViewModel", () => {
     expect(xpLabel(heroStats(state.player))).toContain("40 / 280 XP");
     const next = allocatePoints(state, { strength: 1, resilience: 0, will: 0 });
     expect(inventoryViewModel(next).baseDamage).toBeCloseTo(26 * 1.04);
-    expect(attributeRows(next.player)[0]).toMatchObject({ level: 2, value: expect.stringContaining("104") });
+    expect(attributeRows(next.player)[0]).toMatchObject({ level: 1, value: expect.stringContaining("104") });
   });
 
   it("näyttää ylimmän tason ja molemmat Sitkeyden ja Tahdon kertoimet", () => {
