@@ -81,7 +81,7 @@ let settingsReturnFocus: HTMLElement | null = null;
 let message = "";
 let inventoryView: InventoryView | null = null;
 let questJournal: ReturnType<typeof mountQuestJournal> | null = null;
-let journalExpanded = false;
+let journalExpanded = true;
 let mapPan: ReturnType<typeof bindMapPan>;
 const siteHints: Record<SiteHintKind, { layerId: string; ids: readonly string[]; fade?: Animation }> = {
   discovery: { layerId: "mapSiteHints", ids: [] },

@@ -114,7 +114,7 @@ const LINES = {
   },
   forge: {
     greet: [
-      ["»Nuolia tarvitset? Otahan niput tähän, niin katsotaan vaihtoa.»", "“Need arrows? Bring the bundles over and let’s trade.”"],
+      ["»Nuolia vai kilpi? Katso rauhassa, niin sovitaan vaihdosta.»", "“Arrows or a shield? Take your time, then we’ll settle a trade.”"],
       ["»Sälli sulitti nämä aamulla. Montako nippua otat?»", "“My apprentice fletched these this morning. How many bundles?”"],
       ["»Nuolia on viisi nipussa. Mitä toit pajalle?»", "“Five arrows to a bundle. What have you brought to the forge?”"],
       ["»Katsotaanpa, montako nuolta saat noilla eväillä matkaan.»", "“Let’s see how many arrows your goods will buy.”"],
@@ -142,6 +142,12 @@ const LINES = {
       ["Seppä vilkaisee varastoaan. »Pyytämääsi ei ole jäljellä sen vertaa.»", "The smith checks his stock. “I have not that many left.”"],
       ["»Nuolten vuoro tulee, kun saan nämä muut työt käsistäni.»", "“I’ll get to the arrows when I finish this other work.”"],
       ["»Palataan asiaan, kun sälli on saanut seuraavat niput valmiiksi.»", "“Come back when my apprentice has finished the next batch.”"],
+    ],
+    shield: [
+      ["»Kolme neljännestä renkaasta. Laudat ovat kotimetsän puuta, kupura minun takomani.»", "“Three quarters of a ring. The boards are from our own woods, the boss is my work.”"],
+      ["Seppä koputtaa kilven kupuraa. »Tämä kestää iskun jos toisenkin. Kolmen neljänneksen edestä.»", "The smith raps the shield boss. “This will take a blow or two. Three quarters’ worth.”"],
+      ["»Kilpi kuluu, kantaja säästyy. Kolme neljännestä pyydän.»", "“The shield wears so its bearer does not. I ask three quarters.”"],
+      ["»Vanhan kilven otan osamaksuksi, jos siinä on vielä puolet jäljellä.»", "“I’ll take an old shield in part payment, if half of it is still left.”"],
     ],
     arrows: [
       ["»Viisi nuolta nipussa. Katso, miten suorat varret.»", "“Five arrows to a bundle. See how straight the shafts are.”"],

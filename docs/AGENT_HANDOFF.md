@@ -4,8 +4,11 @@ Pelikoodi ja integraatio. Mallit [Blender-handoffissa](BLENDER_HANDOFF.md).
 
 ## Nykytila
 
-Päivitetty 2026-12-23 (Claude, pohja `origin/main` `2fc4cad`, `claude/pohja-vaatteet`, tarkista merge-tila).
+Päivitetty 2026-12-23 (Claude, pohja `origin/main` `6c3a746`, `claude/smith-shields`, tarkista merge-tila).
 
+- **Sepän kilvet ja avoin loki v10.18.00.** Koodi valmis, ei deployattu, omistaja ei ole testannut. Osto kokeiltu selaimessa.
+  Näytteet `SMITHY_SHIELDS_LOCAL`, näkyvyys `setMarketDisplayStock`. Lokin kutistus ei säily sivulatauksen yli; alle
+  1600 px:n ikkunassa avoin loki peittää osan varusteista.
 - **Pohjan soturien vaatteet v10.17.00.** Koodi valmis, ei deployattu, omistaja ei ole testannut. `fighter.ts` `dressPohja`,
   `POHJA_DRESS` (sävyt, kiilto), `withoutBelt`. Vanha asu jää varalle. Selaimessa kokeiltu kuvasarjoina ja askeltamalla,
   ei normaalinopeudella. [Tulokset ja rajat](POHJA_WARRIORS.md#vaatteet-v101700).
@@ -104,7 +107,7 @@ Päivitetty 2026-12-23 (Claude, pohja `origin/main` `2fc4cad`, `claude/pohja-vaa
   Harjun `hunt-healing` takaa uroksen; uusi sarviretki tietäjältä. Neito: `archer.wounded` kolmannesta
   polkuväijytyksestä, `song.heal.learned` jommankumman tietäjän vastikkeen ja oppitunnin jälkeen. Matkan rytmiä ei pelattu läpi.
 - **Vaihtokauppa.** `marketTrade.ts` (arvio ja vaihto `CampaignStore`n kautta), `marketTradeStock.ts` (siemenestä,
-  uusi varasto joka markkinalle, pajan nuolet 30 päivän jaksoissa). Tinkimissieto 2 hylkäystä ja porttikielto
+  uusi varasto joka markkinalle, pajan nuolet ja 2 kilpeä 30 päivän jaksoissa). Tinkimissieto 2 hylkäystä ja porttikielto
   nollautuvat seuraavalla markkinalla. Repliikit `marketTradeLines.ts`. `catalogue` erottaa vanhan valikoiman loppuunmyydystä.
   `smith` vaatii paidasta kaksi ehjää pronssirengasta. `trader` myy suolaa. `folk.ts` värjää markkinasepän villan ja parran.
 - **Väijytykset** ambushMapStep tallentaa chanceSteps ja cooldown, rollPathEncounter lajin (ambush.afterSpecial).
@@ -220,7 +223,7 @@ selviääkö tason 1 sankari kahden soturin väijytyksestä.
 - 3D-palkintojen tai ruokien lisääminen paluukuormasta inventaarioon.
 - Yleinen quest-editori, laaja dialogipuu, ajastimet ja `unless`. Rannan tietäjän ja jousineidon kävely vasta
   rauhallisten kohtaamisten pelitestin jälkeen.
-- Sepän pajan uudet kauppatuotteet ennen pajan omistajatestiä.
+- Sepän pajan muut uudet kauppatuotteet (kilvet tehty omistajan pyynnöstä) ennen pajan omistajatestiä.
 - Inventaarion pudotus-UI ja pudotettujen esineiden 3D-instanssit.
 - 3D-kohtausten mount/dispose ilman sivun uudelleenlatausta.
 - Git LFS (omistajan päätös 2026-11-10: ei vielä).

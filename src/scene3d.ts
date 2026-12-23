@@ -102,12 +102,13 @@ export function initScene3d(route: Extract<AppRoute, { mode: "scene" }>) {
   if (route.scene === "home") configureHome(campaign.engine.flags["home.arrived"] === true);
   initView();
   initCampaignStore(campaign, saveCampaign, route.returnToMap && !!route.site);
-  if (route.scene === "market") {
+  if (route.scene === "market" || route.scene === "smithy") {
     const refreshMarketDisplay = (state: CampaignState) => setMarketDisplayStock({
       smith: sellerStock(state, "smith"),
       trader: sellerStock(state, "trader"),
       housewife: sellerStock(state, "housewife"),
       maid: sellerStock(state, "maid"),
+      forge: sellerStock(state, "forge"),
     });
     refreshMarketDisplay(campaign);
     campaignStore().subscribe((next, previous) => {

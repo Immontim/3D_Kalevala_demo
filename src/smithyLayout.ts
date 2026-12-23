@@ -15,6 +15,11 @@ export const SMITHY_WORK_LOCAL = {
   child: { x: 1.0, z: -0.55 },
 } as const;
 export const SMITHY_TRADE_SMITH_LOCAL = { x: -1.25, z: 2.55 } as const;
+/** Myytävät kilvet riippuvat kauppatelineen orresta keihään oikealla puolella; `y` on kilven keskikohta. */
+export const SMITHY_SHIELDS_LOCAL = [
+  { x: 1.74, y: 1.07, z: 3.25 },
+  { x: 2.44, y: 1.07, z: 3.25 },
+] as const;
 export const SMITHY_REAR_WALL_LOCAL = { x: 0, z: -2 } as const;
 
 export const SMITHY_ORIGIN: SmithyPoint = {

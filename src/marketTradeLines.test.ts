@@ -9,7 +9,7 @@ describe("markkinaväen repliikit", () => {
   const market = [...common, "noChange", "banned", "strict", "distrust", "haggleAccepted", "haggleGoodwill", "haggleRefused"] as const;
   const speakers = {
     smith: [...market, "mail", "mailPayment", "greaves", "shield", "arrows"],
-    forge: [...common, "arrows"],
+    forge: [...common, "shield", "arrows"],
     trader: [...market, "salt"],
     maid: [...market, "backpack", "largeBackpack", "gloves", "glovesBlack"],
     housewife: [...market, "fish", "flatbread"],

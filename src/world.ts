@@ -79,7 +79,7 @@ import { SMITHY_TRADE_SPOTS, planSmithyLife, type SmithyLifePlan } from "./smith
 import { bellowsMotion, hammerMotion } from "./smithyMotion";
 import { TRADE_GOODS, type StockItem, type TradeStock } from "./marketTradeStock";
 import {
-  SMITHY_ANGLE, SMITHY_RADIUS, SMITHY_TABLE_LOCAL, SMITHY_TRADE_SMITH_LOCAL,
+  SMITHY_ANGLE, SMITHY_RADIUS, SMITHY_SHIELDS_LOCAL, SMITHY_TABLE_LOCAL, SMITHY_TRADE_SMITH_LOCAL,
   SMITHY_WORK_LOCAL, smithyPoint,
 } from "./smithyLayout";
 import {
@@ -3704,7 +3704,7 @@ function populateLakeLife(scene: THREE.Scene, collision: CollisionWorld) {
 /** Savutesteille: markkinaväen aloituspaikat (`__world.market`). */
 export const marketDebug: { people: Record<string, string>; waterMask: number } = { people: {}, waterMask: 0 };
 
-type MarketDisplaySeller = "smith" | "housewife" | "maid" | "trader";
+type MarketDisplaySeller = "smith" | "housewife" | "maid" | "trader" | "forge";
 const MARKET_DISPLAY_GOODS: Record<string, { seller: MarketDisplaySeller; item: StockItem }> = {
   rieska: { seller: "housewife", item: "barley_flatbread" },
   kuivakalat: { seller: "housewife", item: "dried_fish" },
@@ -4058,6 +4058,18 @@ function installSmithyVisuals(
     scene.add(spearRoot);
     registerSmithySceneItem(scene, sceneItems, taken, spearRoot, { id: "smithy.spear", itemId: "spear", focusRadius: 0.48 });
   } else console.warn("Sepän keihään mount tai spear-malli puuttuu");
+
+  // Kilvet ovat näytteitä kuten markkinoilla: ne ostetaan sepältä, ja myyty kilpi katoaa telineestä.
+  SMITHY_SHIELDS_LOCAL.forEach(({ x, y, z }, i) => {
+    const source = charactersGltf.scene.getObjectByName(i === 0 ? "shield_hero" : "shield_urho");
+    if (!source) { console.warn("Sepän kilpimalli puuttuu"); return; }
+    const shield = source.clone(true);
+    prepareRawModel(shield);
+    shield.position.set(x, y, z);
+    root.add(shield);
+    marketDisplay.push({ object: shield, seller: "forge", item: "round_shield", position: i + 1 });
+  });
+  setMarketDisplayStock(marketDisplayStock);
 
   // Monimateriaalinen `palkeet` latautuu ryhmäksi, jonka lapsiverkoilla vasta ovat morphit.
   // Kaikkien primitiivien pitää liikkua yhdessä, tai palkeet jäävät näennäisesti paikalleen.

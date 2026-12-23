@@ -169,6 +169,8 @@ Päivitetty 2026-12-23 (Claude, `claude/louhi-manan-laulu`, tarkista merge-tila)
 
 ## Tunnetut rajoitteet ja riskit
 
+- `characters.glb`: kilpien `shield_hero`, `shield_pohja` ja `shield_urho` kupura (`C_Metal`, 96 kolmiota) on nurinpäin,
+  joten se ei näy edestä pelissä (pajan ja markkinoiden telineet). Käännä pinnat `char_build.py`:ssä.
 - Hahmojen kasvot ovat ilman tekstuuria, hiukset sileitä ja peukalo ei
   kierry kahvan ympärille. Helmat voivat venyä haara-asennossa.
   Rengaspanssari on varjossa lähes musta. Kypärän kupu on sileä ja

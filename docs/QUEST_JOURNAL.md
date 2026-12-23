@@ -129,7 +129,7 @@ Kokeile ensin lokia uudella matkalla. Suorita sitten alla oleva koodi kartan sel
 
 | Tarkistus | Odotettu tulos |
 | --- | --- |
-| Paina uuden matkan kartalla `L` ennen yllä olevan lähtötilanteen lataamista. Kutista napista ja avaa uudestaan `L`:llä. | Loki näyttää tyhjän tilan. Kartta pysyy näkyvissä ja lokin voi avata uudelleen hiirellä tai näppäimistöllä. |
+| Avaa uuden matkan kartta ennen yllä olevan lähtötilanteen lataamista. Kutista loki napista ja avaa uudestaan `L`:llä. | Loki on valmiiksi auki ja näyttää tyhjän tilan. Kartta pysyy näkyvissä ja lokin voi avata uudelleen hiirellä tai näppäimistöllä. |
 | Avaa ranta `Enter`:llä ja aloita 3D-kohtaus. Puhu tietäjälle, anna noitakalu ja pyydä Pohjolan unta. Kuittaa vastaus ja avaa loki `L`:llä. | Tietäjän uhripyyntö ilmestyy heti, teksti kertoo kahdesta lihasta ja ikonissa on kohdekalmisto. |
 | Paina paikkaa 3D-lokissa. Palaa sitten kartalle ja valitse sama ikoni kartan lokista. | 3D-lokissa paikka on pelkkä merkintä, eikä painallus tee mitään. Kartalla ikoni näyttää oikean kalmiston oranssilla noin 8 sekuntia. Kamera viipyy kohteessa 3 sekuntia ja liukuu sitten sankarin luo. Sankari, kalenteri ja kylläisyys pysyvät samoina. Tarkista tarvittaessa `__map.state.world.x`, `.y`, `.worldMinutes` ja `__map.state.player.satiety`. |
 | Lataa karttasivu uudestaan ja avaa loki. Vaihda asetuksista englanniksi. | Sama uhripyyntö näkyy tallennuksesta ja kääntyy englanniksi. |

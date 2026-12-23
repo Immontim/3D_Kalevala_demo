@@ -14,7 +14,7 @@ export const TRADE_GOODS = {
   housewife: { dried_fish: 6, barley_flatbread: 6 },
   maid: { birch_bark_pack: 1, large_birch_bark_pack: 1, leather_gloves: 1, leather_gloves_black: 1 },
   trader: { salt_pouch: 2 },
-  forge: { arrow: 15 },
+  forge: { round_shield: 2, arrow: 15 },
 } as const satisfies Record<TradeSeller, Partial<Record<ItemId, number>>>;
 
 type PropsOfUnion<T> = T extends T ? keyof T : never;
@@ -24,7 +24,7 @@ export type TradeStock = Partial<Record<StockItem, number>>;
 export const MERCHANT_GOODS = { birch_bark_pack: 1, arrow: 15, barley_flatbread: 6 } as const;
 export type MerchantGood = keyof typeof MERCHANT_GOODS;
 export const MAX_HAGGLE_REFUSALS = 2;
-export const MARKET_CATALOGUE = 4;
+export const MARKET_CATALOGUE = 5;
 export interface BargainingState {
   round: number;
   attempts: number;
@@ -115,6 +115,10 @@ export function parseMarketStock(value: unknown): MarketStockSave | undefined {
     // Mustat hansikkaat tulivat valikoimaan 4: kerran myös loppuun myytyyn kojuun.
     if (seller === "maid" && (typeof entry.catalogue !== "number" || entry.catalogue < 4)) {
       items.leather_gloves_black = TRADE_GOODS.maid.leather_gloves_black;
+    }
+    // Kalevalan sepän kilvet tulivat valikoimaan 5.
+    if (seller === "forge" && (typeof entry.catalogue !== "number" || entry.catalogue < 5)) {
+      items.round_shield = TRADE_GOODS.forge.round_shield;
     }
     const bargaining = seller === "forge" ? undefined : parseBargaining(entry.bargaining);
     result[seller] = { catalogue: MARKET_CATALOGUE, cycle: entry.cycle, items, ...(bargaining && { bargaining }) };
