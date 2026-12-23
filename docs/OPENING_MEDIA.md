@@ -5,7 +5,7 @@ koodimuutosta. Ilman videota näkyy tekstialustus, ja ilman kuvia näkyvät piir
 
 | Tiedosto | Mitä | Mitat |
 | --- | --- | --- |
-| `assets/video/intro.mp4` | Alkuvideo, suomenkielinen kertoja | 20–30 s, 1280 × 720, alle 10 Mt |
+| `assets/video/intro-fi.mp4` | Suomenkielinen alkuvideo | 25 s, 1280 × 720, 8,89 Mt |
 | `assets/video/intro-en.mp4` | Englanninkielinen versio, jos teet sellaisen | sama |
 | `assets/backgrounds/sage.webp` | Tietäjän oppi | vaakakuva 3:2, esim. 960 × 640, alle 300 kt |
 | `assets/backgrounds/warrior.webp` | Soturin oppi | sama |
@@ -25,9 +25,12 @@ koodimuutosta. Ilman videota näkyy tekstialustus, ja ilman kuvia näkyvät piir
   haarniskoja, ei sarvikypäriä, ei savupiippuja.
 - Isä näkyy vain viittansa alla. Äitiä ja siskoa ei näytetä, eikä hyökkääjistä paljasteta, keitä he ovat.
 
-## Suomenkielinen äänivedos
+## Suomenkielinen alkuvideo
 
-[25 sekunnin vedoksessa](../assets-src/intro/intro-fi.mp4) puhe vastaa tiedoston `src/homeText.ts` kokonaisia
+Peli valitsee ensin kielen mukaisen videon ja sitten kaikille kielille yhteisen `intro.mp4`-tiedoston.
+Englanniksi näkyy tekstialustus, kunnes englanninkielinen tai yhteinen video lisätään.
+
+[Alkuvideon](../assets/video/intro-fi.mp4) puhe vastaa tiedoston `src/homeText.ts` kokonaisia
 suomenkielisiä kappaleita. Paluu ja Savu kestävät kumpikin 8,5 s ja Kotiranta 8 s. Kertojan aloitukset ovat
 0,35 s, 10,40 s ja 17,40 s. Melonnan ensimmäiset 12 sekuntia on venytetty 17 sekuntiin kuvan mukana.
 Viimeisen lauseen jälkeen jää 1,6 s veden ääntä. Alla oleva lyhyt kerronta kuuluu alkuperäiseen kuvaussuunnitelmaan.
