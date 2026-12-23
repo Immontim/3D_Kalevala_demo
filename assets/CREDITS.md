@@ -19,6 +19,11 @@ on merkitty erikseen.
 omistajan paperinukke- ja karttakuvien pohjalta. Käyttö pelissä [OpenAI:n EU-käyttöehtojen](https://openai.com/policies/eu-terms-of-use/)
 mukaisesti. Kuvat on pienennetty kokoon 960 × 640 ja pakattu WebP-muotoon.
 
+## Alkuvideon avainkuvat
+
+Kolme [alkuvideon lähdekuvaa](../assets-src/intro/) on tehty peliä varten OpenAI ImageGenillä.
+Toinen ja kolmas kuva käyttävät ensimmäistä kuvalähteenä. Käyttö pelissä [OpenAI:n EU-käyttöehtojen](https://openai.com/policies/eu-terms-of-use/) mukaisesti.
+
 ## Ulkopuoliset lähteet
 
 Ulkopuoliset assetit ovat [Poly Havenista](https://polyhaven.com) ja Blender
