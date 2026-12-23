@@ -4,7 +4,7 @@ Pelikoodi ja integraatio. Mallit [Blender-handoffissa](BLENDER_HANDOFF.md).
 
 ## Nykytila
 
-Päivitetty 2026-12-23 (Codex, pohja `origin/main` `ad104b1`, `codex/intro-keyframes`, tämän handoffin commit, tarkista merge-tila).
+Päivitetty 2026-12-23 (Codex, pohja `origin/main` `40a3a69`, `codex/intro-paluu-draft`, tämän handoffin commit, tarkista merge-tila).
 
 - **Uuden matkan alku, vaiheet 1–4 (v10.09–v10.12).** Koodi valmis, ei deployattu, omistaja ei ole testannut. Paikat
   `home`, `muori` ja `herbbog` vain uudella matkalla (`placement.ts`, `withHome`). `generator.start` on yhä sijoittelun
@@ -17,9 +17,10 @@ Päivitetty 2026-12-23 (Codex, pohja `origin/main` `ad104b1`, `codex/intro-keyfr
     `bun install --frozen-lockfile` ja `bun run build` OK. Käsin IAB `bun run preview` (1280 × 720 ja 1600 × 1270),
     valinnat toimivat, ei konsolivirheitä. Matalassa ikkunassa kuvien alaosa rajautuu.
     `hunter_shoes` → `sneakSightScale` 0,55.
-  - [Alkuvideon kolme avainkuvaa](OPENING_MEDIA.md) valmiit. Tarkistettu silmin ja Bun.Image-metadatasta
-    (3 × 1672 × 941 PNG). Ei pelikoodimuutosta, deployta tai pelitestiä tässä vaiheessa. Peli näyttää tekstin.
-    Otokset päättyvät tyhjään laituriin. Liike ja ajoitus kokeilematta. ElevenLabs-krediittejä ei käytetä ilman lupaa.
+  - [Alkuvideon](OPENING_MEDIA.md) avainkuvat ja [ensimmäisen otoksen vedos](../assets-src/intro/01-paluu-vedos.mp4)
+    valmiit. Video Understanding, metatiedot ja kuvat 0,5 s välein tarkistettu. Äänetön 6,04 s, 720p24.
+    Tarkista melan palautus normaalinopeudella ennen jatkoa. Lähdevedos on 12 Mt, pakkaa vasta lopullinen leikkaus.
+    Ei pelikoodimuutosta, deployta tai pelitestiä. Peli näyttää tekstin. Uudet maksulliset otokset vain luvalla.
   - Suolaulu: `song.bog.unknown` = ei osata; puuttuva lippu = osataan (vanhat matkat). Oppiminen asettaa sen epätodeksi.
   - Yrttisuo `?scene=herbbog`: `herbBogLayout.ts`, väijytyssuon maasto (`PATH_SCENERY`, `POOLS`). Kyy `hunt/viper.ts` +
     `engine/herbBog.ts`, debug `__game.viper`. Rohdot ovat lippuja `herbs.*`, eivät tavaroita. 4,1 ms/kuva (1024 × 768).
