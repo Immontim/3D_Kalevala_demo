@@ -13,6 +13,12 @@ projektissa muokattuina tai omiin malleihin yhdistettyinä. Alla eritellään
 lähteet ja projektissa tehdyt muutokset. Äänien palvelukohtaiset ehdot
 on merkitty erikseen.
 
+## Taustan valintakuvat
+
+`backgrounds/sage.webp`, `warrior.webp` ja `hunter.webp` on tehty peliä varten OpenAI ImageGenillä
+omistajan paperinukke- ja karttakuvien pohjalta. Käyttö pelissä [OpenAI:n EU-käyttöehtojen](https://openai.com/policies/eu-terms-of-use/)
+mukaisesti. Kuvat on pienennetty kokoon 960 × 640 ja pakattu WebP-muotoon.
+
 ## Ulkopuoliset lähteet
 
 Ulkopuoliset assetit ovat [Poly Havenista](https://polyhaven.com) ja Blender

@@ -4,8 +4,7 @@ Pelikoodi ja integraatio. Mallit [Blender-handoffissa](BLENDER_HANDOFF.md).
 
 ## Nykytila
 
-Päivitetty 2026-12-22 (Claude, pohja `origin/main` `271cfb2`, branchit päällekkäin `claude/kotiranta`,
-`claude/taustat-ja-suo`, `claude/kodin-mallit`, `claude/alkuvideo`, tarkista merge-tila).
+Päivitetty 2026-12-23 (Codex, pohja `origin/main` `2d22e6f`, `codex/background-art`, tämän handoffin commit, tarkista merge-tila).
 
 - **Uuden matkan alku, vaiheet 1–4 (v10.09–v10.12).** Koodi valmis, ei deployattu, omistaja ei ole testannut. Paikat
   `home`, `muori` ja `herbbog` vain uudella matkalla (`placement.ts`, `withHome`). `generator.start` on yhä sijoittelun
@@ -14,8 +13,10 @@ Päivitetty 2026-12-22 (Claude, pohja `origin/main` `271cfb2`, branchit päälle
     ja katsekohteita (`engine/homeVisit.ts`). `npc.leftBehind isa` paljastaa muorin. Muori ei nimeä nokimerkin tekijää.
     `@nearestYard` = muoria lähin vanha talo. `CABIN` on kotona leveämpi (`koti_palanut`),
     muorin kodalla on kaksi estettä (`MUORI_HOUSE`, `MUORI_PORCH`). Piirto 5,7 ja 4,8 ms/kuva (1024 × 768).
-  - Taustat `map/background.ts`, tekstit `backgroundText.ts`. Omistajan kuvat ja alkuvideo (`map/introVideo.ts`)
-    tulevat käyttöön pelkkinä tiedostoina: [ohje](OPENING_MEDIA.md). Videota ei vielä ole, joten näkyy teksti.
+  - Taustat `map/background.ts`, tekstit `backgroundText.ts`. Valintakuvat valmiit, ei koodimuutosta eikä deployattu.
+    `bun install --frozen-lockfile` ja `bun run build` OK. Käsin IAB `bun run preview` (1280 × 720 ja 1600 × 1270),
+    valinnat toimivat, ei konsolivirheitä. Matalassa ikkunassa kuvien alaosa rajautuu. Video puuttuu, joten
+    näkyy teksti ([ohje](OPENING_MEDIA.md)). Tarkista nokimerkin muoto ja jälkien suunta pelistä ennen videotyötä.
     `hunter_shoes` → `sneakSightScale` 0,55.
   - Suolaulu: `song.bog.unknown` = ei osata; puuttuva lippu = osataan (vanhat matkat). Oppiminen asettaa sen epätodeksi.
   - Yrttisuo `?scene=herbbog`: `herbBogLayout.ts`, väijytyssuon maasto (`PATH_SCENERY`, `POOLS`). Kyy `hunt/viper.ts` +
