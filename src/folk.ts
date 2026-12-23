@@ -26,8 +26,15 @@ const cache = new Map<string, Promise<GLTF>>();
 /** Ladattu GLB jaettuna: sama tiedosto ladataan vain kerran (kyläläiset ja naissankari). */
 export function loadGltf(url: string): Promise<GLTF> { return load(url); }
 function load(url: string): Promise<GLTF> {
-  if (!cache.has(url)) cache.set(url, loader.loadAsync(url));
-  return cache.get(url)!;
+  const cached = cache.get(url);
+  if (cached) return cached;
+  // Jaa keskeneräinen lataus, mutta älä lukitse epäonnistumista koko kohtaukseksi.
+  const pending = loader.loadAsync(url).catch(error => {
+    cache.delete(url);
+    throw error;
+  });
+  cache.set(url, pending);
+  return pending;
 }
 
 function prepareMeshes(root: THREE.Object3D) {

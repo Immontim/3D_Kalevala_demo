@@ -4,34 +4,24 @@ Pelikoodi ja integraatio. Mallit [Blender-handoffissa](BLENDER_HANDOFF.md).
 
 ## Nykytila
 
-Päivitetty 2026-12-23 (Codex, pohja `origin/main` `40a3a69`, `codex/intro-paluu-draft`, tämän handoffin commit, tarkista merge-tila).
+Päivitetty 2026-12-23 (Codex, pohja `origin/main` `5935f3a`, `codex/hero-face-check`, tämän handoffin commit, tarkista merge-tila).
 
-- **Uuden matkan alku, vaiheet 1–4 (v10.09–v10.12).** Koodi valmis, ei deployattu, omistaja ei ole testannut. Paikat
-  `home`, `muori` ja `herbbog` vain uudella matkalla (`placement.ts`, `withHome`). `generator.start` on yhä sijoittelun
-  ankkuri, mutta sankari aloittaa kotirannasta. Kartalla ensin `map/backgroundChoice.ts`, sitten `map/journeyIntro.ts`.
-  - `home` = `RUIN` + `HOME`-erot (`homeProps.ts`), saapuminen veneellä. Jäljet ovat dialogeja (`world/homeDialogue.ts`)
-    ja katsekohteita (`engine/homeVisit.ts`). `npc.leftBehind isa` paljastaa muorin. Muori ei nimeä nokimerkin tekijää.
-    `@nearestYard` = muoria lähin vanha talo. `CABIN` on kotona leveämpi (`koti_palanut`),
-    muorin kodalla on kaksi estettä (`MUORI_HOUSE`, `MUORI_PORCH`). Piirto 5,7 ja 4,8 ms/kuva (1024 × 768).
-  - Taustat `map/background.ts`, tekstit `backgroundText.ts`. Valintakuvat valmiit, ei koodimuutosta eikä deployattu.
-    `bun install --frozen-lockfile` ja `bun run build` OK. Käsin IAB `bun run preview` (1280 × 720 ja 1600 × 1270),
-    valinnat toimivat, ei konsolivirheitä. Matalassa ikkunassa kuvien alaosa rajautuu.
-    `hunter_shoes` → `sneakSightScale` 0,55.
-  - [Alkuvideon](OPENING_MEDIA.md) avainkuvat ja [ensimmäisen otoksen vedos](../assets-src/intro/01-paluu-vedos.mp4)
-    valmiit. Video Understanding, metatiedot ja kuvat 0,5 s välein tarkistettu. Äänetön 6,04 s, 720p24.
-    Tarkista melan palautus normaalinopeudella ennen jatkoa. Lähdevedos on 12 Mt, pakkaa vasta lopullinen leikkaus.
-    Ei pelikoodimuutosta, deployta tai pelitestiä. Peli näyttää tekstin. Uudet maksulliset otokset vain luvalla.
-  - Suolaulu: `song.bog.unknown` = ei osata; puuttuva lippu = osataan (vanhat matkat). Oppiminen asettaa sen epätodeksi.
-  - Yrttisuo `?scene=herbbog`: `herbBogLayout.ts`, väijytyssuon maasto (`PATH_SCENERY`, `POOLS`). Kyy `hunt/viper.ts` +
-    `engine/herbBog.ts`, debug `__game.viper`. Rohdot ovat lippuja `herbs.*`, eivät tavaroita. 4,1 ms/kuva (1024 × 768).
-    Kyyn ampuminen, kilven torjunta ja englanninkielinen käyttöliittymä ovat selaimessa kokeilematta.
-- **Hero 2.0 v10.08.01** Koodi valmis, ei deployattu. Miessankarin oletus on koko Hero 2.0.
-  `hero=1` palauttaa alkuperäisen myös muiden valitsimien kanssa. Vaiheet sisältävät edeltävät osat.
-  `heroShield=2` kilpi, `heroGear=2` vyö ja miekka huotrineen, `heroBody=2` asu ja miekkanyrkki,
-  `heroFace=2` pää. `fighter.ts` rajaa kummankin otteen C_Skinin raajoihin
-  (lepoasennon y < 1,2 m) vasta pään kiinnityttyä. Kypärä piilottaa Hero_scalpin.
-  Miekkakäden asento koskee myös vastustajia. Kilpi seuraa miekkaa rauhassa, metsästyksessä jää pois.
-  Leveämpi nuolisuoja, samat lähitorjunnan kulmat. [Selainkoe, riskit ja jatko](HERO_2_HANDOFF.md).
+- **Hero 2.0 v10.12.03** Koodi valmis, ei deployattu. Miehellä oletus koko malli, `hero=1` alkuperäinen.
+  Välivaiheet `heroShield=2`, `heroGear=2`, `heroBody=2` (vanha pää), `heroFace=2` (kaikki).
+  `folk.ts` poistaa epäonnistumiset välimuistista. `fighter.ts` yrittää kasvoja ja asua kahdesti.
+  Kaksi virhettä jättää vanhan osan. Omistajan kuvassa syy avoin. Tarkista URL ja konsoli jos toistuu.
+  IAB kotiranta, ase 1, 60 FPS, ei konsolivirheitä. `bun install --frozen-lockfile`, `bun run test --maxWorkers=4`
+  (1108, mukana katkaistu lataus), `bunx tsc --noEmit`, `bun run lint`, `bun run build`, `bun run preview` OK.
+  Säilytä molempien otteiden C_Skin-raja y < 1,2 m ja kypärän Hero_scalp-piilotus.
+  Kilpi seuraa miekkaa rauhassa, metsästyksessä jää pois. [Riskit ja jatko](HERO_2_HANDOFF.md).
+- **Uusi matka** `placement.ts` withHome lisää home, muori, herbbog. generator.start ankkurina.
+  backgroundChoice → journeyIntro → kotiranta. Taustat background.ts ja backgroundText.ts, hunter_shoes 0,55.
+  homeProps.ts, homeDialogue.ts ja homeVisit.ts. npc.leftBehind isa paljastaa muorin, joka ei nimeä tekijää.
+  @nearestYard = muoria lähin vanha talo. Koti käyttää leveämpää koti_palanut-mallia, muorilla kaksi estettä.
+  [Alkuvideo](OPENING_MEDIA.md) on tekstinä pelissä. [Vedos](../assets-src/intro/01-paluu-vedos.mp4)
+  720p24, 6,04 s, äänetön. Tarkista melan palautus ennen jatkoa. Pakkaa lopuksi. Maksulliset otokset vain luvalla.
+  Suolaulu puuttuu vain jos song.bog.unknown on tosi. Yrttisuo herbBogLayout.ts, hunt/viper.ts,
+  engine/herbBog.ts, __game.viper, herbs.*-liput. Kyyn ampuminen, kilpitorjunta ja englanti kokeilematta.
 - **Markkina** `map/marketSeason.ts` arpoo aukiolon, viiveet ja vieraat siemenestä.
   `marketSite.ts` advanceMarket siirtää karttasiirron jälkeen, world.market säilyttää kierroksen ja ruudun.
   siteInstances vain auki ollessa. marketReserve varaa vanhan rannan. Käytä journeyFeaturea.
@@ -104,12 +94,9 @@ Päivitetty 2026-12-23 (Codex, pohja `origin/main` `40a3a69`, `codex/intro-paluu
   uusi varasto joka markkinalle, pajan nuolet 30 päivän jaksoissa). Tinkimissieto 2 hylkäystä ja porttikielto
   nollautuvat seuraavalla markkinalla. Repliikit `marketTradeLines.ts`. `catalogue` erottaa vanhan valikoiman loppuunmyydystä.
   `smith` vaatii paidasta kaksi ehjää pronssirengasta. `trader` myy suolaa. `folk.ts` värjää markkinasepän villan ja parran.
-- **Väijytykset:** `ambushMapStep` tallentaa `ambush.chanceSteps`- ja `ambush.cooldown`-laskurit, `rollPathEncounter`
-  lajin (lippu `ambush.afterSpecial`). Kahden soturin minimi kaksinkertaisti tason 1 väijytyksen XP:n (30 → 60)
-  ja vastuksen; vaikeutta ja kehitystahtia ei pelattu.
-  `ambushTerrain.ts` sisältää maastojen painot ja reittitunnisteen. `world.ts`:n `AMBUSH_SCENERY` liittää
-  maaston 3D:hen saman `ambush`-kohtauksen sisällä. Vanha tunniste avaa metsäpolun. Debug `__map.ambushChance`,
-  `__map.setAmbushChance(1)`.
+- **Väijytykset** ambushMapStep tallentaa chanceSteps ja cooldown, rollPathEncounter lajin (ambush.afterSpecial).
+  Taso 1 nyt 60 XP, vaikeus testaamatta. ambushTerrain.ts ja AMBUSH_SCENERY, vanha tunniste → metsäpolku.
+  Debug `__map.ambushChance`, `__map.setAmbushChance(1)`.
 - **Uusi kohtaus tarvitsee `world.ts`:n kohtausketjuun oman haaran** (muuten pihan aita tulee mukaan).
 - **Sepän paja (`smithyLayout.ts`, `smithyLife.ts`, `world.ts`, `world/content.ts`).** Käynti arpoo
   työn tai kaupan kokoonpanon. Keihäs maksaa 8 lihaa. Jo maksetut vanhan tallenteen säärisuojat saa
@@ -147,10 +134,8 @@ Päivitetty 2026-12-23 (Codex, pohja `origin/main` `40a3a69`, `codex/intro-paluu
   vaikutus ratkeaa `gestureEffect`issä (`TALK_ZONE` 2,3 m / ±60°). Puhuteltava väki `world.ts`:n `solid()`ista.
 - **Naissankari 3D:ssä.** `PLAYER_LOOK.female`; vartalo `villagers_f.glb`:stä, varusteet `attachFemaleGear`.
   Keihästä ja kilvetöntä asetta naisella ei katsottu.
-- **Järven rannat.** `lakeside` on rauhallinen mökki-, tuli-, laituri-, vene- ja tietäjäkohtaus;
-  `lakeruin` on saman maaston tuhoutunut versio. Syvä vesi estää kulun. Tietäjän paikka arvotaan padalle,
-  ovensuuhun tai laiturille ja koira yleensä hänen lähelleen (`__world.lake`). Repliikit eivät saa olettaa
-  tulta. Mallit: `BLENDER_HANDOFF.md`.
+- **lakeside / lakeruin** Syvä vesi estää kulun. Tietäjä padalla, ovella tai laiturilla, koira yleensä lähellä.
+  Repliikit eivät saa olettaa tulta. Debug `__world.lake`.
 - **Savutesti:** 3D alkaa painikkeesta `#startBtn`. Piilotetun paneelin mittaus `__game.renderBench(n)`.
 - **Laulun tahmaus heikolla koneella:** shaderisiirto vahvistamatta; jos tahmaa, poista ensin
   säekaarten `verseGlow` (CSS `drop-shadow`). Opetuksen kaaripolku on tarkistettu vain koodina.
