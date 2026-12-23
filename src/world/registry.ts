@@ -22,7 +22,7 @@ export const FLAGS: Record<string, FlagDef> = {
   "home.arrowsSeen": { label: "pelaaja on tutkinut kotirannan nuolet" },
   "home.markSeen": { label: "pelaaja on tutkinut kotirannan nokimerkin" },
   "home.tracksSeen": { label: "pelaaja on seurannut äidin ja siskon jäljet veneelle" },
-  "home.cacheTaken": { label: "pelaaja on ottanut isän kätkön lovetun männyn juurelta" },
+  "home.cacheTaken": { label: "pelaaja on ottanut isän kätkön lovetun kuusen juurelta" },
   "muori.met": { label: "pelaaja on puhunut muorin kanssa" },
   "muori.familyAsked": { label: "pelaaja on kertonut muorille perheestään" },
   "muori.arrowsAsked": { label: "muori on tunnistanut nuolet Pohjan nuoliksi" },

@@ -26,7 +26,13 @@ function examined(npcId: HomeClue, intent: string, seen: string, texts: { at: Te
   });
 }
 
-const CACHE_TAKEN = { kind: "flag", flag: "home.cacheTaken" } as const;
+/** Isän kätkö: esineet otetaan saalisikkunasta, ja ottamatta jäänyt odottaa paluuta. */
+export const HOME_CACHE_FLAG = "home.cacheTaken";
+export const HOME_CACHE = {
+  key: "home:cache",
+  items: [{ itemId: "broken_bronze_ring_half", quantity: 1 }, { itemId: "bronze_spiral_clasp", quantity: 1 }],
+} as const;
+const CACHE_TAKEN = { kind: "flag", flag: HOME_CACHE_FLAG } as const;
 
 const CLUE_DIALOGUES: readonly Dialogue[] = [
   clue("isa", "Kaatunut isä viittansa alla: haavat ovat edessä ja äiti on ehtinyt peittää hänet. Pelaaja voi sanoa hyvästit.", {
@@ -46,16 +52,10 @@ const CLUE_DIALOGUES: readonly Dialogue[] = [
   clue("puumerkki", "Talon puumerkki ovenpielessä vihjaa etsimään samaa merkkiä muualta.", {
     at: { text: "dialogue.home.ownMark", choices: [TURN_AWAY] },
   }),
-  clue("lovipuu", "Lovetun männyn juurella on isän kätkö: puolikas pronssirengas ja solki. Kätkön saa kerran.", {
+  clue("lovipuu", "Lovetun kuusen juurella on isän kätkö: puolikas pronssirengas ja solki. Kätkö avautuu saalisikkunaan.", {
     at: { text: "dialogue.home.tree", choices: [{
-      id: "dig", text: "dialogue.home.treeDig", next: "cache",
-      effects: [
-        { kind: "giveItem", itemId: "broken_bronze_ring_half", quantity: 1 },
-        { kind: "giveItem", itemId: "bronze_spiral_clasp", quantity: 1 },
-        flag("home.cacheTaken"),
-      ],
+      id: "dig", text: "dialogue.home.treeDig", effects: [{ kind: "openHomeCache" }],
     }, TURN_AWAY] },
-    cache: { text: "dialogue.home.treeCache", choices: [TURN_AWAY] },
     empty: { text: "dialogue.home.treeEmpty", choices: [TURN_AWAY] },
   }, [{ when: CACHE_TAKEN, node: "empty" }, { node: "at" }]),
 ];

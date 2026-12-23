@@ -1,4 +1,4 @@
-// Kotirannan jäljet koodilla: viitan alla makaava isä, nuolet hirressä, noki- ja puumerkit sekä jalanjäljet rantaan.
+// Kotirannan jäljet koodilla: viitan alla makaava isä, nuolet hirressä, noki- ja puumerkit sekä nokiset jalanjäljet ovella.
 import * as THREE from "three";
 
 type Ground = (x: number, z: number) => number;
@@ -197,55 +197,83 @@ export function buildMark(scene: THREE.Scene, kind: MarkKind, at: { x: number; y
   scene.add(mesh);
 }
 
-/** Jalanjäljet polkua pitkin: raskaat saappaat molemmin puolin, kahdet pienet jalat keskellä. */
-export function buildFootprints(scene: THREE.Scene, path: readonly { x: number; z: number }[], ground: Ground) {
+/** Vanha merkki rungon kyljessä: jokainen verkon piste lepää kaarnan pinnalla. `trunk` on rungon mallin kappale
+ *  paikallaan maailmassa, `yaw` merkin suunta rungosta ulospäin. */
+export function buildTrunkMark(scene: THREE.Scene, trunk: THREE.Mesh, at: { x: number; y: number; z: number; yaw: number }, size: number) {
+  const out = new THREE.Vector3(Math.sin(at.yaw), 0, Math.cos(at.yaw));
+  const ray = new THREE.Raycaster();
+  const geo = new THREE.PlaneGeometry(size, size, 6, 6);
+  const pos = geo.attributes.position as THREE.BufferAttribute;
+  let depth = 0.25;
+  for (let i = 0; i < pos.count; i++) {
+    const p = new THREE.Vector3(at.x + pos.getX(i) * out.z, at.y + pos.getY(i), at.z - pos.getX(i) * out.x);
+    ray.set(p.clone().addScaledVector(out, 1.2), out.clone().negate());
+    const hit = ray.intersectObject(trunk, false)[0];
+    if (hit) depth = 1.2 - hit.distance;
+    pos.setZ(i, depth + 0.008);
+  }
+  geo.computeVertexNormals();
+  // Lovi on vuosien harmaannuttama: se ei loista metsästä.
+  const mesh = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({
+    map: canvasTexture(128, 128, (g) => drawMark(g, "blaze")), color: 0xb0a898, transparent: true, depthWrite: false, roughness: 1,
+    polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3,
+  }));
+  mesh.position.set(at.x, at.y, at.z);
+  mesh.rotation.y = at.yaw;
+  mesh.receiveShadow = true;
+  scene.add(mesh);
+}
+
+/** Yksi nokinen jälki: suunta `yaw`, pituus metreinä ja noen määrä 0..1. */
+export interface SootPrint { x: number; z: number; yaw: number; length: number; soot: number; left: boolean }
+
+/** Nokiset jalanjäljet palaneen talon ovella: hankautuneita ja epätasaisia, eivät leimattuja kuvioita. */
+export function buildSootPrints(scene: THREE.Scene, prints: readonly SootPrint[], ground: Ground) {
   const map = canvasTexture(64, 128, (g) => {
-    const blur = (x: number, y: number, rx: number, ry: number) => {
+    const blur = (x: number, y: number, rx: number, ry: number, alpha: number) => {
       g.save();
       g.translate(x, y);
       g.scale(rx, ry);
-      const fill = g.createRadialGradient(0, 0, 0.35, 0, 0, 1);
-      fill.addColorStop(0, "rgba(24,17,11,0.85)");
-      fill.addColorStop(0.75, "rgba(28,20,13,0.6)");
-      fill.addColorStop(1, "rgba(28,20,13,0)");
+      const fill = g.createRadialGradient(0, 0, 0.2, 0, 0, 1);
+      fill.addColorStop(0, `rgba(20,17,15,${alpha})`);
+      fill.addColorStop(0.7, `rgba(22,19,16,${alpha * 0.7})`);
+      fill.addColorStop(1, "rgba(22,19,16,0)");
       g.fillStyle = fill;
       g.fillRect(-1, -1, 2, 2);
       g.restore();
     };
-    blur(32, 42, 24, 38);
-    blur(30, 98, 18, 24);
+    blur(32, 44, 24, 42, 1);
+    blur(31, 74, 17, 28, 0.7);
+    blur(30, 100, 19, 25, 1);
+    // Kohdat, joista noki ei tarttunut maahan.
+    g.globalCompositeOperation = "destination-out";
+    for (let i = 0; i < 45; i++) {
+      g.fillStyle = `rgba(0,0,0,${0.25 + hash(i, 42) * 0.6})`;
+      g.beginPath();
+      g.ellipse(hash(i, 40) * 64, hash(i, 41) * 128, 1 + hash(i, 43) * 4, 1 + hash(i, 44) * 7, hash(i, 45) * 3, 0, Math.PI * 2);
+      g.fill();
+    }
   });
-  const positions: number[] = [], uvs: number[] = [], index: number[] = [];
-  const add = (x: number, z: number, yaw: number, w: number, l: number, flip: boolean) => {
-    const s = Math.sin(yaw), c = Math.cos(yaw), first = positions.length / 3;
+  const positions: number[] = [], uvs: number[] = [], colors: number[] = [], index: number[] = [];
+  for (const { x, z, yaw, length, soot, left } of prints) {
+    const s = Math.sin(yaw), c = Math.cos(yaw), w = length * 0.42, first = positions.length / 3;
     for (const [u, v] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) {
-      const px = x + (u * w * c + v * l * s) / 2, pz = z + (-u * w * s + v * l * c) / 2;
-      positions.push(px, ground(px, pz) + 0.025, pz);
-      uvs.push(((flip ? -u : u) + 1) / 2, (v + 1) / 2);
+      const px = x + (u * w * c + v * length * s) / 2, pz = z + (-u * w * s + v * length * c) / 2;
+      positions.push(px, ground(px, pz) + 0.02, pz);
+      uvs.push(((left ? -u : u) + 1) / 2, (v + 1) / 2);
+      colors.push(1, 1, 1, soot);
     }
-    index.push(first, first + 2, first + 1, first, first + 3, first + 2);
-  };
-  const curve = new THREE.CatmullRomCurve3(path.map(({ x, z }) => new THREE.Vector3(x, 0, z)));
-  const total = curve.getLength();
-  const walkers = [
-    { side: -0.75, stride: 0.72, w: 0.13, l: 0.31, phase: 0 }, { side: 0.72, stride: 0.75, w: 0.13, l: 0.32, phase: 0.3 },
-    { side: -0.2, stride: 0.56, w: 0.095, l: 0.24, phase: 0.1 }, { side: 0.24, stride: 0.46, w: 0.08, l: 0.2, phase: 0.2 },
-  ];
-  walkers.forEach((walker, j) => {
-    for (let d = walker.phase, i = 0; d < total; d += walker.stride * (0.88 + hash(i, j) * 0.24), i++) {
-      const at = curve.getPointAt(d / total), dir = curve.getTangentAt(d / total);
-      const yaw = Math.atan2(dir.x, dir.z), foot = i % 2 ? 1 : -1;
-      const off = walker.side + foot * walker.w * 0.85 + (hash(i, j + 9) - 0.5) * 0.12;
-      add(at.x + Math.cos(yaw) * off, at.z - Math.sin(yaw) * off, yaw + (hash(i, j + 20) - 0.5) * 0.3, walker.w, walker.l, foot > 0);
-    }
-  });
+    index.push(first, first + 1, first + 2, first, first + 2, first + 3);
+  }
   const geo = new THREE.BufferGeometry();
   geo.setAttribute("position", new THREE.Float32BufferAttribute(positions, 3));
   geo.setAttribute("uv", new THREE.Float32BufferAttribute(uvs, 2));
+  geo.setAttribute("color", new THREE.Float32BufferAttribute(colors, 4));
   geo.setIndex(index);
   geo.computeVertexNormals();
   const mesh = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({
-    map, transparent: true, depthWrite: false, roughness: 1, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2,
+    map, vertexColors: true, transparent: true, depthWrite: false, roughness: 1, side: THREE.DoubleSide,
+    polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2,
   }));
   mesh.receiveShadow = true;
   scene.add(mesh);

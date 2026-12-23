@@ -4,6 +4,7 @@ Uusin ylimpänä. Rinnakkaisissa brancheissa tehdyillä töillä voi olla sama n
 
 | Versio | Päivä | Muutos |
 | --- | --- | --- |
+| v10.12.05 | 2026-12-23 | **Kotirannan jäljet ja isän kätkö ovat vähemmän osoittelevia.** Pihan poikki kulkenut jälkijono on poissa. Palaneen talon ovella on kolme isoa ja neljä pientä nokista jälkeä, ja vesirajassa on vihollisten veneen painama ura sekä muutama jalanpainauma. Talon puumerkki on nyt pienenä mökin takana kasvavan kuusen tyvessä, ei polun vieressä. Kätkö avautuu saalisikkunaan "Kotitalon kätkö", ja ottamatta jääneet esineet odottavat paluuta. |
 | v10.12.04 | 2026-12-23 | **Taustalintujen testillä on enemmän aikaa GitHub Pages -julkaisuajossa.** PR #235:n julkaisu kaatui, kun lintujen pitkä simulaatiotesti kesti 6,1 sekuntia ja ylitti viiden sekunnin oletusrajan. Raja on nyt 20 sekuntia. Testi tarkistaa samat asiat kuin ennen, eikä pelin toiminta muutu. |
 | v10.12.03 | 2026-12-23 | **Sankarin kasvojen ja asun lataus yrittää uudelleen kerran.** Tilapäinen latausvirhe ei enää jää mallivälimuistiin koko kohtauksen ajaksi. Jos toinenkin yritys epäonnistuu, vanha osa näkyy edelleen varalla. |
 | v10.12.02 | 2026-12-23 | **Laulun voima alkaa nollasta ilman Tahto-pisteitä.** Ennen jokainen sankari sai kohtauksen alussa 5 laulun voimaa ilman yhtään pistettä. Nyt jokainen Tahto-piste antaa 5, joten tietäjä aloittaa viidellä ja muut nollasta. Vanhoilla matkoilla alku on 5 pienempi. Muut ominaisuuksien vaikutukset ovat ennallaan. |

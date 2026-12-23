@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { parseCampaign, serializeCampaign, type CampaignState } from "../map/campaign";
+import { parseCampaign, serializeCampaign, tryTakeSceneItem, type CampaignState } from "../map/campaign";
 import { createCampaignStore } from "../map/campaignStore";
 import { shouldShowIntro } from "../map/journeyIntro";
 import { applyBackground, type HERO_BACKGROUNDS } from "../map/background";
@@ -8,6 +8,7 @@ import { newCampaign } from "../map/storage";
 import { visitSite } from "../progression";
 import { songSlots } from "../songLogic";
 import { GAME_WORLD } from "./content";
+import { HOME_CACHE, HOME_CACHE_FLAG } from "./homeDialogue";
 import { resolveSiteId } from "./instances";
 import { questJournalEntries } from "./questJournal";
 import { createWorldRuntime, type ActiveDialogue } from "./runtime";
@@ -58,13 +59,20 @@ describe("uuden matkan alku kotirannassa", () => {
     expect(quests()).toContain("old-aunt");
   });
 
-  it("kätkön saa kerran", () => {
-    const { store, world, choose } = journey();
-    const cache = choose(world.startDialogue("home", "lovipuu"), "dig");
-    expect(choices(cache)).toEqual(["leave"]);
-    for (const item of ["broken_bronze_ring_half", "bronze_spiral_clasp"] as const) {
-      expect(JSON.stringify(store.get().player.inventory).split(`"${item}"`)).toHaveLength(2);
-    }
+  it("kätkö avautuu saalisikkunaan ja on tyhjä vasta, kun kaikki on otettu", () => {
+    const { store, world } = journey();
+    const before = store.get().player.inventory;
+    const dig = world.choose(world.startDialogue("home", "lovipuu")!, "dig");
+    expect(dig.saved && dig.actions).toEqual([{ kind: "openHomeCache" }]);
+    expect(dig.saved && dig.next).toBeNull();
+    expect(store.get().player.inventory).toEqual(before);
+    HOME_CACHE.items.forEach((item, i) => store.update((state) => tryTakeSceneItem(state, {
+      instanceId: `${HOME_CACHE.key}:loot:${i}`, siteId: HOME_CACHE.key, ...item, takeMode: "allowed",
+    }).state));
+    for (const { itemId } of HOME_CACHE.items) expect(JSON.stringify(store.get().player.inventory).split(`"${itemId}"`)).toHaveLength(2);
+    expect(parseCampaign(serializeCampaign(store.get()))).toEqual(store.get());
+    expect(choices(world.startDialogue("home", "lovipuu"))).toEqual(["dig", "leave"]);
+    store.update((state) => ({ ...state, engine: withFlag(state.engine, HOME_CACHE_FLAG, true) }));
     expect(choices(world.startDialogue("home", "lovipuu"))).toEqual(["leave"]);
   });
 

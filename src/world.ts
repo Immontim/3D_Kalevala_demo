@@ -100,7 +100,8 @@ import {
 } from "./lakeFarmLayout";
 import { HERB_POOLS, HERB_PROPS, HERB_PLANT, VIPER_DEN, herbBogMix, herbHummock, herbRim } from "./herbBogLayout";
 import { MUORI_FIRE, MUORI_HOUSE, MUORI_PORCH, MUORI_RACK, MUORI_SEAT, MUORI_SPOTS, MUORI_TABLE, MUORI_TREES } from "./muoriLayout";
-import { buildCoveredBody, buildFootprints, buildMark, buildWallArrows } from "./homeProps";
+import { buildCoveredBody, buildMark, buildSootPrints, buildTrunkMark, buildWallArrows } from "./homeProps";
+import { buildShoreMarks } from "./shoreMarks";
 import type { HomeClue } from "./world/homeDialogue";
 import { FishDrying, PigFeeding, buildNet, buildTrough, withoutFirewood } from "./lakeFarmProps";
 import { buildSummerSky, summerLighting } from "./summerLighting";
@@ -510,6 +511,8 @@ const RUIN_SAGE = { dx: 3.1, dz: 0.8, yaw: 1.26 };
 const RUIN_BODY = { x: -Math.sin(RUIN_SAGE.yaw), z: -Math.cos(RUIN_SAGE.yaw) };
 /** Kotirannan jäljet. Seinän ja oven pisteet ovat mökin omissa koordinaateissa (lz = etuseinän ulkopinta). */
 const HOME_PINE = { x: 7.8, z: -5.4, yaw: 1.1 };
+/** Merkkipuu: mökin takana kasvava kuusi, joka on lähinnä tätä kohtaa. Lovi on tyvessä alaoksien alla: sen näkee vain mökin takaa oikeasta kulmasta. */
+const HOME_TREE = { x: -2.7, z: -11.5, height: 0.42, yaw: 0.36 };
 /** Pinnat, joilla merkit ovat: rinnan korkeus ja ulospäin osoittava suunta. */
 const HOME_WALL = {
   arrows: { lx: 1.35, lz: 1.8, y: 0.72 },
@@ -520,19 +523,24 @@ const homeWallPoint = ({ lx, lz, y }: { lx: number; lz: number; y: number }) => 
   const [x, z] = fromLocal(CABIN, lx, lz);
   return { x, z, y: groundHeight(x, z) + y, yaw: CABIN.yaw };
 };
-const homeTrail = () => {
-  const [dx, dz] = fromLocal(CABIN, -0.5, 2.5), x = -4.7;
-  return [{ x: dx, z: dz }, { x: -2.9, z: 3.2 }, { x: -3.9, z: 6.0 }, { x, z: waterlineZ(x) - 0.5 }];
-};
+/** Kohta, johon viholliset vetivät veneensä. */
+const homeLanding = () => ({ x: -4.7, z: waterlineZ(-4.7), yaw: 0.1 });
+/** Noki tarttui jalkoihin palaneen talon ovella: jäljet mökin koordinaateissa, haalistuvat pihalle päin. */
+const HOME_SOOT_PRINTS = [
+  { lx: -0.72, lz: 2.4, turn: 0.1, length: 0.31, soot: 1 }, { lx: -0.4, lz: 3.0, turn: -0.12, length: 0.31, soot: 0.85 },
+  { lx: -0.78, lz: 3.75, turn: -0.3, length: 0.3, soot: 0.6 },
+  { lx: -0.08, lz: 2.45, turn: 0.2, length: 0.22, soot: 0.95 }, { lx: 0.14, lz: 2.9, turn: 0.35, length: 0.22, soot: 0.75 },
+  { lx: 0.02, lz: 3.45, turn: -0.05, length: 0.21, soot: 0.6 }, { lx: -0.2, lz: 4.0, turn: -0.4, length: 0.21, soot: 0.4 },
+];
 /** Saapuminen: ensimmäisellä kerralla veneellä laiturille, myöhemmin polkua pitkin. */
-export const homeState = { byBoat: false };
+export const homeState = { byBoat: false, tree: { x: HOME_TREE.x, z: HOME_TREE.z } };
 export function arriveHomeByBoat() {
   homeState.byBoat = true;
   Object.assign(SPAWN, { x: JETTY_AT.x, z: JETTY_AT.z + 2.2, yaw: Math.PI });
 }
 /** Tutkittavien jälkien kohdistuspisteet ja osumasäteet. */
 export function homeClueSpots(): Record<HomeClue, { x: number; y: number; z: number; radius: number }> {
-  const f = ruinSagePos(), trail = homeTrail(), shore = trail[trail.length - 1];
+  const f = ruinSagePos(), shore = homeLanding(), tree = homeState.tree;
   const at = (x: number, z: number, y: number, radius: number) => ({ x, y: groundHeight(x, z) + y, z, radius });
   const wall = (p: { lx: number; lz: number; y: number }, radius: number) => {
     const { x, y, z } = homeWallPoint(p);
@@ -542,9 +550,9 @@ export function homeClueSpots(): Record<HomeClue, { x: number; y: number; z: num
     isa: at(f.x + RUIN_BODY.x, f.z + RUIN_BODY.z, 0.2, 0.7),
     nuolet: wall(HOME_WALL.arrows, 0.4),
     nokimerkki: wall(HOME_WALL.soot, 0.34),
-    jaljet: at(shore.x, shore.z - 0.9, 0, 0.8),
+    jaljet: at(shore.x, shore.z - 1.0, 0, 0.8),
     puumerkki: wall(HOME_WALL.house, 0.28),
-    lovipuu: at(HOME_PINE.x, HOME_PINE.z, 1.25, 0.45),
+    lovipuu: at(tree.x + Math.sin(HOME_TREE.yaw) * 0.25, tree.z + Math.cos(HOME_TREE.yaw) * 0.25, HOME_TREE.height, 0.3),
   };
 }
 const ruinSagePos = () => ({ x: LAKE_FIRE.x + RUIN_SAGE.dx + (HOME ? 1.1 : 0), z: LAKE_FIRE.z + RUIN_SAGE.dz });
@@ -1452,6 +1460,7 @@ function buildGround(
   applyWetGround(mat);
   ground.receiveShadow = true;
   scene.add(ground);
+  if (HOME) buildShoreMarks(scene, ground, homeLanding());
   return { mossDiff: uniforms.tM.value, mossNor: uniforms.nM.value, dirtDiff: uniforms.tD.value, dirtNor: uniforms.nD.value };
 }
 
@@ -2193,7 +2202,7 @@ function populate(
     }
     for (let i = 0; i < 74; i++) {
       const x = -40 + r() * 80;
-      if (Math.abs(x - JETTY_AT.x) < 1.9 || Math.abs(x - BOAT_AT.x) < 2.6) continue;
+      if (Math.abs(x - JETTY_AT.x) < 1.9 || Math.abs(x - BOAT_AT.x) < 2.6 || (HOME && Math.abs(x - homeLanding().x) < 1.3)) continue;
       const k = r();
       const zw = waterlineZ(x);
       if (zw > shoreZ(x) + 69) continue;           // ei vettä tällä kohdalla (lahden reunan maa)
@@ -2218,7 +2227,10 @@ function populate(
     if (HOME) {
       const f = ruinSagePos(), dir = Math.atan2(RUIN_BODY.x, RUIN_BODY.z);
       buildCoveredBody(scene, { x: f.x + RUIN_BODY.x, z: f.z + RUIN_BODY.z, yaw: dir }, groundHeight);
-      buildFootprints(scene, homeTrail(), groundHeight);
+      buildSootPrints(scene, HOME_SOOT_PRINTS.map(({ lx, lz, turn, length, soot }, i) => {
+        const [x, z] = fromLocal(CABIN, lx, lz);
+        return { x, z, yaw: CABIN.yaw + turn, length, soot, left: i % 2 === 0 };
+      }), groundHeight);
       const wall = homeWallPoint(HOME_WALL.arrows), out = CABIN.yaw;
       buildWallArrows(scene, [[-0.25, 0.1, 0.35], [0.06, -0.06, 0.12], [0.3, 0.16, -0.2]].map(([dx, dy, turn], i) => ({
         x: wall.x + Math.cos(out) * dx, y: wall.y + dy, z: wall.z - Math.sin(out) * dx, yaw: out + turn, pitch: 0.1 + i * 0.12,
@@ -2226,8 +2238,18 @@ function populate(
       buildMark(scene, "soot", homeWallPoint(HOME_WALL.soot), 0.72);
       buildMark(scene, "house", homeWallPoint(HOME_WALL.house), 0.26);
       put("pine_a@near", HOME_PINE.x, HOME_PINE.z, 1.15, HOME_PINE.yaw, 0.05);
-      const face = Math.atan2(SITE.fire.x - HOME_PINE.x, SITE.fire.z - HOME_PINE.z);
-      buildMark(scene, "blaze", { x: HOME_PINE.x + Math.sin(face) * 0.24, y: groundHeight(HOME_PINE.x, HOME_PINE.z) + 1.25, z: HOME_PINE.z + Math.cos(face) * 0.24, yaw: face }, 0.55);
+      const tree = treeSpots.filter(({ type }) => type.startsWith("spruce"))
+        .sort((a, b) => Math.hypot(a.x - HOME_TREE.x, a.z - HOME_TREE.z) - Math.hypot(b.x - HOME_TREE.x, b.z - HOME_TREE.z))[0];
+      const bark = protos.get(tree.type)?.find(({ material }) => !/Foliage/.test(material.name));
+      if (bark) {
+        homeState.tree = { x: tree.x, z: tree.z };
+        const trunk = new THREE.Mesh(bark.geometry, bark.material);
+        trunk.position.set(tree.x, tree.y, tree.z);
+        trunk.rotation.set(tree.tiltX, tree.yaw, tree.tiltZ);
+        trunk.scale.setScalar(tree.scale);
+        trunk.updateMatrixWorld();
+        buildTrunkMark(scene, trunk, { x: tree.x, y: groundHeight(tree.x, tree.z) + HOME_TREE.height, z: tree.z, yaw: HOME_TREE.yaw }, 0.2);
+      }
     } else if (RUIN) {
       // Verta: iso lammikko tietäjän rinnan kohdalla ja jälki mökin ovelta hänen luokseen.
       const f = ruinSagePos();
