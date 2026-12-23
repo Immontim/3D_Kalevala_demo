@@ -24,6 +24,12 @@ mukaisesti. Kuvat on pienennetty kokoon 960 × 640 ja pakattu WebP-muotoon.
 Kolme [alkuvideon lähdekuvaa](../assets-src/intro/) on tehty peliä varten OpenAI ImageGenillä.
 Toinen ja kolmas kuva käyttävät ensimmäistä kuvalähteenä. Käyttö pelissä [OpenAI:n EU-käyttöehtojen](https://openai.com/policies/eu-terms-of-use/) mukaisesti.
 
+## Alkuvideon koeotos
+
+[Paluu, ensimmäinen vedos](../assets-src/intro/01-paluu-vedos.mp4) on tehty kuvan `01-paluu.png` pohjalta
+ElevenLabsissa ByteDancen Seedance 2.5 -mallilla. Äänetön lähdevedos on arviointia varten.
+Tarkista [ElevenLabsin ehdot](https://elevenlabs.io/terms-of-use-eu) ja mallikohtaiset käyttöehdot ennen pelijulkaisua.
+
 ## Ulkopuoliset lähteet
 
 Ulkopuoliset assetit ovat [Poly Havenista](https://polyhaven.com) ja Blender
