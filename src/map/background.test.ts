@@ -28,6 +28,15 @@ describe("sankarin tausta", () => {
     expect(shown("sage")).toEqual([0, 0, 1]);
   });
 
+  it("nolla pistettä ei anna mitään etua, ja tausta vahvistaa vain omaa ominaisuuttaan", () => {
+    const neutral = { hp: 80, hpMultiplier: 1, weaponMultiplier: 1, regenMultiplier: 1, songGainMultiplier: 1, songEffectMultiplier: 1, initialSongPower: 0 };
+    const stats = (background: (typeof HERO_BACKGROUNDS)[number]) => heroStats(applyBackground(newCampaign(42), background, "male").player);
+    expect(heroStats(newCampaign(42).player)).toMatchObject(neutral);
+    expect(stats("warrior")).toMatchObject({ ...neutral, weaponMultiplier: 1.04 });
+    expect(stats("hunter")).toMatchObject({ ...neutral, hp: 82, hpMultiplier: 1.03, regenMultiplier: 1.04 });
+    expect(stats("sage")).toMatchObject({ ...neutral, songGainMultiplier: 1.08, songEffectMultiplier: 1.04, initialSongPower: 5 });
+  });
+
   it("piste ei kuulu tasonnousun pisteisiin", () => {
     let state = applyBackground(newCampaign(42), "warrior", "male");
     expect(heroStats(state.player)).toMatchObject({ freePoints: 0, weaponMultiplier: 1.04 });
