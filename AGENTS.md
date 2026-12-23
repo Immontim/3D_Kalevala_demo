@@ -42,6 +42,9 @@ tokenkiintiö), sano se ja perustele.
 
 ## Gauntlet-loop (alitöiden jako)
 
+Hahmojen, varusteiden ja animaatioiden vertailuun käytä [3D-laadun työnkulkua](docs/3D_QUALITY_WORKFLOW.md).
+Siinä ovat aineiston työnjako sekä toteuttajan ja riippumattoman tarkistusagentin tehtäväpohjat.
+
 Isommat kokonaisuudet tehdään gauntlet-looppina:
 
 1. Pääagentti (orkestroija) pilkkoo työn rajattuihin alitöihin, joilla on
