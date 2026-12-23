@@ -4,6 +4,7 @@ Uusin ylimpänä. Rinnakkaisissa brancheissa tehdyillä töillä voi olla sama n
 
 | Versio | Päivä | Muutos |
 | --- | --- | --- |
+| v10.12.04 | 2026-12-23 | **Taustalintujen testillä on enemmän aikaa GitHub Pages -julkaisuajossa.** PR #235:n julkaisu kaatui, kun lintujen pitkä simulaatiotesti kesti 6,1 sekuntia ja ylitti viiden sekunnin oletusrajan. Raja on nyt 20 sekuntia. Testi tarkistaa samat asiat kuin ennen, eikä pelin toiminta muutu. |
 | v10.12.03 | 2026-12-23 | **Sankarin kasvojen ja asun lataus yrittää uudelleen kerran.** Tilapäinen latausvirhe ei enää jää mallivälimuistiin koko kohtauksen ajaksi. Jos toinenkin yritys epäonnistuu, vanha osa näkyy edelleen varalla. |
 | v10.12.02 | 2026-12-23 | **Laulun voima alkaa nollasta ilman Tahto-pisteitä.** Ennen jokainen sankari sai kohtauksen alussa 5 laulun voimaa ilman yhtään pistettä. Nyt jokainen Tahto-piste antaa 5, joten tietäjä aloittaa viidellä ja muut nollasta. Vanhoilla matkoilla alku on 5 pienempi. Muut ominaisuuksien vaikutukset ovat ennallaan. |
 | v10.12.01 | 2026-12-23 | **Ominaisuuspisteet näkyvät oikein, eikä tehtäväloki enää vie pois 3D-kohtauksesta.** Uudella sankarilla näkyy yksi piste taustan mukaisessa ominaisuudessa ja muissa 0. Ennen jokaisen perustaso näkyi numerona 1. 3D-kohtauksen tehtävälokissa paikka on nyt pelkkä merkintä. Kartalla sen painaminen näyttää paikan kuten ennenkin. |
