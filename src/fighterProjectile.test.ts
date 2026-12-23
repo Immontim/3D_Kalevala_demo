@@ -490,6 +490,26 @@ describe("taistelunuolten osuma-alueet", () => {
     expect(arrow.parent?.name).toBe(hit.host.name);
   });
 
+  it("laskee vasemman käden alas, kun keihäs ei ole kädessä, ja vie sen varrelle esiin otettaessa", async () => {
+    const step = (fighter: Fighter) => {
+      for (let i = 0; i < 120; i++) fighter.animate(POSES.guard, 12, 1 / 60, 0);
+      fighter.root.updateMatrixWorld(true);
+      return fighter.root.getObjectByName("hand_L")!.getWorldPosition(new Vector3());
+    };
+    const sword = await readyLook({ character: "hero", loadout: "sword" });
+    sword.setEquipmentCarry(false, false, false);
+    const spear = await readyLook({ character: "hero", loadout: "spear" });
+    spear.setEquipmentCarry(false, false, false);
+    expect(step(spear).distanceTo(step(sword))).toBeLessThan(0.1);
+
+    spear.setEquipmentCarry(true, true, false);
+    step(spear);
+    expect(spear.spearGripDebug()!.gripL).toBeLessThan(0.05);
+
+    spear.setEquipmentCarry(false, false, false);
+    expect(step(spear).distanceTo(step(sword))).toBeLessThan(0.1);
+  });
+
   it("säätää sankarin ja vihollisen vahingon erikseen ja käyttää jännitystä", () => {
     applyTuning({ arrowCombat: { damageToHero: 12, damageToEnemies: 36 } });
     expect(arrowDamage(true, 1)).toBe(12);

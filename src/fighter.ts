@@ -2054,7 +2054,8 @@ export class Fighter {
     if (this.look.loadout === "spear") {
       const st = (this.look.traveller && STAFF_HOLD.get(spearTarget)) || SPEAR_HOLD.get(spearTarget);
       this.spearW += ((st && spearHeld ? 1 : 0) - this.spearW) * k;
-      this.spearLeftW += ((spearTarget === POSES.restSpear || this.bowMode ? 0 : 1) - this.spearLeftW) * k;
+      // Kun keihäs ei ole kädessä, vasenkaan käsi ei hae otetta näkymättömästä varresta.
+      this.spearLeftW += ((!spearHeld || spearTarget === POSES.restSpear || this.bowMode ? 0 : 1) - this.spearLeftW) * k;
       if (this.staffHolder) this.staffHolder.position.z = STAFF_SLIDE * this.spearLeftW;
       if (st) {
         const h = spearHold(st);
