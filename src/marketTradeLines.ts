@@ -22,7 +22,7 @@ const LINES = {
       ["»Tuolla saat vähemmän. Mitä jätät pois?»", "“For that, you get less. What stays here?”"],
     ],
     unwanted: [
-      ["»Tuota en tarvitse. Pronssia on?»", "“That I do not need. Have bronze?”"],
+      ["»Tuota en tarvitse. Pronssia on? Tai nahkahansikkaat?»", "“That I do not need. Have bronze? Or leather gloves?”"],
       ["»Ei. Tuolle ei käyttöä minun pajassa.»", "“No. No use for that in my forge.”"],
       ["»Tuo takaisin pussiin. Näytä muuta.»", "“That goes back in bag. Show me more.”"],
       ["»Ei käy. Vie toiseen kojuun.»", "“No good. Try next stall.”"],
@@ -82,16 +82,22 @@ const LINES = {
       ["»Kypärä kestää iskun, jota pääsi ei kestä. Kolme neljännestä.»", "“The helmet can take a blow your head cannot. Three quarters.”"],
     ],
     mail: [
-      ["»Rengaspaita. Kaksi ehjää pronssirengasta. Molemmat jäävät minulle.»", "“Mail shirt. Two whole bronze rings. Both stay with me.”"],
-      ["»Tuhat pientä rengasta. Niistä pyydän kaksi isoa. Pronssia, ehjiä.»", "“A thousand little rings. For them I ask two big ones. Bronze, whole.”"],
-      ["»Paidasta kaksi pronssirengasta. Ehjää. Pojille, yksi kummallekin.»", "“Two bronze rings for shirt. Whole ones. For my sons, one each.”"],
-      ["»Rengas renkaaseen. Monta iltaa. Kaksi kokonaista pronssirengasta maksaa.»", "“Ring through ring. Many evenings. Costs two whole bronze rings.”"],
+      ["»Paidasta kaksi ehjää pronssirengasta pojilleni. Paloina kaksi ja neljännes.»", "“Two whole bronze rings for my sons for this shirt. In pieces, two and a quarter.”"],
+      ["»Kaksi poikaa, kummallekin ehjä pronssirengas. Jos tuot paloja, neljännes lisää.»", "“Two sons, one whole bronze ring each. If you bring pieces, add a quarter.”"],
+      ["»Kaksi ehjää pronssirengasta vien pojille. Palojakin otan, kahden ja neljänneksen verran.»", "“I’ll take home two whole bronze rings for my boys. Pieces too, enough for two and a quarter.”"],
+      ["»Pojille kaksi ehjää pronssirengasta. Pienetkin palat käyvät, kunhan on kaksi ja neljännes.»", "“Two whole bronze rings for my sons. Even small pieces will do if they add up to two and a quarter.”"],
     ],
     mailPayment: [
-      ["»Paita vaatii kaksi ehjää pronssirengasta. Niistä ei vaihtoa.»", "“Shirt needs two whole bronze rings. No change from those two.”"],
-      ["»Kaksi kokonaista pronssirengasta minulle. Koko hinta jää tähän.»", "“Two whole bronze rings for me. I keep both in full.”"],
-      ["»Pojille kaksi ehjää pronssirengasta. En murra niistä vaihtorahaa.»", "“Two whole bronze rings for my sons. I won’t break them for change.”"],
-      ["»En tingi paidasta. Kaksi ehjää pronssirengasta. Molemmat pidän.»", "“No haggling for shirt. Two whole bronze rings. I keep both.”"],
+      ["»Vielä puuttuu. Kaksi ehjää pronssirengasta tai paloina kaksi ja neljännes.»", "“Still short. Two whole bronze rings or two and a quarter in pieces.”"],
+      ["»Pojille pitää jäädä kaksi ehjää pronssirengasta. Paloista pyydän neljänneksen lisää.»", "“I need two whole bronze rings left for my boys. With pieces I ask a quarter more.”"],
+      ["»Ei riitä paidasta. Kaksi ehjää pronssirengasta tai kaksi ja neljännes palasina.»", "“Too little for the shirt. Two whole bronze rings or two and a quarter in pieces.”"],
+      ["»Kaksi ehjää pronssirengasta. Jos yksikin on rikki, neljännes lisää sulatukseen.»", "“Two whole bronze rings. If even one is broken, another quarter for the melting pot.”"],
+    ],
+    mailFromPieces: [
+      ["»Olkoon, voin noista tehdä kaksi ehjää rengasta pojilleni. Paita on sinun.»", "“Very well, I can make two whole rings for my boys from those. The shirt is yours.”"],
+      ["»Olkoon. Noista saan kaksi ehjää rengasta, yhden kummallekin pojalle. Ota paita.»", "“Very well. I can make two whole rings from those, one for each son. Take the shirt.”"],
+      ["»Olkoon, sulatan nuo. Teen pojille kaksi ehjää rengasta. Tässä paitasi.»", "“Very well, I’ll melt those down and make two whole rings for my sons. Here’s your shirt.”"],
+      ["»Olkoon. Noista teen kaksi ehjää rengasta kotiin vietäväksi. Paita sinulle.»", "“Very well. I’ll make two whole rings from those to take home. The shirt is yours.”"],
     ],
     greaves: [
       ["»Säärille rautaa. Yhden pronssirenkaan arvo.»", "“Iron for shins. Worth one bronze ring.”"],
@@ -360,7 +366,7 @@ const LINES = {
       ["»En vielä suostu. Mitä muuta veneeseen vietäväksi?»", "“I cannot agree yet. What else for my boat?”"],
     ],
     unwanted: [
-      ["»Taljoja, torahampaita, pronssia. Niitä minä vien kotiin.»", "“Hides, tusks, bronze. These I take home.”"],
+      ["»Taljoja, torahampaita, pronssia, nahkahansikkaita. Niitä minä vien kotiin.»", "“Hides, tusks, bronze, leather gloves. These I take home.”"],
       ["»Ei tuota, ystävä. Ehkä villisian hammas?»", "“Not that, friend. A boar’s tusk, perhaps?”"],
       ["»Kotona tuota riittää. Olisiko taljaa?»", "“Plenty of that back home. A hide, perhaps?”"],
       ["»Haa, tuota ei. Pronssi kävisi hyvin.»", "“Ah, that will not do. Bronze would suit nicely.”"],
@@ -421,6 +427,12 @@ const LINES = {
     ],
   },
   traveller: {
+    helmet: [
+      ["»Rautakypärä. Rannassa saat halvemmalla, jos sinne asti joudat.»", "“An iron helmet. Cheaper on the shore if you have time to go that far.”"],
+      ["»Kolme neljännestä rengasta ja torahammas? Siitä jää jo yli.»", "“Three quarters of a ring and a tusk? That’s more than enough.”"],
+      ["»Kaksi torahammasta, toinen iso, niin saat rautakypärän.»", "“Two tusks, one of them large, and the iron helmet is yours.”"],
+      ["»Kypärä painaa kontissa. Siksi pyydän hiukan enemmän kuin rantaseppä.»", "“A helmet weighs heavy in my pack. That’s why I ask a little more than the smith on the shore.”"],
+    ],
     greet: [
       ["»Onko sinulla pronssia, hirvennahkaa tai torahampaita? Näytähän.»", "“Have you bronze, moose hides or tusks? Let me see.”"],
       ["»Pronssisoljet, renkaat ja renkaanpalat kelpaavat. Hirvennahka ja torahampaatkin käyvät.»", "“I take bronze brooches and rings, even pieces of a ring. Moose hides and tusks too.”"],

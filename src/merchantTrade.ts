@@ -12,6 +12,7 @@ export function rollMerchantStock(roll: () => number): TradeStock {
     ...(pack && { birch_bark_pack: MERCHANT_GOODS.birch_bark_pack }),
     ...(arrows && { arrow: 5 * (1 + Math.floor(roll() * 3)) }),
     ...(flatbread && { barley_flatbread: MERCHANT_GOODS.barley_flatbread }),
+    ...(roll() < 0.20 && { iron_helmet: MERCHANT_GOODS.iron_helmet }),
   };
 }
 
