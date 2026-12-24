@@ -4,7 +4,12 @@ Pelikoodi ja integraatio. Mallit [Blender-handoffissa](BLENDER_HANDOFF.md).
 
 ## Nykytila
 
-Päivitetty 2026-12-24 (Claude, pohja `origin/main` `e96681e`, `claude/matkavaen-vaatteet`, tarkista merge-tila).
+Päivitetty 2026-12-24 (Claude, pohja `origin/main` `705b6e5`, `claude/combat-step`, tarkista merge-tila).
+
+- **Taisteluaskel v10.23.00.** Koodi valmis, ei deployattu, omistaja ei ole testannut normaalinopeudella. Miekka ja kirves, myös
+  viholliset. `combatStep.ts` (puhdas, jalat lukittu maailmaan), `fighter.ts` `COMBAT_STANCE`, `LEAD_STANCE`, `updateCombatStep`;
+  `animate.ts` `foeDistance`: täysi vauhti askelletaan alle 5 m:ssä, juoksu palaa 6 m:ssä. Karhu, sika ja Louhi eivät ole
+  `g.enemies`issä, joten niiden luona juostaan. [Mittaukset ja rajat](HERO_2_HANDOFF.md#taisteluaskel).
 
 - **Muorin sydänliemi ja Karvakorvan kaveri v10.21.00.** Koodi valmis, ei deployattu, omistaja ei ole testannut.
   Dialogi `homeDialogue.ts`, tekstit `brothText.ts`, pyynnöt `herbNeeds.ts` (`herbs.freshTea` on eri lippu kuin suolaulun
@@ -13,7 +18,6 @@ Päivitetty 2026-12-24 (Claude, pohja `origin/main` `e96681e`, `claude/matkavaen
   normaalinopeudella. Kyläläiset: `folkDress.ts` lataa ja pukee, `dressParts.ts` liittää osat (myös Pohjan soturit) ja luo
   apuluun `upper_arm_half_*`; väri materiaalista `Kyla_wool`. Matkaväen, muorin ja runolaulajan uudet kankaat ovat heidän omissa
   GLB:issään vanhoilla osa- ja materiaalinimillä. Naiset eivät saa laulaa kädet levällään. [Tulokset](VILLAGE_DRESS_GOAL.md#tulokset).
-- Tehtävälokin kutistus ei säily sivulatauksen yli; alle 1600 px:n ikkunassa avoin loki peittää osan varusteista.
 - **Pohjan soturien vaatteet v10.17.00.** Koodi valmis, ei deployattu, omistaja ei ole testannut. `fighter.ts` `dressPohja`,
   `POHJA_DRESS` (sävyt, kiilto), `withoutBelt`. Vanha asu jää varalle. [Tulokset ja rajat](POHJA_WARRIORS.md#vaatteet-v101700).
 
@@ -32,8 +36,7 @@ Päivitetty 2026-12-24 (Claude, pohja `origin/main` `e96681e`, `claude/matkavaen
     Äänite on `bogCastSeconds`in mittainen (18 s): jos kesto muuttuu, muokkaa `shaman-drum.mp3`.
 - **Laulun riimuradat v10.15.00.** Omistaja ei ole testannut. `songLogic.ts`, `engine/song.ts`. Rata 0 = vasen nappi,
   1 = oikea; `inputs.beatsQueued`. Kokeilu `__game.songPattern({ own, rival, bonus })`.
-- **Taistelun äänet v10.13.00.** Kukaan ei ole kuunnellut pelissä. `combatSounds.ts`, `audio.ts`,
-  `tools/combat-sounds.py <ffmpeg>`. Yhä syntetisoituja: laulu, Louhen rumpu ja säe, suo, kyyn sihinä.
+- **Taistelun äänet v10.13.00.** Kuuntelutesti avoinna. `combatSounds.ts`, `audio.ts`, `tools/combat-sounds.py <ffmpeg>`.
 - **Uuden matkan alku, vaiheet 1–4 (v10.09–v10.12).** Omistaja ei ole testannut. Paikat
   `home`, `muori` ja `herbbog` vain uudella matkalla (`placement.ts`, `withHome`). `generator.start` on yhä sijoittelun
   ankkuri, mutta sankari aloittaa kotirannasta. Kartalla ensin `map/backgroundChoice.ts`, sitten `map/journeyIntro.ts`.
@@ -53,8 +56,7 @@ Päivitetty 2026-12-24 (Claude, pohja `origin/main` `e96681e`, `claude/matkavaen
   Säännöt ja `BLOCK_RAISE` ennallaan. [Mittaukset ja jatko](HERO_2_HANDOFF.md#kilpitorjunta).
 - **Hero 2.0 v10.12.03** Ei deployattu. Miehellä oletus koko malli, `hero=1` alkuperäinen. `folk.ts` ja `fighter.ts` yrittävät
   latausta kahdesti, sitten vanha osa jää. Säilytä otteiden C_Skin-raja y < 1,2 m ja kypärän Hero_scalp-piilotus.
-  Miekkakäden asento koskee myös vastustajia. Kilpi seuraa
-  miekkaa rauhassa, metsästyksessä jää pois. [Riskit ja jatko](HERO_2_HANDOFF.md).
+  Kilpi seuraa miekkaa rauhassa, metsästyksessä jää pois. [Riskit ja jatko](HERO_2_HANDOFF.md).
 - **Markkina** `map/marketSeason.ts` arpoo aukiolon, viiveet ja vieraat siemenestä.
   `marketSite.ts` advanceMarket siirtää karttasiirron jälkeen, world.market säilyttää kierroksen ja ruudun.
   siteInstances vain auki ollessa. marketReserve varaa vanhan rannan. Käytä journeyFeaturea.
@@ -83,7 +85,7 @@ Päivitetty 2026-12-24 (Claude, pohja `origin/main` `e96681e`, `claude/matkavaen
     `rescueLootRoll` 101/102. Tikari ei ole puettava, seppä ostaa 50.
   - `engine/trader.ts`, `allyCombat.ts`, `merchantLook.ts`, `traderDialogue.ts`. Ei jousta.
     `STAFF_GUARD` ei kulu, `windupHandicap` +0,23 s. Kaatuneen kontti 1/3 (100). Pelastus +40 XP.
-  - `travellers.goodwill` (+5 %-yksikköä tinkimiseen) ei kasaudu. Debug `__game.couple`, `__game.trader`,
+  - Debug `__game.couple`, `__game.trader`,
     `?scene=ambush&site=couple-7-n` (puolustus), `couple-2-n` (pako), `trader-19-n`.
 - **Kesäsää.** `world/summer.ts` johtaa sään, märkyyden ja kellon kampanjasta. `summerLighting.ts` ja
   `summerRain.ts` piirtävät 3D:n. Sateen kuuntelutesti avoinna.
@@ -110,7 +112,7 @@ Päivitetty 2026-12-24 (Claude, pohja `origin/main` `e96681e`, `claude/matkavaen
   polkuväijytyksestä, `song.heal.learned` jommankumman tietäjän vastikkeen ja oppitunnin jälkeen. Matkan rytmiä ei pelattu läpi.
 - **Vaihtokauppa.** `marketTrade.ts` (arvio ja vaihto `CampaignStore`n kautta), `marketTradeStock.ts` (siemenestä,
   uusi varasto joka markkinalle, pajan nuolet ja 2 kilpeä 30 päivän jaksoissa). Tinkimissieto 2 hylkäystä ja porttikielto
-  nollautuvat seuraavalla markkinalla. Repliikit `marketTradeLines.ts`. `catalogue` erottaa vanhan valikoiman loppuunmyydystä.
+  nollautuvat seuraavalla markkinalla. Repliikit `marketTradeLines.ts`.
   `smith` vaatii paidasta kaksi ehjää pronssirengasta. `trader` myy suolaa. `folk.ts` värjää markkinasepän villan ja parran.
 - **Väijytykset** ambushMapStep tallentaa chanceSteps ja cooldown, rollPathEncounter lajin (ambush.afterSpecial).
   Taso 1 nyt 60 XP, vaikeus testaamatta. ambushTerrain.ts ja AMBUSH_SCENERY, vanha tunniste → metsäpolku.
@@ -171,7 +173,6 @@ Päivitetty 2026-12-24 (Claude, pohja `origin/main` `e96681e`, `claude/matkavaen
 
 - Kilpiä saa sepältä ja saaliina. Kulumisvaiheet 1–2 ovat kaukaa hienovaraisia. Hajoava kypärä lentää päästä
   kuten ehjä (`__game.breakHelmet()`). Hajoamista ja taistelua nuotion ääressä ei ole pelattu.
-- Sepän työliikkeet ovat koodilla tehtyjä asentoja. Työpäivänä koira on sisällä (repliikki).
 - Kävely: kävelijät eivät väistä toisiaan eivätkä kanoja (odottavat 2 s ja kulkevat läpi); koira väistää
   itse eikä laukkaa. Vasarapäivänä seppä ojentaa vasemman kätensä.
 - Paperinukke ei kerrostu vaatekappaleittain. Iso kontti ei näy selässä. Rauhassa kypärä on tarkoituksella pois.
@@ -200,17 +201,15 @@ Päivitetty 2026-12-24 (Claude, pohja `origin/main` `e96681e`, `claude/matkavaen
 - Metsästys: nuolet puissa yli 2,2 m:ssä ja maassa menetetään kohtauksesta poistuttaessa. 3D-sivun uudelleenlataus
   toistaa apajan; tiheällä kartalla apaja voi jäädä syntymättä. Kivien kallistus ja juurakoiden muoto ovat nuolille
   karkeita (lieriö tai laatikko). Ruoanlaittoa ei ole.
-- Pronssipalat eivät pinoudu.
 - Markkinakaupan hinnat ja tavaramäärät odottavat pelitestiä. Tavarat uusiutuvat nyt noin 50 päivän välein, joten
   suojavarusteita on koko matkalla tarjolla aiempaa enemmän. Ennen ensimmäisiä markkinoita suolaa ei saa mistään.
-- Moottorin tuntematon versionumero luetaan sallivasti; semantiikkamuutos tarvitsee versionhaaran.
-- Hylätty tallennus näkyy vain alapalkissa; viimeisin jää talteen (`raw`), palautus käsin.
 
 ## Seuraava tehtävä
 
-Omistajan pelitesti: muorin sydänliemi (löytyykö paluu muorille, kantaako yksi päivä), kylän väen, matkaväen ja muorin uudet vaatteet, Pohjan soturien vaatteet taistelussa, Louhen taistelu (manan laulun pakoaika, riimujen vaikeus, äänet) ja uusi matka: kantaako alku (tausta, kotiranta, muori, yrttisuo) pääjuoneen, löytyvätkö ensimmäiset markkinat ajoissa ja kantautuuko tieto niistä, sekä
-Koivurannan suola, sarvet ja paikkavihjeet. Kirjaa samalla kehitystahti (taso pelastuksissa ja Louhen luona) ja
-selviääkö tason 1 sankari kahden soturin väijytyksestä.
+Omistajan pelitesti: taisteluaskel normaalinopeudella (liukuuko vartalo, tempo 3,4 m/s, vaihto juoksuun), sydänliemi,
+uudet vaatteet, Louhen taistelu (pakoaika, riimujen vaikeus, äänet) ja uusi matka: kantaako alku pääjuoneen,
+löytyvätkö ensimmäiset markkinat ajoissa, Koivurannan suola, sarvet ja paikkavihjeet. Kirjaa samalla kehitystahti
+ja selviääkö tason 1 sankari kahden soturin väijytyksestä.
 
 ## Ei vielä aloiteta
 

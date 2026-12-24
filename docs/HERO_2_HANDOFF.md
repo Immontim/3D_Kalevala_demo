@@ -66,6 +66,23 @@ v10.14.00, `claude/shield-raise`. A = `d952cd4`, B = branch, sama syöte väijyt
 - **Rajat** Kilpi peittää yhä silmät edestä, videossa ne näkyvät. Laskeminen heikentäisi pään nuolisuojaa.
   Osuman reaktiota kilpeen ei ole. Vihollisilla ja naissankarilla on vanha nyrkki oikeassa asennossa.
 
+## Taisteluaskel
+
+v10.23.00, `claude/combat-step`. A = `705b6e5`. R = `ElevenLabs_video_seedance-2-5_ sword at ready forwards_2026-12-24.mp4`
+(paikallinen viitekansio). Sama syöte ruutu ruudulta A:sta ja B:stä, 30 fps.
+
+- **R** Oikea jalka johtaa, jalat eivät ohita. Sykli noin 1,0 s: etujalka ilmassa 0,45 s ja takajalka 0,40 s.
+- **Tempo** Pelin nopeuksia ei muutettu. Videon 1 s:n sykli toteutuu vain noin 0,4 m/s vauhdissa, 3,4 m/s:ssa askelia on 2,8/s.
+- **Mitattu** Jalkaväli 3,4 m/s A −0,88..0,59 m (jalat ohittavat), B aina yli 0. Tukijalan luisto askelluksessa alle 1,3 cm/ruutu.
+  Lantion lasku askelluksessa enintään 4 cm / 2 ruutua (A 7). Iskujen ulottuvuus eteen ± 1 cm, paitsi viillon kärki +7 cm.
+  57 FPS neljän vihollisen kanssa sekä A:ssa että B:ssä.
+- **Hylätyt** Kierros 1: lantio putosi 10 cm askeleella, takajalka liukui juoksuun lähtiessä, myöhäinen jälkiaskel pysähtyessä.
+  Kierros 2: sivuväistön jalkaterä kääntyi pystyyn, koska päkiänousua ei ollut rajattu. Pidä jalkaterän kääntönopeus rajattuna.
+- **Arvio** Erillinen agentti hyväksyi kolmannen kierroksen kuvasarjoista. Sivuväistössä johtava jalka leijuu yhä noin 0,1 s.
+- **Rajat** Normaalinopeutta ei ole arvioitu. Lantio liikkuu täydessä vauhdissa vain noin 1 cm (R arviolta 5–8 cm).
+  Vanha juoksu yli 6 m:ssä liukuu yhä 6–8 cm/ruutu. Kilpi-iskussa lantio laskee 5,6 cm. Naissankari on testattu vain mittaamalla.
+- **Kuvaus** `__game.freeze()` + `step(2)` + `setCamera` ruutua kohti; iskunappi pitää myös vapauttaa, muuten isku ei lähde.
+
 ## Päätökset ja rajat
 
 - Säilytä vertailu. Pisto taivuttaa vielä rannetta. Hihan ja huotran kontakti,

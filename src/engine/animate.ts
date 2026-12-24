@@ -6,6 +6,7 @@ import { groundHeight } from "../world";
 import { Actor } from "./actor";
 import { choosing, songState } from "./song";
 import { isAlly } from "./allies";
+import { foeOf } from "./foe";
 import { g } from "./state";
 import { heroBowPose } from "./hunt";
 import { enemyBowPose, syncEnemyBow } from "./enemyBow";
@@ -46,6 +47,14 @@ export function targetPose(a: Actor) {
   }
 }
 
+/** Etäisyys (m) omaan kohteeseen tai lähimpään elävään vastapuoleen: valitsee taisteluaskeleen juoksun sijaan. */
+function foeDistance(a: Actor): number {
+  if (a.ai) return foeOf(a).pos.distanceTo(a.pos);
+  let near = Infinity;
+  for (const e of g.enemies) if (e.state !== "dead") near = Math.min(near, e.pos.distanceTo(a.pos));
+  return near;
+}
+
 export const tmpA = new THREE.Vector3(), tmpB = new THREE.Vector3();
 export function syncVisual(a: Actor, dt: number) {
   const f = a.fighter;
@@ -70,6 +79,7 @@ export function syncVisual(a: Actor, dt: number) {
   f.sink += (sinkTarget - f.sink) * (1 - Math.exp(-4 * dt));
   const sneaking = a === g.player && g.sneaking && !songState && !choosing
     && (a.state === "idle" || a.state === "talk" || a.state === "weapon-switch");
+  f.setFoeDistance(foeDistance(a));
   f.animate(pose, rate, dt, a.moveSpeed, sneaking);
   // Vihollisen terä hehkuu noston aikana: ajoitusvihje.
   const glow = a !== g.player && !isAlly(a) && a.state === "windup" ? Math.min(1, a.stateTime / a.timing.windup) : 0;
