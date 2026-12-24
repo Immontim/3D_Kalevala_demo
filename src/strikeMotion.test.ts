@@ -55,6 +55,7 @@ function thrust(f: Fighter, timing: AttackTiming, lunge: number, stop?: { t: num
     const sh = v("upper_arm_R"), el = v("forearm_R"), ha = v("hand_R"), blade = tip.clone().sub(base).normalize();
     const feet = f.feetDebug()!;
     return {
+      gaze: new Vector3(0, 0, 1).applyQuaternion((f as unknown as { bones: Map<string, { world: import("three").Quaternion }> }).bones.get("head")!.world),
       t, stage, tip, base, ha, blade, hips: v("hips"), chest: v("chest"), ball: sole(f, "L")[0], toe: sole(f, "R")[0], pitch: feet.pitch, footR: v("foot_R"), footL: v("foot_L"),
       elbow: 180 - el.clone().sub(sh).angleTo(ha.clone().sub(el)) * 180 / Math.PI,
       wrist: blade.angleTo(ha.clone().sub(el)) * 180 / Math.PI,
@@ -268,6 +269,8 @@ describe("iskujen yhteiset ehdot", () => {
       expect(step(push.map((o) => o.ball.clone().setY(0))), `${name} ${kind}`).toBeLessThan(0.012);
       for (const o of push) expect(o.ball.y, `${name} ${kind}`).toBeLessThan(0.02);
       expect(Math.max(...out.slice(1).map((o, i) => Math.abs(o.hips.y - out[i].hips.y)))).toBeLessThan(0.0405);
+      // Katse pysyy vastustajassa, vaikka vartalo nojaa syöksyyn.
+      expect(Math.abs(Math.asin(hit.gaze.y)) * DEG, `${name} ${kind} katse`).toBeLessThan(9);
       expect(hit.elbow).toBeGreaterThan(155);
       expect(hit.tip.z).toBeGreaterThan(name === "kirves" ? 1.3 : 1.4);
       expect(Math.abs(yawOf(hit.blade))).toBeLessThan(25);
