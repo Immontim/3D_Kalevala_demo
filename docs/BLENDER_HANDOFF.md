@@ -6,16 +6,20 @@ Kanoninen Blender-mallien ja asset-putkien nykytila. Työtavat ovat `docs/BLENDE
 
 ## Nykytila
 
-Päivitetty 2026-12-24 (Claude, `claude/kylan-vaatteet`, tarkista merge-tila).
+Päivitetty 2026-12-24 (Claude, `claude/matkavaen-vaatteet`, tarkista merge-tila).
 
 - **Kylän väen vaatteet** (pelissä v10.20). `folk_dress.py` → `kyla_dress_m.glb` + `kyla_dress.json` (8 miestä, 6,9 Mt),
   `folk_dress_f.py` → `kyla_dress_f.glb` + `.json` (4 naista, 4,6 Mt); enintään 16 000 kolmiota/hahmo. Molemmat ajetaan
   taustalla; `-- silti` (naisilla `salli`) vie, vaikka läpäisyraja ylittyy. JSON kertoo piilotettavat materiaalit ja pudotettavat
   kappaleet. Vartalot, päät ja varusteet tulevat yhä vanhoista tiedostoista. Avoimet viat `VILLAGE_DRESS_GOAL.md`:ssä.
+- **Matkaväen, muorin ja runolaulajan kankaat** (v10.22). `guest_dress.py` (kulkukauppias, matkamies, runolaulaja; `-- silti vie`)
+  ja `guest_dress_f.py` (muori, matkanainen; `-- vie`) vaihtavat vaateosat valmiisiin GLB:ihin (`glb_splice.py`). Pohja haetaan aina
+  commitista `e96681e`. **Jos ajat `char_travel.py`:n, `char_muori.py`:n tai `char_runolaulaja.py`:n uudelleen, uudet kankaat häviävät:**
+  vaihda uusi pohjacommit näihin skripteihin ja aja ne perään.
 - **Kotiranta ja muori** (pelissä v10.11, omistaja ei ole nähnyt). `kotiranta.py` → `kotitalo.glb` (`koti_palanut`,
   seinälinjat ±3,1 × ±1,7 m, ovi ja etuseinä kuten `mokki`) ja `muorinkota.glb` (harja 3,6 m, eteinen −Y). Hiilen
   verteksiväri on vaalea ja sinertävä, koska puutekstuuri kertoo sen ruskeaksi. `char_muori.py` → `muori.glb`
-  (3,1 Mt, 36 000 kolmiota, budjetin yli); ajotapa skriptin alussa. Kävelyssä kääre puhkaisee helman, peli ei käytä sitä.
+  (budjetin yli); ajotapa skriptin alussa.
 
 - **Hero 2.0** Aja `blender --background --factory-startup --python-exit-code 1 --python assets-src/blender/hero_sword.py -- preview`.
   Samoin `hero_belt` ja `hero_shield`. Paikalliset .blend → assets/*.glb. Kilpi Ø760 mm, etu −Y, ote (0,30,0) mm.
@@ -198,8 +202,6 @@ Päivitetty 2026-12-24 (Claude, `claude/kylan-vaatteet`, tarkista merge-tila).
 - **Loukkaantunut jousineito**: `lying`-asento (kuin kuollut tietäjä), ei jousta. Tarvitaan istuva/kyljellään-asento.
 
 ## Seuraava Blender-tehtävä
-
-Ehdotettu omistajalle: muorin, matkaväen ja runolaulajan kangas samalle tasolle (`VILLAGE_DRESS_GOAL.md`).
 
 **Rotkon pesä ja kätkö** omistajan rotkotestin jälkeen: havupesä ja luita lipan alle, kätkön kivilaatta ja pronssiesineet
 näkyviksi, puronuoman kivet, maapuu ja kallohonka. Jousi ja

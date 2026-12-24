@@ -66,7 +66,32 @@ Urho, tietäjä, jousineito ja toriemäntä palautettiin kahdesti. Seppä, kaupp
 - Tietäjän vasen hiha leikkaa kumarruksessa viitan etureunaa, ja alushelma on asukuvaa harmaampi.
 - Torisepän hartiaviitan reunassa on kumarruksessa pieni sahalaita. Kauppiaan kaularengas on irti niskasta, kuten ennen.
 
-### Muori, matkaväki ja runolaulaja
+## Toinen tilaus 2026-12-24: muori, matkaväki ja runolaulaja
 
-Leikkaus ja nauhat ovat kunnossa, mutta kangas on sileää, laskoksia on vähän ja paita seuraa ihoa. He jäävät nyt muista
-jälkeen (`uudemmat.png`, sama valo). Ehdotus: sama käsittely omana työnään omistajan luvalla.
+Omistaja hyväksyi jatkon. Hahmot ovat kulkukauppias, matkamies, matkanainen, muori ja runolaulaja. Samat seitsemän ehtoa pätevät, ja lisäksi:
+
+- **Asuvaihtoehdot toimivat:** matkaväen neljä asua, nauhan rivit, riisuttavat osat ja ryöstetty kauppias näyttävät oikeilta.
+  Osien ja materiaalien nimet säilyvät, joten pelikoodi ei muutu.
+- **Runolaulajan istuva muoto säilyy:** helma laskeutuu polville kanteletta soittaessa, ja rinnan kirjonta pysyy terävänä.
+- **Taistelu:** matkamies puukolla ja kauppias sauvalla, ilman repeämiä kainalossa tai reisissä.
+
+Uudet vaatteet vaihdetaan suoraan hahmojen omiin GLB-tiedostoihin (`glb_splice.py`). Vartalo, hiukset, varusteet ja leikkeet säilyvät.
+
+### Tulokset
+
+Valmis 2026-12-24, v10.22.00. Riippumaton arvioija hyväksyi matkamiehen ja runolaulajan heti ja muorin toisella kierroksella.
+Kulkukauppiaan kainalon ja matkanaisen takahelman viimeisen korjauksen tarkisti pääagentti pelikuvista, ei enää arvioija.
+
+- **Nopeus:** tori kaikkien vieraiden kanssa 4,7–4,9 ms, vanhoilla malleilla 4,8 ms (raja 16,7).
+- **Koko:** viisi mallia yhteensä 17,2 → 20,7 Mt.
+- **Katsottu pelissä:** seisominen, kävely, kumarrus, asut 0, 1 ja 3, ryöstetty asu, taisteluasennot, kanteleen soitto,
+  matkanaisen juoksu, kauppias polulla ja pari väijytyksessä. Matkamiehen asua 2 ei katsottu.
+
+Jäljelle jääneet viat:
+
+- Kulkukauppias: horjahduksessa oikeassa kainalossa pieni vaalea kohta. Pään yli nostetussa lyönnissä liivi repeää, mutta hän vain
+  pistää ja torjuu. Ota huomioon, jos hän saa uusia lyöntejä.
+- Matkanainen: juoksussa esiliinan läpi vilahtaa pieni vihreä kohta. Nyytin nauha katkeaa kyljessä kumarruksessa (vanha vika).
+- Muori: kaulanauha uppoaa paikoin huiviin, esiliinan alaosassa pieni tumma siru. Juoksussa saapas tulisi helman läpi, mutta hän ei juokse.
+- Runolaulaja: istuessa oikean polven kohdalla tumma aukko helman alla (vanha vika).
+- Ryöstetyn vyötärö jää hieman kuroutuneeksi, vaikka vyö puuttuu.
