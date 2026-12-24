@@ -4,7 +4,10 @@ Pelikoodi ja integraatio. Mallit [Blender-handoffissa](BLENDER_HANDOFF.md).
 
 ## Nykytila
 
-Päivitetty 2026-12-24 (Claude, pohja `origin/main` `705b6e5`, `claude/combat-step`, tarkista merge-tila).
+Päivitetty 2026-12-24 (Codex, pohja `origin/main` `d435bb9`, `codex/market-barter`, tarkista merge-tila).
+
+- **Vaihtokauppa v10.24.00.** Koodi valmis, ei deployattu. Bunin testit (4 työntekijää, 1186 läpi), lint ja build OK.
+  @Browserissa kauppaikkuna erillään 3D:stä käsin testattu (8/9 neljännestä ja sepän vastaus). Hintatasapaino testaamatta.
 
 - **Taisteluaskel v10.23.00.** Koodi valmis, ei deployattu, omistaja ei ole testannut normaalinopeudella. Miekka ja kirves, myös
   viholliset. `combatStep.ts` (puhdas, jalat lukittu maailmaan), `fighter.ts` `COMBAT_STANCE`, `LEAD_STANCE`, `updateCombatStep`;
@@ -113,7 +116,7 @@ Päivitetty 2026-12-24 (Claude, pohja `origin/main` `705b6e5`, `claude/combat-st
 - **Vaihtokauppa.** `marketTrade.ts` (arvio ja vaihto `CampaignStore`n kautta), `marketTradeStock.ts` (siemenestä,
   uusi varasto joka markkinalle, pajan nuolet ja 2 kilpeä 30 päivän jaksoissa). Tinkimissieto 2 hylkäystä ja porttikielto
   nollautuvat seuraavalla markkinalla. Repliikit `marketTradeLines.ts`.
-  `smith` vaatii paidasta kaksi ehjää pronssirengasta. `trader` myy suolaa. `folk.ts` värjää markkinasepän villan ja parran.
+  `smith` varaa paidalle kaksi ehjää rengasta tai palojen kanssa 2¼ ennen tinkimistä. Hansikkaat käyvät hänelle ja `trader`ille.
 - **Väijytykset** ambushMapStep tallentaa chanceSteps ja cooldown, rollPathEncounter lajin (ambush.afterSpecial).
   Taso 1 nyt 60 XP, vaikeus testaamatta. ambushTerrain.ts ja AMBUSH_SCENERY, vanha tunniste → metsäpolku.
   Debug `__map.ambushChance`, `__map.setAmbushChance(1)`.
@@ -208,7 +211,7 @@ Päivitetty 2026-12-24 (Claude, pohja `origin/main` `705b6e5`, `claude/combat-st
 
 Omistajan pelitesti: taisteluaskel normaalinopeudella (liukuuko vartalo, tempo 3,4 m/s, vaihto juoksuun), sydänliemi,
 uudet vaatteet, Louhen taistelu (pakoaika, riimujen vaikeus, äänet) ja uusi matka: kantaako alku pääjuoneen,
-löytyvätkö ensimmäiset markkinat ajoissa, Koivurannan suola, sarvet ja paikkavihjeet. Kirjaa samalla kehitystahti
+löytyvätkö ensimmäiset markkinat ajoissa, rengaspaidan saatavuus, Koivurannan suola, sarvet ja paikkavihjeet. Kirjaa samalla kehitystahti
 ja selviääkö tason 1 sankari kahden soturin väijytyksestä.
 
 ## Ei vielä aloiteta

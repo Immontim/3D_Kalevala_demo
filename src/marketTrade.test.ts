@@ -151,7 +151,7 @@ describe("rantamarkkinoiden tuontitavarat", () => {
   const half = { itemId: "broken_bronze_ring_half", quantity: 1 } as const;
   const twoRings = [{ ...ring, quantity: 2 }];
 
-  it("vaatii kaksi ehjää rengasta myös tingittäessä ja vaihtorahaa pyydettäessä", () => {
+  it("ei hyväksy kahden renkaan hintaa palasina eikä anna paidan hinnasta vaihtorahaa", () => {
     const state = createCampaign();
     state.player.inventory.backpack = "birch_bark_pack";
     const meat = { itemId: "moose_meat", quantity: 10 } as const;
@@ -171,6 +171,38 @@ describe("rantamarkkinoiden tuontitavarat", () => {
     expect(itemCount(saved.player.inventory, "ring_mail")).toBe(1);
     expect(itemCount(saved.player.inventory, "bronze_ring")).toBe(0);
     expect(sellerStock(saved, "smith").ring_mail).toBeUndefined();
+  });
+
+  it("hyväksyy yhdeksän neljännestä eri kokoisina ja varaa koko summan paidalle", () => {
+    const quarter = { itemId: "broken_bronze_ring_quarter", quantity: 1 } as const;
+    for (const offer of [[{ ...quarter, quantity: 9 }], [{ ...half, quantity: 4 }, quarter], [ring, { ...half, quantity: 2 }, quarter]]) {
+      const state = createCampaign();
+      state.player.inventory.backpack = "birch_bark_pack";
+      state.player.inventory.stacks.push(...offer);
+      const result = evaluateTrade(state, "smith", { offer, request: [mail] });
+      if (!result.ok) throw new Error(result.reason);
+      expect(result).toMatchObject({ mailFromPieces: true, overpay: false, changeShortfall: false });
+      expect(itemCount(result.state.player.inventory, "ring_mail")).toBe(1);
+      for (const { itemId } of offer) expect(itemCount(result.state.player.inventory, itemId)).toBe(0);
+      expect(evaluateTrade(state, "smith", { offer, request: [mail, quarter] }, "proposal"))
+        .toMatchObject({ ok: false, reason: "mail-payment" });
+      expect(evaluateTrade(state, "smith", { offer, request: [mail, { itemId: "arrow", quantity: 5 }] }, "proposal"))
+        .toMatchObject({ ok: false, reason: "banned" });
+    }
+  });
+
+  it.each(["leather_gloves", "leather_gloves_black"] as const)("kumpikin vierasmaalainen ottaa hansikkaat %s", (itemId) => {
+    const state = createCampaign();
+    const offer = [{ itemId, quantity: 1 }, half];
+    state.player.inventory.stacks.push(...offer);
+    for (const seller of ["smith", "trader"] as const) {
+      expect(offerableItems(state, seller)).toContainEqual(offer[0]);
+      const request = [{ itemId: seller === "smith" ? "iron_helmet" : "salt_pouch", quantity: 1 }] as const;
+      const result = evaluateTrade(state, seller, { offer, request });
+      if (!result.ok) throw new Error(result.reason);
+      expect(itemCount(result.state.player.inventory, itemId)).toBe(0);
+    }
+    expect(offerableItems(state, "forge")).not.toContainEqual(offer[0]);
   });
 
   it("täydentää vanhan valikoiman vain kerran eikä palauta myytyjä tavaroita", () => {
@@ -436,12 +468,29 @@ describe("travelling merchant", () => {
     return state;
   }
 
-  it("rolls its three goods independently, including full and empty packs", () => {
+  it("rolls its four goods independently, including full and empty packs", () => {
     const roll = (...values: number[]) => () => values.shift()!;
-    expect(rollMerchantStock(roll(0.33, 0.66, 0.33))).toEqual({});
-    expect(rollMerchantStock(roll(0.32, 0.65, 0.32, 0.99))).toEqual({ birch_bark_pack: 1, arrow: 15, barley_flatbread: 6 });
-    expect(rollMerchantStock(roll(0.99, 0.65, 0.99, 0))).toEqual({ arrow: 5 });
-    expect(rollMerchantStock(roll(0.99, 0.66, 0.32))).toEqual({ barley_flatbread: 6 });
+    expect(rollMerchantStock(roll(0.33, 0.66, 0.33, 0.20))).toEqual({});
+    expect(rollMerchantStock(roll(0.32, 0.65, 0.32, 0.99, 0.199))).toEqual({ birch_bark_pack: 1, arrow: 15, barley_flatbread: 6, iron_helmet: 1 });
+    expect(rollMerchantStock(roll(0.99, 0.65, 0.99, 0, 0.9))).toEqual({ arrow: 5 });
+    expect(rollMerchantStock(roll(0.99, 0.66, 0.32, 0.9))).toEqual({ barley_flatbread: 6 });
+  });
+
+  it("saves the helmet and sells it once for 85 instead of 75", () => {
+    const state = customer();
+    state.marketStock!.traveller!.items.iron_helmet = 1;
+    const saved = parseCampaign(serializeCampaign(state))!;
+    const request = [{ itemId: "iron_helmet", quantity: 1 }] as const;
+    expect(merchant.goods(saved)).toContainEqual(request[0]);
+    const half = { itemId: "broken_bronze_ring_half", quantity: 1 } as const;
+    const tusk = { itemId: "boar_tusk", quantity: 1 } as const;
+    saved.player.inventory.stacks.push(tusk);
+    expect(evaluateTrade(saved, merchant, { offer: [half, { itemId: "broken_bronze_ring_quarter", quantity: 1 }], request }))
+      .toMatchObject({ ok: false, reason: "too-small" });
+    const result = evaluateTrade(saved, merchant, { offer: [half, tusk], request });
+    if (!result.ok) throw new Error(result.reason);
+    expect(result.overpay).toBe(false);
+    expect(merchant.stock(parseCampaign(serializeCampaign(result.state))!).iron_helmet).toBeUndefined();
   });
 
   it.each([
