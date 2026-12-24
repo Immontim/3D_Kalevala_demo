@@ -125,9 +125,9 @@ export class CombatStep {
   /**
    * Yksi päivitys. p = vartalon paikka, v = nopeus hahmon omassa koordinaatistossa, front ja rear = jalkojen
    * kotipaikat vartaloon nähden. lunge = etujalan syöksyaskeleen kesto (s) iskun alkaessa, muuten 0;
-   * v on silloin syöksyn nopeus, ei askellusta.
+   * v on silloin syöksyn nopeus, ei askellusta. brace = takajalka ponnistaa paikallaan syöksyn loppuun.
    */
-  update(dt: number, px: number, pz: number, yaw: number, vx: number, vz: number, front: StepHome, rear: StepHome, lunge = 0) {
+  update(dt: number, px: number, pz: number, yaw: number, vx: number, vz: number, front: StepHome, rear: StepHome, lunge = 0, brace = false) {
     const C = COMBAT_STEP;
     const speed = lunge > 0 ? 0 : Math.hypot(vx, vz);
     // Väistö voi päättyä ruudun ennen viimeistä askelta: jalka laskeutuu heti.
@@ -197,7 +197,7 @@ export class CombatStep {
       if (lunge > 0 && f.swing === null) {
         if (f === F && off > 0.05 && f.grounded > lunge) f.lift(lunge);
         // Syöksyssä takajalka jää ponnistamaan ja astuu perään vasta, kun se ei enää yllä.
-        else if (f === R && off > C.hardOverreach && (F.swing === null || F.swing > 0.7)) f.lift(0.16);
+        else if (f === R && !brace && off > C.hardOverreach && (F.swing === null || F.swing > 0.7)) f.lift(0.16);
       }
       // Laskeutumispaikka: vartalo ehtii vielä edetä, ja jalka astuu puoli tukimatkaa kotipaikan edelle.
       const rest = f.swing === null ? 0 : (1 - f.swing) * f.duration;

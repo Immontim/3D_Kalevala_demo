@@ -80,6 +80,8 @@ export function syncVisual(a: Actor, dt: number) {
   const sneaking = a === g.player && g.sneaking && !songState && !choosing
     && (a.state === "idle" || a.state === "talk" || a.state === "weapon-switch");
   f.setFoeDistance(foeDistance(a));
+  const striking = a.state === "windup" || a.state === "release" || a.state === "recovery";
+  f.setStrike(striking ? a.attack.kind : null, striking ? a.state as "windup" | "release" | "recovery" : undefined, a.stateTime, a.timing, a.extraRecovery);
   f.animate(pose, rate, dt, a.moveSpeed, sneaking);
   // Vihollisen terä hehkuu noston aikana: ajoitusvihje.
   const glow = a !== g.player && !isAlly(a) && a.state === "windup" ? Math.min(1, a.stateTime / a.timing.windup) : 0;
