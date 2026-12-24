@@ -4,16 +4,16 @@ Pelikoodi ja integraatio. Mallit [Blender-handoffissa](BLENDER_HANDOFF.md).
 
 ## Nykytila
 
-Päivitetty 2026-12-24 (Claude, pohja `origin/main` `89fb899`, `claude/kylan-vaatteet`, tarkista merge-tila).
+Päivitetty 2026-12-24 (Claude, pohja `origin/main` `a2a8957`, `claude/muori-liemi`, tarkista merge-tila).
 
+- **Muorin sydänliemi ja Karvakorvan kaveri v10.21.00.** Koodi valmis, ei deployattu, omistaja ei ole testannut.
+  Dialogi `homeDialogue.ts`, tekstit `brothText.ts`, pyynnöt `herbNeeds.ts` (`herbs.freshTea` on eri lippu kuin suolaulun
+  `herbs.marshTea`), juominen `map/drink.ts`, koira `engine/dogFriend.ts`. Kyyn voi poimia vain, kun muori odottaa sitä.
 - **Kylän väen vaatteet v10.20.00.** Koodi valmis, ei deployattu, omistaja ei ole testannut. `folkDress.ts` lataa ja pukee,
   `dressParts.ts` liittää osat (myös Pohjan soturit) ja luo olkapään apuluun `upper_arm_half_*`. Väri vaihdetaan
   materiaalista `Kyla_wool`. `handsInFront` pitää pitkähameisen kädet hameen edessä. Kokeiltu asentokuvina, ei
   normaalinopeudella. Naiset eivät saa laulaa kädet levällään: hihat puhkaisevat viitat. [Tulokset](VILLAGE_DRESS_GOAL.md#tulokset).
-- **Tasapainoarvot v10.18.01** omistajan pelitestistä (`WEAPONS.spear.strikeStamina`, `strikeExtra`). Lisähinta koskee myös vihollisia.
-- **Sepän kilvet ja avoin loki v10.18.00.** Ei deployattu, omistaja ei ole testannut.
-  Näytteet `SMITHY_SHIELDS_LOCAL`, näkyvyys `setMarketDisplayStock`. Lokin kutistus ei säily sivulatauksen yli; alle
-  1600 px:n ikkunassa avoin loki peittää osan varusteista.
+- Tehtävälokin kutistus ei säily sivulatauksen yli; alle 1600 px:n ikkunassa avoin loki peittää osan varusteista.
 - **Pohjan soturien vaatteet v10.17.00.** Koodi valmis, ei deployattu, omistaja ei ole testannut. `fighter.ts` `dressPohja`,
   `POHJA_DRESS` (sävyt, kiilto), `withoutBelt`. Vanha asu jää varalle. Ei kokeiltu normaalinopeudella. [Tulokset ja rajat](POHJA_WARRIORS.md#vaatteet-v101700).
 
@@ -211,7 +211,7 @@ Päivitetty 2026-12-24 (Claude, pohja `origin/main` `89fb899`, `claude/kylan-vaa
 
 ## Seuraava tehtävä
 
-Omistajan pelitesti: kylän väen uudet vaatteet pihalla ja torilla, Pohjan soturien vaatteet taistelussa, Louhen taistelu (manan laulun pakoaika, riimujen vaikeus, äänet) ja uusi matka: kantaako alku (tausta, kotiranta, muori, yrttisuo) pääjuoneen, löytyvätkö ensimmäiset markkinat ajoissa ja kantautuuko tieto niistä, sekä
+Omistajan pelitesti: muorin sydänliemi (löytyykö paluu muorille, kantaako yksi päivä), kylän väen uudet vaatteet pihalla ja torilla, Pohjan soturien vaatteet taistelussa, Louhen taistelu (manan laulun pakoaika, riimujen vaikeus, äänet) ja uusi matka: kantaako alku (tausta, kotiranta, muori, yrttisuo) pääjuoneen, löytyvätkö ensimmäiset markkinat ajoissa ja kantautuuko tieto niistä, sekä
 Koivurannan suola, sarvet ja paikkavihjeet. Kirjaa samalla kehitystahti (taso pelastuksissa ja Louhen luona) ja
 selviääkö tason 1 sankari kahden soturin väijytyksestä.
 
@@ -292,6 +292,7 @@ selviääkö tason 1 sankari kahden soturin väijytyksestä.
   viereisestä ruudusta, myös tutkitulla alueella, tai kun toisen talon emäntä neuvoo yhden (kerran
   kuunkierrossa, 2026-11-22); eivät toisen 3D-paikan viereen. Jäniksiä 7–9, joista 1–3 suolla ja 1–3
   paloaukealla (2026-11-21).
+- Muorin sydänliemi: +2/s elämään ja kestävyyteen 1 päivä, kerran kuunkierrossa. Koiran siunaus: +10 elämää 3 päivää (2026-12-24).
 - Ukon siunaus (2026-11-22): +20 kestävyyden yläraja 15 päivää, kerran kuussa yhteensä molemmilla
   kalmistoilla; uhri (pala 3) vain avaa laulunopetuksen eikä anna buffia.
 - Tietäjän mökki ja kaksi kalmistoa arvotaan uudella matkalla rannoille (2026-11-22). Kalmistot vain

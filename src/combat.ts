@@ -596,11 +596,11 @@ export function staminaTick(stamina: number, max: number, regen: number, blockin
   return Math.max(0, Math.min(max, stamina + rate * dt));
 }
 
-/** Elämä dt sekunnin kuluttua. `calm` = sekunteja viime lyönnistä tai torjunnasta askeleen lopussa. */
-export function hpTick(hp: number, max: number, calm: number, dt: number): number {
+/** Elämä dt sekunnin kuluttua. `calm` = sekunteja viime lyönnistä tai torjunnasta askeleen lopussa. `bonus` = siunausten lisä sekunnissa. */
+export function hpTick(hp: number, max: number, calm: number, dt: number, bonus = 0): number {
   if (hp <= 0) return hp;
   const healing = Math.max(0, Math.min(dt, calm - COMBAT.hpRegenDelay));
-  return Math.min(max, hp + COMBAT.hpRegen * healing);
+  return Math.min(max, hp + (COMBAT.hpRegen + bonus) * healing);
 }
 
 /** Kestävyys toteutuneen torjunnan jälkeen. */

@@ -15,7 +15,8 @@ import {
 } from "./longEffects";
 import { applyCampaignStatModifiers, applyMapToSceneTransition, createMapToSceneTransition } from "./transition";
 import { WORLD_MINUTES_PER_DAY } from "./uiState";
-import { effectiveStats, type Modifier } from "../stats";
+import { hpTick } from "../combat";
+import { baseStats, effectiveStats, type Modifier } from "../stats";
 
 const at = (state: CampaignState, minutes: number): CampaignState => ({ ...state, world: { ...state.world, worldMinutes: minutes } });
 
@@ -48,7 +49,7 @@ describe("pitkäkestoiset efektit", () => {
   it("antaa kestävyyden ylärajaan +20 ja summautuu nälän rangaistukseen", () => {
     const blessed = tryAddLongEffect(at(createCampaign(), 0), "ukko_blessing")!;
     expect(longEffectModifiers(blessed)).toEqual([{ id: "long-effect:ukko_blessing:maxStamina", stat: "maxStamina", add: UKKO_BLESSING_STAMINA }]);
-    const base = { maxHp: 100, maxStamina: 100, staminaRegen: 1, power: 10, moveSpeed: 3, damageTaken: 1, damageDealt: 1, turnSpeed: 360, reaction: 0.3 };
+    const base = { maxHp: 100, maxStamina: 100, staminaRegen: 1, hpRegenBonus: 0, power: 10, moveSpeed: 3, damageTaken: 1, damageDealt: 1, turnSpeed: 360, reaction: 0.3 };
     const actor = { base, mods: [] as Modifier[], stats: effectiveStats(base, [], 0), hp: 100, stamina: 100 };
     applyMapToSceneTransition(actor, createMapToSceneTransition("clearing", "battle", 30));   // nälkä −20 %
     applyCampaignStatModifiers(actor, blessed);
@@ -78,7 +79,7 @@ describe("pitkäkestoiset efektit", () => {
     expect(longEffectModifiers(cursed)).toEqual([{ id: "long-effect:pohja_breath:damageDealt", stat: "damageDealt", mul: 0.8 }]);
     const again = addCurse(at(cursed, 3 * WORLD_MINUTES_PER_DAY), "pohja_breath");
     expect(again.player.effects).toEqual([{ id: "pohja_breath", until: (3 + POHJA_BREATH_DAYS) * WORLD_MINUTES_PER_DAY }]);
-    const base = { maxHp: 100, maxStamina: 100, staminaRegen: 1, power: 10, moveSpeed: 3, damageTaken: 1, damageDealt: 1, turnSpeed: 360, reaction: 0.3 };
+    const base = { maxHp: 100, maxStamina: 100, staminaRegen: 1, hpRegenBonus: 0, power: 10, moveSpeed: 3, damageTaken: 1, damageDealt: 1, turnSpeed: 360, reaction: 0.3 };
     const actor = { base, mods: [] as Modifier[], stats: effectiveStats(base, [], 0), hp: 100, stamina: 100 };
     applyCampaignStatModifiers(actor, cursed);
     expect(actor.stats.damageDealt).toBeCloseTo(0.8);
@@ -93,5 +94,15 @@ describe("pitkäkestoiset efektit", () => {
     const out = addCurse(crowded, "pohja_breath");
     expect(out.player.effects.map((effect) => effect.id)).toContain("pohja_breath");
     expect(activeLongEffects(out).length).toBeLessThanOrEqual(LONG_EFFECT_SLOTS);
+  });
+
+  it("sydänliemi nopeuttaa palautumista päivän ja koiran siunaus nostaa elämää kolme päivää", () => {
+    const start = at(createCampaign(), 0);
+    const both = tryAddLongEffect(tryAddLongEffect(start, "heart_broth")!, "dog_friend")!;
+    const base = baseStats("hero"), stats = effectiveStats(base, longEffectModifiers(both), 0);
+    expect(stats).toMatchObject({ hpRegenBonus: 2, staminaRegen: base.staminaRegen + 2, maxHp: base.maxHp + 10 });
+    expect(hpTick(50, 100, 10, 1, stats.hpRegenBonus)).toBeCloseTo(53);
+    expect(activeLongEffects(at(both, 1.01 * WORLD_MINUTES_PER_DAY)).map((e) => e.id)).toEqual(["dog_friend"]);
+    expect(activeLongEffects(at(both, 3.01 * WORLD_MINUTES_PER_DAY))).toEqual([]);
   });
 });

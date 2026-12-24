@@ -1,9 +1,10 @@
 import type { Language } from "../i18n";
-import { itemCount, type CampaignState, type SiteInstance } from "../map/campaign";
+import { itemCount, taggedItemCount, type CampaignState, type SiteInstance } from "../map/campaign";
 import { HEALING_ESKER_ID } from "../map/huntGrounds";
 import { LAKE_FARM_SITE_ID, LOUHI_CAIRN_ID, MUORI_SITE_ID, HERB_BOG_SITE_ID, OFFERING_CAIRN_ID, SAGE_SITE_ID, instanceSiteDefinition, siteUnlocked } from "../map/sites";
 import { FIRST_RAIDER_CAMP_ID, SECOND_RAIDER_CAMP_ID, raiderCharmTaken } from "../map/storySites";
 import { resolveSiteId } from "./instances";
+import { BROTH_MEAT, FRESH_PLANT_FLAG } from "./herbNeeds";
 import { counterValue } from "./state";
 import { LAKE_FARM_HIDES } from "./lakeFarmDialogue";
 
@@ -120,6 +121,23 @@ const QUESTS: Readonly<Record<string, (context: QuestContext) => QuestStep | und
       fi: "Muori opettaa Suolaulun, jos tuot hänelle läheiseltä suolta kalman kyyn ja suonsilmän suopursun.",
       en: "The old woman will teach you the Swamp Song if you bring her a grave viper and marsh tea from the nearby bog.",
       siteId: HERB_BOG_SITE_ID,
+    };
+  },
+  "heart-broth": ({ state, has }) => {
+    if (!has("muori.brothAsked")) return;
+    const meat = taggedItemCount(state.player.inventory, "meat") >= BROTH_MEAT;
+    if (!has(FRESH_PLANT_FLAG)) return {
+      fi: `Hae muorin sydänliemeen tuore suopursu suolta${meat ? ". Lihaa on jo tarpeeksi." : " ja kaksi palaa lihaa."}`,
+      en: `Fetch fresh marsh tea from the bog for the old woman's heart broth${meat ? ". You already have enough meat." : ", and two pieces of meat."}`,
+      siteId: HERB_BOG_SITE_ID,
+    };
+    return meat ? {
+      fi: "Suopursu ja liha ovat mukana. Vie ne muorille sydänliemeen.",
+      en: "You have the marsh tea and the meat. Take them to the old woman for the heart broth.",
+      siteId: MUORI_SITE_ID,
+    } : {
+      fi: "Tuore suopursu on mukana. Hanki vielä kaksi palaa lihaa muorin sydänliemeen.",
+      en: "You have the fresh marsh tea. The old woman's heart broth still needs two pieces of meat.",
     };
   },
   "raider-trail": ({ state, has, knows }) => {

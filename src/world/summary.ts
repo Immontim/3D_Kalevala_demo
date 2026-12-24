@@ -46,6 +46,7 @@ export function describeCondition(cond: Condition, data: WorldData): string {
     case "marketChance": return `tämän markkinan arpa "${cond.salt}" osuu (${Math.round(cond.chance * 100)} %)`;
     case "sameMarket": return `${data.counters[cond.counter]?.label ?? cond.counter} on tämä markkina`;
     case "marketLastDay": return "on markkinan viimeinen päivä";
+    case "siteExists": return `karttapaikka "${cond.siteId}" on tässä tallennuksessa`;
     case "siteKnown": return `karttapaikka "${cond.siteId}" on pelaajan tiedossa`;
     case "merchantDirectionAvailable": return cond.destination === "farm"
       ? "kauppias tietää maatilan, eikä pelaaja tunne vielä kumpaakaan maatilaa"

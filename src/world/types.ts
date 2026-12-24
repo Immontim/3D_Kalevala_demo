@@ -53,6 +53,8 @@ export type Condition =
   | { kind: "marketLastDay" }
   /** Karttapaikka tai rooli (`@archerYard`) on pelaajan tiedossa. */
   | { kind: "siteKnown"; siteId: string }
+  /** Karttapaikka on tässä tallennuksessa (vanhoilta matkoilta voi puuttua paikkoja). */
+  | { kind: "siteExists"; siteId: string }
   | { kind: "raiderTipAvailable"; npcId: "emanta" | "emanta_b" | "urho" }
   | { kind: "merchantDirectionAvailable"; destination: MerchantDestination }
   /** Kartalla on metsästysapaja, jota pelaaja ei vielä tunne. */

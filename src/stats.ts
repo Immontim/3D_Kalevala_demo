@@ -12,6 +12,8 @@ export interface Stats {
   maxStamina: number;
   /** Kestävyyden palautuminen sekunnissa. */
   staminaRegen: number;
+  /** Lisä sankarin elämän palautumiseen sekunnissa (`COMBAT.hpRegen` päälle; muorin sydänliemi +2). */
+  hpRegenBonus: number;
   /** Lyöjän voima: vahingon perusarvo ennen aseen ja iskun kertoimia. */
   power: number;
   /** Kävelynopeus, m/s. */
@@ -47,6 +49,7 @@ export function baseStats(character: string, wave = 0): Stats {
     maxHp: c.hp + WAVES.hpPerWave * wave,
     maxStamina: c.stamina,
     staminaRegen: c.staminaRegen,
+    hpRegenBonus: 0,
     power: c.power + WAVES.powerPerWave * wave,
     moveSpeed: c.moveSpeed,
     damageTaken: 1,

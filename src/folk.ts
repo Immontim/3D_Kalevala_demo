@@ -1716,6 +1716,11 @@ export function animalPose(id: string): { x: number; z: number; yaw: number; mov
   return a ? { x: a.x, z: a.z, yaw: a.yaw, moving: a.moving } : null;
 }
 
+/** Onko koira juossut pelaajaa vastaan tällä käynnillä? */
+export function dogHasGreeted(): boolean {
+  return animals.get("koira")?.dog?.hasGreeted === true;
+}
+
 /** Savutesteille: koira juoksee vastaan seuraavalla pelaajan liikkeellä (`__world.dogGreet()`). */
 export function dogGreetNext(): boolean {
   const d = animals.get("koira")?.dog;
