@@ -135,7 +135,7 @@ describe("pisto", () => {
       expect(hit.pitch.L).toBeGreaterThan(30);
       const push = out.filter((o) => o.stage === "release");
       expect(step(push.map((o) => o.ball.clone().setY(0)))).toBeLessThan(0.012);
-      for (const o of push) expect(o.ball.y).toBeLessThan(0.025);
+      for (const o of push) expect(o.ball.y).toBeLessThan(0.02);
       expect(hit.toe.y).toBeLessThan(0.02);
       // Kärki pysyy vyötärön ja hartian välissä keskilinjan tuntumassa koko työnnön, eikä terä leikkaa vartaloa.
       for (const o of out.filter((o) => o.stage === "release")) { expect(o.tip.y).toBeGreaterThan(0.75); expect(Math.abs(o.tip.x)).toBeLessThan(0.35); }
@@ -260,6 +260,60 @@ describe("iskujen yhteiset ehdot", () => {
       expect(up.at(-1)!.footR.z - up.at(-1)!.footL.z).toBeGreaterThan(0.46);
     }
   }, 60000);
+
+  it("pitää ponnistavan päkiän maassa osumaan asti myös raskaan iskun pitkässä syöksyssä", async () => {
+    for (const [name, look] of [...BODIES, ["kirves", AXE]] as typeof BODIES) for (const kind of ["thrust", "slash"] as const) {
+      if (name === "kirves" && kind === "thrust") continue;
+      const s = STRIKES[kind].heavy, f = await ready(look), { out, hit } = thrust(f, s.timing, s.lunge, undefined, kind), push = out.filter((o) => o.stage === "release");
+      expect(step(push.map((o) => o.ball.clone().setY(0))), `${name} ${kind}`).toBeLessThan(0.012);
+      for (const o of push) expect(o.ball.y, `${name} ${kind}`).toBeLessThan(0.02);
+      expect(Math.max(...out.slice(1).map((o, i) => Math.abs(o.hips.y - out[i].hips.y)))).toBeLessThan(0.0405);
+      expect(hit.elbow).toBeGreaterThan(155);
+      expect(hit.tip.z).toBeGreaterThan(name === "kirves" ? 1.3 : 1.4);
+      expect(Math.abs(yawOf(hit.blade))).toBeLessThan(25);
+    }
+  }, 60000);
+
+  it("ei nykäise jalkoja, kun torjunta tai horjahdus katkaisee iskun missä tahansa ruudussa", async () => {
+    type Foot = { x: number; z: number; swing: number | null };
+    for (const [kind, w] of [["thrust", "light"], ["thrust", "heavy"], ["slash", "light"], ["slash", "heavy"]] as const) {
+      const s = STRIKES[kind][w], T = s.timing, first = Math.ceil(T.windup * 60), last = Math.ceil((T.windup + T.release) * 60) + 1;
+      for (const pose of ["block", "stagger", "guard"] as const) for (let cut = first; cut <= last; cut++) {
+        const f = await ready(HERO), feet = (f as unknown as { combatStep: Record<"front" | "rear", Foot> }).combatStep;
+        f.setFoeDistance(2);
+        for (let i = 0; i < 40; i++) { f.setStrike(null); f.animate(POSES.guard, 8, 1 / 60, 0); }
+        const at = () => { f.root.updateMatrixWorld(true); return { R: sole(f, "R"), L: sole(f, "L"), up: { R: feet.front.swing !== null, L: feet.rear.swing !== null } }; };
+        let was = at(), moved = 0, left = f.root.worldToLocal(f.root.getObjectByName("hand_L")!.getWorldPosition(new Vector3()));
+        const v = { R: new Vector3(), L: new Vector3() };
+        for (let i = 1; i < cut + 50; i++) {
+          const t = i / 60, on = i < cut, stage = t < T.windup ? "windup" : t < T.windup + T.release ? "release" : "recovery";
+          if (on && stage === "release") {
+            const u = Math.min(1, (t - T.windup) / (T.release * COMBAT.strikePoint)), done = (1 - (1 - u) ** 2) * s.lunge;
+            f.root.position.z += done - moved; moved = done;
+          }
+          if (on) f.setStrike(kind, stage, t, T); else f.setStrike(null);
+          f.animate(!on ? POSES[pose] : stage === "windup" ? POSES[`${kind}Windup`] : stage === "release" ? POSES[`${kind}Strike`] : POSES.guard, on ? 23 : pose === "guard" ? 10 : 14, 1 / 60, 0);
+          const now = at(), hand = f.root.worldToLocal(f.root.getObjectByName("hand_L")!.getWorldPosition(new Vector3()));
+          const why = `${kind} ${w} ${pose} ${cut} @${i}`;
+          for (const side of ["R", "L"] as const) {
+            const d = now[side].map((p, q) => p.clone().sub(was[side][q]).setY(0)), least = d[0].length() < d[1].length() ? d[0] : d[1];
+            if (i >= cut) {
+              const down = !now.up[side] && !was.up[side] && [now, was].every((o) => Math.min(...o[side].map((p) => p.y)) < 0.012);
+              if (down) expect(least.length(), `${why} ${side} maassa`).toBeLessThan(0.012);
+              else {
+                expect(least.length(), `${why} ${side} ilmassa`).toBeLessThan(0.1 + v[side].length() * 0.5);
+                // Eteen heilahtava jalka ei käänny takaisin yhdessä ruudussa.
+                if (v[side].z > 0.03) expect(least.z, `${why} ${side} suunta`).toBeGreaterThan(-0.012);
+              }
+            }
+            v[side].copy(least);
+          }
+          if (i >= cut) expect(hand.distanceTo(left), `${why} vapaa käsi`).toBeLessThan(0.3);
+          left = hand; was = now;
+        }
+      }
+    }
+  }, 120000);
 
   it("ei siirrä maassa olevaa jalkaa, kun liike alkaa palautuksen lopussa tai sen jälkeen", async () => {
     type Feet = Record<"front" | "rear", { x: number; z: number; swing: number | null }>;

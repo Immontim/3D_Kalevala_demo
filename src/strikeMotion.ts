@@ -81,7 +81,7 @@ export const THRUST_TRACK: StrikeTrack = {
     recovery: { legs: [0.1, 0.9], torso: [0.1, 0.9], hand: [0, 0.95], blade: [0, 0.95], free: [0.1, 0.95] },
   },
   toBack: [0, 0.5], toGuard: [0.2, 0.95],
-  rearReach: 1,
+  rearReach: 1.3,
 };
 
 /**
@@ -109,7 +109,7 @@ export const SLASH_TRACK: StrikeTrack = {
     recovery: { legs: [0.15, 0.9], torso: [0.12, 0.9], hand: [0, 0.95], blade: [0, 0.95], free: [0.12, 0.95] },
   },
   toBack: [0.08, 0.65], toGuard: [0.35, 1],
-  rearReach: 1,
+  rearReach: 1.3,
   swing: {
     through: {
       yaw: 0.95, pitch: 0.24, hips: 0.65, crouch: 0.2, shift: 0.05, heel: 0.55,
