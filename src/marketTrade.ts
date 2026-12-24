@@ -18,7 +18,8 @@ const ASK_VALUES: Record<StockItem, number> = {
   dried_fish: 8, barley_flatbread: 5,
   broken_bronze_ring_quarter: 25, broken_bronze_ring_half: 50,
 };
-const MERCHANT_ASK_VALUES: Partial<Record<StockItem, number>> = { birch_bark_pack: 25, arrow: 4, barley_flatbread: 5 };
+const MERCHANT_ASK_VALUES: Partial<Record<StockItem, number>> = { birch_bark_pack: 25, arrow: 4, barley_flatbread: 5, iron_helmet: 85 };
+const GLOVE_VALUES = { leather_gloves: 25, leather_gloves_black: 30 };
 const HUNT_TROPHY_VALUES = { moose_hide: 40, boar_tusk: 35, large_boar_tusk: 50 };
 const BRONZE_VALUES: Partial<Record<ItemId, number>> = {
   bronze_ring: 100, broken_bronze_ring_half: 50, broken_bronze_ring_quarter: 25,
@@ -35,9 +36,9 @@ const SMITH_VALUES = {
   ...HUNT_TROPHY_VALUES, moose_antlers: 30,
 };
 const BUY_VALUES: Record<TradeSeller, Partial<Record<ItemId, number>>> = {
-  smith: SMITH_VALUES,
+  smith: { ...SMITH_VALUES, ...GLOVE_VALUES },
   forge: SMITH_VALUES,
-  trader: { ...BRONZE_VALUES, ...HUNT_TROPHY_VALUES },
+  trader: { ...BRONZE_VALUES, ...HUNT_TROPHY_VALUES, ...GLOVE_VALUES },
   housewife: { ...BRONZE_VALUES, hare_meat: 11, boar_meat: 13, moose_meat: 13, salt_pouch: 50 },
   maid: { ...BRONZE_VALUES, ...FOOD_VALUES, bronze_spiral_clasp: 45, moose_hide: 35, boar_tusk: 30, large_boar_tusk: 45 },
 };
@@ -51,7 +52,7 @@ export type TradeFailure = "empty" | "too-small" | "unwanted" | "sold-out" | "mi
   | "banned" | "strict" | "distrust" | "haggle-refused" | "mail-payment";
 export type TradeResult =
   | { ok: false; reason: TradeFailure; state?: CampaignState }
-  | { ok: true; state: CampaignState; overpay: boolean; changeShortfall: boolean };
+  | { ok: true; state: CampaignState; overpay: boolean; changeShortfall: boolean; mailFromPieces: boolean };
 
 export function tradeStep(item: ItemId): number {
   return item === "arrow" ? 5 : 1;
@@ -62,11 +63,12 @@ function tradeable(stack: ItemStack): boolean {
   return !ITEMS[stack.itemId].wears || itemCondition(stack) >= TRADE_MIN_CONDITION;
 }
 
-export function offerableItems(state: CampaignState): ItemStack[] {
+export function offerableItems(state: CampaignState, seller?: TradeSeller | MerchantTrade): ItemStack[] {
+  const items = seller === "smith" || seller === "trader" ? BUY_VALUES.smith : SMITH_VALUES;
   const quantities = new Map<ItemId, number>();
   for (const stack of state.player.inventory.stacks) {
     const { itemId, quantity } = stack;
-    if (Object.hasOwn(SMITH_VALUES, itemId) && tradeable(stack)) quantities.set(itemId, (quantities.get(itemId) ?? 0) + quantity);
+    if (Object.hasOwn(items, itemId) && tradeable(stack)) quantities.set(itemId, (quantities.get(itemId) ?? 0) + quantity);
   }
   return Array.from(quantities, ([itemId, quantity]) => ({ itemId, quantity }));
 }
@@ -152,11 +154,13 @@ export function evaluateTrade(state: CampaignState, seller: TradeSeller | Mercha
     cost += price * quantity;
   }
 
-  // Varaa kaksi ehjää rengasta paidalle. Muita tuotteita voi vaihtaa samalla kertaa,
-  // mutta vaihtoraha tai tinkiminen ei saa syödä paidan osuutta.
-  const mailCost = incoming.some(({ itemId }) => itemId === "ring_mail") ? ASK_VALUES.ring_mail : 0;
-  if (mailCost && ((offered.find(({ itemId }) => itemId === "bronze_ring")?.quantity ?? 0) < 2
-    || bronzeValue(offered) - bronzeValue(requested) < mailCost)) {
+  // Varaa paidan hinta ennen vaihtorahaa ja tinkimistä. Palojen sulatus maksaa neljänneksen.
+  const buysMail = incoming.some(({ itemId }) => itemId === "ring_mail");
+  const mailFromPieces = buysMail && !offered.some(({ itemId, quantity }) => itemId === "bronze_ring" && quantity >= 2);
+  const surcharge = mailFromPieces ? ASK_VALUES.broken_bronze_ring_quarter : 0;
+  const mailCost = buysMail ? ASK_VALUES.ring_mail + surcharge : 0;
+  cost += surcharge;
+  if (buysMail && bronzeValue(offered) - bronzeValue(requested) < mailCost) {
     return { ok: false, reason: "mail-payment" };
   }
   const prices = marketSeller ? BUY_VALUES[marketSeller] : MERCHANT_BUY_VALUES;
@@ -247,6 +251,7 @@ export function evaluateTrade(state: CampaignState, seller: TradeSeller | Mercha
   return {
     ok: true,
     overpay: surplus > 0,
+    mailFromPieces,
     changeShortfall,
     state: rewardOnce({
       ...state,

@@ -134,7 +134,7 @@ export function mountTrade(seller: TradeSeller | MerchantTrade, host: HTMLElemen
       : result.reason === "banned" ? "banned"
         : !goods.length ? "soldOut"
           : strict && result.reason === "empty" ? "strict" : FAILURE_STATUS[result.reason]);
-    const inventory = offerableItems(state);
+    const inventory = offerableItems(state, seller);
     const layout = document.createElement("div");
     layout.className = "trade-columns";
     layout.append(column("trade.offer", inventory, offered, "offer"), column("trade.request", goods, requested, "request"));
@@ -150,9 +150,13 @@ export function mountTrade(seller: TradeSeller | MerchantTrade, host: HTMLElemen
     actions.className = "trade-actions";
     function submit(mode: "direct" | "proposal") {
       let failure: TradeFailure | undefined;
+      let mailFromPieces = false;
       const update = store.update((current) => {
         const checked = evaluateTrade(current, seller, offer, mode);
-        if (checked.ok) return checked.state;
+        if (checked.ok) {
+          mailFromPieces = checked.mailFromPieces;
+          return checked.state;
+        }
         failure = checked.reason;
         return checked.state ?? current;
       });
@@ -163,7 +167,7 @@ export function mountTrade(seller: TradeSeller | MerchantTrade, host: HTMLElemen
         requested.clear();
         // Matkalaisten auttajan maine kuuluu noin joka toisessa tinkimällä syntyneessä kaupassa.
         const goodwill = store.get().engine.flags["travellers.goodwill"] && Math.random() < 0.5;
-        render(mode !== "proposal" ? "accepted" : goodwill ? "haggleGoodwill" : "haggleAccepted");
+        render(mailFromPieces ? "mailFromPieces" : mode !== "proposal" ? "accepted" : goodwill ? "haggleGoodwill" : "haggleAccepted");
       }
     }
     const confirm = button(t("trade.confirm"), () => submit("direct"));
