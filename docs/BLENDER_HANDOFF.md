@@ -1,6 +1,6 @@
 # Blender handoff — 3D Kalevala
 
-Kanoninen Blender-mallien ja asset-putkien nykytila. Työtavat ovat `docs/BLENDER_WORKFLOW.md`:ssä. Pidä tämä alle noin
+Kanoninen Blender-mallien ja asset-putkien nykytila. Työtavat: `BLENDER_WORKFLOW.md`. Pidä tämä alle noin
 250 rivin / 20 kt:n. Pelikoodin ja integraation tila on
 `docs/AGENT_HANDOFF.md`:ssä.
 
@@ -47,12 +47,11 @@ Päivitetty 2026-12-24 (Claude, `claude/matkavaen-vaatteet`, tarkista merge-tila
 
 - **Taisteluhansikkaat** (`gloves.glb`, 702 kt; `gloves.py`, taustalla alle minuutti). Solmut `hanskat_hero|pohja|f|tanakka|hoikka`
   (noin 3 200 kolmiota/vartalo) luurangoissa `RIG_*` samoilla luiden nimillä; suojan alku ja loppu vartaloittain `FILES`issa.
-  `G_Nahka` = `brown_leather`, pelissä musta (`GLOVE_TINT.black`). Skripti keskeyttää, jos sormiluilla on painoa tai läppä
-  tulee alle 1 mm:n päähän otekanavasta. Riski: taivutuksessa läpän reuna painuu ihoon.
+  `G_Nahka` = `brown_leather`, pelissä musta (`GLOVE_TINT.black`). Riski: taivutuksessa läpän reuna painuu ihoon.
 
 - **Iso tuohikontti** (`large_pack.glb`, `large_pack.py`, taustalla): staattinen `iso_tuohikontti` kulkukauppiaan kontista,
-  XYZ 0,453 × 0,657 × 0,389 m, pohja y=0, läppä +Z. Sovitukset on mitoitettu nykyiselle lähteelle.
-- **Rantapolku** (`shore.glb`, `shore.py`, v09.24). `rantamanty_a/b` ja `rantakoivu_a` kallistuvat
+  XYZ 0,453 × 0,657 × 0,389 m, pohja y=0, läppä +Z.
+- **Rantapolku** (`shore.glb`, `shore.py`). `rantamanty_a/b` ja `rantakoivu_a` kallistuvat
   veden puolelle (−Y), juuret olettavat törmän reunan 0,4 m eteen. `rantatorma_a/b` (3,0 / 2,5 m)
   ovat avoimia levyjä z=0…−1,8 m, peli rivittää 2,45 m:n välein. `rantatorma_paa_o/v` sulkee penkan pään:
   origo avoimessa alkupäässä, kaartuu ±X:stä maalle ja painuu maan sisään.
@@ -61,19 +60,19 @@ Päivitetty 2026-12-24 (Claude, `claude/matkavaen-vaatteet`, tarkista merge-tila
 - **Kyläläisten yhteiset leikkeet** (`folk_clips_m.glb`, `folk_clips_f.glb`). Peli ei vielä käytä.
   `folk_clips.py` ajetaan `characters.blend`in kopiolla. Lepoasento sama kuin villagers-, smithfolk- ja
   marketfolk-tiedostoissa. 10 leikettä sukupuolta kohti, istuinkorkeus 0,44 m. `docs/FOLK_CLIPS_INTEGRATION.md`.
-- **Koiran ja possun leikkeet** (`animal_clips.py`; pelissä v09.13:sta): koira `kavely` 0,72 m/s, `ravi` 1,78, `istuu`, `tassu`;
+- **Koiran ja possun leikkeet** (`animal_clips.py`): koira `kavely` 0,72 m/s, `ravi` 1,78, `istuu`, `tassu`;
   possu `kavely`, `seisoo`, `tonkii`. Ei laukkaa, kääntymistä, haistelua eikä possun makuuta.
 
 - **Matkaväki** (`kulkukauppias.glb`, `matkamies.glb`, `matkanainen.glb`, `matkavaki.json`; `char_travel.py` + `travel_*.py`,
   `characters.blend`in kopiolla). Kaikki tiedot: `docs/TRAVELLERS_INTEGRATION.md`. Uusi hahmo = rivi `PEOPLE`-tauluun ja
   oma `build_<nimi>`; uusi asu = rivi `OUTFITS`iin (`travel_export.py`).
 
-- **Tietäjän koti** (`assets/sagehome.glb`, 0,9 Mt; `sagehome.py`, taustalla alle minuutti; pelissä v09.06:sta): `koju`,
+- **Tietäjän koti** (`assets/sagehome.glb`, 0,9 Mt; `sagehome.py`, taustalla alle minuutti): `koju`,
   `poyta_matala`, `penkki_matala` ja `karajakivi_a`–`c`. Mitat skriptin alussa.
 - **Pensaat** (`bushes.glb`, `bushes.py`): jyrkässä rinteessä alareunasta näkyy varsia alarinteen puolella.
 
 - **Runolaulaja eli toinen tietäjä** (`assets/runolaulaja.glb`, 2,4 Mt; `char_runolaulaja.py` + `runo_kirjonta.py`, taustalla
-  `characters.blend`in kopiolla alle minuutti; oma lähde `assets-src/runolaulaja.blend`, ei Gitissä). Pelissä v09.06:sta (`folkSeat.ts`).
+  `characters.blend`in kopiolla alle minuutti; oma lähde `assets-src/runolaulaja.blend`, ei Gitissä). Pelissä `folkSeat.ts`.
   `char_runolaulaja` 32 000 kolmiota, 1,55 m, samat 23 luuta, oma lepoasento. `kantele` (864 kolmiota) on oma solmunsa:
   `mount_kantele`n (lantioluu) lapseksi nollaan = sylissä. Leikkeet 4 s silmukkana: `istuu` (kädet reisillä; **ei kanteletta
   sylissä**, kädet menisivät läpi), `soitto` ja `kuuntelee` (kädet lepäävät kielillä, katse edessä; puheen ajaksi).
@@ -85,7 +84,7 @@ Päivitetty 2026-12-24 (Claude, `claude/matkavaen-vaatteet`, tarkista merge-tila
   `BLENDER_WORKFLOW.md`, "Tarkistus"): kaikki kypärät (`helmet_*`) ja kilpien metalliosat, tietäjän viitta ja kotelo,
   jousineidon huotra sekä osa emännän vaatteista ja koristenauhoista. Kypärän metalli on lisäksi yksipuolinen.
 
-- **Markkinapaikka** (pelissä v08.16:sta): `market_boat.glb`, `market.glb`, `market_goods.glb`, `marketfolk.glb` ja
+- **Markkinapaikka**: `market_boat.glb`, `market.glb`, `market_goods.glb`, `marketfolk.glb` ja
   `marketfolk_f.glb`; skriptit, solmut ja mitat `docs/MARKET_INTEGRATION.md`. Toinen viltti on koodilla (tyhjä `viltti`-malli puuttuu).
 - **Pohjan soturit ja kirveet** (`pohja_tanakka.glb`, `pohja_hoikka.glb`, `kirveet.glb`; `char_pohja.py`):
   toteutusohje ja mittaukset `docs/POHJA_WARRIORS.md`. Pelissä v08.07:stä (taistelijoina; integraatio
@@ -97,7 +96,7 @@ Päivitetty 2026-12-24 (Claude, `claude/matkavaen-vaatteet`, tarkista merge-tila
 
 - **Metsän LOD- ja reuna-assetit** (`assets/forest_lod.glb`, 1,6 Mt; `forest_lod.py`, taustalla noin 2 min, lukee
   valmiin `forest.glb`:n): `<puu>_lod1` (päärunko + kolme valaisematonta kuvakorttia, atlas 2048², glTF MASK),
-  `metsaseina` ja `juurakko`. Mitat skriptin alussa. Pelissä v06:sta; valaisematon atlas korjataan `world.ts`:n
+  `metsaseina` ja `juurakko`. Mitat skriptin alussa. Valaisematon atlas korjataan `world.ts`:n
   `LOD_TINT`illä (`M_BarkLOD` × 0,62).
 - **Järvenranta** (`lakeside.glb`, `lakeside.py`, lukee `homestead.py` ja `household.py`).
   `keittopaikka` sisältää tyhjät `mount_tuli` ja `mount_pata`. Mitat ja törmäykset skriptissä.
@@ -106,7 +105,8 @@ Päivitetty 2026-12-24 (Claude, `claude/matkavaen-vaatteet`, tarkista merge-tila
   lapseksi nollasijaintiin ja -kiertoon. `char_hero_hihna` (72 kolmiota) on kilven kantohihna; `char_`-alkuisena
   `Fighter.build` poistaa sen, rauhassa se jätetään näkyviin. Kypärä on oma kappaleensa.
 - **Otekanavat** (lepoasento, Blenderin koordinaatit; peliin x, z, -y): tietäjän koverrettu nyrkki käy `GRIP_P`/`GRIP_D`lla
-  (`char_build.py`, pelissä `GRIP_CHANNEL`). Jousineidon nyrkkiä ei ole koverrettu (`carve=False`); vasen kanava on arvio:
+  (`char_build.py`, pelissä `GRIP_CHANNEL`). Jousineidon nyrkkiä ei ole koverrettu (`carve=False`), ja sormet taipuvat
+  vasta kärjistä, joten miekkakäsi näyttää avoimelta: tarvitaan oma otekäsi kuten `hero_grip`. Vasen kanava on arvio:
   piste (0,385; -0,058; 0,769), suunta (-0,283; -0,795; -0,537), oikea peilikuva x:n suhteen. Kahva uppoaa nyrkkiin.
 - **Sormiluut** (`char_rig.py`: `finger_setup`, `add_fingers`): `finger1..3_L/R` molemmilla luurangoilla, lepo nyrkki,
   luun paikallinen Z koukistaa (avautuu +1,25/+1,5/+0,9 rad). Neljä sormea liikkuu levynä, peukalo jää `hand_*`lle.
@@ -115,16 +115,15 @@ Päivitetty 2026-12-24 (Claude, `claude/matkavaen-vaatteet`, tarkista merge-tila
   peli piilottaa sen kilven ollessa selässä, koodi AGENT_HANDOFF) sekä tyhjät `mount_huotra_f` (lantioluu) ja
   `mount_kilpi_selka_f` (rintaluu; (0; 0,205; 1,17), alareuna 0,16 rad taaksepäin). `char_jousineito_base`ssa ei ole
   viiniä ja olkaviitta on selässä enintään 4 cm vartalosta (`mantle_parts(back_clear)`); NPC-jousineito ennallaan.
-  Kilven väli vartaloon, rengaspaitaan ja hihnaan ≥ 1,3 cm levossa ja kävelyn/juoksun ääriasennoissa (taustamittaus
-  `characters.blend`in kopiolla; vain `build_hero_f_gear` + `build_jousineito_modular` + `export_folk`, muu GLB pysyi
-  bitilleen samana). Kilpi on 7–11 cm irti vyötäröstä. Huotra menee kävellessä reiden läpi kuten miehen.
+  Kilven väli vartaloon, rengaspaitaan ja hihnaan ≥ 1,3 cm levossa ja kävelyn/juoksun ääriasennoissa (vienti:
+  `build_hero_f_gear` + `build_jousineito_modular` + `export_folk`). Huotra menee kävellessä reiden läpi kuten miehen.
 - **Hävitetty ranta** (`lakeruin.glb`, `lakeruin.py`, lukee `lakeside.py`).
-  Verilammikoiden väri verteksiväreistä (`M_Blood` valkoinen, kiiltävä).
+  Veren väri verteksiväreistä.
 - **Kalmisto** (`assets/cairnfield.glb`, 5,0 Mt; `cairnfield.py`, taustalla, lukee ensin `homestead.py`:n ja
   `household.py`:n; `trees.py` omaan nimiavaruuteensa; esikatselu `KALEVALA_PREVIEW`): `kuppikivi` (26 000 kolmiota;
   lakipinta 2,2 x 1,75 m, 11 kuppia ja ura korkeuskentässä, helma 0,3 m maan alla), `roykkio_a`–`d` (sammalkumpu
   `M_CairnMoss` ja 40–60 kiveä, 8 600–14 600 kolmiota/malli) ja `karsikko` (2 600; 14 m mänty, oksat tyngiksi 11 m:iin).
-  Mitat ja törmäysehdotukset skriptin alun kommentissa. Kupit ovat pieniä (`cup_depth`, `CUPS`); röykkiöiden kivet
+  Mitat ja törmäykset skriptin alussa. Kupit ovat pieniä (`cup_depth`, `CUPS`); röykkiöiden kivet
   matalapolygonisia, samaa mallia käytetään kahdesti eri kierrolla.
 - **Modulaariset sankariosat** (`char_build.py`: `build_hero_modular`, `legs_trousers_wraps`, `legs_shoes`,
   `legs_greaves`, `foot_skin_parts`, `belt_flange`; naiselle `char_folk.py`: `build_jousineito_modular`,
@@ -134,9 +133,10 @@ Päivitetty 2026-12-24 (Claude, `claude/matkavaen-vaatteet`, tarkista merge-tila
   kampanjavarusteiden mukaan. Kolmiot: base noin 28 000, mail 2 800–3 200, greaves 260, shoes 4 700; base kopioi
   kokonaisen hahmon, joten `characters.glb` on 7,1 Mt ja `villagers_f.glb` 5,0 Mt. Base = asu ilman rengaspaitaa ja
   kenkiä (paljas jalkaterä `foot_skin_parts`, vyön `flange` estää leijumisen); naisen rengashelma on jokaisella
-  säteellä ≥ 1,2 cm tunikan helman ulkopuolella. Tarkistus `char_modular_check.py` (`check_set("hero"|"fem")`, viisi
-  asentoa). Ääriasennossa (jalka eteen yli 0,35 rad) tunika pistää rengashelman läpi kuten legacyssa; naisen
-  säärisuojat jäävät housujen alle polvessa.
+  säteellä ≥ 1,2 cm tunikan helman ulkopuolella. Tarkistus `char_modular_check.py`.
+- **Naissankarin helma** (`jousi_skirt.py`, pelkkä Python ja numpy, noin 2 min; asennot `jousi_poses.json`): painottaa valmiin
+  `villagers_f.glb`:n `_base`- ja `_mail`-helmat pelin asennoista ja tekee lahkeen alaosan uudelleen. Pohja commitista `66005e6`:
+  **jos `char_folk.py` vie tiedoston uudelleen, vaihda pohja ja aja tämä perään.** Reisi ≤ 0,6 cm helmasta läpi (juoksu).
 - **Pihapiiri** (`homestead.py` → `build_homestead()`). Kuoppatalon kulkukuilun mitat myös `src/world.ts`:ssä.
   `yard.glb` (`yard.py`): `sikolatti` 2,9 × 2,4 m ja `kanakoppi` (orsi 0,6 m), etusivu −Y, origo pohjan keskellä.
 - **Taloesineet** (`household.glb`, `household.py`). Pöytä 2,12 × 0,94 m, pinta 0,76 m. Vuode `BED_TOP` 0,50 m.
@@ -155,7 +155,7 @@ Päivitetty 2026-12-24 (Claude, `claude/matkavaen-vaatteet`, tarkista merge-tila
   `kukko` ja `kana_b`). Juurisolmu on eläimen nimi, origo jalkojen välissä, nokka -Y, koko metreinä. Omissa tiedostoissa
   (luiden nimet menevät päällekkäin), materiaali `M_AN_*`. `key_static_channels` kirjoittaa leikkeisiin luiden
   avaimettomat kanavat (muuten viikset ja varpaat siirtyvät viennissä). Uusi eläin = rivi `ANIMALS`-taulukkoon.
-- **Villisika** (`villisika.glb`, `boar.py`; pelissä v08.04:stä) ja **metsäjänis** (`janis.glb`, `hare.py`; v08.19:stä):
+- **Villisika** (`villisika.glb`, `boar.py`) ja **metsäjänis** (`janis.glb`, `hare.py`):
   origo maassa, kuono −Y, mitat ja leikkeet skriptin alussa. Jäniksen `hit` ei käytössä, `death`: pidä viimeinen ruutu.
   Riskit: jäniksen kuolemassa jalat jäykät, laukkaa ei katsottu lähikuvassa.
 - **Hirvet** (`assets/animals/hirvi_uros.glb` 0,99 Mt / 6 080 kolmiota, `hirvi_naaras.glb` 0,89 Mt / 4 950; `moose.py`,
@@ -164,7 +164,7 @@ Päivitetty 2026-12-24 (Claude, `claude/matkavaen-vaatteet`, tarkista merge-tila
   rungon lohkoja (`HAM_D`). Kuolinasennossa runko lepää maassa (`DEATH_SINK`, `fit_death_head`).
   Riskit: peppu ulkonee 0,08 × säkä kintereen taakse, pakaran ja säären välissä 2–3 cm:n reunus, turkin raidat
   säteilevät hännästä (ympärysmitan mukainen UV hylättiin), säkäkyttyrä puuttuu, pää putkimainen, kuollut ruho jäykkä.
-- **Kyy ja suopursu** (`kyy.py` → `animals/kyy.glb`, `suopursu.py` → `suopursu.glb`; pelissä v10.10). Kyy on yksi verkko
+- **Kyy ja suopursu** (`kyy.py` → `animals/kyy.glb`, `suopursu.py` → `suopursu.glb`). Kyy on yksi verkko
   ilman luurankoa (5 360 kolmiota), asennot muotoavaimina `lepo`, `isku`, `kuollut`, perusasento valpas, isku kohti +Z.
   Pelissä 1,45-kertainen. Suopursu 4 974 kolmiota, 0,8 m, verteksivärit, molemminpuolinen.
 - **Taustalinnut** (`linnut.glb`, `birds.py`): juuret `peippo`, `rastas`, `korppi`; osat `<laji>_runko`/`_siivet`/`_paa`.
