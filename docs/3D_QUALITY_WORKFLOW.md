@@ -286,3 +286,6 @@ Hahmokohtaista videota ei tarvita: helman ja laskosten käytös arvioidaan pelin
 - **Hame ja kädet.** Käsien uppoaminen hameeseen korjataan pelin asennossa, ei kankaassa.
 - **Kuvaus.** Kirjoita GLB kerran kierroksen lopuksi: jokainen kirjoitus lataa pelisivun uudelleen ja katkaisee kuvasarjan.
 - **Vanha varuste uudelleen tehtynä** (kontti, soljet): vertaa myös pinnan materiaalia vanhaan, ei vain muotoa.
+- **Osista koottu hahmo.** Jos peli värjää tai riisuu osia nimen mukaan, vaihda verkko samaan GLB:hen (`glb_splice.py`). Pidä kangaskartta
+  harmaana ja yhtä kirkkaana kuin vanha, niin kaikki asut toimivat. Kuvaa myös riisuttu asu.
+- **Asennot pelikoodista.** Tarkista koodista, mitä lyöntejä ja liikkeitä hahmo käyttää, ennen kuin korjaat asentoa, jota ei nähdä.

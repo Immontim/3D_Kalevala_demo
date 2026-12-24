@@ -8,9 +8,9 @@ ajotapa ovat skriptin `assets-src/blender/char_travel.py` alkukommentissa.
 
 | Tiedosto | Koko | Oletusasu | Pituus | Hahmo |
 | --- | --- | --- | --- | --- |
-| `assets/kulkukauppias.glb` | 4,4 Mt | 42 800 kolmiota | 1,65 m | tanakka vanhempi kulkukauppias: kirjailtu paita, liivi, turkislakki, iso tuohikontti kangasrullineen |
-| `assets/matkamies.glb` | 3,3 Mt | 33 700 | 1,77 m | hoikka nuorempi mies: villatunika, villamyssy, pienempi kontti |
-| `assets/matkanainen.glb` | 4,0 Mt | 34 800 | 1,63 m | nuori nainen: pitkä villamekko, esiliina, huivi, nyytti selässä, kori kädessä |
+| `assets/kulkukauppias.glb` | 5,1 Mt | noin 46 000 kolmiota | 1,65 m | tanakka vanhempi kulkukauppias: kirjailtu paita, liivi, turkislakki, iso tuohikontti kangasrullineen |
+| `assets/matkamies.glb` | 4,2 Mt | noin 38 000 | 1,77 m | hoikka nuorempi mies: villatunika, villamyssy, pienempi kontti |
+| `assets/matkanainen.glb` | 4,9 Mt | noin 38 000 | 1,63 m | nuori nainen: pitkä villamekko, esiliina, huivi, nyytti selässä, kori kädessä |
 | `assets/matkavaki.json` | 8 kt | | | asut, värit, osaryhmät ja ryöstetyn version ohje |
 
 Origo maassa jalkojen välissä, kasvot −Y Blenderissä (pelissä +Z). Törmäys: ympyrä 0,30 m (kauppiaalla kontti ulottuu

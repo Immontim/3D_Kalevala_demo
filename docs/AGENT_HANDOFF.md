@@ -4,18 +4,18 @@ Pelikoodi ja integraatio. Mallit [Blender-handoffissa](BLENDER_HANDOFF.md).
 
 ## Nykytila
 
-Päivitetty 2026-12-24 (Claude, pohja `origin/main` `a2a8957`, `claude/muori-liemi`, tarkista merge-tila).
+Päivitetty 2026-12-24 (Claude, pohja `origin/main` `e96681e`, `claude/matkavaen-vaatteet`, tarkista merge-tila).
 
 - **Muorin sydänliemi ja Karvakorvan kaveri v10.21.00.** Koodi valmis, ei deployattu, omistaja ei ole testannut.
   Dialogi `homeDialogue.ts`, tekstit `brothText.ts`, pyynnöt `herbNeeds.ts` (`herbs.freshTea` on eri lippu kuin suolaulun
   `herbs.marshTea`), juominen `map/drink.ts`, koira `engine/dogFriend.ts`. Kyyn voi poimia vain, kun muori odottaa sitä.
-- **Kylän väen vaatteet v10.20.00.** Koodi valmis, ei deployattu, omistaja ei ole testannut. `folkDress.ts` lataa ja pukee,
-  `dressParts.ts` liittää osat (myös Pohjan soturit) ja luo olkapään apuluun `upper_arm_half_*`. Väri vaihdetaan
-  materiaalista `Kyla_wool`. `handsInFront` pitää pitkähameisen kädet hameen edessä. Kokeiltu asentokuvina, ei
-  normaalinopeudella. Naiset eivät saa laulaa kädet levällään: hihat puhkaisevat viitat. [Tulokset](VILLAGE_DRESS_GOAL.md#tulokset).
+- **Kylän väen ja matkaväen vaatteet v10.20–v10.22.** Koodi valmis, ei deployattu, omistaja ei ole testannut, ei kokeiltu
+  normaalinopeudella. Kyläläiset: `folkDress.ts` lataa ja pukee, `dressParts.ts` liittää osat (myös Pohjan soturit) ja luo
+  apuluun `upper_arm_half_*`; väri materiaalista `Kyla_wool`. Matkaväen, muorin ja runolaulajan uudet kankaat ovat heidän omissa
+  GLB:issään vanhoilla osa- ja materiaalinimillä. Naiset eivät saa laulaa kädet levällään. [Tulokset](VILLAGE_DRESS_GOAL.md#tulokset).
 - Tehtävälokin kutistus ei säily sivulatauksen yli; alle 1600 px:n ikkunassa avoin loki peittää osan varusteista.
 - **Pohjan soturien vaatteet v10.17.00.** Koodi valmis, ei deployattu, omistaja ei ole testannut. `fighter.ts` `dressPohja`,
-  `POHJA_DRESS` (sävyt, kiilto), `withoutBelt`. Vanha asu jää varalle. Ei kokeiltu normaalinopeudella. [Tulokset ja rajat](POHJA_WARRIORS.md#vaatteet-v101700).
+  `POHJA_DRESS` (sävyt, kiilto), `withoutBelt`. Vanha asu jää varalle. [Tulokset ja rajat](POHJA_WARRIORS.md#vaatteet-v101700).
 
 - **Louhen taistelu ja manan laulu v10.16.00** (`?scene=cairnfield`). Omistaja ei ole testannut.
   - Kulku `engine/louhi.ts` + `louhiMove.ts` (`LOUHI_POST`), rytmi `louhiEncounter.ts` (`tick.gameNow`),
@@ -30,10 +30,9 @@ Päivitetty 2026-12-24 (Claude, pohja `origin/main` `a2a8957`, `claude/muori-lie
     `__game.view(...)`; taustapaneelissa `autoPause(false)` ja `tick(n)`. `louhi.banished` jää tallennukseen: nollaa ennen uutta koetta.
   - Suolaulun rummutus v10.19.00: `sfx.updateShamanDrum(elapsed)` joka ruudulla (`loop.ts`), aika `Encounter.bogSongElapsed`.
     Äänite on `bogCastSeconds`in mittainen (18 s): jos kesto muuttuu, muokkaa `shaman-drum.mp3`.
-  - Skriptillä kokeiltu selaimessa; testaamatta käsituntuma ja äänet.
 - **Laulun riimuradat v10.15.00.** Omistaja ei ole testannut. `songLogic.ts`, `engine/song.ts`. Rata 0 = vasen nappi,
   1 = oikea; `inputs.beatsQueued`. Kokeilu `__game.songPattern({ own, rival, bonus })`.
-- **Taistelun äänet v10.13.00.** Ei deployattu, kukaan ei ole kuunnellut pelissä. `combatSounds.ts`, `audio.ts`,
+- **Taistelun äänet v10.13.00.** Kukaan ei ole kuunnellut pelissä. `combatSounds.ts`, `audio.ts`,
   `tools/combat-sounds.py <ffmpeg>`. Yhä syntetisoituja: laulu, Louhen rumpu ja säe, suo, kyyn sihinä.
 - **Uuden matkan alku, vaiheet 1–4 (v10.09–v10.12).** Omistaja ei ole testannut. Paikat
   `home`, `muori` ja `herbbog` vain uudella matkalla (`placement.ts`, `withHome`). `generator.start` on yhä sijoittelun
@@ -42,21 +41,20 @@ Päivitetty 2026-12-24 (Claude, pohja `origin/main` `a2a8957`, `claude/muori-lie
     ja katsekohteita (`engine/homeVisit.ts`). Veneen ura `shoreMarks.ts`, merkki kuusessa `HOME_TREE`, kätkö saalisikkunassa `engine/homeCache.ts`. `npc.leftBehind isa` paljastaa muorin. Muori ei nimeä nokimerkin tekijää.
     `@nearestYard` = muoria lähin vanha talo. `CABIN` on kotona leveämpi (`koti_palanut`),
     muorin kodalla on kaksi estettä (`MUORI_HOUSE`, `MUORI_PORCH`).
-  - Taustat `map/background.ts`, tekstit `backgroundText.ts`. Valintakuvat valmiit, ei deployattu.
+  - Taustat `map/background.ts`, tekstit `backgroundText.ts`.
     `hunter_shoes` → `sneakSightScale` 0,55.
-  - [Suomenkielinen alkuvideo](../assets/video/intro-fi.mp4) käytössä taustavalinnan jälkeen. Englanniksi tekstialustus.
-    Ei deployattu. EN-polku ja tuotantohostin latausaika testaamatta.
+  - [Suomenkielinen alkuvideo](../assets/video/intro-fi.mp4) käytössä taustavalinnan jälkeen ([maksulliset otokset](OPENING_MEDIA.md) vain omistajan luvalla). Englanniksi tekstialustus.
+    EN-polku ja tuotantohostin latausaika testaamatta.
   - Suolaulu: `song.bog.unknown` = ei osata; puuttuva lippu = osataan (vanhat matkat). Oppiminen asettaa sen epätodeksi.
   - Yrttisuo `?scene=herbbog`: `herbBogLayout.ts`, väijytyssuon maasto (`PATH_SCENERY`, `POOLS`). Kyy `hunt/viper.ts` +
     `engine/herbBog.ts`, debug `__game.viper`. Rohdot ovat lippuja `herbs.*`, eivät tavaroita.
     Kyyn ampuminen, kilven torjunta ja englanninkielinen käyttöliittymä ovat selaimessa kokeilematta.
-- **Kilpitorjunta v10.14.00** Ei deployattu, omistaja ei ole testannut. `fighter.ts` `shieldArm`, `SHIELD_BRACE`, `SHIELD_LOWER`.
+- **Kilpitorjunta v10.14.00** Omistaja ei ole testannut. `fighter.ts` `shieldArm`, `SHIELD_BRACE`, `SHIELD_LOWER`.
   Säännöt ja `BLOCK_RAISE` ennallaan. [Mittaukset ja jatko](HERO_2_HANDOFF.md#kilpitorjunta).
 - **Hero 2.0 v10.12.03** Ei deployattu. Miehellä oletus koko malli, `hero=1` alkuperäinen. `folk.ts` ja `fighter.ts` yrittävät
   latausta kahdesti, sitten vanha osa jää. Säilytä otteiden C_Skin-raja y < 1,2 m ja kypärän Hero_scalp-piilotus.
-  Välivaiheet `heroShield=2`, `heroGear=2`, `heroBody=2`, `heroFace=2`. Miekkakäden asento koskee myös vastustajia. Kilpi seuraa
+  Miekkakäden asento koskee myös vastustajia. Kilpi seuraa
   miekkaa rauhassa, metsästyksessä jää pois. [Riskit ja jatko](HERO_2_HANDOFF.md).
-- [Alkuvideo](OPENING_MEDIA.md): maksulliset otokset vain omistajan luvalla.
 - **Markkina** `map/marketSeason.ts` arpoo aukiolon, viiveet ja vieraat siemenestä.
   `marketSite.ts` advanceMarket siirtää karttasiirron jälkeen, world.market säilyttää kierroksen ja ruudun.
   siteInstances vain auki ollessa. marketReserve varaa vanhan rannan. Käytä journeyFeaturea.
@@ -65,9 +63,9 @@ Päivitetty 2026-12-24 (Claude, pohja `origin/main` `a2a8957`, `claude/muori-lie
 - **Koivuranta** `?scene=lakefarm`, lakeFarmLayout, lakeFarmProps, folkOutfit, lakeFarmDialogue,
   lakefarm.*. placeLakeFarmInstance viimeisenä omasta virrastaan myös vanhaan matkaan. Sarvet ilman mallia.
 - **Palautuminen** `combat.ts` hpTick 1/s (`COMBAT.hpRegen`, `hpRegenDelay`), viive 3 s, vain sankari. `Encounter.noShieldRest` estää
-  kilven palautumisen aaltojen välissä. Viimeistä vihollista kiertämällä voi kerätä elämää.
-- **Rotko ja karhu** [integraatio](ROTKO_INTEGRATION.md). Kokeile kohtausoikotiestä. Debug `__game.bear`, `hurtBear`, `resetBear`. Korjaukset ja läppärin FPS
-  testaamatta omistajalla. Kätkö `rotko-cache:<siemen>:loot:<i>`.
+  kilven palautumisen aaltojen välissä.
+- **Rotko ja karhu** [integraatio](ROTKO_INTEGRATION.md). Kokeile kohtausoikotiestä. Debug `__game.bear`, `hurtBear`, `resetBear`. Omistaja ei ole testannut korjauksia.
+  Kätkö `rotko-cache:<siemen>:loot:<i>`.
 - **Kehitys** `progression.ts` johtaa XP:stä tasot 1–8 ja vapaat pisteet. Vahvistettu jako on pysyvä.
   Tallennuksessa perustaso on 1, pelaajalle näytetään pisteet (taso − 1, `ui/heroProgress.ts`).
   Debug `__map.raiseLevel`, `__game.raiseLevel`. Ei reload-estoa.
@@ -87,9 +85,8 @@ Päivitetty 2026-12-24 (Claude, pohja `origin/main` `a2a8957`, `claude/muori-lie
     `STAFF_GUARD` ei kulu, `windupHandicap` +0,23 s. Kaatuneen kontti 1/3 (100). Pelastus +40 XP.
   - `travellers.goodwill` (+5 %-yksikköä tinkimiseen) ei kasaudu. Debug `__game.couple`, `__game.trader`,
     `?scene=ambush&site=couple-7-n` (puolustus), `couple-2-n` (pako), `trader-19-n`.
-    Yksin jääneen puhe ja tikarin ote liikkeessä testaamatta.
 - **Kesäsää.** `world/summer.ts` johtaa sään, märkyyden ja kellon kampanjasta. `summerLighting.ts` ja
-  `summerRain.ts` piirtävät 3D:n. Sateen kuuntelutesti ja pitkä matka pelaajan koneella avoinna.
+  `summerRain.ts` piirtävät 3D:n. Sateen kuuntelutesti avoinna.
   Testiosoite `?scene=yard&weather=rain&hour=14`, lisävalinnat `mist=1`, `wet=1`, `shade=0..1`.
 - **Ranta ja kannas** `ambushWide.ts`, `ambushLandscape.ts`, `world.ts` → `LAYOUT`. `sideWaterAt`
   huomioi viereiset vedet (ei jokia). `Ai.lurk` 24 m tai sankarin osuma/laukaus.
@@ -211,7 +208,7 @@ Päivitetty 2026-12-24 (Claude, pohja `origin/main` `a2a8957`, `claude/muori-lie
 
 ## Seuraava tehtävä
 
-Omistajan pelitesti: muorin sydänliemi (löytyykö paluu muorille, kantaako yksi päivä), kylän väen uudet vaatteet pihalla ja torilla, Pohjan soturien vaatteet taistelussa, Louhen taistelu (manan laulun pakoaika, riimujen vaikeus, äänet) ja uusi matka: kantaako alku (tausta, kotiranta, muori, yrttisuo) pääjuoneen, löytyvätkö ensimmäiset markkinat ajoissa ja kantautuuko tieto niistä, sekä
+Omistajan pelitesti: muorin sydänliemi (löytyykö paluu muorille, kantaako yksi päivä), kylän väen, matkaväen ja muorin uudet vaatteet, Pohjan soturien vaatteet taistelussa, Louhen taistelu (manan laulun pakoaika, riimujen vaikeus, äänet) ja uusi matka: kantaako alku (tausta, kotiranta, muori, yrttisuo) pääjuoneen, löytyvätkö ensimmäiset markkinat ajoissa ja kantautuuko tieto niistä, sekä
 Koivurannan suola, sarvet ja paikkavihjeet. Kirjaa samalla kehitystahti (taso pelastuksissa ja Louhen luona) ja
 selviääkö tason 1 sankari kahden soturin väijytyksestä.
 
@@ -220,19 +217,15 @@ selviääkö tason 1 sankari kahden soturin väijytyksestä.
 - Vuodenajat, oikea pimeys ja säästä riippuvat havainto- tai liikkumissäännöt.
 - Vihollisleireihin hiipiminen ennen metsästyksen säätöä ja erillistä vartijoiden havaintosuunnitelmaa.
 - Louhen muut uudet kyvyt ennen taistelun omistajatestiä.
-- Täysi karttaeditori ja sivujuonigeneraattori.
 - Pelaajan kirves.
 - 3D-palkintojen tai ruokien lisääminen paluukuormasta inventaarioon.
-- Yleinen quest-editori, laaja dialogipuu, ajastimet ja `unless`. Rannan tietäjän ja jousineidon kävely vasta
-  rauhallisten kohtaamisten pelitestin jälkeen.
+- Yleinen quest-editori, laaja dialogipuu, ajastimet ja `unless`.
 - Sepän pajan muut uudet kauppatuotteet (kilvet tehty omistajan pyynnöstä) ennen pajan omistajatestiä.
 - Inventaarion pudotus-UI ja pudotettujen esineiden 3D-instanssit.
 - 3D-kohtausten mount/dispose ilman sivun uudelleenlatausta.
 - Git LFS (omistajan päätös 2026-11-10: ei vielä).
 - Varkaus markkinoilla.
-- Kylä ja vihollisten pako. Muut riistalajit ja ruoanlaitto. Hirven
-  osumakohtien painotus ja heittokeihäs vasta harjun pelitestin jälkeen.
-- Aseiden laatuerot ja vahingon hajonta.
+- Kylä, vihollisten pako, muut riistalajit, ruoanlaitto ja heittokeihäs.
 - Karhun saalis ja Otson synnyt ennen rotkon pelitestiä.
 
 ## Pysyvät päätökset
@@ -256,7 +249,7 @@ selviääkö tason 1 sankari kahden soturin väijytyksestä.
   muistiksi sumun alle. Löydetty kiinteä paikka näkyy sumussa himmeänä;
   tuntematon paikka ja liikkuva kohtaaminen eivät näy sumun läpi.
 - Kartalla ei ole erillistä liikevoimaa. Maaston aika vähentää kylläisyyttä;
-  kylläisyys ei tapa. Kampanjatila on eri asia kuin 3D:n `Actor` ja aika.
+  kylläisyys ei tapa.
 - Kuunkierrossa on 180 tausta-aikayksikköä ja 28 pelipäivää. Matkapäivä alkaa klo 06.00,
   ja vain karttaliike kuluttaa kampanja-aikaa. Ikuinen kesä ja vaalea kesäyö.
   Vuorokaudenaika päätellään kartan auringosta ja kuusta. Päivä ja kuunkierto näkyvät tekstinä.
@@ -267,7 +260,7 @@ selviääkö tason 1 sankari kahden soturin väijytyksestä.
   ladata sivun uudelleen, kunhan kampanjatila säilyy.
 - Ulkopuoliset assetit CC0 tai CC-BY (ei NC/ND/SA). CC-BY merkitään
   `assets/CREDITS.md`:hen ja pelin tekijäluetteloon.
-- `bun.lock` vaatii Bun 1.4 tai uudemman. Kotikoneella Bun 1.4.4, matkaläppärillä 1.4.5 (ei Blenderiä).
+- `bun.lock` vaatii Bun 1.4 tai uudemman. Matkaläppärillä ei ole Blenderiä.
 - Laulun säkeet otetaan Kalevalasta (1849, vapaa käyttää).
 - Voimistava laulu (2026-12-08): pronssi on Ukon ja laulajan voimaa, ei maksu, ja kuluu joka yrityksessä; 4/8 osumaa.
 - 3D-kohtauksen kuljettava alue on enintään 200 × 200 m; maisema jatkuu rajan yli. Kohtauksesta poistutaan
