@@ -1,8 +1,8 @@
 # Blender handoff — 3D Kalevala
 
-Kanoninen Blender-mallien ja asset-putkien nykytila. Työtavat: `BLENDER_WORKFLOW.md`. Pidä tämä alle noin
+Kanoninen Blender-mallien ja asset-putkien nykytila. Pidä tämä alle noin
 250 rivin / 20 kt:n. Pelikoodin ja integraation tila on
-`docs/AGENT_HANDOFF.md`:ssä.
+`AGENT_HANDOFF.md`:ssä.
 
 ## Nykytila
 
@@ -47,7 +47,7 @@ Päivitetty 2026-12-24 (Claude, `claude/matkavaen-vaatteet`, tarkista merge-tila
 
 - **Taisteluhansikkaat** (`gloves.glb`, 702 kt; `gloves.py`, taustalla alle minuutti). Solmut `hanskat_hero|pohja|f|tanakka|hoikka`
   (noin 3 200 kolmiota/vartalo) luurangoissa `RIG_*` samoilla luiden nimillä; suojan alku ja loppu vartaloittain `FILES`issa.
-  `G_Nahka` = `brown_leather`, pelissä musta (`GLOVE_TINT.black`). Riski: taivutuksessa läpän reuna painuu ihoon.
+  `G_Nahka`: pelissä musta (`GLOVE_TINT.black`). Riski: taivutuksessa läpän reuna painuu ihoon.
 
 - **Iso tuohikontti** (`large_pack.glb`, `large_pack.py`, taustalla): staattinen `iso_tuohikontti` kulkukauppiaan kontista,
   XYZ 0,453 × 0,657 × 0,389 m, pohja y=0, läppä +Z.
@@ -157,7 +157,7 @@ Päivitetty 2026-12-24 (Claude, `claude/matkavaen-vaatteet`, tarkista merge-tila
   avaimettomat kanavat (muuten viikset ja varpaat siirtyvät viennissä). Uusi eläin = rivi `ANIMALS`-taulukkoon.
 - **Villisika** (`villisika.glb`, `boar.py`) ja **metsäjänis** (`janis.glb`, `hare.py`):
   origo maassa, kuono −Y, mitat ja leikkeet skriptin alussa. Jäniksen `hit` ei käytössä, `death`: pidä viimeinen ruutu.
-  Riskit: jäniksen kuolemassa jalat jäykät, laukkaa ei katsottu lähikuvassa.
+  Riski: jäniksen kuolemassa jalat jäykät.
 - **Hirvet** (`assets/animals/hirvi_uros.glb` 0,99 Mt / 6 080 kolmiota, `hirvi_naaras.glb` 0,89 Mt / 4 950; `moose.py`,
   taustalla 1–3 min, `KALEVALA_SEX=uros|naaras`). 29 luuta, säkä 1,85 / 1,69 m, kuono–peppu 2,64 / 2,43 m, origo maassa,
   kuono −Y. Leikkeet 30 fps: `idle`, `graze`, `alert` → `alert_loop`, `walk`, `trot`, `hit`, `death`. Reisilihakset ovat
