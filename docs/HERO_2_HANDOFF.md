@@ -80,12 +80,32 @@ v10.23.00, `claude/combat-step`. A = `705b6e5`. R = `ElevenLabs_video_seedance-2
   Kierros 2: sivuväistön jalkaterä kääntyi pystyyn, koska päkiänousua ei ollut rajattu. Pidä jalkaterän kääntönopeus rajattuna.
 - **Arvio** Erillinen agentti hyväksyi kolmannen kierroksen kuvasarjoista. Sivuväistössä johtava jalka leijuu yhä noin 0,1 s.
 - **Rajat** Normaalinopeutta ei ole arvioitu. Lantio liikkuu täydessä vauhdissa vain noin 1 cm (R arviolta 5–8 cm).
-  Vanha juoksu yli 6 m:ssä liukuu yhä 6–8 cm/ruutu. Kilpi-iskussa lantio laskee 5,6 cm. Naissankari on testattu vain mittaamalla.
+  Vanha juoksu yli 6 m:ssä liukuu yhä 6–8 cm/ruutu. Kilpi-iskussa lantio laskee 5,6 cm.
 - **Kuvaus** `__game.freeze()` + `step(2)` + `setCamera` ruutua kohti; iskunappi pitää myös vapauttaa, muuten isku ei lähde.
+
+## Pisto ja sivuisku
+
+v10.25.00, `claude/sword-strikes`. A = `d435bb9`. R = `ElevenLabs_video_seedance-2-5_sword slash and sword stab 2026-12-24.mp4`
+(paikallinen). Ruutujen jako ja lukutavoitteet: [STRIKE_ANIMATION_GOALS](STRIKE_ANIMATION_GOALS.md).
+
+- **R** Pisto otettiin mahdollisimman tarkasti. Sivuiskusta otettiin jalat, lantio ja hartiat, miekkakäsi rakennettiin itse.
+  Videon tauot jätettiin pois. Videossa johtaa vasen jalka, pelissä oikea: vertaa etu- ja takajalkaa, älä puolia.
+- **Mitattu osumassa (A → B)** Pisto: kyynärpää 131 → 165°, kärki sivussa 71 → 3 cm, edessä 1,06 → 1,66 m.
+  Sivuisku: terän suunta 91 → 1° ohi, kyynärpää 130 → 160°, kärki edessä 0,12 → 1,55 m, kaari 128° oikealta 74° vasemmalle.
+  Takapäkiän luisto osumaan asti alle 1 cm/ruutu. 57 FPS neljän vihollisen kanssa sekä A:ssa että B:ssä.
+- **Hylätyt** Kierros 1: vihollisen etujalka hyppäsi 9 cm ja takajalka leijui. Kierros 2: torjunta kesken sivuiskun heitti
+  etujalan 14 cm taakse (syöksyn loppumatka katosi maalista), ja raskaissa iskuissa takajalka liukui 12–19 cm. Nyt lantio jää
+  jälkeen ja laskee. Raskaan piston kumara selkä ja maahan painuva katse korjattiin vielä hyväksynnän jälkeen.
+- **Arvio** Erillinen agentti hyväksyi molemmat iskut kolmannella kierroksella ja toinen naissankarin helman. Pään
+  viimeistä korjausta katsoi vain pääagentti.
+- **Rajat** Normaalinopeutta ei ole arvioitu. Raskas pisto ulottuu 1,55 m eli vähemmän kuin kevyt. Juoksusta lyötäessä etujalka
+  ottaa vielä hitaan 11–19 cm:n korjausaskeleen. Torjunta kesken piston siirtää vapaata kättä 26 cm ruudussa. Naissankarin sormet jäävät
+  auki kahvan ympärillä (oma otekäsi puuttuu), ja helman etukulma on syvässä syöksyssä jäykkä. Keihäs, tikari, sauva ja
+  ylälyönti ennallaan.
 
 ## Päätökset ja rajat
 
-- Säilytä vertailu. Pisto taivuttaa vielä rannetta. Hihan ja huotran kontakti,
+- Säilytä vertailu. Hihan ja huotran kontakti,
   ääriasennot sekä nopeiden vaihtojen saumat tarkistamatta. Uusi nyrkki ei animoi sormia erikseen.
   Pidä molempien otteiden pää erillään raajoista myös vartalon vaihtuessa.
 - Myöhemmin omaan instanssiin avattava pelinsisäinen hahmo-, animaatio- ja laulustudio, jossa vanhaa ja uutta sankaria voi verrata rinnakkain. Kaikkia lauluja voi toistaa

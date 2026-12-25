@@ -13,13 +13,18 @@ export const COMBAT_STEP = {
   /** Nopeudet (m/s), joilla askellus alkaa ja loppuu. */
   start: 0.25, stop: 0.12,
   /** Paikallaan: jalka astuu paikalleen, jos se on näin kaukana (m) tai kiertynyt näin paljon (rad). */
-  settleDist: 0.07, settleYaw: 0.5, settleTime: 0.26, stopTime: 0.16,
+  settleDist: 0.07,
+  /** Pysähdyksessä laskeutuva jalka saa jäädä näin kauas (m) paikastaan ilman uutta askelta. */
+  landDist: 0.13, landGlide: 0.06, landTime: 0.07,
+  settleYaw: 0.5, settleTime: 0.26, stopTime: 0.16,
   /** Vauhdissa jalka nousee ennen vuoroaan, jos se jää näin paljon askeltaan kauemmas kotipaikastaan (m). */
   overreach: 0.15, hardOverreach: 0.24, reach: 0.46,
   /** Vauhdissa haara kapenee tämän verran, jotta lantio ei pumppaa pystysuunnassa. */
   fastShorten: 0.08,
   /** Etujalka pysyy aina vähintään tämän verran takajalan edellä (m). */
   minGap: 0.08,
+  /** Pitkässä syöksyssä takajalka vetäytyy perään: askeleen kesto (s) ja osuus ponnistuksen ulottuvuudesta. */
+  dragTime: 0.075, dragTo: 0.86,
   /** Sivuaskelessa haara levenee ja lyhenee syvyyssuunnassa, jotta jalat eivät mene ristiin. */
   sideWiden: 0.15, sideShorten: 0.3,
 };
@@ -63,15 +68,52 @@ export class StepFoot {
   dodging = false;
   /** Väistön vaihe, jossa jalka irtosi (alle 0 = ennen vuoroaan). */
   dodgeFrom = 0;
+  /** Askel korjaa vain haaraa (ei kulje), tai takajalka vetäytyy syöksyn perään kantapää ylhäällä. */
+  settling = false;
+  drag = false;
+  /** Laskeutumispaikka maailmassa; lukittuna se ei enää muutu, vaikka vartalon liike alkaa tai loppuu. */
+  private aim = { x: 0, z: 0, yaw: 0 };
+  private locked = false;
+  /** Laskeutuvan jalan hidastuvuus (0 = tavallinen askel) ja jalan nopeus maailmassa (m/s). */
+  private coast = 0;
+  private vel = { x: 0, z: 0 };
+  /** Jalka jäi pysähdyksessä hieman sivuun: haaraa ei korjata heti uudella askeleella. */
+  loose = false;
 
   plant(x: number, z: number, yaw: number) {
     this.x = x; this.z = z; this.yaw = yaw;
     this.swing = null; this.up = 0; this.landed = false; this.taken = false; this.grounded = 9; this.base = 0; this.height = 0;
+    this.locked = this.drag = this.settling = this.loose = false; this.coast = 0; this.vel.x = this.vel.z = 0;
   }
   lift(duration: number) {
+    this.coast = 0;
     this.from.x = this.x; this.from.z = this.z; this.from.yaw = this.yaw;
     this.swing = 0; this.base = 0; this.duration = Math.max(0.05, duration); this.taken = true;
+    this.settling = this.drag = this.locked = this.loose = false;
   }
+  /** Liike alkaa kesken askeleen: melkein maassa oleva jalka laskeutuu paikkaansa, muuten matka jatkuu tästä. */
+  carryOn() {
+    if (this.swing === null || this.swing <= 0) return;
+    if (this.swing > 0.6) { this.locked = true; return; }
+    const left = (1 - this.swing) * this.duration;
+    this.redirect(left);
+  }
+  /** Vartalo pysähtyi: loppuaskeleessa oleva jalka laskeutuu siihen, missä se on, jos se on riittävän lähellä kotipaikkaa. */
+  landHere(x: number, z: number, reach: number, from = 0.5, coast = false) {
+    const off = Math.hypot(this.x - x, this.z - z);
+    if (this.swing === null || this.swing <= from || off > reach) return false;
+    // Vauhti hiipuu muutamassa ruudussa: jalka liukuu ilmassa enintään landGlide metriä ja laskeutuu.
+    const speed = Math.hypot(this.vel.x, this.vel.z), left = Math.max((1 - this.swing) * this.duration, COMBAT_STEP.landTime);
+    const glide = coast ? Math.min(COMBAT_STEP.landGlide, speed * left / 2) : 0;
+    this.from.x = this.x; this.from.z = this.z; this.from.yaw = this.yaw; this.base = this.swing;
+    if (coast) this.duration = left / Math.max(0.02, 1 - this.swing);
+    this.aim.x = this.x + (speed > 1e-6 ? this.vel.x / speed * glide : 0); this.aim.z = this.z + (speed > 1e-6 ? this.vel.z / speed * glide : 0);
+    this.coast = glide > 1e-4 ? speed * left / glide : 0;
+    this.loose = off < COMBAT_STEP.landDist;
+    return this.locked = true;
+  }
+  /** Laskeutumispaikka ei enää muutu. */
+  lock() { this.locked = true; }
   /** Laskeutumispaikka vaihtuu kesken heilahduksen: loppumatka lasketaan nykyisestä paikasta ilman hyppyä. */
   redirect(left: number) {
     if (this.swing === null) return;
@@ -88,19 +130,22 @@ export class StepFoot {
   /** Vie heilahdusta eteenpäin kohti laskeutumispaikkaa. */
   advance(dt: number, tx: number, tz: number, tyaw: number) {
     this.landed = false;
-    if (this.swing === null) { this.grounded += dt; return; }
+    if (this.swing === null) { this.grounded += dt; this.vel.x = this.vel.z = 0; return; }
+    const { x, z } = this;
     this.swingTo(Math.min(1, this.swing + dt / this.duration), tx, tz, tyaw);
+    if (dt > 0) { this.vel.x = (this.x - x) / dt; this.vel.z = (this.z - z) / dt; }
   }
   /** Heilahduksen vaihe k suoraan (väistön käyrä). */
   swingTo(k: number, tx: number, tz: number, tyaw: number) {
+    if (this.locked) { tx = this.aim.x; tz = this.aim.z; tyaw = this.aim.yaw; } else { this.aim.x = tx; this.aim.z = tz; this.aim.yaw = tyaw; }
     // Jalka on paikkansa yllä hieman ennen kosketusta, joten se laskeutuu eikä laahaa.
-    const e = smooth((k - this.base) / Math.max(0.01, 1 - this.base) / 0.94);
+    const t = (k - this.base) / Math.max(0.01, 1 - this.base), e = this.coast ? 1 - Math.pow(1 - Math.min(1, t), this.coast) : smooth(t / 0.94);
     this.swing = k;
     this.x = this.from.x + (tx - this.from.x) * e;
     this.z = this.from.z + (tz - this.from.z) * e;
     this.yaw = this.from.yaw + wrap(tyaw - this.from.yaw) * e;
     this.up = Math.sin(Math.PI * Math.pow(k, 0.85));
-    if (k >= 1) { this.swing = null; this.up = 0; this.height = 0; this.landed = true; this.grounded = 0; }
+    if (k >= 1) { this.swing = null; this.up = 0; this.height = 0; this.landed = true; this.grounded = 0; this.locked = this.drag = this.settling = false; }
   }
 }
 
@@ -112,6 +157,11 @@ export class CombatStep {
   /** Liikkeelle lähtevä jalka: ensimmäinen askel on lyhyempi, jotta haara ei repeä. */
   private opening: StepFoot | null = null;
   private openReach = 1;
+  /** Aika syöksystä (s): iskun jälkeinen pitkä askel laskeutuu eikä käänny ilmassa takaisin. */
+  private sinceLunge = 9;
+  private lunged = false;
+  /** Aika radan iskun (pisto, sivallus) syöksystä (s); vain sen jälkeen jalka laskeutuu hiipuen. */
+  private sinceTrack = 9;
 
   /** Jalat suoraan paikoilleen (hahmo syntyy tai siirtyy hypäten). */
   reset(px: number, pz: number, yaw: number, front: StepHome, rear: StepHome) {
@@ -125,14 +175,20 @@ export class CombatStep {
   /**
    * Yksi päivitys. p = vartalon paikka, v = nopeus hahmon omassa koordinaatistossa, front ja rear = jalkojen
    * kotipaikat vartaloon nähden. lunge = etujalan syöksyaskeleen kesto (s) iskun alkaessa, muuten 0;
-   * v on silloin syöksyn nopeus, ei askellusta.
+   * v on silloin syöksyn nopeus, ei askellusta. brace = takajalka ponnistaa paikallaan,
+   * kunnes se jää näin kauas vartalosta (m), ja vetäytyy sitten lyhyesti perään; 0 = ei ponnistusta.
    */
-  update(dt: number, px: number, pz: number, yaw: number, vx: number, vz: number, front: StepHome, rear: StepHome, lunge = 0) {
+  update(dt: number, px: number, pz: number, yaw: number, vx: number, vz: number, front: StepHome, rear: StepHome, lunge = 0, brace = 0) {
     const C = COMBAT_STEP;
     const speed = lunge > 0 ? 0 : Math.hypot(vx, vz);
     // Väistö voi päättyä ruudun ennen viimeistä askelta: jalka laskeutuu heti.
     for (const f of [this.front, this.rear]) if (f.dodging) { f.dodging = false; f.duration = 0.1; }
     const wasMoving = this.moving;
+    this.sinceLunge = lunge > 0 ? 0 : this.sinceLunge + dt;
+    // Syöksy katkesi kesken etujalan askeleen (torjunta, horjahdus): jalka laskeutuu siihen, mihin se ehti.
+    const cutShort = this.lunged && lunge <= 0;
+    this.lunged = lunge > 0 && brace > 0;
+    this.sinceTrack = this.lunged ? 0 : this.sinceTrack + dt;
     this.moving = speed > (wasMoving ? C.stop : C.start);
     const narrow = this.moving ? 1 - C.fastShorten * smooth((speed - 0.5) / 1.3) : 1;
     const g = stepGait(speed, (front.z - rear.z) * narrow);
@@ -156,17 +212,23 @@ export class CombatStep {
       if (flying) {
         this.phase = mod1(g.duty - (flying === F ? 0.5 : 0));
         flying.taken = true;
-        this.opening = F;
+        // Iskun jälkeen haaraansa palaava jalka ottaa vain lyhyen askeleen, jottei se harppaa vartalon alle.
+        this.opening = flying.settling ? flying : F;
         this.openReach = 0.2;
       }
-    } else if (wasMoving && !this.moving) {
+      F.carryOn(); R.carryOn();
+    } else if ((wasMoving || cutShort) && !this.moving) {
       // Vartalo pysähtyi: ilmassa oleva jalka laskeutuu suoraan perusasentoonsa.
-      for (const f of [F, R]) if (f.swing !== null) f.redirect(Math.min(C.stopTime, Math.max(0.08, (1 - f.swing) * f.duration)));
+      for (const [f, h] of [[F, front], [R, rear]] as const) {
+        const at = toWorld(h.x, h.z, px, pz, yaw);
+        if (f.swing !== null && !f.landHere(at.x, at.z, C.landDist * (this.sinceLunge < 1 ? 2 : 1), cutShort ? 0.15 : 0.5, this.sinceTrack < 1)) f.redirect(Math.min(C.stopTime, Math.max(0.08, (1 - f.swing) * f.duration)));
+      }
     } else if (this.moving) this.phase = mod1(this.phase + dt * g.freq);
 
     const cos = Math.cos(yaw), sin = Math.sin(yaw);
     for (const [f, home, other, offset] of homes) {
       const ph = mod1(this.phase + offset);
+      if (f.drag && brace <= 0) f.lock();
       const hx = home.x + Math.sign(home.x) * C.sideWiden * g.travel * side;
       const hz = home.z * (narrow - C.sideShorten * side);
       // Poikkeama kotipaikasta vartalon koordinaatistossa.
@@ -190,14 +252,16 @@ export class CombatStep {
       } else if (f.swing === null && lunge <= 0) {
         // Paikallaan kauemmas jäänyt jalka astuu ensin, yksi kerrallaan.
         const turned = Math.abs(wrap(yaw + home.yaw - f.yaw)) / C.settleYaw;
-        const need = Math.max(off / C.settleDist, turned);
-        if (need > 1 && (other.swing === null || other.swing > 0.7) && need >= this.need(other, other === F ? front : rear, px, pz, yaw)) f.lift(C.settleTime);
+        const need = Math.max(off / (f.loose ? C.landDist : C.settleDist), turned);
+        if (need > 1 && (other.swing === null || other.swing > 0.7) && need >= this.need(other, other === F ? front : rear, px, pz, yaw)) { f.lift(C.settleTime); f.settling = true; }
       }
       if (lunge > 0 && f === F && f.swing !== null) f.duration = Math.min(f.duration, lunge / Math.max(0.05, 1 - f.swing));
       if (lunge > 0 && f.swing === null) {
         if (f === F && off > 0.05 && f.grounded > lunge) f.lift(lunge);
         // Syöksyssä takajalka jää ponnistamaan ja astuu perään vasta, kun se ei enää yllä.
-        else if (f === R && off > C.hardOverreach && (F.swing === null || F.swing > 0.7)) f.lift(0.16);
+        else if (f === R && brace > 0) {
+          if (Math.hypot(wx, wz) > brace) { f.lift(C.dragTime); f.drag = true; }
+        } else if (f === R && off > C.hardOverreach && (F.swing === null || F.swing > 0.7)) f.lift(0.16);
       }
       // Laskeutumispaikka: vartalo ehtii vielä edetä, ja jalka astuu puoli tukimatkaa kotipaikan edelle.
       const rest = f.swing === null ? 0 : (1 - f.swing) * f.duration;
@@ -210,7 +274,8 @@ export class CombatStep {
         const oz = (other.x - px) * sin + (other.z - pz) * cos;
         lz = f === R ? Math.min(lz, oz - C.minGap) : Math.max(lz, oz + C.minGap);
       }
-      f.land.x = hx + dx * reach; f.land.z = hz + dz * reach;
+      if (f.drag && brace > 0) lz = -brace * C.dragTo + vz * glide;
+      f.land.x = hx + dx * reach; f.land.z = f.drag && brace > 0 ? -brace * C.dragTo : hz + dz * reach;
       f.advance(dt, px + lx * cos + lz * sin, pz - lx * sin + lz * cos, yaw + home.yaw);
       if (f.landed && this.opening === f) this.opening = null;
     }
@@ -245,7 +310,7 @@ export class CombatStep {
 
   private need(f: StepFoot, home: StepHome, px: number, pz: number, yaw: number) {
     const w = toWorld(home.x, home.z, px, pz, yaw);
-    return Math.max(Math.hypot(f.x - w.x, f.z - w.z) / COMBAT_STEP.settleDist, Math.abs(wrap(yaw + home.yaw - f.yaw)) / COMBAT_STEP.settleYaw);
+    return Math.max(Math.hypot(f.x - w.x, f.z - w.z) / (f.loose ? COMBAT_STEP.landDist : COMBAT_STEP.settleDist), Math.abs(wrap(yaw + home.yaw - f.yaw)) / COMBAT_STEP.settleYaw);
   }
 }
 

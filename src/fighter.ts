@@ -21,9 +21,10 @@ import heroShieldUrl from "../assets/hero_shield.glb?url";
 import { FINGER_OPEN, loadGltf } from "./folk";
 import { attachPart, withoutPieces } from "./dressParts";
 import { dressFolk, loadFolkDress, type FolkDress } from "./folkDress";
-import type { Loadout } from "./combat";
+import { COMBAT, type AttackTiming, type Loadout, type StrikeStyle } from "./combat";
 import { SIDESTEP, sidestepPose } from "./sidestep";
 import { CombatStep, footRoll, toLocal, type StepFoot, type StepHome } from "./combatStep";
+import { SLASH_TRACK, StrikeClock, THRUST_TRACK, swingThrough, windowEase, type StrikeGroup, type StrikeKey, type StrikeStage } from "./strikeMotion";
 import { landedFoot, wetFootfall } from "./summerRain";
 import { ARCHERY } from "./hunt/archery";
 import { SHIELD_HOLES, segmentEllipsoid, shieldNotchAt } from "./projectileTargets";
@@ -824,6 +825,24 @@ export class Fighter {
   private legDir = [new THREE.Vector3(0, -1, 0), new THREE.Vector3(0, -1, 0)];
   private stepDt = 0;
   private lunging = false;
+  /** Iskun rata (strikeMotion.ts) ja asento, josta sen nykyinen vaihe lähti. */
+  private strike = new StrikeClock();
+  private strikeFrom = { pose: { ...POSES.guard }, turn: 0, hips: 0, wrist: new THREE.Vector3(), q: new THREE.Quaternion(), pole: new THREE.Vector3(), roll: 0, edge: 0 };
+  /** Radan osuus miekkakädestä: isku päättyy tai keskeytyy, ja käsi palaa asennon omaan paikkaan. */
+  private strikeHold = 0;
+  /** Pitkässä syöksyssä lantio jää tämän verran (m) jälkeen, jotta takajalan päkiä ylettyy maahan; ylävartalo nojaa eteen saman verran. */
+  private strikeTrail = 0;
+  /** 0..1: pitkän syöksyn katse on nostettu vaakaan. */
+  private strikeGaze = 0;
+  private trailHold = 0;
+  /** Edellinen päivitys kulki radalla: sen loppuessa asento otetaan talteen myös pysäytetyssä ruudussa. */
+  private onTrack = false;
+  /** Asekäden viimeisin tila olkapäästä: ranne, terän kehys, kyynärpään napa, otteen kierto ja siitä se osuus
+   *  (edge), jossa ase kääntyy käden mukana: sivalluksessa kämmen kääntyy ylös ja särmä johtaa. */
+  private swordArm = { wrist: new THREE.Vector3(), q: new THREE.Quaternion(), pole: new THREE.Vector3(0, 0, -1), roll: 0, edge: 0 };
+  /** Lantion siirto eteen (m), takajalan kantapään nousu (rad) ja katseen pysyminen maalissa (0..1). */
+  private strikeBody = { shift: 0, heel: 0, gaze: 0 };
+  private strikeBodyFrom = { shift: 0, heel: 0, gaze: 0 };
   /** Rintakehän ja lantion kierto miekkakäsi edellä (rad). Kädet, terä ja katse eivät kierry mukana. */
   private leadTurn = 0;
   private leadHips = 0;
@@ -1562,6 +1581,77 @@ export class Fighter {
     return holder;
   }
 
+  /** Terän suunta ja kyynärpään taso määräävät nyrkin kehyksen: ranne taipuu vain kyynärpään tasossa. */
+  private strikeFrame(wrist: THREE.Vector3, pole: THREE.Vector3, blade: { yaw: number; pitch: number }, out: THREE.Quaternion) {
+    const c = Math.cos(blade.pitch), Z = new THREE.Vector3(Math.sin(blade.yaw) * c, Math.sin(blade.pitch), Math.cos(blade.yaw) * c);
+    const X = new THREE.Vector3().crossVectors(wrist, pole);
+    X.addScaledVector(Z, -X.dot(Z)).normalize();
+    return out.setFromRotationMatrix(new THREE.Matrix4().makeBasis(X, new THREE.Vector3().crossVectors(Z, X), Z));
+  }
+
+  /** Käden kierto (rad) terän ympäri, jolla särmä johtaa vaakasivallusta: nyrkin x-akseli kääntyy ylös. */
+  private edgeTurn(q: THREE.Quaternion) {
+    const x = Y_AXIS.dot(vTmp.copy(X_AXIS).applyQuaternion(q)), y = Y_AXIS.dot(vTmp.copy(Y_AXIS).applyQuaternion(q));
+    return Math.atan2(y, x);
+  }
+
+  /** Sivalluksen käsi: ranne kiertää kaarta olkapään ympäri, ja terä seuraa sitä hieman jäljessä. Palauttaa käden kierron. */
+  private sweepArm(w: THREE.Vector3, q: THREE.Quaternion, pole: THREE.Vector3): number {
+    const s = this.strike, hit = s.track!.hit, { at, through } = s.track!.swing!, u = s.sweep, L = this.armLen[0] + this.armLen[1];
+    const angle = (y: number) => Math.asin(THREE.MathUtils.clamp(y, -1, 1));
+    // Lataus on aina oikealla takana: suoraan taakse osoittava terä ei saa kiertää väärää kautta.
+    const back = (a: number) => a > 2.2 ? a - 2 * Math.PI : a;
+    const polar = ([x, y, z]: readonly number[]) => { const r = Math.hypot(x, y, z); return [Math.atan2(x, z), angle(y / r), r]; };
+    const [a0, e0, r0] = polar(w.toArray()), [a1, e1, r1] = polar(hit.wrist), [a2, e2, r2] = polar(through.wrist);
+    const a = swingThrough(u, at.hand, back(a0), a1, a2), e = swingThrough(u, at.hand, e0, e1, e2), r = swingThrough(u, at.reach, r0, r1 * L, r2 * L);
+    const Z = new THREE.Vector3(0, 0, 1).applyQuaternion(q), short = this.hasShield && this.shieldReady ? SHIELD_SWEEP : 0;
+    const blade = {
+      yaw: swingThrough(u, at.blade, back(Math.atan2(Z.x, Z.z)), hit.blade.yaw, through.blade.yaw - short),
+      pitch: swingThrough(u, at.blade, angle(Z.y), hit.blade.pitch, through.blade.pitch),
+    };
+    const was = this.strikeFrom.edge - this.edgeTurn(q);
+    w.set(Math.sin(a) * Math.cos(e), Math.sin(e), Math.cos(a) * Math.cos(e)).multiplyScalar(r);
+    const [px, py, pz] = [0, 1, 2].map((i) => swingThrough(u, at.hand, pole.getComponent(i), hit.pole[i], through.pole[i]));
+    this.strikeFrame(w, pole.set(px, py, pz).normalize(), blade, q);
+    // Keskeytyneestä nostosta jäänyt käden kierron ero sulaa iskun alkumatkalla.
+    return this.edgeTurn(q) + Math.atan2(Math.sin(was), Math.cos(was)) * (1 - windowEase(u, [0, 0.7]));
+  }
+
+  /**
+   * Asekäsi iskun radalle: ranne, terän kehys ja kyynärpään napa olkapäästä mitattuna. Sisään tulevat asennon
+   * omat arvot (ranteen tilalla otteen keskipiste), joihin palautus ja keskeytys sulautuvat. Palauttaa otteen kierron.
+   */
+  private strikeArm(wrist: THREE.Vector3, q: THREE.Quaternion, pole: THREE.Vector3, roll: number): number {
+    const s = this.strike, track = s.track, from = this.strikeFrom, L = this.armLen[0] + this.armLen[1];
+    const grip = qB.copy(q).multiply(qA.setFromAxisAngle(Z_AXIS, roll));
+    if (this.swordGrip) grip.multiply(this.swordGrip.wrist);
+    wrist.sub(vTmp.copy(this.swordGrip ? this.gripV.R.c : AXE_GRIP).applyQuaternion(grip));
+    let mix = this.strikeHold * this.strikeHold * (3 - 2 * this.strikeHold), edge = from.edge * mix;
+    const w = from.wrist.clone(), fq = from.q.clone(), fp = from.pole.clone();
+    if (track) {
+      const back = s.stage === "recovery";
+      const key = back ? track.back : s.stage === "windup" ? track.windup : track.hit;
+      let fromRoll = from.roll, fromEdge = from.edge, eb = 0;
+      if (s.swinging) fromRoll = fromEdge = this.sweepArm(w, fq, fp);
+      if (back || !s.swinging) {
+        const eh = back ? windowEase(s.u, track.toBack) : s.ease("hand");
+        eb = back ? eh : s.ease("blade");
+        const goal = new THREE.Vector3(...key.wrist).multiplyScalar(L), to = new THREE.Vector3(...key.pole).normalize();
+        fq.slerp(this.strikeFrame(goal, to, key.blade, qB), eb);
+        w.lerp(goal, eh); fp.lerp(to, eh);
+        if (s.stage !== "recovery") w.addScaledVector(vTmp.set(...track.bow[s.stage]), Math.sin(Math.PI * eh) * L);
+      }
+      mix = back ? 1 - windowEase(s.u, track.toGuard) : 1;
+      // Sivalluksen nostossa käsi kääntyy valmiiksi särmä edellä.
+      const turned = track.swing && s.stage === "windup" ? this.edgeTurn(fq) * eb : 0;
+      edge = (fromEdge * (1 - eb) + turned) * mix;
+      roll += (fromRoll * (1 - eb) + turned - roll) * mix;
+    } else roll += (from.roll - roll) * mix;
+    wrist.lerp(w, mix); q.slerp(fq, mix); pole.lerp(fp, mix).normalize();
+    this.swordArm.q.copy(q); this.swordArm.edge = edge;
+    return roll;
+  }
+
   /** Kahden luun käänteiskinematiikka: kyynärpää tasossa, jonka napa määrää; palauttaa olkavarren ja kyynärvarren kehykset. */
   private twoBone(S: THREE.Vector3, W: THREE.Vector3, pole: THREE.Vector3, v1: THREE.Quaternion, v2: THREE.Quaternion) {
     const [l1, l2] = this.armLen;
@@ -1878,7 +1968,11 @@ export class Fighter {
       - this.leftX * (1 - 2 * lead) * SHIELD_BRACE.side * this.brace * this.braceK * life * (1 - w) * (1 - this.sideW);
     // Tuenta: lantio laskee ja siirtyy takajalan päälle, jalkaterät pysyvät paikoillaan.
     const brace = this.brace * this.braceK * life * (1 - 0.6 * w) * (1 - this.sideW);
-    const pelvisZ = -SHIELD_BRACE.back * brace;
+    this.trackTrail(p.crouch);
+    const trail = this.strikeTrail * life, far = THREE.MathUtils.smoothstep(this.strikeTrail, STRIKE_FAR, STRIKE_FAR + 0.03);
+    // Lyhyessä jäämisessä nojaus korvaa koko matkan, pitkässä vain osan, jottei selkä painu kumaraan.
+    const trailLean = Math.asin(Math.min(0.5, trail / (this.legLen[0] + this.legLen[1]) / (STRIKE_TORSO + 0.4 * far)));
+    const pelvisZ = -SHIELD_BRACE.back * brace + this.strikeBody.shift * life - trail;
     const hipRoll = idle * G.idleRoll * calm + this.leftX * onLeft * G.hipRoll * wb
       + (ss ? Math.sign(ss.x) * this.leftX * SIDESTEP.roll * sideBell : 0);
     const hipYaw = Math.sin(t * 0.83 + 2) * G.idleYaw * calm - this.leftX * leftLead * G.hipYaw * wb * dir.y;
@@ -1888,25 +1982,31 @@ export class Fighter {
     const flinch = Math.sin(Math.PI * flinchPhase) * (1 - flinchPhase) ** 2 * life;
     const hitPitch = hitForward * flinch * 0.42, hitRoll = -hitSide * flinch * 0.38;
     const S = new THREE.Quaternion().setFromEuler(eul.set(
-      p.spinePitch + breath + lean + SHIELD_BRACE.lean * brace + SNEAK_GAIT.lean * sneak + hitPitch,
+      p.spinePitch + breath + lean + SHIELD_BRACE.lean * brace + SNEAK_GAIT.lean * sneak + hitPitch + trailLean,
       p.spineYaw - hipYaw * G.counter, fp.spineRoll * fw - hipRoll * G.counter + hitRoll,
     ));
     const H = new THREE.Quaternion().setFromEuler(eul.set(
-      p.headPitch - breath * 0.6 - SHIELD_BRACE.lean * 0.8 * brace - lean * 0.7 - SNEAK_GAIT.headCounter * sneak - hitPitch * 0.4,
-      -p.spineYaw * 0.5 + hipYaw * G.counter * 0.8 + fp.headYaw * fw, hipRoll * G.counter * 0.8 - hitRoll * 0.35,
+      p.headPitch - breath * 0.6 - SHIELD_BRACE.lean * 0.8 * brace - lean * 0.7 - SNEAK_GAIT.headCounter * sneak - hitPitch * 0.4 - trailLean * 1.15,
+      -p.spineYaw * (0.5 + 0.35 * this.strikeBody.gaze) + hipYaw * G.counter * 0.8 + fp.headYaw * fw, hipRoll * G.counter * 0.8 - hitRoll * 0.35,
     ));
     // Rintakehä kiertyy miekkakäsi edellä, mutta kädet (S) ja pää pitävät suuntansa.
     const turn = this.leadTurn * life;
     const chest = new THREE.Quaternion().setFromEuler(eul.set(
-      p.spinePitch + breath + lean + SHIELD_BRACE.lean * brace + SNEAK_GAIT.lean * sneak + hitPitch,
+      p.spinePitch + breath + lean + SHIELD_BRACE.lean * brace + SNEAK_GAIT.lean * sneak + hitPitch + trailLean,
       p.spineYaw - hipYaw * G.counter + turn, fp.spineRoll * fw - hipRoll * G.counter + hitRoll,
     ));
     const hipsQ = new THREE.Quaternion().setFromEuler(eul.set(0, hipYaw + this.leadHips * life, hipRoll));
     const head = S.clone().multiply(H);
+    // Pitkän syöksyn lisänojauksessa niska ojentuu ja katse pysyy vaakatasossa vastustajassa.
+    const upright = this.strikeGaze * this.strikeGaze * (3 - 2 * this.strikeGaze) * life;
+    if (upright > 0) {
+      const gaze = vTmp.copy(Z_AXIS).applyQuaternion(head), across = Math.hypot(gaze.x, gaze.z), down = -Math.atan2(gaze.y, across);
+      head.premultiply(qA.setFromAxisAngle(vTmp.set(-gaze.z, 0, gaze.x).divideScalar(Math.max(1e-3, across)), down * upright));
+    }
     this.setBone("hips", hipsQ);
     this.setBone("spine", new THREE.Quaternion().slerpQuaternions(qA.setFromAxisAngle(Y_AXIS, this.leadHips * life * 0.5), chest, 0.5));
     this.setBone("chest", chest);
-    this.setBone("neck", new THREE.Quaternion().slerpQuaternions(chest, head, 0.5));
+    this.setBone("neck", new THREE.Quaternion().slerpQuaternions(chest, head, 0.5 + 0.25 * upright));
     this.setBone("head", head);
 
     const arm = (side: "L" | "R", shX: number, shZ: number, el: number, hand: THREE.Quaternion | null) => {
@@ -1920,7 +2020,7 @@ export class Fighter {
       sh.multiply(qA.setFromEuler(eul.set(shX, 0, shZ)));
       const fo = sh.clone().multiply(qA.setFromEuler(eul.set(el, 0, 0)));
       const palm = hand ? fo.clone().multiply(hand) : fo.clone();
-      if (hand && side === "R" && this.swordGrip && this.meleeReady && !this.bowMode) {
+      if (hand && side === "R" && (this.swordGrip || this.axeRoll) && this.meleeReady && !this.bowMode) {
         // Pidä miekan liikerata ennallaan. Siirrä rannetta otteen muutoksen verran ja
         // ratkaise kyynärpää alkuperäisessä taivutustasossa, olkapää origona.
         const wrist = DOWN.clone().applyQuaternion(sh).multiplyScalar(this.armLen[0])
@@ -1928,13 +2028,31 @@ export class Fighter {
           .add(vTmp.set(GRIP.x, GRIP.y, GRIP.z).applyQuaternion(palm));
         // Sivalluksen latauksessa ja pistotorjunnassa vanha poseeraus taittaisi ranteen
         // yli 120°. Kierrä sen sijaan otetta varren ympäri ja jaa kierto käsivarren luille.
-        const roll = -2.1 * THREE.MathUtils.smoothstep(p.rHandX, 1.2, 2.4);
-        palm.multiply(qA.setFromAxisAngle(Z_AXIS, roll)).multiply(this.swordGrip.wrist);
-        this.weapon.quaternion.copy(this.swordGrip.mount).multiply(qA.setFromAxisAngle(Z_AXIS, this.swordRoll - roll));
-        wrist.sub(vTmp.copy(this.gripV.R.c).applyQuaternion(palm));
-        this.twoBone(ORIGIN, wrist, Z_AXIS.clone().negate().applyQuaternion(sh), sh, fo);
-        sh.multiply(qA.setFromAxisAngle(DOWN, roll * 0.35));
-        fo.multiply(qA.setFromAxisAngle(DOWN, roll * 0.8));
+        let roll = -2.1 * THREE.MathUtils.smoothstep(p.rHandX, 1.2, 2.4);
+        const pole = Z_AXIS.clone().negate().applyQuaternion(sh), striking = this.strike.track || this.strikeHold > 0;
+        // Kirveellä ei ole erillistä otekanavaa: nyrkin kehys on varren kehys sellaisenaan.
+        if (!this.swordGrip) roll = 0;
+        if (striking) roll = this.strikeArm(wrist, palm, pole, roll);
+        else { this.swordArm.q.copy(palm); this.swordArm.edge = 0; }
+        palm.multiply(qA.setFromAxisAngle(Z_AXIS, roll));
+        if (this.swordGrip) {
+          palm.multiply(this.swordGrip.wrist);
+          this.weapon.quaternion.copy(this.swordGrip.mount).multiply(qA.setFromAxisAngle(Z_AXIS, this.swordRoll - (roll - this.swordArm.edge)));
+        }
+        if (!striking) wrist.sub(vTmp.copy(this.swordGrip ? this.gripV.R.c : AXE_GRIP).applyQuaternion(palm));
+        this.swordArm.wrist.copy(wrist); this.swordArm.pole.copy(pole); this.swordArm.roll = roll;
+        // Pitkän syöksyn lisänojaus laskee olkapäätä: käsi nousee saman verran, joten kärjen korkeus säilyy.
+        if (striking && trail > 1e-4) {
+          const length = wrist.length();
+          wrist.y += 0.5 * (this.legLen[0] + this.legLen[1]) * (Math.cos(p.spinePitch) - Math.cos(p.spinePitch + trailLean));
+          wrist.setLength(length);
+        }
+        // Kirveen muut asennot kulkevat suoraan POSES-kulmista.
+        if (this.swordGrip || striking) {
+          this.twoBone(ORIGIN, wrist, pole, sh, fo);
+          sh.multiply(qA.setFromAxisAngle(DOWN, roll * 0.35));
+          fo.multiply(qA.setFromAxisAngle(DOWN, roll * 0.8));
+        }
       }
       if (side === "L" && this.shieldHolder && this.shieldReady && this.hasShield && !this.bowMode) this.shieldArm(fo, palm);
       this.setBone(`upper_arm_${side}`, sh);
@@ -2043,7 +2161,7 @@ export class Fighter {
       const own = this.own[side] * life;
       if (own > 0.001) {
         const at = toLocal(f.x, f.z, this.root.position.x, this.root.position.z, yaw), turnY = f.yaw - yaw;
-        f.rise = stepLift;
+        f.rise = f.drag ? stepLift * 0.35 : stepLift;
         const height = f.up * stepLift + f.height * (1 - THREE.MathUtils.smoothstep(f.swing ?? 1, 0, 0.6));
         const ground = groundY + (flat - jy - groundY) * this.hipLead;
         const put = (pitch: number) => {
@@ -2055,10 +2173,10 @@ export class Fighter {
         // Näin lantion ei tarvitse pudota.
         const heel = at.z > 0.05 && this.stepVel.y < -0.1 && !ss;
         if (hipDrop !== null && f.swing === null && (ss || heel || at.z < 0.05))
-          while ((heel ? pitch > -COMBAT_STANCE.heelRoll : pitch < (ss ? COMBAT_STANCE.dodgeTiptoe : COMBAT_STANCE.tiptoe))
+          while ((heel ? pitch > -COMBAT_STANCE.heelRoll : pitch < (ss ? COMBAT_STANCE.dodgeTiptoe : this.lunging && this.strike.track ? STRIKE_TIPTOE : COMBAT_STANCE.tiptoe))
             && Math.hypot(to.x, ground + to.raise + hipDrop, to.z) > reach) to = put(pitch += heel ? -0.04 : 0.04);
         if (hipDrop !== null) {
-          const turn = COMBAT_STANCE.soleSpeed * this.stepDt, was = this.soleWas[side];
+          const turn = (this.lunging && this.strike.track ? STRIKE_SOLE : COMBAT_STANCE.soleSpeed) * this.stepDt, was = this.soleWas[side];
           const eased = THREE.MathUtils.clamp(pitch, was - turn, was + turn);
           if (eased !== pitch) to = put(pitch = eased);
           this.soleWas[side] = pitch;
@@ -2105,24 +2223,29 @@ export class Fighter {
       // Taisteluaskeleessa lantio ennakoi laskeutuvan jalan ja kulkee vauhdissa tasaisesti hieman alempana. Jousi
       // pitää liikkeen pehmeänä: jalka, joka ei hetkeen ylety, nousee päkiälle.
       const C = COMBAT_STANCE, cs = this.combatStep;
-      let goal = 0;
+      let goal = 0, deep = 0;
       for (const [f, foot, side] of [[cs.front, fR, "R"], [cs.rear, fL, "L"]] as const) {
         if (this.own[side] < 0.5) { goal = Math.max(goal, dropK * (1 - foot.up) * short(foot.x, foot.y, foot.z)); continue; }
         const y = flat, landing = short(f.land.x - joint[side].x, y, f.land.z - joint[side].z);
-        // Takana oleva jalka saa apua kantapään noususta.
-        const now = short(foot.x, foot.y, foot.z) - (foot.z < 0 ? C.heelHelp * THREE.MathUtils.smoothstep(-foot.z, 0.15, 0.4) : 0);
+        // Takana oleva jalka saa apua kantapään noususta. Radan iskussa kantapää on jo ylhäällä, joten lantio
+        // laskeutuu loput ja päkiä pysyy maassa. Lantio jää jälkeen vasta, kun laskeutuminen ei riitä.
+        const now = short(foot.x, foot.y, foot.z - (side === "L" ? trail : 0)) - (foot.z < 0 && !(this.lunging && this.strike.track) ? C.heelHelp * THREE.MathUtils.smoothstep(-foot.z, 0.15, 0.4) : 0);
+        if (side === "L" && f.swing === null) deep = THREE.MathUtils.smoothstep(now, 0.34, 0.42);
         const k = f.swing ?? 1;
         goal = Math.max(goal, f.swing === null ? now : Math.max(landing * THREE.MathUtils.smoothstep(k, 0.1, this.lunging || ss ? 0.4 : 0.8), now * (1 - THREE.MathUtils.smoothstep(k, 0, 0.3))));
         if (this.stepping && cs.moving) goal = Math.max(goal, landing * C.cruise);
       }
-      goal = Math.min(goal, ss ? C.dodgeDrop : C.maxDrop);
+      goal = Math.min(goal, ss ? C.dodgeDrop : this.lunging && this.strike.track ? STRIKE_DROP + STRIKE_DEEP * deep : C.maxDrop);
+      // Radan iskussa lantio vain laskeutuu: etujalan irtoaminen ei ponnauta sitä ylös.
+      if (this.lunging && this.strike.track) goal = Math.max(goal, this.hipDrop);
       if (this.hipLevel !== null) { this.hipDrop = this.hipLevel - hipBase; this.hipVel = 0; this.hipLevel = null; }
       const quick = ss || this.lunging;
-      const rate = quick ? 60 : C.hipRate, limit = quick ? 2.5 : C.hipSpeed;
+      const load = !quick && !!this.strike.track && this.strike.stage === "windup";
+      const rate = quick || load ? 60 : C.hipRate, limit = this.lunging && this.strike.track ? 2.35 : quick ? 2.5 : C.hipSpeed;
       for (let left = this.stepDt; left > 1e-6; left -= 1 / 120) {
         const h = Math.min(left, 1 / 120);
         this.hipVel += ((goal - this.hipDrop) * rate * rate - 2 * rate * this.hipVel) * h;
-        this.hipVel = THREE.MathUtils.clamp(this.hipVel, -limit, ss ? C.dodgeSink : limit);
+        this.hipVel = THREE.MathUtils.clamp(this.hipVel, -(ss && this.strikeHold > 0 ? STRIKE_RISE : limit), ss ? C.dodgeSink : load ? STRIKE_SINK : limit);
         this.hipDrop += this.hipVel * h;
       }
       drop += (this.hipDrop - drop) * this.hipLead;
@@ -2233,17 +2356,20 @@ export class Fighter {
     const kLift = 1 - Math.pow(1 - k, SHIELD_BRACE.lift);
     if (this.swordGrip) {
       // Valmiudessa ja ylälyönnissä särmä on eteenpäin. Sivalluksessa +X on jo lyönnin suunta.
-      const goal = target === POSES.slashWindup || target === POSES.slashStrike ? 0 : -Math.PI / 2;
+      // Radalla kulkeva sivallus kääntää särmän kädestä (strikeArm), joten ote pysyy samana.
+      const goal = (target === POSES.slashWindup || target === POSES.slashStrike) && !this.strike.track ? 0 : -Math.PI / 2;
       this.swordRoll += (goal - this.swordRoll) * k;
     }
     if (this.axeRoll) {
       // Ylälyönnissä miekan kehys liikkuu lappeen suuntaan; kirves kääntyy ranteesta neljänneskierroksen,
       // jotta terä (+x) johtaa. Sivalluksessa terä johtaa jo valmiiksi (mitattu pelissä 2026-11-26).
-      const goal = this.fall > 0 ? 0 : AXE_ROLL.get(target) ?? 0;
+      const goal = this.fall > 0 ? 0 : this.strike.track ? -Math.PI / 2 : AXE_ROLL.get(target) ?? 0;
       this.axeRollAngle += (goal - this.axeRollAngle) * (1 - Math.exp(-14 * dt));
       this.axeRoll.rotation.z = this.axeRollAngle;
     }
     const strideWas = this.pose.stride;
+    const strike = this.strike, key = strike.track && strike.stage !== "recovery" ? strike.track[strike.stage === "windup" ? "windup" : "hit"] : null;
+    this.beginStrikeStage(dt);
     // Rauhan lepoasennossa kädet ovat vapaat ja heiluvat; eleet ja taisteluasennot hallitsevat käsiä itse.
     this.relax += ((target === POSES.rest || target === POSES.restSpear ? 1 : 0) - this.relax) * k;
     this.sideW += ((this.sidestep ? 1 : 0) - this.sideW) * (1 - Math.exp(-25 * dt));
@@ -2257,12 +2383,33 @@ export class Fighter {
     this.handOpen.R += (goalR - this.handOpen.R) * kh;
     this.handOpen.L += (goalL - this.handOpen.L) * kh;
     // Kirveellä on oma valmiusasento (AXE_ARM): käsi koukussa lähempänä vartaloa, ei miekan ojennusta.
+    const shielded = this.hasShield && this.shieldReady, swing = strike.swinging ? strike.track!.swing! : null;
+    const aimAt = (key: StrikeKey) => ({ spineYaw: key.yaw * (shielded && key !== strike.track!.windup ? strike.track!.shieldTurn : 1), spinePitch: key.pitch, crouch: key.crouch, ...key.free });
+    const aim = key && aimAt(key), swept = swing && { hit: aimAt(strike.track!.hit), end: aimAt(swing.through) };
     const axeArm = this.axeRoll ? AXE_ARM.get(target) : undefined;
     for (const key of KEYS) {
-      const goal = axeArm && key in axeArm ? axeArm[key]!
+      let goal = axeArm && key in axeArm ? axeArm[key]!
         : over && key in over ? over[key as keyof typeof over]!
           : gestureArm?.[key] ?? target[key];
-      this.pose[key] += (goal - this.pose[key]) * (shieldUp && (key === "lShX" || key === "lEl") ? kLift : k);
+      if (strike.track) {
+        // Iskussa asento seuraa rataa iskun kellosta. Miekkakäsi kulkee radalla itse (strikeArm), ja sen
+        // kulmat odottavat jo valmiusasennossa palautusta varten.
+        const part = STRIKE_GROUP[key];
+        if (part === "hand") goal = (this.axeRoll && AXE_ARM.get(POSES.guard)?.[key]) ?? POSES.guard[key];
+        else if (aim && key in aim && !(part === "free" && shielded)) goal = aim[key as keyof typeof aim]!;
+        let from = this.strikeFrom.pose[key], e = strike.ease(part);
+        if (swept && key in swept.hit && !(part === "free" && shielded)) {
+          // Pyyhkäisy vie nivelen osuman läpi saattoon; palautus lähtee siitä, missä pyyhkäisy on.
+          const name = key as keyof typeof swept.hit;
+          from = swingThrough(strike.sweep, swing!.at[part], from, swept.hit[name], swept.end[name]);
+          if (strike.stage === "release") e = 0;
+        }
+        this.pose[key] = from + (goal - from) * e;
+        continue;
+      }
+      // Keskeytyneestä iskusta vapaa käsi palaa muutaman ruudun aikana eikä heti täydellä vauhdilla.
+      const free = this.strikeHold > 0 && !shielded && STRIKE_GROUP[key] === "free" ? THREE.MathUtils.lerp(1, 0.12, THREE.MathUtils.smoothstep(this.strikeHold, 0.35, 0.9)) : 1;
+      this.pose[key] += (goal - this.pose[key]) * (shieldUp && (key === "lShX" || key === "lEl") ? kLift : k) * free;
     }
     if (dt > 1e-6) this.strideVel += ((this.pose.stride - strideWas) / dt - this.strideVel) * (1 - Math.exp(-30 * dt));
     if (this.look.loadout === "spear") {
@@ -2327,6 +2474,72 @@ export class Fighter {
     if (foot) wetFootfall(foot, speed);
   }
 
+  /** Iskun vaihe pelin kellosta joka ruutu; null = ei rataa (muut iskut ja aseet käyttävät POSES-asentoja). */
+  setStrike(kind: StrikeStyle | "bash" | null, stage: StrikeStage = "windup", time = 0, timing?: AttackTiming, extraRecovery = 0) {
+    const sword = !!this.swordGrip && this.look.loadout !== "spear" && !this.look.axe && !this.look.dagger && !this.look.traveller
+      && this.meleeReady && !this.bowMode;
+    // Kirves sivaltaa samaa rataa, muttei pistä.
+    const axe = !!this.axeRoll && !this.look.traveller && this.meleeReady && !this.bowMode;
+    this.strike.set(sword && kind === "thrust" ? THRUST_TRACK : (sword || axe) && kind === "slash" ? SLASH_TRACK : null, stage, time, timing, COMBAT.strikePoint, extraRecovery);
+  }
+
+  /** Pitkän syöksyn takajalka: kuinka paljon lantion pitää jäädä jälkeen, jotta paikallaan pysyvä päkiä ylettyy maahan. */
+  private trackTrail(crouch: number) {
+    const dt = this.stepDt;
+    if (dt <= 0) return;
+    let goal = 0;
+    if (this.trailHold > 0.001 && this.stepping) {
+      const [l1, l2] = this.legLen, f = this.combatStep.rear, root = this.root, yaw = root.rotation.y, turn = f.yaw - yaw;
+      const at = toLocal(f.x, f.z, root.position.x, root.position.z, yaw);
+      const roll = footRoll(Math.min(STRIKE_TIPTOE, this.solePitch.L + STRIKE_SOLE * dt), this.footRestY);
+      const flat = l1 * Math.cos(crouch * 1.2) + l2 * Math.cos(crouch * 0.8) - COMBAT_STANCE.flex;
+      const up = flat - roll.y - this.hipDrop - Math.max(0, this.hipVel) * dt;
+      const j = vTmp.copy(this.hipJoint).applyAxisAngle(Y_AXIS, this.leadHips);
+      const x = at.x + roll.z * Math.sin(turn) - j.x - this.hipsBase.x, z = j.z + this.hipsBase.z + this.strikeBody.shift - at.z - roll.z * Math.cos(turn);
+      const reach = (l1 + l2) * 0.985;
+      const beyond = Math.max(0, z - Math.sqrt(Math.max(0.01, reach * reach - up * up - x * x)) - STRIKE_SLACK);
+      // Pieni vajaus kuuluu kantapään nousuun; suurempi korjataan lähes kokonaan.
+      goal = this.trailHold * beyond * (1 + STRIKE_SLACK / (beyond + 0.02));
+    }
+    this.strikeTrail += (goal - this.strikeTrail) * (1 - Math.exp(-90 * dt));
+    // Katse nousee vaakaan parissa ruudussa ja palaa valmiuteen vasta iskun palautuksen mukana.
+    const up = THREE.MathUtils.clamp((this.strikeTrail - STRIKE_FAR) / 0.02, 0, 1);
+    this.strikeGaze = up > this.strikeGaze ? Math.min(up, this.strikeGaze + dt / 0.06) : Math.max(up, this.strikeGaze - dt / 0.45);
+  }
+
+  /** Vaihe vaihtui: rata lähtee nykyisestä asennosta. Radan loputtua lantio ja käsi palaavat pehmeästi. */
+  private beginStrikeStage(dt: number) {
+    const s = this.strike, from = this.strikeFrom, arm = this.swordArm, body = this.strikeBody;
+    // Lähtöasento talteen myös pysäytetyssä ruudussa: isku voi alkaa osumapysäytyksen aikana.
+    if (s.track ? s.entered : this.onTrack) {
+      Object.assign(from.pose, this.pose);
+      from.turn = this.leadTurn; from.hips = this.leadHips;
+      from.wrist.copy(arm.wrist); from.q.copy(arm.q); from.pole.copy(arm.pole); from.roll = arm.roll; from.edge = arm.edge;
+      Object.assign(this.strikeBodyFrom, body);
+      s.entered = false;
+    }
+    this.onTrack = !!s.track;
+    if (s.track) {
+      this.strikeHold = 1;
+      const e = s.ease("legs"), was = this.strikeBodyFrom, key = s.stage === "windup" ? s.track.windup : s.stage === "release" ? s.track.hit : null;
+      const size = (this.legLen[0] + this.legLen[1]) / 0.84;
+      let { shift, heel } = was, el = e;
+      if (s.swinging) {
+        const { at, through } = s.track.swing!, hit = s.track.hit;
+        shift = swingThrough(s.sweep, at.legs, shift, hit.shift * size, through.shift * size);
+        heel = swingThrough(s.sweep, at.legs, heel, hit.heel, through.heel);
+        if (key) el = 0;
+      }
+      body.shift = shift + ((key?.shift ?? 0) * size - shift) * el;
+      body.heel = heel + ((key?.heel ?? 0) - heel) * el;
+      body.gaze = was.gaze + ((key ? 1 : 0) - was.gaze) * s.ease("torso");
+    } else {
+      this.strikeHold = Math.max(0, this.strikeHold - dt / STRIKE_FADE);
+      const k = Math.exp(-14 * dt);
+      body.shift *= k; body.heel *= k; body.gaze *= k;
+    }
+  }
+
   /** Etäisyys lähimpään vastustajaan (m): lähellä myös täysi vauhti kuljetaan taisteluaskelin. */
   setFoeDistance(distance: number) {
     this.foeNear = distance < (this.foeNear ? COMBAT_STANCE.foeOut : COMBAT_STANCE.foeIn);
@@ -2346,6 +2559,20 @@ export class Fighter {
     // Iskussa rintakehä ehtii alkuperäiseen kiertoonsa samassa tahdissa kuin muu asento, joten ulottuvuus säilyy.
     this.leadTurn += ((stance ? stance.turn * (shield ? C.shieldTurn : 1) : 0) - this.leadTurn) * (stance ? k : ks);
     this.leadHips += ((stance ? stance.hips * (shield ? C.shieldTurn : 1) : 0) - this.leadHips) * (stance ? k : ks);
+    const strike = this.strike, strikeKey = strike.track && strike.stage !== "recovery" ? strike.track[strike.stage === "windup" ? "windup" : "hit"] : null;
+    if (strike.track) {
+      const from = this.strikeFrom, e = strike.ease("torso"), turnGoal = strikeKey ? 0 : stance ? stance.turn * (shield ? C.shieldTurn : 1) : 0;
+      const hipsGoal = strikeKey ? strikeKey.hips * (shield ? C.shieldTurn : 1) : stance ? stance.hips * (shield ? C.shieldTurn : 1) : 0;
+      let turn = from.turn, hips = from.hips, et = e, eh = strike.ease("legs");
+      if (strike.swinging) {
+        const { at, through } = strike.track.swing!, part = shield ? C.shieldTurn : 1;
+        turn = swingThrough(strike.sweep, at.torso, turn, 0, 0);
+        hips = swingThrough(strike.sweep, at.legs, hips, strike.track.hit.hips * part, through.hips * part);
+        if (strikeKey) et = eh = 0;
+      }
+      this.leadTurn = turn + (turnGoal - turn) * et;
+      this.leadHips = hips + (hipsGoal - hips) * eh;
+    }
     this.freeTuck += ((stance === LEAD_GUARD && this.look.loadout === "sword" ? 1 : 0) - this.freeTuck) * k;
     const clear = stance && shield && !SHIELD_FRONT.has(target) ? STRIKE_POSES.has(target) ? C.shieldClear.strike : C.shieldClear.guard : null;
     this.shieldClear.x += ((clear?.x ?? 0) - this.shieldClear.x) * k;
@@ -2363,8 +2590,9 @@ export class Fighter {
     }
     const pos = this.root.position, yaw = this.root.rotation.y;
     const size = (this.legLen[0] + this.legLen[1]) / 0.84 * (this.braceK < 1 ? C.oldClothes : this.look.character === "pohja" ? C.pohjaClothes : 1);
-    const front: StepHome = { x: -this.leftX * C.width, z: stance.front * size, yaw: -this.leftX * C.frontToe };
-    const rear: StepHome = { x: this.leftX * C.width, z: stance.rear * size, yaw: this.leftX * (shield ? C.shieldToe : C.rearToe) };
+    const feet = strikeKey ? strike.track!.feet[strike.stage === "windup" ? "windup" : "hit"] : stance;
+    const front: StepHome = { x: -this.leftX * C.width, z: feet.front * size, yaw: -this.leftX * C.frontToe };
+    const rear: StepHome = { x: this.leftX * C.width, z: feet.rear * size, yaw: this.leftX * (shield ? C.shieldToe : C.rearToe) };
     if (!this.stepping || jumped) {
       // Malli voi vielä latautua, jolloin nilkkojen paikkaa ei tiedetä.
       if (!this.rig || jumped || !this.ankles.L.x && !this.ankles.L.z) step.reset(pos.x, pos.z, yaw, front, rear);
@@ -2390,7 +2618,9 @@ export class Fighter {
       const ss = this.sidestep, left = 1 - sidestepPose(ss.u).body;
       step.dodge(dt, pos.x, pos.z, yaw, ss.x * left, ss.z * left, front, rear, !ss.leadLeft, ss.u / SIDESTEP.leadEnd, (ss.u - SIDESTEP.trailStart) / (1 - SIDESTEP.trailStart),
         (this.legLen[0] + this.legLen[1]) * C.dodgeHold, Math.abs(this.hipJoint.x));
-    } else step.update(dt, pos.x, pos.z, yaw, push?.x ?? v.x, push?.z ?? v.y, front, rear, lunge);
+    } else step.update(dt, pos.x, pos.z, yaw, push?.x ?? v.x, push?.z ?? v.y, front, rear, strikeKey && lunge ? lunge * STRIKE_LAND : lunge,
+      strikeKey ? strike.track!.rearReach * (this.legLen[0] + this.legLen[1]) : 0);
+    this.trailHold = strikeKey && lunge ? 1 : strike.track ? this.trailHold : this.trailHold * Math.exp(-10 * dt);
     // Etujalka laskeutuu kantapää edellä ja takajalka irtoaa ja laskeutuu päkiän kautta; peruuttaessa päinvastoin.
     const ahead = step.moving ? v.y / Math.max(0.3, v.length()) : lunge ? 0.6 : 0.25;
     const sole = (side: "L" | "R", f: StepFoot, land: number) => {
@@ -2398,9 +2628,11 @@ export class Fighter {
       if (f.swing === null) {
         const behind = -toLocal(f.x, f.z, pos.x, pos.z, yaw).z;
         goal = C.heelRaise * THREE.MathUtils.smoothstep(behind, C.heelFrom, C.heelTo);
+        if (side === "L") goal = Math.max(goal, this.strikeBody.heel);
         // Peruuttaessa eteen jäävä jalka irtoaa varpaat edellä kantapään varassa.
         if (step.moving && ahead < 0) goal += C.heelStrike * ahead * THREE.MathUtils.smoothstep(-behind, C.heelFrom, C.heelTo);
-      } else goal = f.swing < 0.35 ? 0.3 * Math.abs(ahead) : land;
+      } else if (f.drag) goal = this.strikeBody.heel;
+      else goal = f.swing < 0.35 ? 0.3 * Math.abs(ahead) : land;
       this.solePitch[side] += (goal - this.solePitch[side]) * (1 - Math.exp(-(f.swing === null ? 16 : 20) * dt));
     };
     sole("R", step.front, ahead > 0 ? -C.heelStrike * ahead : -0.2 * ahead);
@@ -2551,6 +2783,25 @@ const LEAD_STANCE = new Map<Pose, LeadStance>([
   [POSES.block, LEAD_BLOCK], [POSES.blockSide, LEAD_BLOCK], [POSES.blockThrust, LEAD_BLOCK],
   [POSES.stagger, { ...LEAD_GUARD, turn: 0, hips: 0.1 }],
 ]);
+/** Radalla kulkevan iskun (strikeMotion.ts) nivelryhmät, käden paluu keskeytyksestä (s), etujalan laskeutuminen
+ *  osuutena syöksystä ja ponnistavan jalkaterän kääntymisnopeus (rad/s). */
+const STRIKE_GROUP: Record<keyof Pose, StrikeGroup> = {
+  spineYaw: "torso", spinePitch: "torso", headPitch: "torso", crouch: "legs", stride: "legs",
+  rShX: "hand", rShZ: "hand", rEl: "hand", rHandX: "hand", rHandY: "hand", lShX: "free", lShZ: "free", lEl: "free",
+};
+const STRIKE_FADE = 0.18, STRIKE_LAND = 0.8, STRIKE_SOLE = 18;
+/** Syvässä syöksyssä lantio laskee enintään näin paljon (m) ja takajalka nousee päkiälle näin pystyyn (rad), jotta päkiä pysyy maassa. */
+const STRIKE_DROP = 0.24, STRIKE_TIPTOE = 1.12;
+/** Nostossa lantion suurin laskunopeus (m/s): paino siirtyy taakse ilman, että etujalka irtoaa. */
+const STRIKE_SINK = 0.9;
+/** Matka (m), jonka takajalka saa jäädä vajaaksi ennen kuin lantio jää jälkeen, ja olkapäiden korkeus lantiosta (osuus jalan pituudesta). */
+/** Lisälasku (m) syöksyyn, jossa takajalka jäisi kauas vajaaksi. */
+const STRIKE_DEEP = 0.04;
+const STRIKE_SLACK = 0.032, STRIKE_TORSO = 0.5, STRIKE_FAR = 0.02;
+/** Suurin nousunopeus (m/s), kun väistö alkaa kesken syvän syöksyn. */
+const STRIKE_RISE = 2;
+/** Kilven kanssa saatto jää tämän verran (rad) lyhyemmäksi, jotta terä ei käy kilven reunassa. */
+const SHIELD_SWEEP = 0.2;
 const STRIKE_POSES = new Set<Pose>([POSES.strike, POSES.heavyStrike, POSES.slashStrike, POSES.thrustStrike, POSES.bashStrike]);
 const BLOCK_POSES = new Set<Pose>([POSES.block, POSES.blockSide, POSES.blockThrust]);
 /** Asennot, joissa kilpi on edessä: torjunnat ja kilpi-isku. Muissa se roikkuu kyljellä. */
@@ -2691,6 +2942,7 @@ const GRIP_CHANNEL_POHJA: Record<PohjaBuild, { p: THREE.Vector3; d: THREE.Vector
 
 // Aseen paikka kädessä virtuaalisessa käsikehyksessä (käsi suorana alas: y alas rannetta pitkin).
 const GRIP = { x: 0, y: -0.085, z: 0.0 };
+const AXE_GRIP = new THREE.Vector3(GRIP.x, GRIP.y, GRIP.z);
 const HAND_TWIST = 0;
 /** Jousen kierto lapojen akselin ympäri vasemmassa kädessä: jänne ampujaan päin (tarkistettu kuvista). */
 const BOW_ROLL = Math.PI;

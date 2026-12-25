@@ -4,24 +4,29 @@ Pelikoodi ja integraatio. Mallit [Blender-handoffissa](BLENDER_HANDOFF.md).
 
 ## Nykytila
 
-Päivitetty 2026-12-24 (Codex, pohja `origin/main` `d435bb9`, `codex/market-barter`, tarkista merge-tila).
+Päivitetty 2026-12-24 (Claude, pohja `origin/main` `e9331d3`, `claude/sword-strikes`, tarkista merge-tila).
 
-- **Vaihtokauppa v10.24.00.** Koodi valmis, ei deployattu. Bunin testit (4 työntekijää, 1186 läpi), lint ja build OK.
-  @Browserissa kauppaikkuna erillään 3D:stä käsin testattu (8/9 neljännestä ja sepän vastaus). Hintatasapaino testaamatta.
+- **Vaihtokauppa v10.24.00.** Koodi valmis, ei deployattu. Testit, lint ja build OK.
+  Kauppaikkuna käsin testattu erillään 3D:stä. Hintatasapaino testaamatta.
 
-- **Taisteluaskel v10.23.00.** Koodi valmis, ei deployattu, omistaja ei ole testannut normaalinopeudella. Miekka ja kirves, myös
-  viholliset. `combatStep.ts` (puhdas, jalat lukittu maailmaan), `fighter.ts` `COMBAT_STANCE`, `LEAD_STANCE`, `updateCombatStep`;
+- **Pisto ja sivuisku v10.25.00**. Koodi valmis, ei deployattu, omistaja ei
+  ole testannut normaalinopeudella. Radat `strikeMotion.ts` (`THRUST_TRACK`, `SLASH_TRACK`), käden IK `fighter.ts` `setStrike`,
+  tuenta `combatStep.ts` `brace`. Säännöt ennallaan. Testit (1214), lint ja build OK.
+  [Tavoitteet](STRIKE_ANIMATION_GOALS.md), [mittaukset ja rajat](HERO_2_HANDOFF.md#pisto-ja-sivuisku).
+
+- **Taisteluaskel v10.23.00.** Omistaja ei ole testannut. Miekka ja kirves, myös viholliset.
+  `combatStep.ts` (puhdas, jalat lukittu maailmaan), `fighter.ts` `COMBAT_STANCE`, `LEAD_STANCE`, `updateCombatStep`;
   `animate.ts` `foeDistance`: täysi vauhti askelletaan alle 5 m:ssä, juoksu palaa 6 m:ssä. Karhu, sika ja Louhi eivät ole
   `g.enemies`issä, joten niiden luona juostaan. [Mittaukset ja rajat](HERO_2_HANDOFF.md#taisteluaskel).
 
 - **Muorin sydänliemi ja Karvakorvan kaveri v10.21.00.** Koodi valmis, ei deployattu, omistaja ei ole testannut.
-  Dialogi `homeDialogue.ts`, tekstit `brothText.ts`, pyynnöt `herbNeeds.ts` (`herbs.freshTea` on eri lippu kuin suolaulun
-  `herbs.marshTea`), juominen `map/drink.ts`, koira `engine/dogFriend.ts`. Kyyn voi poimia vain, kun muori odottaa sitä.
-- **Kylän väen ja matkaväen vaatteet v10.20–v10.22.** Koodi valmis, ei deployattu, omistaja ei ole testannut, ei kokeiltu
-  normaalinopeudella. Kyläläiset: `folkDress.ts` lataa ja pukee, `dressParts.ts` liittää osat (myös Pohjan soturit) ja luo
+  `homeDialogue.ts`, `brothText.ts`, `herbNeeds.ts` (`herbs.freshTea` on eri lippu kuin suolaulun `herbs.marshTea`),
+  `map/drink.ts`, `engine/dogFriend.ts`. Kyyn voi poimia vain, kun muori odottaa sitä.
+- **Kylän väen ja matkaväen vaatteet v10.20–v10.22.** Omistaja ei ole testannut, ei kokeiltu normaalinopeudella.
+  Kyläläiset: `folkDress.ts` lataa ja pukee, `dressParts.ts` liittää osat (myös Pohjan soturit) ja luo
   apuluun `upper_arm_half_*`; väri materiaalista `Kyla_wool`. Matkaväen, muorin ja runolaulajan uudet kankaat ovat heidän omissa
   GLB:issään vanhoilla osa- ja materiaalinimillä. Naiset eivät saa laulaa kädet levällään. [Tulokset](VILLAGE_DRESS_GOAL.md#tulokset).
-- **Pohjan soturien vaatteet v10.17.00.** Koodi valmis, ei deployattu, omistaja ei ole testannut. `fighter.ts` `dressPohja`,
+- **Pohjan soturien vaatteet v10.17.00.** Omistaja ei ole testannut. `fighter.ts` `dressPohja`,
   `POHJA_DRESS` (sävyt, kiilto), `withoutBelt`. Vanha asu jää varalle. [Tulokset ja rajat](POHJA_WARRIORS.md#vaatteet-v101700).
 
 - **Louhen taistelu ja manan laulu v10.16.00** (`?scene=cairnfield`). Omistaja ei ole testannut.
@@ -209,7 +214,7 @@ Päivitetty 2026-12-24 (Codex, pohja `origin/main` `d435bb9`, `codex/market-bart
 
 ## Seuraava tehtävä
 
-Omistajan pelitesti: taisteluaskel normaalinopeudella (liukuuko vartalo, tempo 3,4 m/s, vaihto juoksuun), sydänliemi,
+Omistajan pelitesti: pisto ja sivuisku normaalinopeudella (kevyt, raskas, kilpi), taisteluaskel (liukuuko vartalo, tempo 3,4 m/s, vaihto juoksuun), sydänliemi,
 uudet vaatteet, Louhen taistelu (pakoaika, riimujen vaikeus, äänet) ja uusi matka: kantaako alku pääjuoneen,
 löytyvätkö ensimmäiset markkinat ajoissa, rengaspaidan saatavuus, Koivurannan suola, sarvet ja paikkavihjeet. Kirjaa samalla kehitystahti
 ja selviääkö tason 1 sankari kahden soturin väijytyksestä.
