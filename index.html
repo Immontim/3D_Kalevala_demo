@@ -65,12 +65,10 @@
     </div>
 
     <div id="song" class="hidden">
+      <!-- Riimuradat pelaajan molemmin puolin: 0 = hiiren vasen, 1 = oikea. -->
+      <div class="songLane lane0"><div class="laneTrack" id="track0"></div><div class="laneMarker"></div><div class="laneLabel" data-i18n-html="song.lane.low"></div></div>
+      <div class="songLane lane1"><div class="laneTrack" id="track1"></div><div class="laneMarker"></div><div class="laneLabel" data-i18n-html="song.lane.high"></div></div>
       <div id="verse" lang="fi" translate="no" class="notranslate"></div>
-      <div id="track">
-        <div class="laneLabel lane1" data-i18n="song.lane.high"></div>
-        <div class="laneLabel lane0" data-i18n="song.lane.low"></div>
-        <div id="marker"></div>
-      </div>
       <div id="songHint" data-i18n="song.rhythmHint"></div>
     </div>
 

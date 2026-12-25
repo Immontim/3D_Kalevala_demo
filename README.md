@@ -34,6 +34,6 @@ Muut komennot: `bun run test`, `bun run build`, `bun run preview`.
 - Hiiren vasen tai J: isku
 - Hiiren oikea tai K pohjassa: torjunta (juuri ennen osumaa = täydellinen torjunta)
 - Shift: väistö
-- Q: laula, kun laulun voima on täynnä; soita riimut tahdissa: hiiren vasen alaradalle, oikea yläradalle
+- Q: laula, kun laulun voima on täynnä; soita riimut tahdissa: hiiren vasen vasemmalle radalle, oikea oikealle
 
 Agenttien säännöt: `AGENTS.md`. Nykytila: `docs/AGENT_HANDOFF.md`.

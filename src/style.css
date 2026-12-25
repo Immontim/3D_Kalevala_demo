@@ -86,7 +86,8 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: #1a1714; col
   text-shadow: 0 2px 6px #000; letter-spacing: 0.06em; opacity: 0; transition: opacity 0.2s; }
 #sub { position: absolute; top: calc(var(--msg-top, 28%) + 52px); width: 100%; text-align: center; font-size: 16px; color: var(--muted); text-shadow: 0 1px 4px #000; }
 #corner { position: absolute; right: 12px; bottom: 10px; font: 12px ui-monospace, monospace; color: rgba(255,255,255,0.55); }
-#song { position: fixed; left: 0; right: 0; bottom: 14%; display: flex; flex-direction: column; align-items: center; pointer-events: none; }
+#song { position: fixed; inset: 0; pointer-events: none; }
+#verse, #songHint { position: absolute; left: var(--song-x, 50vw); transform: translateX(-50%); width: calc(2 * var(--song-side, 320px) - 124px); text-align: center; }
 #song.hidden { display: none; }
 /* Laulun valintarinki: paikat asetellaan hahmon ympärille ruudulla (main.ts, placeChoice). */
 #choice { position: fixed; inset: 0; pointer-events: none; }
@@ -106,21 +107,23 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: #1a1714; col
 #song.strength #verse { color: #cfdefc; text-shadow: 0 0 12px rgba(74, 120, 208, 0.9), 0 2px 4px #000; }
 #song.heal #verse { color: #ffd0c8; text-shadow: 0 0 12px rgba(230, 90, 80, 0.8), 0 2px 4px #000; }
 #verse { font-size: clamp(18px, 3vw, 30px); font-style: italic; color: #fbe7b0; text-shadow: 0 0 12px rgba(240, 190, 90, 0.8), 0 2px 4px #000;
-  min-height: 1.4em; margin-bottom: 14px; text-align: center; padding: 0 16px; }
-#track { position: relative; width: min(560px, 90vw); height: 100px; border-top: 1px solid rgba(240, 199, 102, 0.5);
-  border-bottom: 1px solid rgba(240, 199, 102, 0.5); background: rgba(20, 14, 6, 0.55); overflow: hidden; }
-/* Kaksi rataa: ylhäällä yläsointu (oikea nappi), alhaalla alasointu (vasen nappi). */
-#track::before { content: ""; position: absolute; left: 0; right: 0; top: 50%; border-top: 1px solid rgba(240, 199, 102, 0.28); }
-.laneLabel { position: absolute; left: 8px; transform: translateY(-50%); font-size: 12px; color: var(--muted); text-shadow: 0 1px 3px #000; }
-.lane1 { --lane: 25%; }
-.lane0 { --lane: 75%; }
-.laneLabel, .rune, .zone { top: var(--lane); }
-#marker { position: absolute; left: 25%; top: 4px; bottom: 4px; width: 4px; margin-left: -2px; background: #f0c766; box-shadow: 0 0 12px #f0c766; }
-.rune { position: absolute; width: 40px; height: 40px; margin: -20px 0 0 -20px; display: grid; place-items: center;
+  bottom: calc(14% + 138px); }
+/* Kaksi pystyrataa symmetrisesti pelaajan sivuilla. --song-x = pelaajan kohta, --song-side = radan keskilinjan
+   etäisyys siitä (songArcs.ts, säekaarten ulkopuolella). Riimut putoavat ylhäältä osumaviivalle (LANE_LINE, songArcs.ts). */
+.songLane { position: absolute; top: max(20vh, 150px); bottom: 24vh; width: 84px; margin-left: -42px; }
+.songLane.lane0 { left: calc(var(--song-x, 50vw) - var(--song-side, 320px)); }
+.songLane.lane1 { left: calc(var(--song-x, 50vw) + var(--song-side, 320px)); }
+.laneTrack { position: absolute; inset: 0; overflow: hidden; box-sizing: border-box; background: rgba(20, 14, 6, 0.55);
+  border: 1px solid rgba(240, 199, 102, 0.5); border-top-color: transparent; }
+.laneMarker { position: absolute; top: 76%; left: -8px; right: -8px; height: 4px; margin-top: -2px; background: #f0c766; box-shadow: 0 0 12px #f0c766; }
+.laneLabel { position: absolute; top: 100%; left: 50%; transform: translateX(-50%); margin-top: 6px; white-space: nowrap; text-align: center;
+  font-size: 13px; line-height: 1.25; color: var(--muted); text-shadow: 0 1px 3px #000; }
+.laneLabel b { color: #fbe7b0; font-weight: normal; }
+.rune { position: absolute; left: 50%; width: 40px; height: 40px; margin: -20px 0 0 -20px; display: grid; place-items: center;
   font-size: 28px; color: #f0c766; text-shadow: 0 0 8px #f0c766; }
 .rune.hit { color: #fff; text-shadow: 0 0 16px #fff4c0; }
 /* Osuma-alue riimun alla: painalluksen pitää osua tähän, ei täsmälleen riimuun. */
-.zone { position: absolute; height: 40px; margin-top: -20px; box-sizing: border-box; border-radius: 4px; background: rgba(96, 176, 190, 0.34);
+.zone { position: absolute; left: 8px; right: 8px; box-sizing: border-box; border-radius: 4px; background: rgba(96, 176, 190, 0.34);
   border: 1px solid rgba(150, 220, 230, 0.75); box-shadow: inset 0 0 10px rgba(120, 210, 225, 0.35); }
 .zone.hit { background: rgba(240, 199, 102, 0.5); border-color: #ffe9a8; box-shadow: 0 0 14px rgba(240, 199, 102, 0.8); }
 .zone.rival { background: rgba(170, 40, 30, 0.4); border-color: rgba(240, 110, 90, 0.8); box-shadow: inset 0 0 10px rgba(230, 80, 60, 0.4); }
@@ -159,7 +162,7 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: #1a1714; col
   from { filter: drop-shadow(0 0 4px rgba(255, 196, 80, 0.7)); }
   to { filter: drop-shadow(0 0 11px rgba(255, 220, 130, 1)); }
 }
-#songHint { margin-top: 8px; font-size: 13px; color: var(--muted); text-shadow: 0 1px 3px #000; }
+#songHint { bottom: 14%; font-size: 13px; color: var(--muted); text-shadow: 0 1px 3px #000; }
 .overlay { position: fixed; inset: 0; display: flex; align-items: safe center; justify-content: center; overflow-y: auto; background: rgba(10, 8, 6, 0.55); padding: 16px; }
 .overlay.hidden { display: none; }
 #loot { z-index: 30; color: #2a2119; background: rgba(10, 8, 6, 0.72); pointer-events: auto; }

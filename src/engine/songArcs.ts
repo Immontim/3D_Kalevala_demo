@@ -5,7 +5,7 @@
 // kaaret eivät vaikuta laulun tulokseen. Geometria on puhtaana logiikkana songLogic.ts:ssä.
 import * as THREE from "three";
 import { VerbatimText } from "../i18n";
-import { ArcLayout, SONG, SongId, arcExtent, arcLayout, arcMid, arcPath, fadeOpacity, ringRadii, versePlace } from "../songLogic";
+import { ArcLayout, SONG, SongId, arcExtent, arcLayout, arcMid, arcPath, fadeOpacity, ringRadii, SongLane, versePlace } from "../songLogic";
 import { $ } from "./dom";
 import { g } from "./state";
 import { camera } from "./view";
@@ -36,14 +36,22 @@ interface ArcsState {
 let arcs: ArcsState | null = null;
 let measureCtx: CanvasRenderingContext2D | null = null;
 
-/** Sama koko kuin nauhan säerivillä: clamp(18px, 3vw, 30px). */
-function fontSize(): number {
-  return Math.max(18, Math.min(30, window.innerWidth * 0.03));
-}
-/** Kaarten ja ruudun sivureunan väli. */
-const MARGIN = 8;
+/** Säkeiden suurin fontti (px). Pienempi fontti = kapeammat kaaret, jolloin radat ovat lähellä pelaajaa ja toisiaan. */
+const FONT_MAX = 22;
+const FONT_MIN = 14;
+/** Laulukamerassa sankari on ruudun keskeltä oikealla: siirtymä osuutena ikkunan korkeudesta (camera.ts, singing). */
+const HERO_SHIFT = 0.194;
+/** Laulurata kaarten vieressä: väli kaariin ja radan leveys (.songLane, style.css). */
+const LANE_GAP = 14;
+const LANE_WIDTH = 84;
+/** Osumaviivan paikka radan korkeudesta (sama kuin .laneMarker, style.css). */
+export const LANE_LINE = 0.76;
+/** Kaarten ja ruudun sivureunan väli: laulurata ja sen nappiteksti mahtuvat väliin. */
+const MARGIN = LANE_GAP + LANE_WIDTH + 18;
+/** Kaarten ja ruudun yläreunan pienin väli. */
+const TOP_MARGIN = 8;
 /** Kaarten yläpuolelle jätettävä tila: yläkulmien elämä- ja kestävyysmittarit jäävät näkyviin. */
-const topMargin = () => Math.max(MARGIN, window.innerHeight * 0.1);
+const topMargin = () => Math.max(TOP_MARGIN, window.innerHeight * 0.1);
 
 function textWidth(text: string, font: number): number {
   measureCtx ??= document.createElement("canvas").getContext("2d");
@@ -74,15 +82,17 @@ export function beginSongArcs(id: SongId, verses: readonly VerbatimText[]) {
   clearSongArcs();
   const svg = $("songArcs") as unknown as SVGSVGElement;
   const rings = Math.ceil(verses.length / 2);
-  // Fontti on nauhan säerivin kokoinen; pienennetään vain, jos kaaret eivät muuten mahdu ikkunaan.
+  // Fontti pienenee, kunnes kaaret ja oikea rata mahtuvat sankarin oikealle puolelle: silloin keskipisteen ei
+  // tarvitse siirtyä ja radat ovat tasan sankarin molemmin puolin.
+  const room = window.innerWidth / 2 - window.innerHeight * HERO_SHIFT;
   const fits = (font: number) => {
     const layout = arcLayout(Math.max(...verses.map((v) => textWidth(v.text, font))), font, rings);
     const e = arcExtent(layout);
     const halfWidth = e.halfWidth + font, up = e.up + font * 1.1;
-    return { font, layout, halfWidth, up, ok: (halfWidth + MARGIN) * 2 <= window.innerWidth && up + topMargin() <= window.innerHeight * 0.78 };
+    return { font, layout, halfWidth, up, ok: halfWidth + MARGIN <= room && up + topMargin() <= window.innerHeight * 0.78 };
   };
-  let fit = fits(fontSize());
-  while (!fit.ok && fit.font > 14) fit = fits(fit.font - 1);
+  let fit = fits(FONT_MAX);
+  while (!fit.ok && fit.font > FONT_MIN) fit = fits(fit.font - 1);
   const { font, layout, halfWidth, up } = fit;
   const root = document.createElementNS(SVG_NS, "g");
   const defs = document.createElementNS(SVG_NS, "defs");
@@ -117,16 +127,16 @@ export function beginSongArcs(id: SongId, verses: readonly VerbatimText[]) {
 }
 
 /** Säe i on arvioitu: se lentää nauhalta kaarelleen kultaisena (osuma) tai harmaana (ohi). */
-export function revealVerse(i: number, hit: boolean) {
+export function revealVerse(i: number, hit: boolean, lane: SongLane) {
   const a = arcs;
   const item = a?.items[i];
   if (!a || !item) return;
   const { ring, side } = versePlace(i);
   const [mx, my] = arcMid(0, 0, ...ringRadii(a.layout, ring), side);
-  // Lähtöpiste: laulunauhan keskikohta ruudulla, kaarten omassa koordinaatistossa.
-  const track = $("track").getBoundingClientRect();
+  // Lähtöpiste: riimun oman radan osumaviiva ruudulla, kaarten omassa koordinaatistossa.
+  const track = $(`track${lane}`).getBoundingClientRect();
   const fromX = track.width > 0 ? track.left + track.width / 2 : window.innerWidth / 2;
-  const fromY = track.height > 0 ? track.top : window.innerHeight * 0.8;
+  const fromY = track.height > 0 ? track.top + track.height * LANE_LINE : window.innerHeight * 0.7;
   item.style.setProperty("--dx", `${(fromX - a.cx - mx).toFixed(1)}px`);
   item.style.setProperty("--dy", `${(fromY - a.cy - my).toFixed(1)}px`);
   item.setAttribute("class", `verseArc ${hit ? "hit" : "miss"}`);
@@ -157,6 +167,10 @@ function place(a: ArcsState, k: number) {
   if (!a.placed) { a.cx = tx; a.cy = ty; a.placed = true; }
   else { a.cx += (tx - a.cx) * k; a.cy += (ty - a.cy) * k; }
   a.root.setAttribute("transform", `translate(${a.cx.toFixed(1)} ${a.cy.toFixed(1)})`);
+  // Laulun radat seuraavat samaa keskipistettä, joten ne ovat symmetrisesti pelaajan sivuilla kaarten ulkopuolella.
+  const song = $("song").style;
+  song.setProperty("--song-x", `${a.cx.toFixed(1)}px`);
+  song.setProperty("--song-side", `${Math.min(a.halfWidth + LANE_GAP + LANE_WIDTH / 2, window.innerWidth / 2 - LANE_WIDTH / 2 - 8).toFixed(1)}px`);
   // Laulun tulosviesti asettuu kaarten sisään sankarin pään ylle, ei säkeiden päälle.
   document.documentElement.style.setProperty("--msg-top", `${Math.round(a.cy - a.layout.inner * 0.55)}px`);
 }

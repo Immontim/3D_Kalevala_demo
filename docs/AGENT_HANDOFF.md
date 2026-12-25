@@ -4,8 +4,8 @@ Pelikoodi ja integraatio. Mallit [Blender-handoffissa](BLENDER_HANDOFF.md).
 
 ## Nykytila
 
-2026-12-25 · pohja `origin/main` `28b69a9` · `claude/weather-light`, commit `git log -1 -- src/version.ts`.
-Tarkista merge päivityksen jälkeen komennolla `git merge-base --is-ancestor claude/weather-light origin/main`.
+2026-12-25 · pohja `origin/main` `186b24a` · `claude/laulun-pystyradat`, commit `git log -1 -- src/version.ts`.
+Tarkista merge päivityksen jälkeen komennolla `git merge-base --is-ancestor claude/laulun-pystyradat origin/main`.
 
 - **Hiivintä v10.26.00** Koodi valmis, ei deployattu. Käsin testattu @Browserissa (Codex, ei omistaja).
   `fighter.ts` LOW_SNEAK, bowArms.
@@ -33,8 +33,9 @@ Tarkista merge päivityksen jälkeen komennolla `git merge-base --is-ancestor cl
     `__game.view(...)`; taustapaneelissa `autoPause(false)` ja `tick(n)`. `louhi.banished` jää tallennukseen: nollaa ennen uutta koetta.
   - Suolaulun rummutus v10.19.00: `sfx.updateShamanDrum(elapsed)` joka ruudulla (`loop.ts`), aika `Encounter.bogSongElapsed`.
     Äänite on `bogCastSeconds`in mittainen (18 s): jos kesto muuttuu, muokkaa `shaman-drum.mp3`.
-- **Laulun riimuradat v10.15.00.** Omistaja ei ole testannut. `songLogic.ts`, `engine/song.ts`. Rata 0 = vasen nappi,
-  1 = oikea; `inputs.beatsQueued`. Kokeilu `__game.songPattern({ own, rival, bonus })`.
+- **Laulun pystyradat v10.27.00.** Koodi valmis, ei deployattu, omistaja ei ole testannut. `songLogic.ts`, `engine/song.ts`.
+  Rata 0 = vasen, 1 = oikea; `inputs.beatsQueued`. Paikka `songArcs.ts` `place` (`--song-x`, `--song-side`), `HERO_SHIFT` seuraa
+  laulukameraa. Kokeilu `__game.songPattern({ own, rival, bonus })`. Testit, lint, build OK; selaimessa 900–1920 px. Louhen kaksintaistelu katsomatta.
 - **Taistelun äänet v10.13.00.** Kuuntelutesti avoinna. `combatSounds.ts`, `audio.ts`, `tools/combat-sounds.py <ffmpeg>`.
 - **Uuden matkan alku, vaiheet 1–4 (v10.09–v10.12).** Omistaja ei ole testannut. Paikat
   `home`, `muori` ja `herbbog` vain uudella matkalla (`placement.ts`, `withHome`). `generator.start` on yhä sijoittelun
@@ -156,7 +157,7 @@ Tarkista merge päivityksen jälkeen komennolla `git merge-base --is-ancestor cl
   Repliikit eivät saa olettaa tulta. Debug `__world.lake`.
 - **Savutesti:** 3D alkaa painikkeesta `#startBtn`. Piilotetun paneelin mittaus `__game.renderBench(n)`.
 - **Laulun tahmaus heikolla koneella:** shaderisiirto vahvistamatta; jos tahmaa, poista ensin
-  säekaarten `verseGlow` (CSS `drop-shadow`). Opetuksen kaaripolku on tarkistettu vain koodina.
+  säekaarten `verseGlow` (CSS `drop-shadow`).
 - **Kartta:** `generateMap` välimuistittaa 16 siementä. `?scene=<id>&return=map` lataa `scene3d.ts`:n.
 - **Kampanjatallennus** (`campaign.ts`, `storage.ts`): `campaign.v14` hyväksyy vain
   `kalevala-generated-30-v2`-kartan. Vanhat ohitetaan hiljaa. Viallinen v14 kopioidaan `campaign.rejected`-avaimeen.
