@@ -104,7 +104,7 @@ import { buildCoveredBody, buildMark, buildSootPrints, buildTrunkMark, buildWall
 import { buildShoreMarks } from "./shoreMarks";
 import type { HomeClue } from "./world/homeDialogue";
 import { FishDrying, PigFeeding, buildNet, buildTrough, withoutFirewood } from "./lakeFarmProps";
-import { buildSummerSky, summerLighting } from "./summerLighting";
+import { buildSummerSky, dimSunGlint, summerLighting, type SummerLighting } from "./summerLighting";
 import {
   LIPPA_SHELTER_HALF, ROTKO_BOULDERS, ROTKO_FLOOR_SPRUCES, ROTKO_HEAD_Z, ROTKO_LIPPA, ROTKO_MOUTH_FACES, ROTKO_MOUTH_Z, ROTKO_SCREES,
   ROTKO_WALL_PLACEMENTS, ROTKO_WALLS, lippaCeiling, lippaLocal, rotkoCenter, rotkoEdge, rotkoFloor, rotkoHalfWidth, rotkoHeight,
@@ -1453,7 +1453,7 @@ function buildGround(
       );
     shader.uniforms.uCloudSeed = { value: cloudSeed };
     shader.uniforms.uCloudShadow = {
-      value: environment.weather === "partlyCloudy" ? 0.22 * (1 - 0.6 * environment.cloudShade) : 0,
+      value: environment.weather === "partlyCloudy" && !environment.mist ? 0.22 * (1 - 0.6 * environment.cloudShade) : 0,
     };
   };
   const ground = new THREE.Mesh(geo, mat);
@@ -1466,13 +1466,13 @@ function buildGround(
 
 // ---------- Järven vesi ----------
 /** Tumma, hiljainen vesipinta: taivas heijastuu, pinta väreilee hitaasti. Pohja näkyy läpi rannassa. */
-function buildWater(scene: THREE.Scene, envMap: THREE.Texture) {
+function buildWater(scene: THREE.Scene, envMap: THREE.Texture, light: SummerLighting) {
   const geo = new THREE.PlaneGeometry(1800, 1800);
   geo.rotateX(-Math.PI / 2);
   const uTime = { value: 0 };
   // Polkukohtaamisen järvi on ruskean kirkas: matalassa tumma karikepohja näkyy läpi.
   const mat = new THREE.MeshStandardMaterial({
-    color: WIDE ? 0x1d3534 : 0x2a5560, roughness: 0.07, metalness: 0.1, envMap, envMapIntensity: WIDE ? 1.1 : 1.25,
+    color: WIDE ? 0x1d3534 : 0x2a5560, roughness: light.waterRoughness, metalness: 0.1, envMap, envMapIntensity: WIDE ? 1.1 : 1.25,
     transparent: true, opacity: WIDE ? 0.7 : 0.84,
   });
   mat.onBeforeCompile = (shader) => {
@@ -1480,7 +1480,7 @@ function buildWater(scene: THREE.Scene, envMap: THREE.Texture) {
     shader.vertexShader = shader.vertexShader
       .replace("#include <common>", "#include <common>\nvarying vec2 vWp;")
       .replace("#include <begin_vertex>", "#include <begin_vertex>\nvWp = (modelMatrix * vec4(position, 1.0)).xz;");
-    shader.fragmentShader = shader.fragmentShader
+    shader.fragmentShader = dimSunGlint(shader.fragmentShader, light.sunGlint)
       .replace("#include <common>", "#include <common>\nuniform float uTime;\nvarying vec2 vWp;")
       .replace(
         "#include <normal_fragment_maps>",
@@ -1499,17 +1499,17 @@ function buildWater(scene: THREE.Scene, envMap: THREE.Texture) {
 
 // ---------- Suonsilmät ----------
 /** Suopolun tummavetiset silmät: jokaisella oma pieni vesitaso painuman reunan alapuolella (ambushLandscape.ts). */
-function buildBogPools(scene: THREE.Scene, envMap: THREE.Texture) {
+function buildBogPools(scene: THREE.Scene, envMap: THREE.Texture, light: SummerLighting) {
   const uTime = { value: 0 };
   const mat = new THREE.MeshStandardMaterial({
-    color: 0x0f110b, roughness: 0.05, metalness: 0.15, envMap, envMapIntensity: 0.9, transparent: true, opacity: 0.95,
+    color: 0x0f110b, roughness: light.waterRoughness, metalness: 0.15, envMap, envMapIntensity: 0.9, transparent: true, opacity: 0.95,
   });
   mat.onBeforeCompile = (shader) => {
     shader.uniforms.uTime = uTime;
     shader.vertexShader = shader.vertexShader
       .replace("#include <common>", "#include <common>\nvarying vec2 vWp;")
       .replace("#include <begin_vertex>", "#include <begin_vertex>\nvWp = (modelMatrix * vec4(position, 1.0)).xz;");
-    shader.fragmentShader = shader.fragmentShader
+    shader.fragmentShader = dimSunGlint(shader.fragmentShader, light.sunGlint)
       .replace("#include <common>", "#include <common>\nuniform float uTime;\nvarying vec2 vWp;")
       .replace(
         "#include <normal_fragment_maps>",
@@ -4318,12 +4318,14 @@ export function buildWorld(scene: THREE.Scene, renderer: THREE.WebGLRenderer, en
   scene.add(new THREE.HemisphereLight(light.ambientColor, light.groundColor, light.indirect));
   const sun = new THREE.DirectionalLight(light.sunColor, light.direct);
   sun.position.copy(light.sunPosition);
-  sun.castShadow = environment.weather !== "overcast" && environment.weather !== "rain" && environment.phase !== "night";
-  sun.shadow.mapSize.set(4096, 4096);
+  sun.castShadow = light.castShadow;
+  sun.shadow.mapSize.setScalar(light.shadow.mapSize);
+  sun.shadow.radius = light.shadow.radius;
+  sun.shadow.intensity = light.shadow.intensity;
   const sc = sun.shadow.camera;
   sc.left = -34; sc.right = 34; sc.top = 34; sc.bottom = -34; sc.near = 1; sc.far = 110;
   sun.shadow.bias = -0.0004;
-  sun.shadow.normalBias = 0.05;
+  sun.shadow.normalBias = light.shadow.normalBias;
   scene.add(sun);
   // Varjokamera seuraa pelaajaa (update), joten kohteen pitää olla kohtauksessa.
   scene.add(sun.target);
@@ -4365,13 +4367,13 @@ export function buildWorld(scene: THREE.Scene, renderer: THREE.WebGLRenderer, en
       && (!BOG_POOLS || bogPool(x, z) < 0.01),
   });
   const wetPuddles = environment.wetness > 0 ? rainPuddles : [];
-  const rain = buildSummerRain(scene, environment, envMap, wetPuddles, sheltered, terrainHeight);
+  const rain = buildSummerRain(scene, environment, envMap, wetPuddles, sheltered, terrainHeight, light.sunGlint);
   const groundTex = buildGround(scene, maxAniso, rain.applyWetGround, environment);
-  const water = HAS_WATER ? buildWater(scene, envMap) : null;
+  const water = HAS_WATER ? buildWater(scene, envMap, light) : null;
   if (LAKE && !environment.mist) buildFarShore(scene, light.hazeColor);
   // Laajalla polkukohtaamisella vastaranta on avaran veden puolella (+x tai −x).
   if (WIDE_LAND && !environment.mist) buildFarShore(scene, light.hazeColor, WIDE_LAND.waterDir * Math.PI / 2);
-  const pools = BOG_POOLS ? buildBogPools(scene, envMap) : null;
+  const pools = BOG_POOLS ? buildBogPools(scene, envMap, light) : null;
   const loon = CAIRN && !environment.mist ? buildLoon(scene, light.hazeColor) : null;
   if (CAIRN) buildDarkSoil(scene);
   const protos = new Map<string, Proto>();

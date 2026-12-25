@@ -46,7 +46,7 @@ import { endingSummary, isWon, shouldShowEnding } from "./ending";
 import { counterValue, flagValue, withFlag } from "../world/state";
 import { recordAmbushEncounter } from "../world/progress";
 import { mapCalendarTime, mapCellVisibility, satietyBand } from "./uiState";
-import { summerEnvironment, summerHours } from "../world/summer";
+import { siteEnvironment, summerEnvironment, summerHours } from "../world/summer";
 import { drawJourneySky, drawMapClouds } from "./summerArt";
 import { mountInventoryView, type InventoryView } from "../ui/inventoryView";
 import { gainXp, heroLevel, LEVEL_XP } from "../progression";
@@ -577,7 +577,8 @@ function setMessage(next: string) {
 }
 
 function renderJourneySky() {
-  const air = summerEnvironment(campaign.world);
+  const { siteInstances, x, y } = campaign.world;
+  const air = siteEnvironment(summerEnvironment(campaign.world), siteIdAt(journeyMap, siteInstances, x, y));
   const calendar = mapCalendarTime(campaign.world.worldMinutes);
   document.getElementById("mapDate")!.textContent = calendar.moon === 0
     ? t("map.day", { day: calendar.day })

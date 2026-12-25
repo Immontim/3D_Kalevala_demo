@@ -1,3 +1,4 @@
+import { LOUHI_CAIRN_ID } from "../map/sites";
 import { WORLD_MINUTES_PER_DAY } from "../map/uiState";
 
 export type SummerPhase = "morning" | "day" | "evening" | "night";
@@ -84,4 +85,9 @@ export function summerEnvironment(world: SummerLocation): SummerEnvironment {
   const fogFront = sampleFront(worldSeed ^ 0xb10250ab, x / 5 + hours / 27, y / 5 - hours / 41);
   const mist = weather !== "rain" && fogFront >= (phase === "morning" || phase === "night" ? 0.67 : 0.79);
   return { hour, phase, weather, mist, wetness, cloudShade, seed: worldSeed };
+}
+
+/** Louhi's burial ground is always misty, whatever the weather around it (owner 2026-12-25). */
+export function siteEnvironment(environment: SummerEnvironment, siteId: string | null | undefined): SummerEnvironment {
+  return siteId === LOUHI_CAIRN_ID ? { ...environment, mist: true } : environment;
 }
