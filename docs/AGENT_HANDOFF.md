@@ -4,13 +4,11 @@ Pelikoodi ja integraatio. Mallit [Blender-handoffissa](BLENDER_HANDOFF.md).
 
 ## Nykytila
 
-2026-12-25 · pohja `origin/main` `0ff15a9` · `codex/sneak-bow`, commit `git log -1 -- src/version.ts`.
-Tarkista merge päivityksen jälkeen komennolla `git merge-base --is-ancestor codex/sneak-bow origin/main`.
+2026-12-25 · pohja `origin/main` `28b69a9` · `claude/weather-light`, commit `git log -1 -- src/version.ts`.
+Tarkista merge päivityksen jälkeen komennolla `git merge-base --is-ancestor claude/weather-light origin/main`.
 
 - **Hiivintä v10.26.00** Koodi valmis, ei deployattu. Käsin testattu @Browserissa (Codex, ei omistaja).
-  `bun install --frozen-lockfile`, `bun run test --maxWorkers=4` (1216), `bunx tsc --noEmit`, `bun run lint` ja
-  `bun run build` OK. `bun run dev` sandboxin ulkopuolella, 127.0.0.1. Sivukuva A/B, piha kilpi selässä ja erämaa
-  (C, W, X, J, K, nuolet 15→14), 58–61 FPS, ei konsolivirheitä. `fighter.ts` LOW_SNEAK, bowArms.
+  `fighter.ts` LOW_SNEAK, bowArms.
   Hylätty suora huotra (osui maahan) ja vaihtuva jännekäden ote (179° nykäys). Huotran kallistus vain Hero 2.0
   -varusteella. Rinteet, naishahmon helma ja vanha huotra testaamatta.
 - **Taistelu** Omistajan testi puuttuu. [Iskut](HERO_2_HANDOFF.md#pisto-ja-sivuisku) ja
@@ -87,6 +85,10 @@ Tarkista merge päivityksen jälkeen komennolla `git merge-base --is-ancestor co
     `?scene=ambush&site=couple-7-n` (puolustus), `couple-2-n` (pako), `trader-19-n`.
 - **Kesäsää.** `world/summer.ts` johtaa sään, märkyyden ja kellon kampanjasta. `summerLighting.ts` ja
   `summerRain.ts` piirtävät 3D:n. Sateen kuuntelutesti avoinna.
+  v10.26.01: vesimateriaalit kulkevat `dimSunGlint`in kautta (vain aurinko himmenee, nuotio ei); uusi vesipinta tarvitsee
+  saman. `siteEnvironment` pitää Louhen kalmiston (`cairnfield`) aina sumussa, ei `cairn-b`:tä. Koodi valmis, ei
+  deployattu. Testit (1226), tsc, lint, build ja Clauden selaintesti (sade, sumu, selkeä; ranta, suo, molemmat kalmistot)
+  OK, omistaja ei ole testannut.
   Testiosoite `?scene=yard&weather=rain&hour=14`, lisävalinnat `mist=1`, `wet=1`, `shade=0..1`.
 - **Ranta ja kannas** `ambushWide.ts`, `ambushLandscape.ts`, `world.ts` → `LAYOUT`. `sideWaterAt`
   huomioi viereiset vedet (ei jokia). `Ai.lurk` 24 m tai sankarin osuma/laukaus.

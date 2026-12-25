@@ -9,6 +9,10 @@ const clouds: Record<Weather, { cover: number; sun: number; sky: number; haze: n
   rain: { cover: 0.97, sun: 0.12, sky: 0.83, haze: 1.58 },
 };
 
+/** How strongly still water mirrors the sun itself. The dimmed direct light alone is not enough: a mirror-smooth
+ *  surface concentrates even weak light into a bright glint. */
+const glints: Record<Weather, number> = { clear: 1, partlyCloudy: 0.8, overcast: 0.06, rain: 0.015 };
+
 const daylight = {
   morning: {
     zenith: 0x75a8c9, horizon: 0xa6cfe1, glow: 0xffcba6,
@@ -65,8 +69,9 @@ export function summerLighting(environment: SummerEnvironment, sceneFog: number,
   const zenith = new THREE.Color(time.zenith).lerp(new THREE.Color(0xa6b1bf), cover * 0.75)
     .multiplyScalar(cloud.sky);
   const horizon = new THREE.Color(time.horizon).lerp(hazeColor, 0.18 + cover * 0.54 + (environment.mist ? 0.19 : 0));
-  const direct = time.direct * cloud.sun * (1 - 0.64 * shade) * (ruined ? 0.81 : 1);
-  const indirect = time.indirect * cloud.sky * (ruined ? 0.92 : 1);
+  // Mist scatters most of the direct sunlight, so part of it returns as ambient light.
+  const direct = time.direct * cloud.sun * (1 - 0.64 * shade) * (ruined ? 0.81 : 1) * (environment.mist ? 0.4 : 1);
+  const indirect = time.indirect * cloud.sky * (ruined ? 0.92 : 1) * (environment.mist ? 1.12 : 1);
   return {
     sunPosition, direct, indirect, zenith, horizon, cover, hazeColor,
     glow: new THREE.Color(time.glow),
@@ -74,10 +79,28 @@ export function summerLighting(environment: SummerEnvironment, sceneFog: number,
     ambientColor: new THREE.Color(time.ambient).lerp(new THREE.Color(0xc5cdd1), cover * 0.8),
     groundColor: new THREE.Color(time.ground),
     density: environment.mist ? 0.052 + cover * 0.009 : fogDensity * cloud.haze,
-    glowStrength: (environment.phase === "night" ? 0.35 : 1) * (1 - 0.9 * cover) * (1 - 0.52 * shade),
+    glowStrength: (environment.phase === "night" ? 0.35 : 1) * (1 - 0.9 * cover) * (1 - 0.52 * shade) * (environment.mist ? 0.5 : 1),
+    mist: environment.mist,
+    /** 0–1 multiplier for the sun's own reflection on water. */
+    sunGlint: environment.mist ? 0 : glints[environment.weather] * (1 - 0.5 * shade),
+    /** Raindrops break up the mirror surface. */
+    waterRoughness: environment.weather === "rain" ? 0.2 : environment.mist ? 0.14 : 0.07,
+    castShadow: environment.weather !== "overcast" && environment.weather !== "rain" && environment.phase !== "night",
+    /** In mist shadows are faint and blurred: a coarser map widens the filter to roughly a quarter of a metre. */
+    shadow: environment.mist
+      ? { mapSize: 1024, radius: 4, intensity: 0.5, normalBias: 0.12 }
+      : { mapSize: 4096, radius: 1, intensity: 1, normalBias: 0.05 },
     visibleSun: environment.phase !== "night" && cover < 0.85,
     cloudOffset: (environment.seed >>> 0) % 256,
   };
+}
+
+const SUN_CALL = "getDirectionalLightInfo( directionalLight, directLight );";
+
+/** Water shaders: dims only the sun, so a campfire still glitters on the surface. */
+export function dimSunGlint(fragmentShader: string, glint: number): string {
+  return fragmentShader.replace("#include <lights_fragment_begin>", THREE.ShaderChunk.lights_fragment_begin
+    .replace(SUN_CALL, `${SUN_CALL}\n\t\tdirectLight.color *= ${glint.toFixed(3)};`));
 }
 
 export type SummerLighting = ReturnType<typeof summerLighting>;
@@ -94,6 +117,7 @@ export function buildSummerSky(scene: THREE.Scene, lighting: SummerLighting) {
       cloudOffset: { value: lighting.cloudOffset },
       glowStrength: { value: lighting.glowStrength },
       visibleSun: { value: Number(lighting.visibleSun) },
+      mist: { value: Number(lighting.mist) },
     },
     vertexShader: `varying vec3 vDir;
       void main() {
@@ -102,7 +126,7 @@ export function buildSummerSky(scene: THREE.Scene, lighting: SummerLighting) {
       }`,
     fragmentShader: `varying vec3 vDir;
       uniform vec3 sunDir, zenith, horizon, glow;
-      uniform float cloudCover, cloudOffset, glowStrength, visibleSun;
+      uniform float cloudCover, cloudOffset, glowStrength, visibleSun, mist;
       float hash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
       float noise(vec2 p) {
         vec2 i = floor(p), f = fract(p);
@@ -114,7 +138,7 @@ export function buildSummerSky(scene: THREE.Scene, lighting: SummerLighting) {
         float h = clamp(dir.y, 0.0, 1.0);
         vec3 c = mix(horizon, zenith, pow(h, 0.56));
         float sun = max(dot(dir, sunDir), 0.0);
-        c += glow * (pow(sun, 8.0) * 0.36 + pow(sun, 430.0) * 2.5 * visibleSun) * glowStrength;
+        c += glow * (pow(sun, 8.0) * 0.36 + pow(sun, 430.0) * 2.5 * visibleSun * (1.0 - mist)) * glowStrength;
         if (cloudCover > 0.0) {
           vec2 p = dir.xz / (0.34 + h) * 3.6 + vec2(cloudOffset, cloudOffset * 0.47);
           float n = noise(p) * 0.62 + noise(p * 2.04 + 8.0) * 0.26 + noise(p * 4.12) * 0.12;
@@ -123,6 +147,9 @@ export function buildSummerSky(scene: THREE.Scene, lighting: SummerLighting) {
           cloudLit *= 1.13 - cloudCover * 0.38;
           c = mix(c, cloudLit + glow * pow(sun, 7.0) * glowStrength * 0.18, cloud);
         }
+        // Mist hides the sky detail and leaves only a pale, soft-edged sun.
+        c = mix(c, horizon, mist * 0.7);
+        c += glow * smoothstep(0.9988, 0.9998, sun) * 0.16 * visibleSun * mist;
         gl_FragColor = vec4(c, 1.0);
         #include <tonemapping_fragment>
         #include <colorspace_fragment>

@@ -1,5 +1,6 @@
 import * as THREE from "three";
 import type { Vec2 } from "./sceneLayout";
+import { dimSunGlint } from "./summerLighting";
 import type { SummerEnvironment } from "./world/summer";
 
 const MAX_POOLS = 9;
@@ -164,7 +165,7 @@ function applyWetGround(material: THREE.MeshStandardMaterial, wetness: number, p
   material.customProgramCacheKey = () => `summer-wet-ground-${pools.length}`;
 }
 
-function puddleMaterial(envMap: THREE.Texture, rings: THREE.Vector4[]) {
+function puddleMaterial(envMap: THREE.Texture, rings: THREE.Vector4[], sunGlint: number) {
   const material = new THREE.MeshStandardMaterial({
     color: 0x393e34, roughness: 0.17, metalness: 0.18, envMap, envMapIntensity: 0.87,
     transparent: true, opacity: 0.83, depthWrite: false,
@@ -177,7 +178,7 @@ function puddleMaterial(envMap: THREE.Texture, rings: THREE.Vector4[]) {
         vPuddle = (modelMatrix * vec4(position, 1.0)).xz;
         vPuddleShape = 2.26 * (uv - 0.5);
       `);
-    shader.fragmentShader = shader.fragmentShader
+    shader.fragmentShader = dimSunGlint(shader.fragmentShader, sunGlint)
       .replace("#include <common>", `#include <common>
         varying vec2 vPuddle;
         varying vec2 vPuddleShape;
@@ -215,7 +216,7 @@ function puddleMaterial(envMap: THREE.Texture, rings: THREE.Vector4[]) {
 export function buildSummerRain(
   scene: THREE.Scene, environment: SummerEnvironment, envMap: THREE.Texture,
   pools: readonly SummerPuddle[], sheltered: (x: number, z: number, y: number) => boolean,
-  terrain: (x: number, z: number) => number,
+  terrain: (x: number, z: number) => number, sunGlint: number,
 ) {
   const raining = environment.weather === "rain";
   const streaks = raining ? lineBatch(scene, RAIN_STREAKS, 0xaabdc7, 0.29) : null;
@@ -256,7 +257,7 @@ export function buildSummerRain(
     }
   }
   if (pools.length) {
-    const material = puddleMaterial(envMap, rings);
+    const material = puddleMaterial(envMap, rings, sunGlint);
     const disc = new THREE.CircleGeometry(1.13, 36).rotateX(-Math.PI / 2);
     for (const p of pools) {
       const mesh = new THREE.Mesh(disc, material);

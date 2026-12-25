@@ -9,7 +9,8 @@ import { setCharacterEnv } from "../fighter";
 import { buildWorld } from "../world";
 import { loadCampaign } from "../map/storage";
 import { summerPreview } from "../summerLighting";
-import { summerEnvironment } from "../world/summer";
+import { siteEnvironment, summerEnvironment } from "../world/summer";
+import { parseAppRoute } from "../app/route";
 
 export const canvas = document.getElementById("c") as HTMLCanvasElement;
 export const renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
@@ -22,7 +23,12 @@ renderer.toneMappingExposure = 1.05;
 export const scene = new THREE.Scene();
 export const camera = new THREE.PerspectiveCamera(55, 1, 0.1, 300);
 export const arrivalCampaign = loadCampaign();
-const environment = summerPreview(summerEnvironment(arrivalCampaign.world), new URLSearchParams(location.search));
+const route = parseAppRoute(location.href);
+const environment = siteEnvironment(
+  summerPreview(summerEnvironment(arrivalCampaign.world), new URLSearchParams(location.search)),
+  // Suoraan avattu kalmisto (ei `site`-parametria) on Louhen, kuten scene3d.ts:ssä.
+  route.mode === "scene" ? route.site ?? route.scene : null,
+);
 export const world = buildWorld(scene, renderer, environment);
 
 
