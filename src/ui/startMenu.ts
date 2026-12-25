@@ -9,6 +9,7 @@ import { lockPointer } from "../engine/input";
 
 import { g, sfx } from "../engine/state";
 import { world } from "../engine/view";
+import { wokeHere } from "../engine/wake";
 import { ARENA, ARENAS, ArenaId, HUNT_LAND, LAKE, saveArena } from "../world";
 import { Language, getLanguage, setLanguage, t } from "../i18n";
 import { sceneKind, sceneUrl, type SceneId } from "../app/route";
@@ -95,7 +96,8 @@ export function initStartMenu(options: { returnToMap?: boolean; scene?: SceneId;
     g.running = true;
     g.encounter.start();
     const { scene, site } = options;
-    if (options.returnToMap && scene && site) campaignStore().update(state => visitSite(state, scene, site));
+    // Kannettuna tuotu ei löytänyt paikkaa itse: käynnin kokemus tulee vasta omasta käynnistä.
+    if (options.returnToMap && scene && site && !wokeHere()) campaignStore().update(state => visitSite(state, scene, site));
     lockPointer();
   });
 }

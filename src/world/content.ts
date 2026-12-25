@@ -1,6 +1,7 @@
 // Pelin varsinainen maailmadata: säännöt ja dialogit. Tyypitettyä dataa, ei skriptiä.
 // NPC:iden repliikeillä on vähintään kolme samaa tarkoittavaa muunnelmaa (`lines`), joista näytetään yksi.
 import { LAKE_FARM_SITE_ID } from "../map/sites";
+import { withWake } from "./wakeDialogue";
 import { HOME_DIALOGUES, HOME_RULES } from "./homeDialogue";
 import { LAKE_FARM_DIALOGUES, LAKE_FARM_RULES } from "./lakeFarmDialogue";
 import { MARKET_GUEST_DIALOGUES, withStayQuestion } from "./marketGuestDialogue";
@@ -815,8 +816,8 @@ function housewifeDialogue(npc: HousewifeId): Dialogue {
   };
 }
 
-export const HOUSEWIFE_DIALOGUE = housewifeDialogue("emanta");
-export const HOUSEWIFE_B_DIALOGUE = housewifeDialogue("emanta_b");
+export const HOUSEWIFE_DIALOGUE = withWake(housewifeDialogue("emanta"));
+export const HOUSEWIFE_B_DIALOGUE = withWake(housewifeDialogue("emanta_b"));
 
 /** Nuori urho voi kertoa tuoreen havainnon, jos ensimmäinen leiri oli tyhjä. */
 export const YOUNG_WARRIOR_DIALOGUE: Dialogue = withUrhoGift({

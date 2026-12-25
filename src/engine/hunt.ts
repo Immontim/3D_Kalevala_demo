@@ -705,20 +705,6 @@ function animateHare(v: HareView, p: Prey, dt: number) {
   if (v.root.visible) v.mixer.update(dt);
 }
 
-/** Kuoleman jälkeinen paluu kartalle (reaaliaikaa) ja sen toteuttava kutsu (loop.toStartMenu). */
-const DEATH_RETURN_DELAY = 3.5;
-let deathReturn: { at: number; go: () => void } | null = null;
-
-/** Metsästyskohtauksessa kuolema palauttaa kartalle viiveellä. Palauttaa false muualla. */
-export function huntDeathReturn(go: () => void): boolean {
-  if (!HUNTING) return false;
-  deathReturn = { at: g.realTime + DEATH_RETURN_DELAY, go };
-  return true;
-}
-export function huntDeathPending() { return deathReturn !== null; }
-/** Kenttä aloitetaan alusta (alkuvalikko): odottava paluu ei saa laueta uudessa yrityksessä. */
-export function clearHuntDeath() { deathReturn = null; }
-
 export function resetArrows() {
   cancelDraw();
   hunt.reload = 0;
@@ -739,12 +725,6 @@ export function updateHuntInput(dt: number) {
 
 /** Osumat käyttävät juuri päivitettyä vartalon ja kilven asentoa. */
 export function updateHunt(dt: number) {
-  if (deathReturn && g.realTime >= deathReturn.at) {
-    const go = deathReturn.go;
-    deathReturn = null;
-    go();
-    return;
-  }
   for (let i = stuck.length - 1; i >= 0; i--) {
     if (!isInScene(stuck[i].mesh)) {
       stuck[i].mesh.removeFromParent();

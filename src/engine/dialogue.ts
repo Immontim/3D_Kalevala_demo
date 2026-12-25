@@ -5,7 +5,7 @@ import { turnVillagerToward } from "../folk";
 import { getLanguage, t, type TextKey } from "../i18n";
 import { marketDaysLeft } from "../map/marketSeason";
 import { numberWord } from "../numberWords";
-import { combatLoadout, isSkyIron } from "../map/campaign";
+import { combatLoadout, ITEMS, setSwordLook } from "../map/campaign";
 import { PLAYER_LOOK, refreshHeroLook } from "./hero";
 import { ARENA, dialoguePlace, sageRite, sceneLoadout } from "../world";
 import type { ActiveDialogue, WorldRuntime } from "../world/runtime";
@@ -22,6 +22,7 @@ import { campaignStore, worldRuntime } from "./store";
 import { greetedDogTalk } from "./dogFriend";
 import { provokeLouhi } from "./louhi";
 import { openHomeCache } from "./loot";
+import { fetchNeedle } from "./wake";
 import { mountTrade } from "./trade";
 import { homeCacheFound } from "../world/homeDialogue";
 import { MERCHANT_NPC_ID, pointMerchantToward } from "./merchant";
@@ -84,11 +85,17 @@ function speakShown() {
   else sfx.stopSpeech();
 }
 
+/** Vietyjen varusteiden luettelo heräämisen puheeseen: "pyörökilpi ja rengaspaita". */
+function lostGear() {
+  const names = (campaignStore().get().wake?.lost ?? []).map((itemId) => t(ITEMS[itemId].nameKey).toLowerCase());
+  return new Intl.ListFormat(getLanguage(), { type: "conjunction" }).format(names);
+}
+
 function render() {
   if (!active) return;
   const { view } = active;
   $("dialogueName").textContent = speaker;
-  $("dialogueText").textContent = t(shownText ?? view.text, { days: numberWord(marketDaysLeft(campaignStore().get()), getLanguage()) });
+  $("dialogueText").textContent = t(shownText ?? view.text, { days: numberWord(marketDaysLeft(campaignStore().get()), getLanguage()), lost: lostGear() });
   const box = $("dialogueChoices");
   box.classList.remove("trade-panel");
   $("dialogueHint").hidden = false;
@@ -192,13 +199,19 @@ function choose(index: number) {
   if (outcome.actions.some((action) => action.kind === "npcState" && action.npcId === "urho" && action.state === "armed")) {
     const equipment = campaignStore().get().player.equipment;
     const loadout = combatLoadout(equipment);
-    if (loadout) { PLAYER_LOOK.loadout = sceneLoadout(loadout); PLAYER_LOOK.skyIron = isSkyIron(equipment); refreshHeroLook(); }
+    if (loadout) { PLAYER_LOOK.loadout = sceneLoadout(loadout); setSwordLook(PLAYER_LOOK, equipment); refreshHeroLook(); }
   }
   showWorldMessages(outcome.messages);
   const lesson = outcome.actions.find((a) => a.kind === "songLesson");
   const cache = outcome.actions.some((action) => action.kind === "openHomeCache");
   const npcId = active.view.npcId;
-  if (outcome.next) {
+  if (outcome.next && outcome.actions.some((action) => action.kind === "digNeedle")) {
+    // Muori käy kodan takana: puhe jatkuu, kun hän on takaisin.
+    const next = outcome.next;
+    active = null;
+    $("dialogue").classList.add("hidden");
+    fetchNeedle(() => { showNode(next); render(); $("dialogue").classList.remove("hidden"); });
+  } else if (outcome.next) {
     showNode(outcome.next);
     render();
   } else closeDialogue(cache);   // saalisikkuna tarvitsee hiiren: sitä ei lukita välillä

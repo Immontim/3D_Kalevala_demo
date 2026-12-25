@@ -46,6 +46,10 @@ export function describeCondition(cond: Condition, data: WorldData): string {
     case "marketChance": return `tämän markkinan arpa "${cond.salt}" osuu (${Math.round(cond.chance * 100)} %)`;
     case "sameMarket": return `${data.counters[cond.counter]?.label ?? cond.counter} on tämä markkina`;
     case "marketLastDay": return "on markkinan viimeinen päivä";
+    case "wake": return `sankari herää häviön jälkeen${[cond.story && ` (kertomus "${cond.story}")`,
+      cond.robbed !== undefined && `, ${cond.robbed ? "ryöstettynä" : "ryöstämättä"}`, cond.gear !== undefined && `, varusteita ${cond.gear ? "vietiin" : "ei viety"}`,
+      cond.needle !== undefined && `, ${cond.needle ? "ilman omaa asetta" : "oma ase tallella"}`, cond.broth !== undefined && `, ${cond.broth ? "ilman sydänlientä" : "sydänliemi jo mukana"}`,
+    ].filter(Boolean).join("")}`;
     case "siteExists": return `karttapaikka "${cond.siteId}" on tässä tallennuksessa`;
     case "siteKnown": return `karttapaikka "${cond.siteId}" on pelaajan tiedossa`;
     case "merchantDirectionAvailable": return cond.destination === "farm"
@@ -89,6 +93,8 @@ export function describeEffect(effect: Effect, data: WorldData, text: TextLookup
     case "removeNpc": return `hahmo "${effect.npcId}" poistuu kohtauksesta`;
     case "startEncounter": return `käynnistetään kohtaaminen "${effect.encounterId}"`;
     case "returnToMap": return "palataan heti 2D-kartalle";
+    case "digNeedle": return "muori hakee Taaton neulan kodan takaa";
+    case "endWake": return "herääminen päättyy";
     case "openHomeCache": return "avataan kotitalon kätkö säilönä";
     case "startSongLesson": return `aloitetaan laulun "${effect.songId}" opettelu (rytmiharjoitus)`;
     case "markMoon": return `kirjataan laskuriin "${data.counters[effect.counter]?.label ?? effect.counter}" nykyinen kuunkierto`;

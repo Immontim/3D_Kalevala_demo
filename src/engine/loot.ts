@@ -7,10 +7,11 @@ import weaponLootAtlasUrl from "../../assets/map/weapon-loot-atlas.png?url";
 import quickWeaponAtlasUrl from "../../assets/map/quick-weapon-atlas.png?url";
 import { t, type TextKey } from "../i18n";
 import { homeCacheStacks, homeCacheUntouched, HOME_CACHE_SLOTS, storeInHomeCache, takeFromHomeCache } from "../map/homeCache";
-import { hasBow, ITEMS, itemCondition, tryTakeSceneItem, type CampaignState, type ItemId, type SceneItemDefinition, type TakeSceneItemResult } from "../map/campaign";
+import { hasBow, ITEMS, itemCondition, tryTakeSceneItem, type CampaignState, type ItemId, type ItemStack, type SceneItemDefinition, type TakeSceneItemResult } from "../map/campaign";
+import { reclaimStolenGear } from "../map/defeat";
 import { sceneLoadout } from "../world";
 import { mountInventoryView, type InventoryView } from "../ui/inventoryView";
-import { combatLoadout, gloveColour, isSkyIron } from "../map/campaign";
+import { combatLoadout, gloveColour, setSwordLook } from "../map/campaign";
 import { setState } from "./actor";
 import { $ } from "./dom";
 import { heroAtPeace, PLAYER_LOOK, refreshHeroLook } from "./hero";
@@ -27,6 +28,8 @@ export interface CorpseLootInteraction {
   corpseKey: string;
   corpseName: string;
   persistent?: boolean;
+  /** Ruumiilta löytyvä sankarin oma varuste: ottaminen poistaa sen ryöstäjien tavaroista. */
+  stolen?: ItemStack | null;
   /** Yksi löytö (ruumis) tai useampi (kätkö). Useamman esineen tunnisteet ovat `<avain>:loot:<i>`. */
   loot: LootEntry | readonly LootEntry[] | null;
   /** Otsikko, löydön kuvaus, vihje ja tyhjän löydön teksti, jos ne eivät ole kaatuneen ruumiin. */
@@ -82,7 +85,7 @@ function syncHeroLook() {
   const loadout = combatLoadout(state.player.equipment);
   if (!loadout) return;
   PLAYER_LOOK.loadout = sceneLoadout(loadout);
-  PLAYER_LOOK.skyIron = isSkyIron(state.player.equipment);
+  setSwordLook(PLAYER_LOOK, state.player.equipment);
   PLAYER_LOOK.female = state.player.gender === "female";
   PLAYER_LOOK.helmet = state.player.equipment.head === "iron_helmet";
   PLAYER_LOOK.ringMail = state.player.equipment.torso !== null;
@@ -185,7 +188,7 @@ function takeLoot() {
   let result!: TakeSceneItemResult;
   const update = campaignStore().update((state) => {
     result = tryTakeSceneItem(state, definition);
-    return result.state;
+    return result.status === "taken" && active?.stolen ? reclaimStolenGear(result.state, active.stolen) : result.state;
   });
   if (result.status === "inventory-full") {
     setStatus(t("loot.inventoryFull"));

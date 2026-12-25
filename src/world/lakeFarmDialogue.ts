@@ -3,6 +3,7 @@
 import type { TextKey } from "../i18n";
 import { LAKE_FARM_SITE_ID, MARKET_SITE_ID, SAGE_SITE_ID } from "../map/sites";
 import { marketNewsIs, marketNewsNodes, marketQuestion } from "./marketNews";
+import { withWake } from "./wakeDialogue";
 import type { Condition, Dialogue, DialogueChoice, DialogueNode, Effect, Rule } from "./types";
 
 type FarmLine = Extract<TextKey, `dialogue.farm.${string}`>;
@@ -92,7 +93,7 @@ const SALT: DialogueChoice[] = [
 ];
 const MISTRESS_TOPICS = [...SALT, ...HIDES, ...ASK_PLACES, LEAVE];
 
-export const LAKE_FARM_MISTRESS_DIALOGUE: Dialogue = {
+export const LAKE_FARM_MISTRESS_DIALOGUE: Dialogue = withWake({
   id: "lakefarm.mistress", sceneId: "lakefarm", npcId: "rantaemanta",
   intent: "Koivurannan emäntä lupaa suolanassakasta kolme hirvenvuotaa, jotka saa noutaa yksi kerrallaan. Hän neuvoo suolan myyjän ja yhden tuntemattoman paikan käyntiä kohti. Ruokavarkauden jälkeen hän puhuu muusta vasta lihapalan saatuaan.",
   entries: [
@@ -120,7 +121,7 @@ export const LAKE_FARM_MISTRESS_DIALOGUE: Dialogue = {
     forgiven: { text: lines("dialogue.farm.mistress.forgiven"), choices: MISTRESS_TOPICS },
     ...PLACE_NODES,
   },
-};
+});
 
 // ---------- Isäntä ----------
 

@@ -190,6 +190,13 @@ export function evaluate(cond: Condition, state: CampaignState, data: WorldData)
       const days = marketDaysLeft(state);
       return { pass: days === 1, reason: `markkinaa on jäljellä ${days} päivää` };
     }
+    case "wake": {
+      const { wake } = state;
+      const matches = <T>(wanted: T | undefined, value: T) => wanted === undefined || wanted === value;
+      const pass = !!wake && matches(cond.story, wake.story) && matches(cond.robbed, wake.robbed)
+        && matches(cond.gear, wake.lost.length > 0) && matches(cond.needle, wake.needle) && matches(cond.broth, wake.broth);
+      return { pass, reason: wake ? `herääminen: ${wake.story}` : "sankari ei ole heräämässä" };
+    }
     case "siteExists": {
       const id = resolveSiteId(state, cond.siteId);
       const pass = state.world.siteInstances.some((site) => site.id === id);
@@ -269,6 +276,7 @@ export function conditionRefs(cond: Condition, out: { flags: string[]; counters:
     case "marketNews":
     case "marketChance":
     case "marketLastDay":
+    case "wake":
     case "siteKnown":
     case "siteExists":
     case "merchantDirectionAvailable":

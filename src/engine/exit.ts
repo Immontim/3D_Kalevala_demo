@@ -36,7 +36,8 @@ function fadeEl(): HTMLElement | null {
   return overlay;
 }
 
-function setOpacity(v: number) {
+/** Musta peite: poistuminen, kaatuminen ja herääminen käyttävät samaa. */
+export function setOpacity(v: number) {
   const el = fadeEl();
   if (el) el.style.opacity = String(v);
 }

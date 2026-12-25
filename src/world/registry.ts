@@ -24,6 +24,7 @@ export const FLAGS: Record<string, FlagDef> = {
   "home.tracksSeen": { label: "pelaaja on seurannut äidin ja siskon jäljet veneelle" },
   "home.cacheFound": { label: "pelaaja on löytänyt isän kätkön lovetun kuusen juurelta" },
   "home.cacheTaken": { label: "vanha tallennus: isän kätkö on tyhjennetty ennen kuin siitä tuli säilö" },
+  "escape.hinted": { label: "vihje polunsuusta pakenemisesta on näytetty" },
   "muori.met": { label: "pelaaja on puhunut muorin kanssa" },
   "muori.familyAsked": { label: "pelaaja on kertonut muorille perheestään" },
   "muori.arrowsAsked": { label: "muori on tunnistanut nuolet Pohjan nuoliksi" },

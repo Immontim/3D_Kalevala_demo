@@ -86,7 +86,8 @@ describe("maailmadatan eheys", () => {
       for (const [id, node] of Object.entries(d.nodes)) {
         expect(node.choices.length, id).toBeGreaterThan(0);
         node.choices.forEach((c) => { if (c.next) expect(d.nodes[c.next], c.next).toBeDefined(); });
-        expect(node.choices.some((c) => !c.next), `${id}: sulkeva valinta`).toBe(true);
+        // Heräämisen puhe etenee valinta kerrallaan loppuun asti (`defeat.test.ts`); Esc sulkee senkin.
+        if (!id.startsWith("wake.")) expect(node.choices.some((c) => !c.next), `${id}: sulkeva valinta`).toBe(true);
       }
     }
   });

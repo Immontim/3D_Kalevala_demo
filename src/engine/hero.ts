@@ -21,7 +21,7 @@ import { bowActive, hunt, playerAimingBow, rebindHeroBow, setBowOut } from "./hu
 import { ARCHERY } from "../hunt/archery";
 import { dodgeDirection } from "../sidestep";
 import { SNEAK_MOVE_SCALE } from "./playerSneak";
-import { activateWeaponQuickSlot, combatLoadout, isSkyIron, offHandCondition, setEquipped, withOffHandCondition } from "../map/campaign";
+import { activateWeaponQuickSlot, combatLoadout, isNeedle, isSkyIron, offHandCondition, setEquipped, setSwordLook, type Equipment, withOffHandCondition } from "../map/campaign";
 import { BOW_SLOT, shieldReadyForMelee, weaponQuickDraw } from "../weaponQuickDraw";
 
 // Sankarin varusteet valitaan aloitusikkunassa, ja valinta tallentuu selaimeen.
@@ -54,10 +54,14 @@ function readyWeaponSlot() {
 
 export function meleeWeaponReady() { return meleeReady; }
 
+function sameSwordLook(equipment: Equipment) {
+  return isSkyIron(equipment) === !!PLAYER_LOOK.skyIron && isNeedle(equipment) === !!PLAYER_LOOK.needle;
+}
+
 function equippedMeleeSlot() {
   const { equipment, weaponQuickSlots } = campaignStore().get().player;
   const loadout = combatLoadout(equipment);
-  if (!loadout || sceneLoadout(loadout) !== PLAYER_LOOK.loadout || isSkyIron(equipment) !== PLAYER_LOOK.skyIron) return null;
+  if (!loadout || sceneLoadout(loadout) !== PLAYER_LOOK.loadout || !sameSwordLook(equipment)) return null;
   const slot = weaponQuickSlots.findIndex((item) => item !== null && item === equipment.mainHand);
   return slot === -1 ? null : slot;
 }
@@ -210,10 +214,10 @@ function finishWeaponSwitch() {
   meleeReady = true;
   activeMeleeSlot = slot;
   setBowOut(false, false);
-  const nextLoadout = sceneLoadout(loadout), skyIron = isSkyIron(state.player.equipment);
-  if (nextLoadout !== PLAYER_LOOK.loadout || skyIron !== PLAYER_LOOK.skyIron) {
+  const nextLoadout = sceneLoadout(loadout);
+  if (nextLoadout !== PLAYER_LOOK.loadout || !sameSwordLook(state.player.equipment)) {
     PLAYER_LOOK.loadout = nextLoadout;
-    PLAYER_LOOK.skyIron = skyIron;
+    setSwordLook(PLAYER_LOOK, state.player.equipment);
     refreshHeroLook();
   } else syncEquipmentCarry(heroAtPeace());
 }

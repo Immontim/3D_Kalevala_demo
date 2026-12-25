@@ -370,6 +370,8 @@ export interface FighterLook {
   heroFace2?: boolean;
   /** Miekka on taivaanrautamiekka: oma Blender-malli, vanhoilla asseteilla värjätty varamalli. */
   skyIron?: boolean;
+  /** Taaton neula: miekan malli kapeana ja vaaleana. */
+  needle?: boolean;
   /** Modulaariset varusteet. Rengaspaita ja säärisuojat vaikuttavat myös taistelulaskentaan. */
   helmet?: boolean;
   ringMail?: boolean;
@@ -1155,12 +1157,15 @@ export class Fighter {
           // Oma kopio, jotta vihollisen terän hehku ei sytytä muiden teriä.
           const own = mat.clone();
           if (skyIronFallback) { own.color.set(0x38425c); own.roughness = Math.min(own.roughness, 0.3); own.metalness = 1; }
+          else if (this.look.needle) { own.color.set(0xdfe6ea); own.roughness = Math.min(own.roughness, 0.22); }
           if (envMap) own.envMap = envMap;
           envTargets.add(own);
           m.material = own;
           this.bladeMats.push(own);
         }
       });
+      // Neula on sama miekka kapeana (terän leveys on x-akselilla).
+      if (this.look.needle && weaponName === "sword") weaponModel.scale.x *= 0.6;
       this.weapon.add(weaponModel);
       this.weaponModel = weaponModel;
     }
@@ -1278,6 +1283,13 @@ export class Fighter {
     this.applyEquipmentCarry();
   }
 
+  private weaponHidden = false;
+  /** Aseeton hetki heräämisen jälkeen: neula näkyy vasta, kun se ojennetaan. */
+  hideWeapon(hidden: boolean) {
+    this.weaponHidden = hidden;
+    this.applyEquipmentCarry();
+  }
+
   get gestureHand() { return this.meleeReady && !this.bowMode ? "L" : "R"; }
 
   private syncSwordSkin() {
@@ -1295,7 +1307,7 @@ export class Fighter {
     if (!this.rig) return;
     if (this.weaponModel) {
       const mount = this.meleeReady ? this.weapon : this.look.loadout !== "spear" ? this.mountSheath : null;
-      this.weaponModel.visible = mount !== null;
+      this.weaponModel.visible = mount !== null && !this.weaponHidden;
       if (mount && this.weaponModel.parent !== mount) mount.add(this.weaponModel);
     }
     if (this.shieldModel) {

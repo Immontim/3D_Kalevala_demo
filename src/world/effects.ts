@@ -10,6 +10,7 @@ import { revealEsker, revealRaiderCamp } from "../map/storySites";
 import { tryAddLongEffect } from "../map/longEffects";
 import { revealSiteOnMap } from "../map/reveal";
 import { OFFERING_CAIRN_ID } from "../map/sites";
+import { withoutWake } from "../map/defeat";
 import { currentMoonMark, worldTimeCounterMark } from "./conditions";
 import { resolveInstanceId, resolveSiteId } from "./instances";
 import { merchantDestination, merchantGiftMeat } from "./merchantAdvice";
@@ -120,6 +121,12 @@ export function applyEffects(state: CampaignState, effects: readonly Effect[], d
         break;
       case "startSongLesson":
         actions.push({ kind: "songLesson", songId: effect.songId });
+        break;
+      case "digNeedle":
+        actions.push({ kind: "digNeedle" });
+        break;
+      case "endWake":
+        current = withoutWake(current);
         break;
       case "openHomeCache":
         actions.push({ kind: "openHomeCache" });
