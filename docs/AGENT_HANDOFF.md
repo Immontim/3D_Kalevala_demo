@@ -4,30 +4,23 @@ Pelikoodi ja integraatio. Mallit [Blender-handoffissa](BLENDER_HANDOFF.md).
 
 ## Nykytila
 
-Päivitetty 2026-12-24 (Claude, pohja `origin/main` `e9331d3`, `claude/sword-strikes`, tarkista merge-tila).
+2026-12-25 · pohja `origin/main` `0ff15a9` · `codex/sneak-bow`, commit `git log -1 -- src/version.ts`.
+Tarkista merge päivityksen jälkeen komennolla `git merge-base --is-ancestor codex/sneak-bow origin/main`.
 
-- **Vaihtokauppa v10.24.00.** Koodi valmis, ei deployattu. Testit, lint ja build OK.
-  Kauppaikkuna käsin testattu erillään 3D:stä. Hintatasapaino testaamatta.
-
-- **Pisto ja sivuisku v10.25.00**. Koodi valmis, ei deployattu, omistaja ei
-  ole testannut normaalinopeudella. Radat `strikeMotion.ts` (`THRUST_TRACK`, `SLASH_TRACK`), käden IK `fighter.ts` `setStrike`,
-  tuenta `combatStep.ts` `brace`. Säännöt ennallaan. Testit (1214), lint ja build OK.
-  [Tavoitteet](STRIKE_ANIMATION_GOALS.md), [mittaukset ja rajat](HERO_2_HANDOFF.md#pisto-ja-sivuisku).
-
-- **Taisteluaskel v10.23.00.** Omistaja ei ole testannut. Miekka ja kirves, myös viholliset.
-  `combatStep.ts` (puhdas, jalat lukittu maailmaan), `fighter.ts` `COMBAT_STANCE`, `LEAD_STANCE`, `updateCombatStep`;
-  `animate.ts` `foeDistance`: täysi vauhti askelletaan alle 5 m:ssä, juoksu palaa 6 m:ssä. Karhu, sika ja Louhi eivät ole
-  `g.enemies`issä, joten niiden luona juostaan. [Mittaukset ja rajat](HERO_2_HANDOFF.md#taisteluaskel).
+- **Hiivintä v10.26.00** Koodi valmis, ei deployattu. Käsin testattu @Browserissa (Codex, ei omistaja).
+  `bun install --frozen-lockfile`, `bun run test --maxWorkers=4` (1216), `bunx tsc --noEmit`, `bun run lint` ja
+  `bun run build` OK. `bun run dev` sandboxin ulkopuolella, 127.0.0.1. Sivukuva A/B, piha kilpi selässä ja erämaa
+  (C, W, X, J, K, nuolet 15→14), 58–61 FPS, ei konsolivirheitä. `fighter.ts` LOW_SNEAK, bowArms.
+  Hylätty suora huotra (osui maahan) ja vaihtuva jännekäden ote (179° nykäys). Huotran kallistus vain Hero 2.0
+  -varusteella. Rinteet, naishahmon helma ja vanha huotra testaamatta.
+- **Taistelu** Omistajan testi puuttuu. [Iskut](HERO_2_HANDOFF.md#pisto-ja-sivuisku) ja
+  [taisteluaskel](HERO_2_HANDOFF.md#taisteluaskel). `foeDistance` ei huomioi karhua, sikaa eikä Louhea.
 
 - **Muorin sydänliemi ja Karvakorvan kaveri v10.21.00.** Koodi valmis, ei deployattu, omistaja ei ole testannut.
   `homeDialogue.ts`, `brothText.ts`, `herbNeeds.ts` (`herbs.freshTea` on eri lippu kuin suolaulun `herbs.marshTea`),
   `map/drink.ts`, `engine/dogFriend.ts`. Kyyn voi poimia vain, kun muori odottaa sitä.
-- **Kylän väen ja matkaväen vaatteet v10.20–v10.22.** Omistaja ei ole testannut, ei kokeiltu normaalinopeudella.
-  Kyläläiset: `folkDress.ts` lataa ja pukee, `dressParts.ts` liittää osat (myös Pohjan soturit) ja luo
-  apuluun `upper_arm_half_*`; väri materiaalista `Kyla_wool`. Matkaväen, muorin ja runolaulajan uudet kankaat ovat heidän omissa
-  GLB:issään vanhoilla osa- ja materiaalinimillä. Naiset eivät saa laulaa kädet levällään. [Tulokset](VILLAGE_DRESS_GOAL.md#tulokset).
-- **Pohjan soturien vaatteet v10.17.00.** Omistaja ei ole testannut. `fighter.ts` `dressPohja`,
-  `POHJA_DRESS` (sävyt, kiilto), `withoutBelt`. Vanha asu jää varalle. [Tulokset ja rajat](POHJA_WARRIORS.md#vaatteet-v101700).
+- **Vaatteet** Omistajan testi puuttuu. [Kylä ja matkaväki](VILLAGE_DRESS_GOAL.md#tulokset),
+  [Pohja](POHJA_WARRIORS.md#vaatteet-v101700). Naiset eivät saa laulaa kädet levällään.
 
 - **Louhen taistelu ja manan laulu v10.16.00** (`?scene=cairnfield`). Omistaja ei ole testannut.
   - Kulku `engine/louhi.ts` + `louhiMove.ts` (`LOUHI_POST`), rytmi `louhiEncounter.ts` (`tick.gameNow`),
@@ -60,11 +53,8 @@ Päivitetty 2026-12-24 (Claude, pohja `origin/main` `e9331d3`, `claude/sword-str
   - Yrttisuo `?scene=herbbog`: `herbBogLayout.ts`, väijytyssuon maasto (`PATH_SCENERY`, `POOLS`). Kyy `hunt/viper.ts` +
     `engine/herbBog.ts`, debug `__game.viper`. Rohdot ovat lippuja `herbs.*`, eivät tavaroita.
     Kyyn ampuminen, kilven torjunta ja englanninkielinen käyttöliittymä ovat selaimessa kokeilematta.
-- **Kilpitorjunta v10.14.00** Omistaja ei ole testannut. `fighter.ts` `shieldArm`, `SHIELD_BRACE`, `SHIELD_LOWER`.
-  Säännöt ja `BLOCK_RAISE` ennallaan. [Mittaukset ja jatko](HERO_2_HANDOFF.md#kilpitorjunta).
-- **Hero 2.0 v10.12.03** Ei deployattu. Miehellä oletus koko malli, `hero=1` alkuperäinen. `folk.ts` ja `fighter.ts` yrittävät
-  latausta kahdesti, sitten vanha osa jää. Säilytä otteiden C_Skin-raja y < 1,2 m ja kypärän Hero_scalp-piilotus.
-  Kilpi seuraa miekkaa rauhassa, metsästyksessä jää pois. [Riskit ja jatko](HERO_2_HANDOFF.md).
+- [Hero 2.0 ja kilpitorjunta](HERO_2_HANDOFF.md). `hero=1` alkuperäinen. Säilytä otteiden C_Skin-raja
+  y < 1,2 m ja kypärän Hero_scalp-piilotus. Kilpi jää metsästyksessä pois.
 - **Markkina** `map/marketSeason.ts` arpoo aukiolon, viiveet ja vieraat siemenestä.
   `marketSite.ts` advanceMarket siirtää karttasiirron jälkeen, world.market säilyttää kierroksen ja ruudun.
   siteInstances vain auki ollessa. marketReserve varaa vanhan rannan. Käytä journeyFeaturea.
@@ -214,12 +204,11 @@ Päivitetty 2026-12-24 (Claude, pohja `origin/main` `e9331d3`, `claude/sword-str
 
 ## Seuraava tehtävä
 
-Omistajan pelitesti: pisto ja sivuisku normaalinopeudella (kevyt, raskas, kilpi), taisteluaskel (liukuuko vartalo, tempo 3,4 m/s, vaihto juoksuun), sydänliemi,
-uudet vaatteet, Louhen taistelu (pakoaika, riimujen vaikeus, äänet) ja uusi matka: kantaako alku pääjuoneen,
-löytyvätkö ensimmäiset markkinat ajoissa, rengaspaidan saatavuus, Koivurannan suola, sarvet ja paikkavihjeet. Kirjaa samalla kehitystahti
-ja selviääkö tason 1 sankari kahden soturin väijytyksestä.
+Omistajan pelitesti erämaassa. Tarkista hiivinnän rytmi, pysähdys ja jousen tähtäys rinteessä.
 
 ## Ei vielä aloiteta
+
+- Muiden aseiden hiivintä ennen niille suunniteltua tehtävää.
 
 - Vuodenajat, oikea pimeys ja säästä riippuvat havainto- tai liikkumissäännöt.
 - Vihollisleireihin hiipiminen ennen metsästyksen säätöä ja erillistä vartijoiden havaintosuunnitelmaa.
