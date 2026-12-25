@@ -50,6 +50,8 @@ export function transferStack(
 /** Tavarapino kätköön. null = kätkö on täynnä. */
 export function storeInHomeCache(state: CampaignState, stackIndex: number): CampaignState | null {
   const { inventory } = state.player;
+  const stack = inventory.stacks[stackIndex];
+  if (stack && ITEMS[stack.itemId].heirloom) return null;
   const moved = transferStack(inventory.stacks, stackIndex, homeCacheStacks(state), HOME_CACHE_SLOTS);
   return moved && { ...state, homeCache: moved.to, player: { ...state.player, inventory: { ...inventory, stacks: moved.from } } };
 }

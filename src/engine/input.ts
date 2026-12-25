@@ -8,6 +8,7 @@ import { exitFreeCam, pause, paused, pausedAt, restart, resume, toStartMenu } fr
 import { freeCam } from "./freecam";
 import { lookFreeCam, scaleFreeCamSpeed } from "../freecam";
 import { choosing, songState } from "./song";
+import { wakeBusy } from "./wake";
 import { closeDialogue, dialogueOpen } from "./dialogue";
 import { closeLoot, lootOpen } from "./loot";
 import { DEG, aim, bindUi, g, inputs, keys } from "./state";
@@ -99,6 +100,7 @@ export function initInput() {
     if (e.code === "Escape") {
       if (freeCam.active) { exitFreeCam(); return; }
       if (lootOpen && !paused) { closeLoot(); return; }
+      if (wakeBusy()) return;
       if (dialogueOpen && !paused) { closeDialogue(); return; }
       // Esc myös jatkaa peliä: sivuun raahatun taukoikkunan Jatka-nappi voi olla ruudun ulkopuolella.
       // Viive estää sen, että hiiren lukituksen vapauttava Esc sekä pysäyttäisi että jatkaisi.

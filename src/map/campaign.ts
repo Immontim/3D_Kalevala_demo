@@ -5,6 +5,7 @@ import type { Loadout } from "../combat";
 import type { TextKey } from "../i18n";
 import { createEngineState, parseEngineState, type EngineState } from "../world/state";
 import { parseLongEffects, type ActiveLongEffect, type LongEffectId } from "./longEffects";
+import { parseWake, type WakeState } from "./wake";
 import { parseMarketStock, type MarketStockSave } from "../marketTradeStock";
 
 export const CAMPAIGN_SCHEMA_VERSION = 12 as const;
@@ -16,6 +17,8 @@ export const MAX_INVENTORY_CAPACITY = BASE_INVENTORY_CAPACITY + MAX_BACKPACK_CAP
 /** Vanha nimi pidetään toistaiseksi enimmäiskapasiteetin aliasena kutsujien migraatiota varten. */
 export const INVENTORY_CAPACITY = MAX_INVENTORY_CAPACITY;
 const FOOD_STACK = 10;
+/** Viedyistä varusteista muistetaan näin monta; vanhin jää ryöstäjille. */
+export const STOLEN_GEAR_MAX = 8;
 export const SATIETY_MAX = 100;
 
 export type PlayerGender = "male" | "female";
@@ -41,6 +44,7 @@ export type EquipmentItemId =
   | "hunter_shoes"
   | "sword"
   | "sky_iron_sword"
+  | "taatto_needle"
   | "spear"
   | "round_shield";
 /** Metsästysjousi ja sen nuolet: jousi on pikavalinnan 5 ase, nuolet kuluvat ammuttaessa. */
@@ -66,6 +70,8 @@ export interface ItemDefinition {
   tags?: readonly ItemTag[];
   /** Korvaamaton esine: sitä ei voi tuhota inventaariosta (jousta ei saa muualta). */
   essential?: boolean;
+  /** Perintökalu: sitä ei viedä häviössä eikä sitä voi jättää kätköön, joten se on aina mukana. */
+  heirloom?: boolean;
   /** Kuluva esine: jokaisella kappaleella on oma kuntonsa (`ItemStack.condition`), eikä se pinoudu. */
   wears?: boolean;
 }
@@ -168,6 +174,8 @@ export const ITEMS: Record<ItemId, ItemDefinition> = {
   hunter_shoes: { id: "hunter_shoes", nameKey: "map.item.hunterShoes", stackMax: 1, equipmentSlot: "feet" },
   sword: { id: "sword", nameKey: "map.item.sword", stackMax: 1, equipmentSlot: "mainHand" },
   sky_iron_sword: { id: "sky_iron_sword", nameKey: "map.item.skyIronSword", stackMax: 1, equipmentSlot: "mainHand" },
+  // Muorin isän ase, jonka hän antaa kerran aseettomalle (`defeat.ts`). Kukaan ei osta sitä.
+  taatto_needle: { id: "taatto_needle", nameKey: "map.item.taattoNeedle", stackMax: 1, equipmentSlot: "mainHand", essential: true, heirloom: true },
   spear: { id: "spear", nameKey: "map.item.spear", stackMax: 1, equipmentSlot: "mainHand" },
   round_shield: { id: "round_shield", nameKey: "map.item.roundShield", stackMax: 1, equipmentSlot: "offHand", wears: true },
 };
@@ -211,13 +219,20 @@ export function inventoryCapacity(inventory: Pick<Inventory, "backpack">): numbe
   return Math.min(MAX_INVENTORY_CAPACITY, BASE_INVENTORY_CAPACITY + extra);
 }
 
+/** Sankarin lähitaisteluaseet parhausjärjestyksessä: menetetyn tilalle otetaan ensimmäinen mukana oleva. */
+export const MAIN_HANDS = ["sky_iron_sword", "taatto_needle", "sword", "spear"] as const satisfies readonly EquipmentItemId[];
+export type MainHandId = typeof MAIN_HANDS[number];
+export function isMainHand(item: unknown): item is MainHandId {
+  return (MAIN_HANDS as readonly unknown[]).includes(item);
+}
+
 export interface Equipment {
   head: Extract<EquipmentItemId, "iron_helmet"> | null;
   torso: Extract<EquipmentItemId, "ring_mail" | "fine_ring_mail"> | null;
   hands: Extract<EquipmentItemId, "leather_gloves" | "leather_gloves_black"> | null;
   legs: Extract<EquipmentItemId, "iron_greaves"> | null;
   feet: Extract<EquipmentItemId, "leather_shoes" | "hunter_shoes"> | null;
-  mainHand: Extract<EquipmentItemId, "sword" | "sky_iron_sword" | "spear"> | null;
+  mainHand: MainHandId | null;
   offHand: Extract<EquipmentItemId, "round_shield"> | null;
 }
 
@@ -372,6 +387,10 @@ export interface CampaignState {
   marketStock?: MarketStockSave;
   /** Kotitalon kätkön tavarat (`homeCache.ts`). Puuttuva = pelaaja ei ole vielä siirtänyt mitään. Luetaan sallivasti. */
   homeCache?: ItemStack[];
+  /** Kesken oleva herääminen häviön jälkeen (`defeat.ts`). Puuttuva = ei heräämistä. */
+  wake?: WakeState;
+  /** Ryöstäjien viemät varusteet: seuraavien väijytysten soturit kantavat niitä (`defeat.ts`). */
+  stolenGear?: ItemStack[];
 }
 
 export interface CampaignStart {
@@ -791,7 +810,7 @@ export function tryUnequipItem(state: CampaignState, slot: EquipmentSlot): Equip
 }
 
 function isSwordMain(item: Equipment["mainHand"]): boolean {
-  return item === "sword" || item === "sky_iron_sword";
+  return isMainHand(item) && item !== "spear";
 }
 
 /** Onko pääkädessä taivaanrautamiekka? */
@@ -804,6 +823,17 @@ export function isSkyIron(equipment: Pick<Equipment, "mainHand">): boolean {
   return equipment.mainHand === "sky_iron_sword";
 }
 
+/** Onko pääkädessä Taaton neula? */
+export function isNeedle(equipment: Pick<Equipment, "mainHand">): boolean {
+  return equipment.mainHand === "taatto_needle";
+}
+
+/** Merkitsee hahmon ulkoasuun, mikä miekka pääkädessä on. */
+export function setSwordLook(look: { skyIron?: boolean; needle?: boolean }, equipment: Pick<Equipment, "mainHand">) {
+  look.skyIron = isSkyIron(equipment);
+  look.needle = isNeedle(equipment);
+}
+
 /** Voiko pelaaja valita pääkätensä esineeksi (onko se kädessä tai tavaroissa)? */
 export function ownsMainHand(state: CampaignState, item: NonNullable<Equipment["mainHand"]>): boolean {
   return state.player.equipment.mainHand === item
@@ -813,7 +843,7 @@ export function ownsMainHand(state: CampaignState, item: NonNullable<Equipment["
 /** Liittää omistetun aseen pikanäppäimeen 1–4 siirtämättä esinettä. Slotti 5 on aina jousi. */
 export function assignWeaponQuickSlot(state: CampaignState, index: number, item: NonNullable<Equipment["mainHand"]>): CampaignState {
   if (!Number.isInteger(index) || index < 0 || index > 3
-    || (item !== "sword" && item !== "sky_iron_sword" && item !== "spear")
+    || !isMainHand(item)
     || !ownsMainHand(state, item)) return state;
   const weaponQuickSlots = [...state.player.weaponQuickSlots] as WeaponQuickSlots;
   weaponQuickSlots[index] = item;
@@ -945,8 +975,8 @@ function validStack(stack: unknown): stack is ItemStack {
 }
 
 /** Kätkön pinot: kelvoton pino pudotetaan, muu tallennus säilyy. Reput eivät kuulu pinoihin. */
-function parseStoredStacks(value: readonly unknown[]): ItemStack[] {
-  return value.filter(validStack).filter(({ itemId }) => ITEMS[itemId].storageCapacity === undefined).slice(0, BASE_INVENTORY_CAPACITY)
+function parseStoredStacks(value: readonly unknown[], max = BASE_INVENTORY_CAPACITY): ItemStack[] {
+  return value.filter(validStack).filter(({ itemId }) => ITEMS[itemId].storageCapacity === undefined).slice(0, max)
     .map(({ itemId, quantity, condition }) => parseStackCondition({ itemId, quantity, condition }));
 }
 
@@ -959,7 +989,7 @@ function validEquipment(value: unknown): value is Equipment {
     || !(value.hands === null || value.hands === "leather_gloves" || value.hands === "leather_gloves_black")
     || !(value.legs === null || value.legs === "iron_greaves")
     || !(value.feet === null || value.feet === "leather_shoes" || value.feet === "hunter_shoes")) return false;
-  if (!(main === null || main === "sword" || main === "sky_iron_sword" || main === "spear")
+  if (!(main === null || isMainHand(main))
     || !(off === null || off === "round_shield")) return false;
   return combatLoadout({ mainHand: main, offHand: off }) !== null;
 }
@@ -969,8 +999,10 @@ function validEquipment(value: unknown): value is Equipment {
  * Jäsennetty kampanja ennen sallivaa lukua: moottoriosiota ja paikkainstansseja ei ole vanhoissa
  * tallennuksissa, ja ne luetaan aina sallivasti (virheellinen osa pudotetaan, tallennus säilyy).
  */
-type ParsedCampaign = Omit<CampaignState, "engine" | "world" | "player" | "marketStock" | "homeCache"> & {
+type ParsedCampaign = Omit<CampaignState, "engine" | "world" | "player" | "marketStock" | "homeCache" | "wake" | "stolenGear"> & {
   engine?: unknown;
+  wake?: unknown;
+  stolenGear?: unknown;
   marketStock?: unknown;
   homeCache?: unknown;
   world: Omit<CampaignWorld, SiteGenerationFields> & { worldSeed?: unknown; siteInstances?: unknown; huntCycle?: unknown; market?: unknown };
@@ -997,10 +1029,13 @@ export function parseSiteInstances(value: unknown, width: number, height: number
 
 function cloneCampaign(state: ParsedCampaign): CampaignState {
   const marketStock = parseMarketStock(state.marketStock);
+  const wake = parseWake(state.wake, isItemId);
   return {
     schemaVersion: CAMPAIGN_SCHEMA_VERSION,
     ...(marketStock && { marketStock }),
     ...(Array.isArray(state.homeCache) && { homeCache: parseStoredStacks(state.homeCache) }),
+    ...(wake && { wake }),
+    ...(Array.isArray(state.stolenGear) && { stolenGear: parseStoredStacks(state.stolenGear, STOLEN_GEAR_MAX) }),
     world: {
       ...state.world,
       discovered: [...state.world.discovered],
@@ -1076,7 +1111,7 @@ function isPlayerGender(value: unknown): value is PlayerGender {
 }
 
 function isQuickWeaponId(value: unknown): value is QuickWeaponId {
-  return value === "sword" || value === "sky_iron_sword" || value === "spear" || value === "bow";
+  return isMainHand(value) || value === "bow";
 }
 
 function validWeaponQuickSlots(value: unknown): value is WeaponQuickSlots {

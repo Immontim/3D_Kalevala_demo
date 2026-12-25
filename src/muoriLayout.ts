@@ -16,6 +16,17 @@ export const MUORI_SEAT: Place = { x: 5.0, z: 1.3, yaw: Math.PI / 2 - 0.5 };
 export const MUORI_TABLE: Place = { x: -5.6, z: -1.2, yaw: Math.PI / 2 + 0.25 };
 export const MUORI_RACK: Place = { x: 6.6, z: 5.0, yaw: -0.55 };
 
+/**
+ * Häviöstä toipuva sankari on noussut vuoteesta oven eteen. Muori seisoo hänestä tulen puolella, joten kamera
+ * jää sankarin taakse avoimelle pihalle eikä eteisen sisään.
+ */
+export const MUORI_BED_DOOR = { x: MUORI_HOUSE.x + Math.sin(MUORI_HOUSE.yaw) * 5.6, z: MUORI_HOUSE.z + Math.cos(MUORI_HOUSE.yaw) * 5.6 };
+/** Muori odottaa heräävää, ja Taaton neula on kodan takana. */
+export const MUORI_WAKE_SPOTS: Record<"door" | "dig", Place> = {
+  door: { x: MUORI_BED_DOOR.x - Math.cos(MUORI_HOUSE.yaw) * 1.9, z: MUORI_BED_DOOR.z + Math.sin(MUORI_HOUSE.yaw) * 1.9, yaw: MUORI_HOUSE.yaw + Math.PI / 2 },
+  dig: { x: 1.6, z: 7.6, yaw: 0.4 },
+};
+
 /** Muorin puuhapaikat: hän hämmentää pataa, lajittelee rohtoja ja kohentaa kuivuvia nippuja. */
 export const MUORI_SPOTS: Record<"pot" | "table" | "rack", Place> = {
   pot: { x: MUORI_FIRE.x - 0.95, z: MUORI_FIRE.z + 0.35, yaw: Math.atan2(0.95, -0.35) },

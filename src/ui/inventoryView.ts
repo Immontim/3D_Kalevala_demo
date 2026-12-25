@@ -23,6 +23,7 @@ import {
   discardInventoryStack,
   TRADE_MIN_CONDITION,
   inventoryCapacity,
+  isMainHand,
   itemCondition,
   moveInventoryStack,
   offHandCondition,
@@ -276,7 +277,7 @@ export function mountInventoryView(root: HTMLElement, options: InventoryViewOpti
   };
 
   const makeWeaponDraggable = (node: HTMLElement, itemId: ItemId) => {
-    if (!editable() || (itemId !== "sword" && itemId !== "sky_iron_sword" && itemId !== "spear")) return;
+    if (!editable() || !isMainHand(itemId)) return;
     node.draggable = true;
     node.classList.add("inventory-weapon-source");
     node.addEventListener("dragstart", (event) => {

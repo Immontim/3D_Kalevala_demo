@@ -32,13 +32,11 @@ const WARRIOR_LOOKS: FighterLook[] = [
 /** Noitakalu on keihäsmiehellä, satunnaissaalis kilpimiehellä. */
 const CHARM_WARRIOR = 1;
 const FIRE_ID = "leirinuotio";
-const DEATH_RETURN_DELAY = 3.5;
 let siteId = "";
 let lootCorpse: Actor | null = null;
 /** Kilpimies; null, kun hänet on jo tutkittu tai hän ei ole kentällä. */
 let sideCorpse: Actor | null = null;
 let lootBundle: THREE.Group | null = null;
-let deathReturn: { at: number; go: () => void } | null = null;
 let pendingVictory = false;
 let pendingVisit = false;
 let retryAt = 0;
@@ -162,7 +160,6 @@ export const raiderCamp: Encounter = {
     clearBundle();
     lootCorpse = null;
     sideCorpse = null;
-    deathReturn = null;
     pendingVictory = false;
     $("wave").textContent = "";
     const visit = campaignStore().update((state) => markRaiderCampVisited(state, siteId));
@@ -195,11 +192,6 @@ export const raiderCamp: Encounter = {
     showMsg(t("raiderCamp.title"), t("raiderCamp.occupied"), 4);
   },
   update() {
-    if (deathReturn && g.realTime >= deathReturn.at) {
-      const go = deathReturn.go;
-      deathReturn = null;
-      go();
-    }
     if (g.realTime < retryAt) return;
     if (pendingVisit) {
       pendingVisit = !campaignStore().update((state) => markRaiderCampVisited(state, siteId)).ok;
@@ -214,10 +206,4 @@ export const raiderCamp: Encounter = {
     }
     saveVictory();
   },
-  onPlayerDeath(goToMap) {
-    deathReturn = { at: g.realTime + DEATH_RETURN_DELAY, go: goToMap };
-    showMsg(t("raiderCamp.deathTitle"), t("raiderCamp.deathSub"), 9999);
-    return true;
-  },
-  deathPending() { return deathReturn !== null; },
 };

@@ -106,6 +106,8 @@ export interface VillagerHandle {
   holdTool(tool: THREE.Object3D | null): THREE.Object3D | null;
   /** Kantaa esinettä molemmin käsin edessään (null laskee ja palauttaa vanhan). */
   carry(item: THREE.Object3D | null): THREE.Object3D | null;
+  /** Siirtää hahmon heti pisteeseen katse kohti `toward`-pistettä (vain ruudun ollessa musta). */
+  place(x: number, z: number, toward: Point): void;
 }
 
 let navBuilder: (() => NavGrid) | null = null;
@@ -505,6 +507,14 @@ class Villager implements Living, FolkBody, VillagerHandle {
     this.carried = item;
     if (item && !item.parent) this.root.parent?.add(item);
     return old;
+  }
+
+  place(x: number, z: number, toward: Point) {
+    this.halt();
+    this.move.x = x;
+    this.move.z = z;
+    this.turn.yaw = this.move.yaw = yawToward(x, z, toward.x, toward.z);
+    this.root.position.set(x, this.def.ground?.(x, z) ?? this.root.position.y, z);
   }
 
   debug(id: string) {

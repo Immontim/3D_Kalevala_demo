@@ -2,7 +2,6 @@
 import { SONG } from "../songLogic";
 import { stepFreeCam } from "../freecam";
 import { rootingPigDistance } from "../folk";
-import { t } from "../i18n";
 import { parseAppRoute } from "../app/route";
 import { openTune, renderBinds, setMetersUnlocked, showTab, type PauseTab } from "../ui/pauseMenu";
 import { ARENA, birdSongLevel, groundHeight, shoreSoundDistance } from "../world";
@@ -31,24 +30,23 @@ import { updateMerchantDialogue } from "./merchant";
 import { updateCoupleDialogue } from "./couple";
 import { updateTraderDialogue } from "./trader";
 import { closeLoot, lootOpen } from "./loot";
+import { beginDefeat, defeatPending, showRetry, syncEscapeButton, updateDefeat } from "./defeat";
 import { updateExit } from "./exit";
+import { updateWake, wakeBusy } from "./wake";
 import { postLeftBehind, returnToMap } from "./leave";
-import { cancelDraw, clearHuntDeath, hunt, huntDeathPending, huntDeathReturn, huntDeathTitleKey, resetArrows, updateHunt, updateHuntInput, updateHuntVisuals } from "./hunt";
+import { cancelDraw, hunt, resetArrows, updateHunt, updateHuntInput, updateHuntVisuals } from "./hunt";
 
 export function onPlayerDeath() {
   g.gameOver = true;
   cancelDraw();
   // Kaatuminen kirjataan loppuruudun tilastoon (moottorin sääntö `player.death-counted`).
   worldRuntime().post({ type: "player.died", sceneId: ARENA });
-  // Metsästysapajalla kuolema palauttaa kartalle; inventaarioon jo otettu saalis säilyy (omistaja 2026-11-22).
-  if (huntDeathReturn(toStartMenu)) { showMsg(t(huntDeathTitleKey()), t("hunt.deathSub"), 9999); return; }
-  // Väijytys: ruoat viedään ja paluu kartalle tapahtuu viiveellä (engine/ambush.ts).
-  if (g.encounter.onPlayerDeath?.(toStartMenu)) return;
-  showMsg(t("death.title"), isTouch ? t("death.touch") : t("death.keyboard"), 9999);
+  const scene = g.encounter.onPlayerDeath?.() ?? null;
+  // Kampanjassa sankari herää kolmen päivän päästä muorin tai talon hoivista (engine/defeat.ts).
+  if (!beginDefeat(toStartMenu, scene)) showRetry();
 }
 /** Tyhjentää kentän ja luo sankarin uudelleen aloituspaikalleen. */
 function resetField() {
-  clearHuntDeath();
   resetArrows();
   clearEnemies();
   for (const a of [g.player, ...g.corpses.map((c) => c.actor)]) removeActor(a);
@@ -68,8 +66,7 @@ function resetField() {
 
 /** Uusi yritys samalla paikalla ja samoilla varusteilla. */
 export function restart() {
-  // Metsästysapajalla kaatunut palaa kartalle, ei aloita kohtausta alusta.
-  if (huntDeathPending() || g.encounter.deathPending?.()) return;
+  if (defeatPending()) return;
   resetField();
   g.encounter.start();
   lockPointer();
@@ -77,6 +74,7 @@ export function restart() {
 
 /** Paluu aloitusikkunaan: taistelupaikan ja varusteet voi valita uudelleen. */
 export function toStartMenu() {
+  if (defeatPending()) return;
   const route = parseAppRoute(location.href);
   if (route.mode === "scene" && route.returnToMap) {
     postLeftBehind();
@@ -170,6 +168,8 @@ export function simulate(realDt: number) {
     updateHunt(dt);
     updateExit(realDt, toStartMenu);
   }
+  updateDefeat(realDt);
+  updateWake(realDt);
   updateShowcase(realDt);
   for (let i = g.debris.length - 1; i >= 0; i--) {
     if (!g.debris[i].update(dt, groundHeight)) { g.debris[i].dispose(); g.debris.splice(i, 1); }
@@ -227,7 +227,7 @@ export let pausedAt = 0;
 export let pointerLockWorked = false;
 
 export function pause(tab: PauseTab = "binds") {
-  if (!g.running || paused || lootOpen || g.gameOver) return;
+  if (!g.running || paused || lootOpen || g.gameOver || wakeBusy()) return;
   paused = true;
   pausedAt = performance.now();
   clearInputs();
@@ -235,6 +235,7 @@ export function pause(tab: PauseTab = "binds") {
   openTune();
   showTab(tab);
   setMetersUnlocked(false);
+  syncEscapeButton();
   $("pause").classList.remove("hidden");
 }
 

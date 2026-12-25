@@ -46,10 +46,8 @@ export interface Encounter {
   keepCorpses?: boolean;
   /** Kilpi ei palaudu kohtauksen aikana, vaikka kentällä ei olisi vastustajia (aaltojen välit). Lähtiessä palautuu. */
   noShieldRest?: boolean;
-  /** Sankari kaatui. true = kohtaus hoitaa kuoleman itse (oma viesti ja paluu `goToMap`illa viiveellä). */
-  onPlayerDeath?(goToMap: () => void): boolean;
-  /** Kohtauksen oma kuolemanjälkeinen paluu on kesken: uutta yritystä (R) ei sallita. */
-  deathPending?(): boolean;
+  /** Sankari kaatui: kohtauksen omat seuraukset ennen häviötä (`defeat.ts`). Voi antaa kaatumiselle oman viestin. */
+  onPlayerDeath?(): { title: TextKey; sub: TextKey } | null;
 }
 
 /** Rauhallinen kohtaus: kentällä ei ole vastustajia, sankari voi liikkua vapaasti. */

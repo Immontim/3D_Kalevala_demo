@@ -21,7 +21,7 @@ import { ARENA, ARENA_PEACEFUL, cairnState, marketState, raiderCampState, sceneL
 import { g } from "./engine/state";
 import { initStartMenu } from "./ui/startMenu";
 import { initDebug } from "./debug";
-import { combatLoadout, gloveColour, isSkyIron, type CampaignState } from "./map/campaign";
+import { combatLoadout, gloveColour, setSwordLook, type CampaignState } from "./map/campaign";
 import { CAMPAIGN_STORE, saveCampaign } from "./map/storage";
 import { heroModelOptions, sceneKind } from "./app/route";
 import {
@@ -37,6 +37,7 @@ import { initDialogue } from "./engine/dialogue";
 import { configureLouhiEncounter, louhiEncounter } from "./engine/louhi";
 import { ambush, ambushCorpsePickables, ambushExitMapDir, configureAmbush, setAmbushCorpseLootHandler } from "./engine/ambush";
 import { setExitMapDir } from "./engine/exit";
+import { configureWake, initWakeMenu, pendingWakeUrl } from "./engine/wake";
 import { initLoot, openAmbushLoot } from "./engine/loot";
 import { sellerStock } from "./marketTradeStock";
 import { marketAt, marketGuests } from "./map/marketSeason";
@@ -49,6 +50,9 @@ export function initScene3d(route: Extract<AppRoute, { mode: "scene" }>) {
   document.body.classList.toggle("from-map", route.returnToMap);
   $("ver").textContent = VERSION;
   const campaign = arrivalCampaign;
+  const wakeUrl = pendingWakeUrl(campaign, route);
+  if (wakeUrl) { location.replace(wakeUrl); return; }
+  configureWake(campaign, route);
   if (route.scene === "market" && !route.returnToMap) {
     // Suorakin markkina-URL tarvitsee saman siemenen uudelleenlatauksen jälkeen.
     try { if (localStorage.getItem(CAMPAIGN_STORE) === null) saveCampaign(campaign); } catch { /* esikatselu toimii myös ilman tallennusta */ }
@@ -63,7 +67,7 @@ export function initScene3d(route: Extract<AppRoute, { mode: "scene" }>) {
   const loadout = combatLoadout(campaign.player.equipment);
   if (!loadout) throw new Error("Kampanjan varusteyhdistelmää ei voi tuoda 3D-kohtaukseen.");
   PLAYER_LOOK.loadout = sceneLoadout(loadout);
-  PLAYER_LOOK.skyIron = isSkyIron(campaign.player.equipment);
+  setSwordLook(PLAYER_LOOK, campaign.player.equipment);
   PLAYER_LOOK.female = campaign.player.gender === "female";
   const query = new URLSearchParams(location.search);
   Object.assign(PLAYER_LOOK, heroModelOptions(query));
@@ -151,6 +155,7 @@ export function initScene3d(route: Extract<AppRoute, { mode: "scene" }>) {
   initPauseMenu();
   initLoop();
   initStartMenu({ returnToMap: route.returnToMap, scene: route.scene, site: route.site });
+  initWakeMenu();
   initDebug();
   initWorldConsole();
   worldRuntime().post({ type: "scene.entered", sceneId: ARENA });

@@ -98,7 +98,7 @@ export function makeActor(look: FighterLook, pos: THREE.Vector3, level: number, 
   const trail = new SwordTrail(trailColor);
   scene.add(fighter.root, trail.mesh);
   const staff = !!look.traveller && look.loadout === "spear";
-  const weapon = staff ? WEAPONS.staff : look.dagger || look.unarmed ? WEAPONS.dagger : weaponOf(look.loadout, !!look.skyIron, !!look.axe);
+  const weapon = staff ? WEAPONS.staff : look.dagger || look.unarmed ? WEAPONS.dagger : weaponOf(look.loadout, !!look.skyIron, !!look.axe, !!look.needle);
   // Matkalaisen poikittain nostettu sauva torjuu kuin kilpi.
   const shield = staff ? STAFF_GUARD : look.loadout === "sword_shield" ? SHIELDS.round : null;
   const base = baseStats(look.character, level);

@@ -35,6 +35,7 @@ import { removeFinishedRaiderCamps } from "./storySites";
 import { clearCampaign, loadCampaignReport, newCampaign, saveCampaign } from "./storage";
 import { riverTile, shoreEdgeTurns, terrainFrame, waterShoreMask, type AtlasFrame } from "./tiles";
 import { consumeSceneReturn } from "./transition";
+import { wakeScene, withoutWake } from "./defeat";
 import type { MapDir } from "../sceneLayout";
 import {
   AMBUSH_COOLDOWN_COUNTER,
@@ -1007,6 +1008,10 @@ export function initMap() {
   const loaded = loadCampaignReport();
   // Tutkittu tyhjä leiri ja tyhjennetty täysi leiri poistuvat kartalta ennen ensimmäistä piirtoa.
   campaign = removeFinishedRaiderCamps(loaded.campaign);
+  // Häviön jälkeen matka jatkuu heräämisestä, vaikka sivu olisi ladattu kesken häivytyksen.
+  const wake = wakeScene(campaign);
+  if (wake && saveCampaign(campaign)) { location.replace(sceneUrl(location.href, wake.scene, true, wake.site).href); return; }
+  campaign = withoutWake(campaign);
   const generated = rebuildJourneyMap();
   campaign = advanceMarket(advanceHuntGrounds(campaign, journeyMap, generated.start), journeyMap, generated.start);
   refreshMapFeature();

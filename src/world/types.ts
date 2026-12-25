@@ -3,6 +3,7 @@
 import type { TextKey } from "../i18n";
 import type { ItemId, ItemTag, TakeMode } from "../map/campaign";
 import type { LongEffectId } from "../map/longEffects";
+import type { WakeStory } from "../map/wake";
 import type { MarketNews, MarketNewsSource } from "../map/marketSeason";
 import type { MerchantDestination } from "./merchantAdvice";
 import type { CounterDef, FlagDef } from "./registry";
@@ -55,6 +56,8 @@ export type Condition =
   | { kind: "siteKnown"; siteId: string }
   /** Karttapaikka on tässä tallennuksessa (vanhoilta matkoilta voi puuttua paikkoja). */
   | { kind: "siteExists"; siteId: string }
+  /** Sankari on heräämässä häviön jälkeen. Annettujen kenttien pitää täsmätä; `gear` = vietiinkö varusteita. */
+  | { kind: "wake"; story?: WakeStory; robbed?: boolean; gear?: boolean; needle?: boolean; broth?: boolean }
   | { kind: "raiderTipAvailable"; npcId: "emanta" | "emanta_b" | "urho" }
   | { kind: "merchantDirectionAvailable"; destination: MerchantDestination }
   /** Kartalla on metsästysapaja, jota pelaaja ei vielä tunne. */
@@ -80,6 +83,10 @@ export type Effect =
   | { kind: "startSongLesson"; songId: string }
   /** Avaa kotirannan kätkön saalisikkunaan. */
   | { kind: "openHomeCache" }
+  /** Pyytää 3D:tä näyttämään, kun muori hakee Taaton neulan kodan takaa. Ase on jo varusteissa. */
+  | { kind: "digNeedle" }
+  /** Häviön jälkeinen herääminen on puhuttu loppuun. */
+  | { kind: "endWake" }
   /** Paljastaa kartalle paikan: lisää sen tunnetuksi ja paljastaa ruudun ympäristöineen. */
   | { kind: "revealSite"; siteId: string }
   | { kind: "revealMerchantDirection"; destination: MerchantDestination }
@@ -116,6 +123,7 @@ export interface OutMessage { text: TextKey; sub?: TextKey }
 export type OutAction =
   | { kind: "songLesson"; songId: string }
   | { kind: "openHomeCache" }
+  | { kind: "digNeedle" }
   | { kind: "removeNpc"; npcId: string }
   | { kind: "npcState"; npcId: string; state: string }
   | { kind: "merchantPoint"; dx: number; dz: number }

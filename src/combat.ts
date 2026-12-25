@@ -294,7 +294,7 @@ export const ENEMY_AI = {
 };
 
 export type Loadout = "sword" | "sword_shield" | "spear";
-export type WeaponId = "sword" | "spear" | "sky_iron_sword" | "axe" | "staff" | "dagger";
+export type WeaponId = "sword" | "spear" | "sky_iron_sword" | "taatto_needle" | "axe" | "staff" | "dagger";
 /** Iskun suunta: ylälyönti, sivallus sivulta tai pisto suoraan eteen. */
 export type StrikeStyle = "overhead" | "slash" | "thrust";
 export type StrikeWeight = "light" | "heavy";
@@ -378,6 +378,11 @@ export const WEAPONS: Record<WeaponId, WeaponDef> = {
     id: "sky_iron_sword", name: t("weapon.skyIronSword"), damage: 1.3, reach: 0, lunge: 0, minRange: 0, slowness: 1,
     styles: { overhead: 1, slash: 1, thrust: 1 }, blockArc: Math.PI / 4, shieldWear: 1, strikeStamina: 0,
   },
+  // Taaton neula: puolet taivaanrautamiekan lisästä, miekan nopeus (omistaja 2026-12-25: ei nopeampia iskuja).
+  taatto_needle: {
+    id: "taatto_needle", name: t("weapon.taattoNeedle"), damage: 1.15, reach: 0, lunge: 0, minRange: 0, slowness: 1,
+    styles: { overhead: 1, slash: 1, thrust: 1 }, blockArc: Math.PI / 4, shieldWear: 1, strikeStamina: 0,
+  },
   // Kirves (kirveet.glb: parrakas ja karjalainen) on miekkaa halvempi sotakalu. Pää on 0,6 m otteesta, kun
   // miekan kärki on 0,8 m, joten ulottuma on lyhyempi. Isku on raskaampi ja hitaampi, pistoa ei ole, ja
   // terä koukkaa kilpeä: kilpeen osuva isku kuluttaa sitä puolitoistakertaisesti (omistaja 2026-11-26).
@@ -438,9 +443,10 @@ export function recoveredShieldHp(hp: number, baseline: number): number {
  * Aseen määrittely varustuksesta. `skyIron` vaihtaa miekan taivaanrautamiekaksi ja `axe` kirveeksi.
  * Kirves on yhden käden ase kuten miekka, joten varustus on silloin "sword" tai "sword_shield". Keihäs ei muutu.
  */
-export function weaponOf(loadout: Loadout, skyIron = false, axe = false): WeaponDef {
+export function weaponOf(loadout: Loadout, skyIron = false, axe = false, needle = false): WeaponDef {
   if (loadout === "spear") return WEAPONS.spear;
   if (axe) return WEAPONS.axe;
+  if (needle) return WEAPONS.taatto_needle;
   return skyIron ? WEAPONS.sky_iron_sword : WEAPONS.sword;
 }
 

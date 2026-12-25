@@ -1,5 +1,5 @@
 // Väijytys polulla: 1–3 Pohjan soturia hyökkää kerralla (ei aaltoja). Kaatuneet jäävät maahan koko
-// kohtauksen ajaksi. Pako polunsuusta (exit.ts); kuolema vie ruoat ja palauttaa kartalle viiveellä.
+// kohtauksen ajaksi. Pako polunsuusta (exit.ts); kuolema: engine/defeat.ts.
 // Joukko, tulopaikat ja säännöt ovat puhtaassa moduulissa src/ambush.ts.
 import * as THREE from "three";
 import {
@@ -19,7 +19,8 @@ import {
 } from "../ambush";
 import { isWideAmbushTerrain, parseAmbushSite, type AmbushVariant } from "../ambushTerrain";
 import { WIDE_LURK_RADIUS, wideLand } from "../ambushWide";
-import { withoutFood } from "../map/campaign";
+import type { ItemStack } from "../map/campaign";
+import { carriedStolenGear } from "../map/defeat";
 import { gainXp, heroLevel } from "../progression";
 import type { MapDir, SceneExit } from "../sceneLayout";
 import { t } from "../i18n";
@@ -38,8 +39,6 @@ import { campaignStore, isCampaignVisit } from "./store";
 import { configureTrader, setTraderWarriorWake, spawnTrader, traderCanThank, updateTraderScene } from "./trader";
 import { world } from "./view";
 
-/** Kuoleman jälkeinen viive ennen paluuta kartalle (reaaliaikaa, s); sama kuin metsästyksessä. */
-const DEATH_RETURN_DELAY = 3.5;
 
 /** Tämän käynnin väijytys: siemen ja kartan kulkusuunta väijytyksen paikkatunnisteesta. */
 export const ambushState: { seed: number; travel: MapDir; cleared: boolean; variant: AmbushVariant } = {
@@ -76,7 +75,6 @@ export function ambushExitMapDir(exit: SceneExit): MapDir | null {
   return ambushExitDir(exit.id, ambushState.travel);
 }
 
-let deathReturn: { at: number; go: () => void } | null = null;
 
 /** Väijyjän saalis tai kaatuneen kauppiaan kontin tavara. */
 type RolledAmbushLoot = ReturnType<typeof ambushLoot> | FallenTraderLoot | CoupleLoot | null;
@@ -85,7 +83,9 @@ interface AmbushCorpse {
   actor: Actor;
   xp: number;
   spawnIndex: number;
-  loot: RolledAmbushLoot;
+  loot: RolledAmbushLoot | ItemStack;
+  /** Sankarilta aiemmin viety varuste, jota soturi kantaa. */
+  stolen: ItemStack | null;
   fallen: boolean;
   resolved: boolean;
 }
@@ -95,7 +95,10 @@ export interface AmbushCorpseLootInteraction {
   corpseKey: string;
   corpseName: string;
   spawnIndex: number;
-  loot: RolledAmbushLoot;
+  loot: RolledAmbushLoot | ItemStack;
+  stolen: ItemStack | null;
+  /** Tuttu varuste kerrotaan heti. */
+  source?: string;
   resolve(): void;
 }
 
@@ -132,6 +135,8 @@ export function ambushCorpsePickables(): Pickable[] {
         corpseName: corpse.actor.name,
         spawnIndex: corpse.spawnIndex,
         loot: corpse.loot,
+        stolen: corpse.stolen,
+        ...(corpse.stolen && { source: t("loot.ownGear") }),
         resolve: () => {
           if (corpses.get(corpse.actor) === corpse) corpse.resolved = true;
         },
@@ -159,8 +164,9 @@ function spawnRoster() {
     // Pitkällä polulla väijyjät odottavat kohtaamispisteessä, kunnes sankari tulee lähelle.
     if (rescue && actor.ai) actor.ai.lurk = RESCUE_HOLD;
     else if (wide && actor.ai) actor.ai.lurk = WIDE_LURK_RADIUS;
-    const loot = ambushLoot(ambushState.seed, i, ambushWeaponKind(look), look.loadout === "sword_shield", look);
-    corpses.set(actor, { actor, xp: isCampaignVisit() ? warriorXp(member) : 0, spawnIndex: i, loot, fallen: false, resolved: false });
+    const stolen = isCampaignVisit() ? carriedStolenGear(campaignStore().get(), i) : null;
+    const loot = stolen ?? ambushLoot(ambushState.seed, i, ambushWeaponKind(look), look.loadout === "sword_shield", look);
+    corpses.set(actor, { actor, xp: isCampaignVisit() ? warriorXp(member) : 0, spawnIndex: i, loot, stolen, fallen: false, resolved: false });
   });
   return roster.length;
 }
@@ -171,7 +177,6 @@ export const ambush: Encounter = {
   get peaceful() { return ambushState.cleared; },
   start() {
     ambushState.cleared = false;
-    deathReturn = null;
     g.playerEngaged = false;
     corpses = new Map();
     $("wave").textContent = "";
@@ -183,17 +188,12 @@ export const ambush: Encounter = {
   update(dt) {
     updateCouple(dt);
     updateTraderScene(dt);
-    if (deathReturn && g.realTime >= deathReturn.at) {
-      const go = deathReturn.go;
-      deathReturn = null;
-      go();
-    }
   },
   onEnemyDown(enemy) {
     const corpse = corpses.get(enemy);
     if (corpse && !corpse.fallen) {
       corpse.fallen = true;
-      corpse.loot = lootAfterFall(corpse.loot, !!enemy.shield);
+      if (!corpse.stolen) corpse.loot = lootAfterFall(corpse.loot, !!enemy.shield);
       if (corpse.xp && (!rescue || g.playerEngaged)) {
         const bonus = rescue && !g.enemies.length && g.player.hp > 0 ? rescueXp(traderCanThank(), coupleSurvivors()) : 0;
         const result = campaignStore().update((state) => gainXp(state, corpse.xp + bonus));
@@ -218,19 +218,7 @@ export const ambush: Encounter = {
       : ally.character === "matkanainen"
         ? { index: FALLEN_WOMAN_LOOT_INDEX, loot: fallenWomanLootFromRoll(rescueLootRoll(seed, FALLEN_WOMAN_LOOT_INDEX)), msg: "couple.womanDown" }
         : { index: FALLEN_TRADER_LOOT_INDEX, loot: fallenTraderLoot(seed), msg: "trader.down" };
-    corpses.set(ally, { actor: ally, xp: 0, spawnIndex: fallen.index, loot: fallen.loot, fallen: true, resolved: false });
+    corpses.set(ally, { actor: ally, xp: 0, spawnIndex: fallen.index, loot: fallen.loot, stolen: null, fallen: true, resolved: false });
     showMsg(t(`${fallen.msg}Title`), t(`${fallen.msg}Sub`), 3);
   },
-  onPlayerDeath(goToMap) {
-    // Väijyjät vievät kaikki ruoat (omistaja 2026-11-26). Epäonnistunut tallennus jättää ruoat; paluu tapahtuu silti.
-    const update = campaignStore().update((state) => ({
-      ...state,
-      player: { ...state.player, inventory: withoutFood(state.player.inventory) },
-    }));
-    if (!update.ok) console.warn("Väijytys: ruokien poiston tallennus epäonnistui");
-    deathReturn = { at: g.realTime + DEATH_RETURN_DELAY, go: goToMap };
-    showMsg(t("ambush.deathTitle"), t("ambush.deathSub"), 9999);
-    return true;
-  },
-  deathPending() { return deathReturn !== null; },
 };

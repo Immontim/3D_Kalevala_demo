@@ -99,7 +99,7 @@ import {
   FARM_SHORE_SHIFT, FARM_SLOPE, FARM_TABLE, FARM_TODDLER_SPOTS, FARM_TREES, FARM_TROUGH, farmLocal, penPanels, type Place,
 } from "./lakeFarmLayout";
 import { HERB_POOLS, HERB_PROPS, HERB_PLANT, VIPER_DEN, herbBogMix, herbHummock, herbRim } from "./herbBogLayout";
-import { MUORI_FIRE, MUORI_HOUSE, MUORI_PORCH, MUORI_RACK, MUORI_SEAT, MUORI_SPOTS, MUORI_TABLE, MUORI_TREES } from "./muoriLayout";
+import { MUORI_FIRE, MUORI_HOUSE, MUORI_PORCH, MUORI_RACK, MUORI_SEAT, MUORI_SPOTS, MUORI_WAKE_SPOTS, MUORI_TABLE, MUORI_TREES } from "./muoriLayout";
 import { buildCoveredBody, buildMark, buildSootPrints, buildTrunkMark, buildWallArrows } from "./homeProps";
 import { buildShoreMarks } from "./shoreMarks";
 import type { HomeClue } from "./world/homeDialogue";
@@ -3472,21 +3472,27 @@ function populateYardLife(scene: THREE.Scene, collision: CollisionWorld) {
   return Promise.all(jobs).then(() => undefined);
 }
 
+/** Häviön jälkeinen herääminen muorin luona (asetetaan ennen maailman rakentamista) ja muorin rutiini. */
+export const muoriState: { waking: boolean; routine: Routine | null } = { waking: false, routine: null };
+
 /** Muori: hämmentää pataa, lajittelee rohtoja pöydällä ja kohentaa kuivuvia nippuja. */
 function populateMuoriLife(scene: THREE.Scene, collision: CollisionWorld) {
   installFolkNav(collision, { minX: -11, maxX: 11, minZ: -11, maxZ: 10 });
-  const station = (key: keyof typeof MUORI_SPOTS, extra: Partial<Station>) => {
-    const p = MUORI_SPOTS[key], free = freeNear(collision, p.x, p.z);
+  // Heräävää sankaria muori odottaa ovella; neulan hän hakee kodan takaa (`engine/wake.ts`).
+  const spots = { ...MUORI_SPOTS, ...MUORI_WAKE_SPOTS };
+  const station = (key: keyof typeof spots, extra: Partial<Station>) => {
+    const p = spots[key], free = freeNear(collision, p.x, p.z);
     return stationAt(key, free.x, free.z, p.yaw, extra);
   };
-  const start = Math.random() < 0.7 ? "pot" : "table";
-  const at = MUORI_SPOTS[start], free = freeNear(collision, at.x, at.z);
+  const start = muoriState.waking ? "door" : Math.random() < 0.7 ? "pot" : "table";
+  const at = spots[start], free = freeNear(collision, at.x, at.z);
   return spawnVillager(scene, {
     id: "muori", x: free.x, y: groundHeight(free.x, free.z), z: free.z, yaw: at.yaw, ground: groundHeight,
     url: muoriUrl, character: "muori",
     armL: { upper: [0.1, -1, 0.1], fore: [-0.25, -0.75, 0.6] }, armR: { upper: [0.1, -1, 0.1], fore: [-0.25, -0.75, 0.6] },
     outfit: { hide: ["jalat", "veri"] },
-    routine: new Routine([
+    routine: muoriState.routine = new Routine([
+      ...(muoriState.waking ? [station("door", { weight: 0, dwell: [20, 30] }), station("dig", { weight: 0, activity: "bend", dwell: [30, 30] })] : []),
       station("pot", { weight: 3, activity: "bend", dwell: [12, 22] }),
       station("table", { weight: 1.6, activity: "bend", dwell: [12, 22] }),
       station("rack", { activity: "present", dwell: [8, 14], aim: { x: MUORI_RACK.x, z: MUORI_RACK.z, y: groundHeight(MUORI_RACK.x, MUORI_RACK.z) + 1.2 } }),

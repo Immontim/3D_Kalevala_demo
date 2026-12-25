@@ -72,8 +72,6 @@ let postAge = 0;
 let mana: ManaState | null = null;
 /** Pelaaja kaatuu juuri manan lauluun: kohtaus hoitaa kuoleman itse. */
 let manaFall = false;
-let deathReturn: { at: number; go: () => void } | null = null;
-const DEATH_RETURN_DELAY = 4.2;
 
 export function configureLouhiEncounter(louhiPresent: boolean) {
   state = createLouhiEncounterState(louhiPresent ? "present" : "banished");
@@ -84,7 +82,6 @@ export function configureLouhiEncounter(louhiPresent: boolean) {
   post = null;
   mana = null;
   manaFall = false;
-  deathReturn = null;
   verseIn = null;
   clearVerses();
 }
@@ -374,7 +371,6 @@ function resetLouhiBody() {
   clearVerses();
   endMana();
   manaFall = false;
-  deathReturn = null;
   walking = false;
   post = null;
   const body = clipVillager("louhi");
@@ -397,13 +393,6 @@ export const louhiEncounter: Encounter = {
   },
 
   update(dt, realDt = dt) {
-    if (deathReturn && g.realTime >= deathReturn.at) {
-      const { go } = deathReturn;
-      deathReturn = null;
-      endMana();
-      go();
-      return;
-    }
     if (g.player.state === "dead") return;
     const louhi = villagerPosition("louhi", tmpLouhi) ?? tmpLouhi.set(LOUHI_AT.x, 0, LOUHI_AT.z);
     const effects = step({
@@ -450,21 +439,18 @@ export const louhiEncounter: Encounter = {
     showMsg(t("world.louhi.manaLost"), t("world.louhi.manaFlee"), 3.6);
   },
 
-  onPlayerDeath(goToMap) {
+  onPlayerDeath() {
     clearManaVerses();
     sfx.stopManaDrone();
-    if (!manaFall) return false;
+    if (!manaFall) return null;
     manaFall = false;
     const cursed = activeLongEffects(campaignStore().get()).some((effect) => effect.id === "pohja_breath");
     if (!cursed && !campaignStore().update((s) => addCurse(s, "pohja_breath")).ok) {
       console.warn("Manan laulu: kirouksen tallennus epäonnistui");
     }
-    deathReturn = { at: g.realTime + DEATH_RETURN_DELAY, go: goToMap };
     sfx.swamp();
-    showMsg(t("world.louhi.manaFall"), t(cursed ? "world.louhi.manaFallSub" : "world.louhi.manaFallCursed"), 9999);
-    return true;
+    return { title: "world.louhi.manaFall", sub: cursed ? "world.louhi.manaFallSub" : "world.louhi.manaFallCursed" };
   },
-  deathPending() { return deathReturn !== null; },
 
   onPlayerSongStart(songId: SongId, listenerId: string | null) {
     if (songId !== "sleep") return;

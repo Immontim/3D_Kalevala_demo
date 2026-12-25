@@ -11,7 +11,7 @@ import { VERSION } from "../version";
 import { audioControls } from "./audioControls";
 import { mountInventoryView, type InventoryView } from "./inventoryView";
 import { campaignStore } from "../engine/store";
-import { combatLoadout, gloveColour, isSkyIron } from "../map/campaign";
+import { combatLoadout, gloveColour, setSwordLook } from "../map/campaign";
 import { PLAYER_LOOK, heroAtPeace, refreshHeroLook } from "../engine/hero";
 import { sceneLoadout } from "../world";
 import { questJournalEntries } from "../world/questJournal";
@@ -230,7 +230,7 @@ export function initPauseMenu() {
       const loadout = combatLoadout(state.player.equipment);
       if (!loadout) return;
       PLAYER_LOOK.loadout = sceneLoadout(loadout);
-      PLAYER_LOOK.skyIron = isSkyIron(state.player.equipment);
+      setSwordLook(PLAYER_LOOK, state.player.equipment);
       PLAYER_LOOK.female = state.player.gender === "female";
       PLAYER_LOOK.helmet = state.player.equipment.head === "iron_helmet";
       PLAYER_LOOK.ringMail = state.player.equipment.torso !== null;
