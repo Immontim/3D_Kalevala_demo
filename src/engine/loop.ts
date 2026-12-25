@@ -26,6 +26,7 @@ import { camera, canvas, composer, updateSongLook, world } from "./view";
 import { worldRuntime } from "./store";
 import { updateSceneItemFocus } from "./sceneItems";
 import { closeDialogue, dialogueOpen } from "./dialogue";
+import { updateCurseRite } from "./curseRite";
 import { updateMerchantDialogue } from "./merchant";
 import { updateCoupleDialogue } from "./couple";
 import { updateTraderDialogue } from "./trader";
@@ -185,6 +186,7 @@ export function simulate(realDt: number) {
   updateRing(realDt);
 
 
+  updateCurseRite(talking ? realDt : dt, dialogueOpen);
   world.update(g.realTime, talking ? realDt : dt, camera, g.player.pos);
   sfx.updateWind();
   // Tauko, kaatuminen ja aloitusvalikko vaientavat rummut; tauon jälkeen ne jatkuvat samasta kohdasta.

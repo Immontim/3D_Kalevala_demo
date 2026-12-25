@@ -31,6 +31,13 @@ export function beginLesson(songId: SongId, lesson: SongLesson) {
   waitTold = false;
 }
 
+/** Kääntää sankarin ja kameran pehmeästi opetuskiveen. */
+export function faceRiteStone(realDt: number) {
+  const yaw = Math.atan2(RITE_STONE.x - g.player.pos.x, RITE_STONE.z - g.player.pos.z), k = 1 - Math.exp(-4 * realDt);
+  aim.yaw += wrapAngle(yaw - aim.yaw) * k;
+  g.player.yaw += wrapAngle(yaw - g.player.yaw) * k;
+}
+
 const visit = makeVisit("sagehome.title", "sagehome.sub");
 
 export const sageHomeVisit: Encounter = {
@@ -44,10 +51,7 @@ export const sageHomeVisit: Encounter = {
     const rite = sageRite();
     const toStone = { x: RITE_STONE.x - g.player.pos.x, z: RITE_STONE.z - g.player.pos.z };
     if (songState?.lesson && rite?.busy) {
-      // Laulun alussa sankari ja kamera kääntyvät pehmeästi savuavaan kiveen.
-      const yaw = Math.atan2(toStone.x, toStone.z), k = 1 - Math.exp(-4 * realDt);
-      aim.yaw += wrapAngle(yaw - aim.yaw) * k;
-      g.player.yaw += wrapAngle(yaw - g.player.yaw) * k;
+      faceRiteStone(realDt);   // laulun alussa katse kääntyy savuavaan kiveen
       return;
     }
     // Tietäjä jää kivelle, kunnes loppusanat on luettu. Ehto tarvitaan, koska laulun viimeinen askel avaa

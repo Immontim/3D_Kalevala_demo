@@ -4,10 +4,10 @@
 import { takeUrhoSword } from "./urhoGift";
 import { setSceneItemTakeMode, tryAddItem, tryRemoveItem, tryRemoveTagged, type CampaignState, type SiteInstanceKind } from "../map/campaign";
 import type { TextKey } from "../i18n";
-import { tryTakeBronzeRing } from "../bronzeRing";
+import { tryTakeBronzeRing, tryTakeHalfRing, type BronzePiece } from "../bronzeRing";
 import { revealHuntTip } from "../map/huntGrounds";
 import { revealEsker, revealRaiderCamp } from "../map/storySites";
-import { tryAddLongEffect } from "../map/longEffects";
+import { curseCount, tryAddLongEffect, withoutCurses } from "../map/longEffects";
 import { revealSiteOnMap } from "../map/reveal";
 import { OFFERING_CAIRN_ID } from "../map/sites";
 import { withoutWake } from "../map/defeat";
@@ -58,6 +58,7 @@ export function applyEffects(state: CampaignState, effects: readonly Effect[], d
   let current = state;
   const messages: OutMessage[] = [];
   const actions: OutAction[] = [];
+  let bronze: readonly BronzePiece[] = [];
   for (const effect of effects) {
     switch (effect.kind) {
       case "setFlag": {
@@ -110,6 +111,17 @@ export function applyEffects(state: CampaignState, effects: readonly Effect[], d
         current = { ...current, engine, player: { ...current.player, inventory: taken.inventory } };
         break;
       }
+      case "takeHalfBronzeRing": {
+        const taken = tryTakeHalfRing(current.player.inventory);
+        if (!taken) return fail(state, "missing-item", "pronssia ei ole puolen renkaan verran");
+        bronze = taken.pieces;
+        current = { ...current, player: { ...current.player, inventory: taken.inventory } };
+        break;
+      }
+      case "liftCurses":
+        actions.push({ kind: "cursesLifted", count: curseCount(current), bronze });
+        current = withoutCurses(current);
+        break;
       case "setSceneItemTakeMode": {
         const id = resolveInstanceId(current, effect.instanceId);
         if (!id) return fail(state, "unknown-site", `pihaa ei löydy esineelle ${effect.instanceId}`);

@@ -10,6 +10,9 @@ import { marketTradeLineKeys, type MarketTradeSpeaker } from "../marketTradeLine
 import { COUNTERS, FLAGS } from "./registry";
 import { COUPLE_DIALOGUE, COUPLE_MAN_DIALOGUE, COUPLE_NEW_MEETING, WIDOW_DIALOGUE } from "./coupleDialogue";
 import { TRADER_DIALOGUE, TRADER_NEW_MEETING } from "./traderDialogue";
+import {
+  CURSE_CHOICES_HOME, CURSE_CHOICES_LAKESIDE, CURSE_CHOICES_STONES, curseNodesHome, curseNodesLakeside, curseNodesStones,
+} from "./curseDialogue";
 import { MERCHANT_DIALOGUES } from "./merchantDialogue";
 import { withUrhoGift } from "./urhoGift";
 import type { Condition, Dialogue, DialogueChoice, DialogueEntry, DialogueNode, Rule, WorldData } from "./types";
@@ -426,8 +429,9 @@ function healingNodes(home = false): Record<string, DialogueNode> {
     ] },
   };
 }
-const ASK_HEAL = healingChoices();
-const SAGE_QUEST_CHOICES = [GIVE_CHARM, ...ASK_SONG, ...ASK_HEAL];
+/** Tietäjältä pyydettävä apu: parannuslaulu ja kirouksen poisto. */
+const ASK_HELP = [...healingChoices(), ...CURSE_CHOICES_LAKESIDE];
+const SAGE_QUEST_CHOICES = [GIVE_CHARM, ...ASK_SONG, ...ASK_HELP];
 const LEAVE: DialogueChoice = { id: "leave", text: "dialogue.sage.leave" };
 const LESSON_CHOICES: DialogueChoice[] = [
   { id: "ready", text: "dialogue.sage.ready", effects: [{ kind: "startSongLesson", songId: "sleep" }] },
@@ -450,7 +454,7 @@ export const SAGE_DIALOGUE: Dialogue = {
   id: "sage.lakeside",
   sceneId: "lakeside",
   npcId: "tietaja",
-  intent: "Tietäjä opettaa Pohjolan unen saatuaan noitakalun ja lihauhrin jälkeen. Verenseisautuslaulun vastikkeeksi hän pyytää pelikohtaisen arvonnan mukaan joko sarvet tai suolaa ja neuvoo niiden hankintaan. Tuohikonttia saa yhä pyytää.",
+  intent: "Tietäjä opettaa Pohjolan unen saatuaan noitakalun ja lihauhrin jälkeen. Verenseisautuslaulun vastikkeeksi hän pyytää pelikohtaisen arvonnan mukaan joko sarvet tai suolaa ja neuvoo niiden hankintaan. Tuohikonttia saa yhä pyytää. Kirotun hän vapauttaa suolanassakkaa vastaan.",
   entries: [
     { when: { kind: "flag", flag: "sage.robbed" }, node: "robbed" },
     { when: { kind: "flag", flag: "song.sleep.learned" }, node: "taught" },
@@ -475,6 +479,7 @@ export const SAGE_DIALOGUE: Dialogue = {
     afterTaken: { text: lines("dialogue.sage.afterTaken"), choices: [...SAGE_QUEST_CHOICES, LEAVE] },
     charm: { text: lines("dialogue.sage.charm"), choices: [...SAGE_QUEST_CHOICES, LEAVE] },
     ...healingNodes(),
+    ...curseNodesLakeside(LEAVE),
     songIntro: { text: lines("dialogue.sage.songIntro"), choices: LESSON_CHOICES },
     offeringDemand: { text: lines("dialogue.sage.offeringDemand"), choices: [{ id: "leave", text: "dialogue.sage.willDo" }] },
     askOffering: {
@@ -490,18 +495,18 @@ export const SAGE_DIALOGUE: Dialogue = {
         { id: "offering-not-yet", text: "dialogue.sage.offeringNotYet", when: { kind: "not", of: OFFERING_MADE }, next: "offeringPending" },
         { ...ASK_PACK, when: PACK_FREE },
         GIVE_CHARM,
-        ...ASK_HEAL,
+        ...ASK_HELP,
         { id: "leave", text: "dialogue.sage.leave" },
       ],
     },
     offeringThanks: { text: lines("dialogue.sage.offeringThanks"), choices: LESSON_CHOICES },
-    offeringPending: { text: lines("dialogue.sage.offeringPending"), choices: [...ASK_HEAL, LEAVE] },
+    offeringPending: { text: lines("dialogue.sage.offeringPending"), choices: [...ASK_HELP, LEAVE] },
     taught: {
       text: lines("dialogue.sage.taught"),
       choices: [
         { ...ASK_PACK, when: PACK_FREE },
         GIVE_CHARM,
-        ...ASK_HEAL,
+        ...ASK_HELP,
         { id: "leave", text: "dialogue.sage.leave" },
       ],
     },
@@ -1129,16 +1134,17 @@ export const SAGE_HOME_DIALOGUE: Dialogue = {
   ],
   nodes: {
     ...healingNodes(true),
+    ...curseNodesHome(FOLLOW, LEAVE, NOT_NOW),
     greet: {
       text: lines("dialogue.sagehome.greet"),
       choices: [{
         id: "ask-strength", text: lines("dialogue.sagehome.ask"),
         effects: [{ kind: "setFlag", flag: "sagehome.stonesDirected" }], next: "follow",
-      }, ...healingChoices(true), LEAVE],
+      }, ...healingChoices(true), ...CURSE_CHOICES_HOME, LEAVE],
     },
     follow: { text: lines("dialogue.sagehome.follow"), choices: [FOLLOW, NOT_NOW] },
-    bronzeWaiting: { text: lines("dialogue.sagehome.bronzeWaiting"), choices: [FOLLOW, ...healingChoices(true), NOT_NOW] },
-    learned: { text: lines("dialogue.sagehome.learned"), choices: [...healingChoices(true), LEAVE] },
+    bronzeWaiting: { text: lines("dialogue.sagehome.bronzeWaiting"), choices: [FOLLOW, ...healingChoices(true), ...CURSE_CHOICES_HOME, NOT_NOW] },
+    learned: { text: lines("dialogue.sagehome.learned"), choices: [...healingChoices(true), ...CURSE_CHOICES_HOME, LEAVE] },
   },
 };
 
@@ -1174,7 +1180,7 @@ export const SAGE_STONES_DIALOGUE: Dialogue = {
   sceneId: "sagehome",
   npcId: "runolaulaja",
   place: "stones",
-  intent: "Käräjäkivillä tietäjä opettaa voimistavan laulun, kun pelaaja antaa pronssia täyden rannerenkaan verran. Pronssi kuluu joka yrityksessä.",
+  intent: "Käräjäkivillä tietäjä opettaa voimistavan laulun, kun pelaaja antaa pronssia täyden rannerenkaan verran. Pronssi kuluu joka yrityksessä. Kirotun hän vapauttaa puolen renkaan pronssilla.",
   entries: [
     { when: STRENGTH_LEARNED, node: "taught" },
     { when: BRONZE_WAITING, node: "offered" },
@@ -1183,22 +1189,23 @@ export const SAGE_STONES_DIALOGUE: Dialogue = {
   ],
   nodes: {
     ...healingNodes(true),
+    ...curseNodesStones(LEAVE, NOT_NOW),
     greet: {
       text: lines("dialogue.sagehome.greetStones"),
       choices: [{
         id: "ask-strength", text: lines("dialogue.sagehome.ask"),
         effects: [{ kind: "setFlag", flag: "sagehome.bronzeAsked" }], next: "demand",
-      }, ...healingChoices(true), LEAVE],
+      }, ...healingChoices(true), ...CURSE_CHOICES_STONES, LEAVE],
     },
     demand: { text: lines("dialogue.sagehome.demand"), choices: [GIVE_BRONZE, NO_BRONZE, WHY_BRONZE, NOT_NOW] },
     why: { text: lines("dialogue.sagehome.why"), choices: [GIVE_BRONZE, NO_BRONZE, NOT_NOW] },
     noBronze: { text: lines("dialogue.sagehome.noBronze"), choices: [LEAVE] },
     offered: {
       text: lines("dialogue.sagehome.offered"),
-      choices: [{ id: "ready-strength", text: lines("dialogue.sagehome.ready"), effects: [{ kind: "startSongLesson", songId: "strength" }] }, ...healingChoices(true), NOT_NOW],
+      choices: [{ id: "ready-strength", text: lines("dialogue.sagehome.ready"), effects: [{ kind: "startSongLesson", songId: "strength" }] }, ...healingChoices(true), ...CURSE_CHOICES_STONES, NOT_NOW],
     },
-    failed: { text: lines("dialogue.sagehome.failed"), choices: [GIVE_BRONZE, NO_BRONZE, WHY_BRONZE, ...healingChoices(true), NOT_NOW] },
-    taught: { text: lines("dialogue.sagehome.taught"), choices: [...healingChoices(true), LEAVE] },
+    failed: { text: lines("dialogue.sagehome.failed"), choices: [GIVE_BRONZE, NO_BRONZE, WHY_BRONZE, ...healingChoices(true), ...CURSE_CHOICES_STONES, NOT_NOW] },
+    taught: { text: lines("dialogue.sagehome.taught"), choices: [...healingChoices(true), ...CURSE_CHOICES_STONES, LEAVE] },
   },
 };
 

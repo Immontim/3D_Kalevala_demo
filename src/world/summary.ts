@@ -60,6 +60,8 @@ export function describeCondition(cond: Condition, data: WorldData): string {
     case "hasTagged": return `pelaajalla on mukana vähintään ${cond.quantity} × ${TAG_TEXT[cond.tag]} (mitä tahansa lajia)`;
     case "hasBackpack": return "pelaajalla on kontti";
     case "hasBronzeRing": return "pelaajalla on pronssia täyden rannerenkaan verran (ehyenä tai paloina)";
+    case "hasHalfBronzeRing": return "pelaajalla on pronssia vähintään puolen renkaan verran";
+    case "cursed": return "pelaaja on kirottu";
     case "moonChance": return `tämän kuunkierron arpa "${cond.salt}" osuu (${Math.round(cond.chance * 100)} %)`;
     case "unknownHuntGround": return "kartalla on metsästysapaja, jota pelaaja ei vielä tunne";
     case "raiderTipAvailable": return `hahmo ${cond.npcId} voi antaa vainolaisleirin vihjeen`;
@@ -82,6 +84,8 @@ export function describeEffect(effect: Effect, data: WorldData, text: TextLookup
     case "takeTagged": return `pelaajalta otetaan ${effect.quantity} × ${TAG_TEXT[effect.tag]} (mitä tahansa lajia)`;
     case "takeMerchantMeat": return "kauppias saa yhden jäniksen- tai hirvenlihan sen mukaan, kumpaa pelaajalla on enemmän";
     case "takeBronzeRing": return "pelaajalta otetaan pronssia täyden rannerenkaan verran (pienimmät palat ensin)";
+    case "takeHalfBronzeRing": return "pelaajalta otetaan pronssia puolen renkaan verran (ehyestä renkaasta toinen puolikas jää pelaajalle)";
+    case "liftCurses": return "kaikki pelaajan kiroukset poistuvat";
     case "setSceneItemTakeMode": return `${itemLabel(effect.instanceId)} muuttuu ${TAKE_MODE_TEXT[effect.takeMode]} otettavaksi`;
     case "message": return `näytetään viesti "${text(effect.text)}"${effect.sub ? ` / "${text(effect.sub)}"` : ""}`;
     case "revealSite": return `karttapaikka "${effect.siteId}" paljastuu kartalle`;

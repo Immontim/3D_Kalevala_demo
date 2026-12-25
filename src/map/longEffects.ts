@@ -120,6 +120,17 @@ export function addCurse(state: CampaignState, id: LongEffectId): CampaignState 
   return tryAddLongEffect(trimmed, id) ?? state;
 }
 
+/** Voimassa olevien kirousten määrä. */
+export function curseCount(state: Pick<CampaignState, "player" | "world">): number {
+  return activeLongEffects(state).filter((effect) => LONG_EFFECTS[effect.id].kind === "curse").length;
+}
+
+/** Poistaa kaikki kiroukset; siunaukset säilyvät. */
+export function withoutCurses(state: CampaignState): CampaignState {
+  const effects = state.player.effects.filter((effect) => LONG_EFFECTS[effect.id].kind !== "curse");
+  return { ...state, player: { ...state.player, effects } };
+}
+
 /** Jäljellä olevat pelipäivät ylöspäin pyöristettynä (näytetään paikan vihjeessä). */
 export function longEffectDaysLeft(effect: ActiveLongEffect, worldMinutes: number): number {
   return Math.max(0, Math.ceil((effect.until - worldMinutes) / WORLD_MINUTES_PER_DAY - 1e-9));

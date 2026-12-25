@@ -4,21 +4,20 @@ Pelikoodi ja integraatio. Mallit [Blender-handoffissa](BLENDER_HANDOFF.md).
 
 ## Nykytila
 
-2026-12-25 · pohja `origin/main` `5221dc4` · `claude/kaatuminen`, commit `git log -1 -- src/version.ts`.
-Tarkista merge päivityksen jälkeen komennolla `git merge-base --is-ancestor claude/kaatuminen origin/main`.
+2026-12-25 · pohja `origin/main` `7a2c4d5` · `claude/kirousten-poisto`, commit `git log -1 -- src/version.ts`.
+Tarkista merge päivityksen jälkeen komennolla `git merge-base --is-ancestor claude/kirousten-poisto origin/main`.
 
+- **Kirousten poisto v10.31.00.** Koodi valmis, ei deployattu, omistaja ei ole testannut. `world/curseDialogue.ts`,
+  `curseText.ts`, `engine/curseRite.ts`, `staffTap.ts` (`tap`-ele). Maksu ja poisto tallentuvat ennen elettä.
+  Selaimessa katsottu: suola, ehyt rengas, neljännekset, Esc. Katsomatta: laituri, englanti, tukossa oleva kivi.
 - **Kaatuminen ja herääminen v10.30.00.** Koodi valmis, ei deployattu, omistaja ei ole testannut. Säännöt puhtaina
   `map/defeat.ts` (`applyDefeat` = yksi tallennus), tila `CampaignState.wake` ja `stolenGear`. 3D: `engine/defeat.ts`
   (häivytys, valikkolukko, pakovihje), `engine/wake.ts`, puhe `world/wakeDialogue.ts` + `wakeText.ts`. Kartta ja muut kohtaukset
   ohjaavat keskeneräiseen heräämiseen. Suora avaus ilman `return=map&site=` jää uusintayritykseen (R).
-  Selaimessa katsottu: väijytys, muori, talo, neula, viedyn kilven otto; Louhen, leirin, rotkon ja suon syyt. Katsomatta:
-  pelastettujen tuonti, Koivurannan emäntä, naissankari, englanti. Neula on miekan malli kapeana ja vaaleana, ei oma malli.
-- **Hiivintä v10.26.00** Koodi valmis, ei deployattu. Käsin testattu @Browserissa (Codex, ei omistaja).
-  `fighter.ts` LOW_SNEAK, bowArms.
-  Rinteet, naishahmon helma ja vanha huotra testaamatta.
+  Katsomatta: pelastettujen tuonti, Koivurannan emäntä, naissankari, englanti.
+- **Hiivintä v10.26.00** Omistajan testi puuttuu. `fighter.ts` LOW_SNEAK, bowArms. Rinteet, naishahmon helma ja vanha huotra testaamatta.
 - **Taistelu** Omistajan testi puuttuu. [Iskut](HERO_2_HANDOFF.md#pisto-ja-sivuisku) ja
   [taisteluaskel](HERO_2_HANDOFF.md#taisteluaskel). `foeDistance` ei huomioi karhua, sikaa eikä Louhea.
-
 - **Muorin sydänliemi ja Karvakorvan kaveri v10.21.00.** Koodi valmis, ei deployattu, omistaja ei ole testannut.
   `homeDialogue.ts`, `brothText.ts`, `herbNeeds.ts` (`herbs.freshTea` on eri lippu kuin suolaulun `herbs.marshTea`),
   `map/drink.ts`, `engine/dogFriend.ts`. Kyyn voi poimia vain, kun muori odottaa sitä.

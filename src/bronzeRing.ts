@@ -1,6 +1,6 @@
 // Pronssia täyden rannerenkaan verran: ehyt rengas, kaksi puolikasta, neljä neljännestä tai niiden yhdistelmä.
 // Puhdas moduuli. Solki ei kelpaa: se ei ole rengas eikä sen pala.
-import { itemCount, tryRemoveItem, type Inventory, type ItemId } from "./map/campaign";
+import { itemCount, tryAddItem, tryRemoveItem, type Inventory, type ItemId } from "./map/campaign";
 
 export type BronzePiece = "ring" | "half" | "quarter";
 export const BRONZE_PIECES: Record<BronzePiece, { itemId: ItemId; quarters: number }> = {
@@ -42,4 +42,23 @@ export function tryTakeBronzeRing(inventory: Inventory): { inventory: Inventory;
     current = next;
   }
   return { inventory: current, pieces };
+}
+
+/** Palat, joilla saa puolen renkaan verran pronssia: neljännekset ensin, ja ehyt rengas katkaistaan vain, jos muuta ei ole. */
+export function halfRingPieces(inventory: Inventory): readonly BronzePiece[] | null {
+  if (itemCount(inventory, BRONZE_PIECES.quarter.itemId) >= 2) return ["quarter", "quarter"];
+  if (itemCount(inventory, BRONZE_PIECES.half.itemId) >= 1 || itemCount(inventory, BRONZE_PIECES.ring.itemId) >= 1) return ["half"];
+  return null;
+}
+
+/** Ottaa puolen renkaan verran pronssia. Ehyestä renkaasta toinen puolikas jää pelaajalle. null = pronssi ei riitä. */
+export function tryTakeHalfRing(inventory: Inventory): { inventory: Inventory; pieces: readonly BronzePiece[] } | null {
+  const pieces = halfRingPieces(inventory);
+  if (!pieces) return null;
+  const { quarter, half, ring } = BRONZE_PIECES;
+  const taken = pieces.length === 2 ? tryRemoveItem(inventory, quarter.itemId, 2) : tryRemoveItem(inventory, half.itemId, 1);
+  if (taken) return { inventory: taken, pieces };
+  const broken = tryRemoveItem(inventory, ring.itemId, 1);
+  const rest = broken && tryAddItem(broken, half.itemId, 1);
+  return rest ? { inventory: rest, pieces } : null;
 }

@@ -14,6 +14,7 @@ import { $ } from "./dom";
 import { showMsg, showWorldMessages } from "./hud";
 import { clearInputs, lockPointer } from "./input";
 import { paused, toStartMenu } from "./loop";
+import { beginCurseRite, curseRiteBusy } from "./curseRite";
 import { beginLesson } from "./sageLesson";
 import { SONGS, type SongId } from "../songLogic";
 import { g, sfx } from "./state";
@@ -32,6 +33,8 @@ import type { MerchantTrade } from "../merchantTrade";
 
 export let dialogueOpen = false;
 let active: ActiveDialogue | null = null;
+/** Loppusanat, jotka odottavat tietäjän eleen päättymistä (`curseRite.ts`). */
+let afterRite: ActiveDialogue | null = null;
 let speaker = "";
 /** Näytettävä muunnelma nykyisestä solmusta (arvotaan solmuun tullessa, ei joka piirrolla). */
 let shownText: TextKey | null = null;
@@ -155,7 +158,7 @@ function failureText(reason: string): TextKey {
 export function talkTo(npcId: string, name: string, runtime: WorldRuntime = worldRuntime()): boolean {
   // Pronssia vievää tai kiven yllä seisovaa tietäjää ei keskeytetä.
   const rite = npcId === "runolaulaja" ? sageRite() : null;
-  if (rite?.busy) { showMsg(name, t("sagehome.riteBusy"), 1.4); return true; }
+  if (rite?.busy || curseRiteBusy()) { showMsg(name, t("sagehome.riteBusy"), 1.4); return true; }
   if (npcId === "lovipuu" && homeCacheFound(campaignStore().get())) { openHomeCache(); return true; }
   // Selän takaa puhuteltu kyläläinen kääntyy puhujaan; dialogin aikana kyläläiset elävät reaaliajassa.
   if (g.player) turnVillagerToward(npcId, g.player.pos.x, g.player.pos.z);
@@ -205,7 +208,22 @@ function choose(index: number) {
   const lesson = outcome.actions.find((a) => a.kind === "songLesson");
   const cache = outcome.actions.some((action) => action.kind === "openHomeCache");
   const npcId = active.view.npcId;
-  if (outcome.next && outcome.actions.some((action) => action.kind === "digNeedle")) {
+  const lifted = outcome.actions.find((action) => action.kind === "cursesLifted");
+  if (outcome.next && lifted) {
+    // Tietäjän ele ensin, loppusanat sen jälkeen. Esc sulkee puheen: ele jatkuu, mutta loppusanat jäävät pois.
+    const next = outcome.next;
+    active = null;
+    afterRite = next;
+    $("dialogue").classList.add("hidden");
+    beginCurseRite(npcId, lifted.bronze, () => {
+      showMsg(t(lifted.count > 1 ? "curse.liftedMany" : "curse.lifted"), t("curse.liftedSub"), 4);
+      if (afterRite !== next) return;
+      afterRite = null;
+      showNode(next);
+      render();
+      $("dialogue").classList.remove("hidden");
+    });
+  } else if (outcome.next && outcome.actions.some((action) => action.kind === "digNeedle")) {
     // Muori käy kodan takana: puhe jatkuu, kun hän on takaisin.
     const next = outcome.next;
     active = null;
@@ -234,6 +252,7 @@ export function closeDialogue(silent = false) {
   if (!dialogueOpen) return;
   dialogueOpen = false;
   active = null;
+  afterRite = null;
   sfx.stopSpeech();
   shownText = null;
   shownChoices = [];
