@@ -1,6 +1,7 @@
 // Kotiranta ja muori: uuden matkan alku. Pihan jäljet ovat esineitä, joita tutkitaan samalla dialogilla kuin
 // leirin nuotiota. Muori on vapaaehtoinen: pääjuoni alkaa emännästä, vaikka hänen luonaan ei kävisi.
 import type { TextKey } from "../i18n";
+import type { CampaignState } from "../map/campaign";
 import { HERB_BOG_SITE_ID, MUORI_SITE_ID } from "../map/sites";
 import { BROTH_MEAT, FRESH_PLANT_FLAG } from "./herbNeeds";
 import type { Condition, Dialogue, DialogueChoice, DialogueNode, Effect, Rule } from "./types";
@@ -27,13 +28,9 @@ function examined(npcId: HomeClue, intent: string, seen: string, texts: { at: Te
   });
 }
 
-/** Isän kätkö: esineet otetaan saalisikkunasta, ja ottamatta jäänyt odottaa paluuta. */
-export const HOME_CACHE_FLAG = "home.cacheTaken";
-export const HOME_CACHE = {
-  key: "home:cache",
-  items: [{ itemId: "broken_bronze_ring_half", quantity: 1 }, { itemId: "bronze_spiral_clasp", quantity: 1 }],
-} as const;
-const CACHE_TAKEN = { kind: "flag", flag: HOME_CACHE_FLAG } as const;
+/** Onko isän kätkö löydetty. Vanhemmassa tallennuksessa löytymisestä kertoo vain tyhjennetyn kätkön lippu. */
+export const homeCacheFound = (state: CampaignState) =>
+  state.engine.flags["home.cacheFound"] === true || state.engine.flags["home.cacheTaken"] === true;
 
 const CLUE_DIALOGUES: readonly Dialogue[] = [
   clue("isa", "Kaatunut isä viittansa alla: haavat ovat edessä ja äiti on ehtinyt peittää hänet. Pelaaja voi sanoa hyvästit.", {
@@ -53,12 +50,11 @@ const CLUE_DIALOGUES: readonly Dialogue[] = [
   clue("puumerkki", "Talon puumerkki ovenpielessä vihjaa etsimään samaa merkkiä muualta.", {
     at: { text: "dialogue.home.ownMark", choices: [TURN_AWAY] },
   }),
-  clue("lovipuu", "Lovetun kuusen juurella on isän kätkö: puolikas pronssirengas ja solki. Kätkö avautuu saalisikkunaan.", {
+  clue("lovipuu", "Lovetun kuusen juurella on isän kätkö: puolikas pronssirengas ja solki. Kätkö on sen jälkeen sankarin oma kuuden paikan säilö.", {
     at: { text: "dialogue.home.tree", choices: [{
-      id: "dig", text: "dialogue.home.treeDig", effects: [{ kind: "openHomeCache" }],
+      id: "dig", text: "dialogue.home.treeDig", effects: [flag("home.cacheFound"), { kind: "openHomeCache" }],
     }, TURN_AWAY] },
-    empty: { text: "dialogue.home.treeEmpty", choices: [TURN_AWAY] },
-  }, [{ when: CACHE_TAKEN, node: "empty" }, { node: "at" }]),
+  }),
 ];
 
 const SONG_UNKNOWN: Condition = { kind: "flag", flag: "song.bog.unknown" };

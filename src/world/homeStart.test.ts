@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { itemCount, parseCampaign, serializeCampaign, taggedItemCount, tryAddItem, tryTakeSceneItem, type CampaignState } from "../map/campaign";
+import { itemCount, parseCampaign, serializeCampaign, taggedItemCount, tryAddItem, type CampaignState } from "../map/campaign";
 import { createCampaignStore } from "../map/campaignStore";
 import { shouldShowIntro } from "../map/journeyIntro";
 import { applyBackground, type HERO_BACKGROUNDS } from "../map/background";
@@ -12,7 +12,7 @@ import { visitSite } from "../progression";
 import { songSlots } from "../songLogic";
 import { GAME_WORLD } from "./content";
 import { FRESH_PLANT_FLAG, PLANT_FLAG, herbNeeds } from "./herbNeeds";
-import { HOME_CACHE, HOME_CACHE_FLAG } from "./homeDialogue";
+import { homeCacheFound } from "./homeDialogue";
 import { resolveSiteId } from "./instances";
 import { questJournalEntries } from "./questJournal";
 import { createWorldRuntime, type ActiveDialogue } from "./runtime";
@@ -63,21 +63,14 @@ describe("uuden matkan alku kotirannassa", () => {
     expect(quests()).toContain("old-aunt");
   });
 
-  it("kätkö avautuu saalisikkunaan ja on tyhjä vasta, kun kaikki on otettu", () => {
+  it("sammalen nostaminen löytää kätkön ja avaa sen", () => {
     const { store, world } = journey();
     const before = store.get().player.inventory;
+    expect(homeCacheFound(store.get())).toBe(false);
     const dig = world.choose(world.startDialogue("home", "lovipuu")!, "dig");
     expect(dig.saved && dig.actions).toEqual([{ kind: "openHomeCache" }]);
-    expect(dig.saved && dig.next).toBeNull();
+    expect(homeCacheFound(store.get())).toBe(true);
     expect(store.get().player.inventory).toEqual(before);
-    HOME_CACHE.items.forEach((item, i) => store.update((state) => tryTakeSceneItem(state, {
-      instanceId: `${HOME_CACHE.key}:loot:${i}`, siteId: HOME_CACHE.key, ...item, takeMode: "allowed",
-    }).state));
-    for (const { itemId } of HOME_CACHE.items) expect(JSON.stringify(store.get().player.inventory).split(`"${itemId}"`)).toHaveLength(2);
-    expect(parseCampaign(serializeCampaign(store.get()))).toEqual(store.get());
-    expect(choices(world.startDialogue("home", "lovipuu"))).toEqual(["dig", "leave"]);
-    store.update((state) => ({ ...state, engine: withFlag(state.engine, HOME_CACHE_FLAG, true) }));
-    expect(choices(world.startDialogue("home", "lovipuu"))).toEqual(["leave"]);
   });
 
   it("muorilta voi kysyä vain nähdyistä jäljistä, ja hän neuvoo lähimpään vanhaan taloon", () => {

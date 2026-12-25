@@ -4,8 +4,8 @@ Pelikoodi ja integraatio. Mallit [Blender-handoffissa](BLENDER_HANDOFF.md).
 
 ## Nykytila
 
-2026-12-25 · pohja `origin/main` `5142dfd` · `claude/louhi-lausahdukset`, commit `git log -1 -- src/version.ts`.
-Tarkista merge päivityksen jälkeen komennolla `git merge-base --is-ancestor claude/louhi-lausahdukset origin/main`.
+2026-12-25 · pohja `origin/main` `c8c5e03` · `claude/kotitalon-katko`, commit `git log -1 -- src/version.ts`.
+Tarkista merge päivityksen jälkeen komennolla `git merge-base --is-ancestor claude/kotitalon-katko origin/main`.
 
 - **Hiivintä v10.26.00** Koodi valmis, ei deployattu. Käsin testattu @Browserissa (Codex, ei omistaja).
   `fighter.ts` LOW_SNEAK, bowArms.
@@ -42,7 +42,8 @@ Tarkista merge päivityksen jälkeen komennolla `git merge-base --is-ancestor cl
   `home`, `muori` ja `herbbog` vain uudella matkalla (`placement.ts`, `withHome`). `generator.start` on yhä sijoittelun
   ankkuri, mutta sankari aloittaa kotirannasta. Kartalla ensin `map/backgroundChoice.ts`, sitten `map/journeyIntro.ts`.
   - `home` = `RUIN` + `HOME`-erot (`homeProps.ts`), saapuminen veneellä. Jäljet ovat dialogeja (`world/homeDialogue.ts`)
-    ja katsekohteita (`engine/homeVisit.ts`). Veneen ura `shoreMarks.ts`, merkki kuusessa `HOME_TREE`, kätkö saalisikkunassa `engine/homeCache.ts`. `npc.leftBehind isa` paljastaa muorin. Muori ei nimeä nokimerkin tekijää.
+    ja katsekohteita (`engine/homeVisit.ts`). Veneen ura `shoreMarks.ts`, merkki kuusessa `HOME_TREE`.
+    Kätkö v10.29 on 6 paikan säilö (`map/homeCache.ts`, `CampaignState.homeCache`, ikkuna `engine/loot.ts`): häviön rangaistus ei saa koskea siihen. Omistaja ei ole testannut. `npc.leftBehind isa` paljastaa muorin. Muori ei nimeä nokimerkin tekijää.
     `@nearestYard` = muoria lähin vanha talo. `CABIN` on kotona leveämpi (`koti_palanut`),
     muorin kodalla on kaksi estettä (`MUORI_HOUSE`, `MUORI_PORCH`).
   - Taustat `map/background.ts`, tekstit `backgroundText.ts`.

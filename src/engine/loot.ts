@@ -4,14 +4,17 @@
 import bronzeLootAtlasUrl from "../../assets/map/bronze-loot-atlas.png?url";
 import inventoryAtlasUrl from "../../assets/map/inventory-atlas.png?url";
 import weaponLootAtlasUrl from "../../assets/map/weapon-loot-atlas.png?url";
-import { t } from "../i18n";
-import { ITEMS, tryTakeSceneItem, type ItemId, type SceneItemDefinition, type TakeSceneItemResult } from "../map/campaign";
+import quickWeaponAtlasUrl from "../../assets/map/quick-weapon-atlas.png?url";
+import { t, type TextKey } from "../i18n";
+import { homeCacheStacks, homeCacheUntouched, HOME_CACHE_SLOTS, storeInHomeCache, takeFromHomeCache } from "../map/homeCache";
+import { hasBow, ITEMS, itemCondition, tryTakeSceneItem, type CampaignState, type ItemId, type SceneItemDefinition, type TakeSceneItemResult } from "../map/campaign";
 import { sceneLoadout } from "../world";
 import { mountInventoryView, type InventoryView } from "../ui/inventoryView";
 import { combatLoadout, gloveColour, isSkyIron } from "../map/campaign";
 import { setState } from "./actor";
 import { $ } from "./dom";
 import { heroAtPeace, PLAYER_LOOK, refreshHeroLook } from "./hero";
+import { hunt, setBowOut } from "./hunt";
 import { clearInputs, lockPointer } from "./input";
 import { paused } from "./loop";
 import { g } from "./state";
@@ -31,11 +34,12 @@ export interface CorpseLootInteraction {
   source?: string;
   hint?: string;
   emptyText?: string;
-  takenText?: string;
   resolve(): void;
 }
 let active: CorpseLootInteraction | null = null;
 let inventoryView: InventoryView | null = null;
+/** Kotitalon kätkö käyttää samaa ikkunaa, mutta tavarat liikkuvat molempiin suuntiin. */
+let storage = false;
 
 function lootEntries(interaction: CorpseLootInteraction): readonly LootEntry[] {
   const loot = interaction.loot;
@@ -105,7 +109,7 @@ function renderLoot() {
   take.disabled = !canTake;
 
   if (!canTake) {
-    setStatus(claimed ? active.takenText ?? t("loot.taken") : active.emptyText ?? t("loot.empty"));
+    setStatus(claimed ? t("loot.taken") : active.emptyText ?? t("loot.empty"));
     if (claimed) active.resolve();
     return;
   }
@@ -125,6 +129,53 @@ function renderLoot() {
   }
 
   setStatus("");
+}
+
+/** Kätkön kuusi paikkaa. Napsautus siirtää pinon sankarille. */
+function renderStorage() {
+  if (!storage) return;
+  const state = campaignStore().get();
+  const stacks = homeCacheStacks(state);
+  $("lootTitle").textContent = t("home.cache");
+  $("lootSource").textContent = t(homeCacheUntouched(state) ? "dialogue.home.treeCache" : "home.cacheSource");
+  $("lootHint").textContent = t("home.cacheHint");
+  $("lootTake").classList.add("hidden");
+  const root = $("lootItem");
+  root.replaceChildren();
+  root.classList.add("multi");
+  for (let i = 0; i < HOME_CACHE_SLOTS; i++) {
+    const stack = stacks[i];
+    const card = document.createElement("button");
+    card.type = "button";
+    card.className = "loot-card";
+    if (!stack) {
+      card.classList.add("empty");
+      card.disabled = true;
+      card.textContent = "◇";
+      card.setAttribute("aria-label", t("map.emptyItemSlot"));
+    } else {
+      const definition = ITEMS[stack.itemId];
+      const name = document.createElement("span");
+      name.textContent = t(definition.nameKey);
+      const count = document.createElement("b");
+      count.textContent = definition.wears ? `${Math.floor(itemCondition(stack) * 100)} %` : `×${stack.quantity}`;
+      card.append(itemIcon(stack.itemId), name, count);
+      card.title = t("home.cacheTake", { item: t(definition.nameKey) });
+      card.addEventListener("click", () => moveStored(takeFromHomeCache, i, "inventory.full"));
+    }
+    root.append(card);
+  }
+}
+
+function moveStored(move: (state: CampaignState, index: number) => CampaignState | null, index: number, full: TextKey) {
+  const next = move(campaignStore().get(), index);
+  if (!next) { setStatus(t(full)); return; }
+  if (!campaignStore().update(() => next).ok) { setStatus(t("loot.saveFailed")); return; }
+  // Kätköön pantu jousi ei jää käteen.
+  if (hunt.bowOut && !hasBow(next)) setBowOut(false, true);
+  setStatus("");
+  renderStorage();
+  inventoryView?.render();
 }
 
 function takeLoot() {
@@ -152,11 +203,22 @@ function takeLoot() {
 
 export function openAmbushLoot(interaction: CorpseLootInteraction) {
   active = interaction;
+  openWindow();
+}
+
+/** Avaa kotitalon kätkön säilönä. */
+export function openHomeCache() {
+  storage = true;
+  setStatus("");
+  openWindow();
+}
+
+function openWindow() {
   lootOpen = true;
   clearInputs();
   setState(g.player, "idle");
   $("loot").classList.remove("hidden");
-  renderLoot();
+  if (storage) renderStorage(); else renderLoot();
   inventoryView?.render();
   if (document.pointerLockElement) { g.choiceUnlock = true; document.exitPointerLock(); }
 }
@@ -165,6 +227,7 @@ export function closeLoot(silent = false) {
   if (!lootOpen) return;
   lootOpen = false;
   active = null;
+  storage = false;
   $("loot").classList.add("hidden");
   clearInputs();
   if (!silent && !paused) lockPointer();
@@ -175,10 +238,12 @@ export function initLoot() {
   root.style.setProperty("--inventory-atlas", `url(${JSON.stringify(inventoryAtlasUrl)})`);
   root.style.setProperty("--bronze-loot-atlas", `url(${JSON.stringify(bronzeLootAtlasUrl)})`);
   root.style.setProperty("--weapon-loot-atlas", `url(${JSON.stringify(weaponLootAtlasUrl)})`);
+  root.style.setProperty("--quick-weapon-atlas", `url(${JSON.stringify(quickWeaponAtlasUrl)})`);
   inventoryView = mountInventoryView($("lootInventory"), {
     getState: () => campaignStore().get(),
     editable: heroAtPeace,
     allowDiscard: true,
+    stackAction: () => !storage ? null : (index) => moveStored(storeInHomeCache, index, "home.cacheFull"),
     commit(next) {
       return campaignStore().update(() => next).ok;
     },

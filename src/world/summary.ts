@@ -89,7 +89,7 @@ export function describeEffect(effect: Effect, data: WorldData, text: TextLookup
     case "removeNpc": return `hahmo "${effect.npcId}" poistuu kohtauksesta`;
     case "startEncounter": return `käynnistetään kohtaaminen "${effect.encounterId}"`;
     case "returnToMap": return "palataan heti 2D-kartalle";
-    case "openHomeCache": return "avataan kotirannan kätkö saalisikkunaan";
+    case "openHomeCache": return "avataan kotitalon kätkö säilönä";
     case "startSongLesson": return `aloitetaan laulun "${effect.songId}" opettelu (rytmiharjoitus)`;
     case "markMoon": return `kirjataan laskuriin "${data.counters[effect.counter]?.label ?? effect.counter}" nykyinen kuunkierto`;
     case "markMarket": return `kirjataan laskuriin "${data.counters[effect.counter]?.label ?? effect.counter}" tämä markkina`;

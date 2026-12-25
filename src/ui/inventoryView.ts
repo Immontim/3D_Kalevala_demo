@@ -119,6 +119,8 @@ export interface InventoryViewOptions {
   editable: boolean | (() => boolean);
   /** Näyttää tavarapinoille erillisen tuhoamispainikkeen. Oletuksena pois käytöstä. */
   allowDiscard?: boolean | (() => boolean);
+  /** Kun palauttaa funktion, tavaran napsautus kutsuu sitä syömisen ja pukemisen sijaan (siirto kätköön). */
+  stackAction?(): ((stackIndex: number) => void) | null;
   onChange?(state: CampaignState, change: "edit" | "discard" | "stack" | "attributes"): void;
 }
 
@@ -458,7 +460,10 @@ export function mountInventoryView(root: HTMLElement, options: InventoryViewOpti
         }
         const canStack = editable() && definition.stackMax > 1;
         if (canStack) bindStackDrag(slot, stack, stackIndex, state.player.inventory);
-        if (editable() && definition.satietyGain !== undefined) {
+        const action = editable() ? options.stackAction?.() : null;
+        if (action) {
+          slot.addEventListener("click", () => action(stackIndex));
+        } else if (editable() && definition.satietyGain !== undefined) {
           slot.addEventListener("click", () => eat(stack.itemId as FoodId, stackIndex));
         } else if (editable() && definition.blessing) {
           slot.addEventListener("click", () => drink(stackIndex));
@@ -564,7 +569,7 @@ export function mountInventoryView(root: HTMLElement, options: InventoryViewOpti
 
     const note = element("p", "inventory-note");
     note.setAttribute("role", "status");
-    note.textContent = editable() ? t("inventory.hint") : t("inventory.readOnly");
+    note.textContent = editable() ? t(options.stackAction?.() ? "home.cacheHint" : "inventory.hint") : t("inventory.readOnly");
     const progress = progressPanel(state, (increments) => {
       const current = options.getState();
       if (current.player.attributes === state.player.attributes) commit(allocatePoints(current, increments), "attributes");

@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { parseCampaign, serializeCampaign, tryAddItem, type ItemId } from "../map/campaign";
 import { createCampaignStore } from "../map/campaignStore";
+import { storeInHomeCache } from "../map/homeCache";
 import { HEALING_ESKER_ID, removeHuntGround } from "../map/huntGrounds";
 import { revealSiteOnMap } from "../map/reveal";
 import { atMarket } from "../map/marketTestKit";
@@ -58,6 +59,13 @@ describe("tehtäväloki", () => {
     expect(entry("sleep-of-pohjola")?.site?.id).toBe("camp");
     world.post({ type: "battle.won", sceneId: "clearing", wave: 5 });
     expect(entry("sleep-of-pohjola")).toBeUndefined();
+  });
+
+  it("muistuttaa kotitalon kätköön jätetystä noitakalusta", () => {
+    const { store, give, entry } = journey();
+    give("pohja_charm");
+    store.update((state) => storeInHomeCache(state, state.player.inventory.stacks.findIndex(({ itemId }) => itemId === "pohja_charm"))!);
+    expect(entry("sleep-of-pohjola")?.text).toContain("kotitalon kätköön");
   });
 
   it("ei paljasta haavaa etukäteen eikä linkitä käytettyä urosapajaa", () => {
