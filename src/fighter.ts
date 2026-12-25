@@ -2043,8 +2043,9 @@ export class Fighter {
       // Vapaa käsi lepää vyön edessä: kyynärpää taakse ja kyynärvarsi vartalon poikki.
       const tuck = side === "L" ? this.freeTuck * life : 0;
       if (tuck > 0.001) {
-        shX += (COMBAT_STANCE.freeArm.shX - shX) * tuck; shZ += (COMBAT_STANCE.freeArm.shZ - shZ) * tuck; el += (COMBAT_STANCE.freeArm.el - el) * tuck;
-        sh.multiply(qA.setFromAxisAngle(Y_AXIS, -this.leftX * COMBAT_STANCE.freeArm.turn * tuck));
+        const free = FREE_ARM_WIDE[this.look.build ?? this.look.character ?? ""] ?? COMBAT_STANCE.freeArm;
+        shX += (free.shX - shX) * tuck; shZ += (free.shZ - shZ) * tuck; el += (free.el - el) * tuck;
+        sh.multiply(qA.setFromAxisAngle(Y_AXIS, -this.leftX * free.turn * tuck));
       }
       sh.multiply(qA.setFromEuler(eul.set(shX, 0, shZ)));
       const fo = sh.clone().multiply(qA.setFromEuler(eul.set(el, 0, 0)));
@@ -2808,6 +2809,10 @@ export const COMBAT_STANCE = {
   foeIn: 5, foeOut: 6, slowIn: 1.8, slowOut: 2.1,
   /** Ilmassa olleen jalan luovutus juoksulle (1/s) ja sen kohoama (m). */
   ownFade: 5.8, fadeLift: 0.05,
+};
+/** Leveän vartalon vapaa käsi: kyynärpää ulompana, jotta kämmen jää vatsan eteen eikä uppoa siihen. */
+const FREE_ARM_WIDE: Record<string, typeof COMBAT_STANCE.freeArm | undefined> = {
+  tanakka: { shX: -0.15, shZ: 0.66, el: -1.35, turn: 0.2 }, urho: { shX: 0.05, shZ: 0.66, el: -1.35, turn: 0.3 }, pohja: { shX: 0.05, shZ: 0.58, el: -1.3, turn: 0.35 },
 };
 interface LeadStance { front: number; rear: number; turn: number; hips: number }
 const LEAD_GUARD: LeadStance = { front: 0.31, rear: -0.29, turn: 0.85, hips: 0.6 };
