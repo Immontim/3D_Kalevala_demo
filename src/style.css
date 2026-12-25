@@ -180,6 +180,10 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: #1a1714; col
 .loot-card { min-width: 150px; display: grid; justify-items: center; gap: 5px; padding: 12px; border: 2px solid #7e5237; background: rgba(205, 187, 148, 0.66); }
 .loot-card .inventory-item-icon { width: 48px; height: 48px; transform: scale(1.5); margin: 18px; transform-origin: center; }
 .loot-card b { color: #8f2f18; }
+#lootItem.multi:has(button) { place-items: stretch; }
+button.loot-card { min-height: 136px; align-content: center; margin: 0; color: inherit; font-family: inherit; border-radius: 0; cursor: pointer; }
+button.loot-card:not(:disabled):hover, button.loot-card:focus-visible { background: #e9dbb8; outline: 2px solid #c29148; }
+button.loot-card.empty { place-content: center; color: #a16a45; opacity: 0.55; cursor: default; }
 #lootStatus { min-height: 2.7em; margin: 10px 0 0; color: #8f2f18; font-weight: bold; }
 .loot-hint { margin: 2px 0 14px; color: #6d4b35; font-size: 12px; }
 .loot-actions { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; margin-top: auto; }

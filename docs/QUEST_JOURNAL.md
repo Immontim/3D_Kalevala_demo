@@ -14,7 +14,7 @@ flowchart TD
     herbbog --> learnbog["Vie rohdot muorille ja harjoittele Suolaulu"]
     aunt --> auntask["Kysy muorilta nuolista ja nokimerkistä, jos olet tutkinut ne"]
     auntask --> nearfarm["Muori neuvoo lähimpään vanhaan taloon"]
-    homestart --> cache["Lovetun kuusen kätkö: puolikas rengas ja solki"]
+    homestart --> cache["Lovetun kuusen kätkö: puolikas rengas ja solki, sen jälkeen säilö"]
   end
   nearfarm --> rumor
   homestart -->|Ilman muoria| rumor

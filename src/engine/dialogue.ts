@@ -14,7 +14,6 @@ import { $ } from "./dom";
 import { showMsg, showWorldMessages } from "./hud";
 import { clearInputs, lockPointer } from "./input";
 import { paused, toStartMenu } from "./loop";
-import { openHomeCache } from "./homeCache";
 import { beginLesson } from "./sageLesson";
 import { SONGS, type SongId } from "../songLogic";
 import { g, sfx } from "./state";
@@ -22,7 +21,9 @@ import { voiceUrl } from "../voice";
 import { campaignStore, worldRuntime } from "./store";
 import { greetedDogTalk } from "./dogFriend";
 import { provokeLouhi } from "./louhi";
+import { openHomeCache } from "./loot";
 import { mountTrade } from "./trade";
+import { homeCacheFound } from "../world/homeDialogue";
 import { MERCHANT_NPC_ID, pointMerchantToward } from "./merchant";
 import { world } from "./view";
 import type { TradeSeller } from "../marketTradeStock";
@@ -148,6 +149,7 @@ export function talkTo(npcId: string, name: string, runtime: WorldRuntime = worl
   // Pronssia vievää tai kiven yllä seisovaa tietäjää ei keskeytetä.
   const rite = npcId === "runolaulaja" ? sageRite() : null;
   if (rite?.busy) { showMsg(name, t("sagehome.riteBusy"), 1.4); return true; }
+  if (npcId === "lovipuu" && homeCacheFound(campaignStore().get())) { openHomeCache(); return true; }
   // Selän takaa puhuteltu kyläläinen kääntyy puhujaan; dialogin aikana kyläläiset elävät reaaliajassa.
   if (g.player) turnVillagerToward(npcId, g.player.pos.x, g.player.pos.z);
   const posted = runtime.post({ type: "npc.talked", npcId, sceneId: ARENA });

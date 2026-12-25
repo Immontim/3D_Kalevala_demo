@@ -370,6 +370,8 @@ export interface CampaignState {
   /** Maailmamoottorin liput ja laskurit: oma versioitu lohkonsa, luetaan sallivasti. */
   engine: EngineState;
   marketStock?: MarketStockSave;
+  /** Kotitalon kätkön tavarat (`homeCache.ts`). Puuttuva = pelaaja ei ole vielä siirtänyt mitään. Luetaan sallivasti. */
+  homeCache?: ItemStack[];
 }
 
 export interface CampaignStart {
@@ -935,12 +937,17 @@ function validPlayer(value: unknown): value is CampaignPlayer {
 function validInventory(value: unknown): value is Inventory {
   if (!isRecord(value) || !(value.backpack === null || isStorageItemId(value.backpack))
     || !Array.isArray(value.stacks) || value.stacks.length > MAX_INVENTORY_CAPACITY) return false;
-  for (const stack of value.stacks) {
-    if (!isRecord(stack) || !isItemId(stack.itemId) || !Number.isInteger(stack.quantity)) return false;
-    const quantity = stack.quantity as number;
-    if (quantity < 1 || quantity > ITEMS[stack.itemId].stackMax) return false;
-  }
-  return true;
+  return value.stacks.every(validStack);
+}
+
+function validStack(stack: unknown): stack is ItemStack {
+  return isRecord(stack) && isItemId(stack.itemId) && integerBetween(stack.quantity, 1, ITEMS[stack.itemId].stackMax);
+}
+
+/** Kätkön pinot: kelvoton pino pudotetaan, muu tallennus säilyy. Reput eivät kuulu pinoihin. */
+function parseStoredStacks(value: readonly unknown[]): ItemStack[] {
+  return value.filter(validStack).filter(({ itemId }) => ITEMS[itemId].storageCapacity === undefined).slice(0, BASE_INVENTORY_CAPACITY)
+    .map(({ itemId, quantity, condition }) => parseStackCondition({ itemId, quantity, condition }));
 }
 
 function validEquipment(value: unknown): value is Equipment {
@@ -962,9 +969,10 @@ function validEquipment(value: unknown): value is Equipment {
  * Jäsennetty kampanja ennen sallivaa lukua: moottoriosiota ja paikkainstansseja ei ole vanhoissa
  * tallennuksissa, ja ne luetaan aina sallivasti (virheellinen osa pudotetaan, tallennus säilyy).
  */
-type ParsedCampaign = Omit<CampaignState, "engine" | "world" | "player" | "marketStock"> & {
+type ParsedCampaign = Omit<CampaignState, "engine" | "world" | "player" | "marketStock" | "homeCache"> & {
   engine?: unknown;
   marketStock?: unknown;
+  homeCache?: unknown;
   world: Omit<CampaignWorld, SiteGenerationFields> & { worldSeed?: unknown; siteInstances?: unknown; huntCycle?: unknown; market?: unknown };
   player: Omit<CampaignPlayer, "weaponQuickSlots"> & { weaponQuickSlots?: unknown };
 };
@@ -992,6 +1000,7 @@ function cloneCampaign(state: ParsedCampaign): CampaignState {
   return {
     schemaVersion: CAMPAIGN_SCHEMA_VERSION,
     ...(marketStock && { marketStock }),
+    ...(Array.isArray(state.homeCache) && { homeCache: parseStoredStacks(state.homeCache) }),
     world: {
       ...state.world,
       discovered: [...state.world.discovered],

@@ -1,9 +1,10 @@
 // Kotiranta: rauhallinen kohtaus, jonka jäljet näkyvät tähtäyspisteessä tutkittavina kohteina. Tutkiminen avaa
 // maailmamoottorin dialogin (`world/homeDialogue.ts`), samoin kuin puhenappi kohteen vieressä.
 import { t, type TextKey } from "../i18n";
-import { HOME_CLUES } from "../world/homeDialogue";
+import { homeCacheFound, HOME_CLUES } from "../world/homeDialogue";
 import { arriveHomeByBoat, homeClueSpots, homeState } from "../world";
 import { talkTo } from "./dialogue";
+import { campaignStore } from "./store";
 import { peace, type Encounter } from "./encounter";
 import { showMsg } from "./hud";
 import type { Pickable } from "./sceneItems";
@@ -14,7 +15,7 @@ export function configureHome(visitedBefore: boolean) { if (!visitedBefore) arri
 export function homePickables(): Pickable[] {
   const spots = homeClueSpots();
   return HOME_CLUES.map((id) => {
-    const label = t(`folk.${id}` as TextKey);
+    const label = t(id === "lovipuu" && homeCacheFound(campaignStore().get()) ? "home.cache" : `folk.${id}` as TextKey);
     return {
       id: `home:${id}`, ...spots[id], label, prompt: t("home.examine", { item: label }),
       room: () => true, fullText: "",

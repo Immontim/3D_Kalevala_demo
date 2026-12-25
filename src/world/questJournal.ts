@@ -1,7 +1,8 @@
 import type { Language } from "../i18n";
 import { itemCount, taggedItemCount, type CampaignState, type SiteInstance } from "../map/campaign";
+import { homeCacheStacks } from "../map/homeCache";
 import { HEALING_ESKER_ID } from "../map/huntGrounds";
-import { LAKE_FARM_SITE_ID, LOUHI_CAIRN_ID, MUORI_SITE_ID, HERB_BOG_SITE_ID, OFFERING_CAIRN_ID, SAGE_SITE_ID, instanceSiteDefinition, siteUnlocked } from "../map/sites";
+import { HOME_SITE_ID, LAKE_FARM_SITE_ID, LOUHI_CAIRN_ID, MUORI_SITE_ID, HERB_BOG_SITE_ID, OFFERING_CAIRN_ID, SAGE_SITE_ID, instanceSiteDefinition, siteUnlocked } from "../map/sites";
 import { FIRST_RAIDER_CAMP_ID, SECOND_RAIDER_CAMP_ID, raiderCharmTaken } from "../map/storySites";
 import { resolveSiteId } from "./instances";
 import { BROTH_MEAT, FRESH_PLANT_FLAG } from "./herbNeeds";
@@ -214,7 +215,14 @@ const QUESTS: Readonly<Record<string, (context: QuestContext) => QuestStep | und
       en: "The lakeside sage recognised the charm and told me about the Sleep of Pohjola. Ask them to teach the song.",
       siteId: SAGE_SITE_ID,
     };
-    if (!itemCount(state.player.inventory, "pohja_charm")) return;
+    if (!itemCount(state.player.inventory, "pohja_charm")) {
+      if (!homeCacheStacks(state).some(({ itemId }) => itemId === "pohja_charm")) return;
+      return {
+        fi: "Jätin noitakalun kotitalon kätköön. Tarvitsen sen mukaan, kun kysyn sen merkeistä.",
+        en: "I left the charm in the homestead cache. I need it with me when I ask about its marks.",
+        siteId: HOME_SITE_ID,
+      };
+    }
     if (has("emanta.charmDirected") || has("emanta_b.charmDirected")) return {
       fi: has("emanta.charmDirected") ? "Jousineidon talon emäntä neuvoi näyttämään noitakalun rannan tietäjälle."
         : "Toisen talon emäntä neuvoi näyttämään noitakalun rannan tietäjälle.",
