@@ -188,9 +188,25 @@ export function refreshHeroLook() {
   rebindHeroBow();
 }
 
+let stowing = false;
+/** Sankari panee aseen pois tavallisella vaihtoliikkeellä (siskon vapautus: terä ei saa jäädä hänen eteensä). */
+export function putWeaponAway() {
+  const p = g.player;
+  if (!meleeReady || p.state !== "idle") return;
+  stowing = true;
+  setState(p, "weapon-switch");
+}
+
 function finishWeaponSwitch() {
   const slot = pendingWeaponSlot;
   pendingWeaponSlot = null;
+  if (stowing) {
+    stowing = false;
+    meleeReady = false;
+    activeMeleeSlot = null;
+    syncEquipmentCarry(heroAtPeace());
+    return;
+  }
   if (slot === null) return;
   const next = weaponQuickDraw(campaignStore().get(), slot, readyWeaponSlot());
   if (!next) return;
@@ -244,6 +260,7 @@ export function updatePlayer(dt: number) {
     }
     return;
   }
+  stowing = false;
   if (pendingWeaponSlot !== null) pendingWeaponSlot = null; // osuma keskeytti vaihtoliikkeen
   if (inputs.weaponSlotQueued !== null && !weaponQuickDraw(campaignStore().get(), inputs.weaponSlotQueued, readyWeaponSlot())) {
     inputs.weaponSlotQueued = null;

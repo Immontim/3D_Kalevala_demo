@@ -42,7 +42,7 @@ export function targetPose(a: Actor) {
         if (bow) return { pose: bow, rate: 14 };
       }
       if (enemyPose) return { pose: enemyPose, rate: 14 };
-      return a === g.player && (songState || choosing) ? { pose: POSES.sing, rate: 4.5 } : { pose: POSES.guard, rate: 8 };
+      return a.ai?.casting || (a === g.player && (songState || choosing)) ? { pose: POSES.sing, rate: 4.5 } : { pose: POSES.guard, rate: 8 };
     }
   }
 }

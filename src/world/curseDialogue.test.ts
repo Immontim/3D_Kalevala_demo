@@ -75,7 +75,7 @@ describe("kirousten poisto", () => {
     for (const id of ["sage.lakeside", "runolaulaja.sagehome", "runolaulaja.sagehome.stones"]) {
       const dialogue = GAME_WORLD.dialogues.find((d) => d.id === id)!;
       for (const { node } of dialogue.entries) {
-        if (node === "robbed") continue;   // ensin anteeksipyyntö
+        if (node === "robbed" || node === "furyTaught") continue;   // ensin anteeksipyyntö; kiitos laulusta vain kerran
         expect(dialogue.nodes[node].choices.map((c) => c.id), `${id}/${node}`).toContain("ask-lift-curse");
       }
     }

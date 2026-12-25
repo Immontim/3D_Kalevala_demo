@@ -10,7 +10,7 @@ function played(over: (s: CampaignState) => CampaignState = (s) => s): CampaignS
   return over(createCampaign({ mapId: GENERATED_MAP_ID }));
 }
 
-const WIN = { type: "battle.won", sceneId: "clearing", wave: 5 } as const;
+const WIN = { type: "battle.won", sceneId: "raidercamp", wave: 5 } as const;
 
 describe("pelipäivät", () => {
   it("ensimmäinen päivä on 1 ja päivä vaihtuu 180/28 minuutin välein", () => {
@@ -24,7 +24,7 @@ describe("pelipäivät", () => {
 });
 
 describe("voitto ja loppuruutu (V7)", () => {
-  it("kampanja ei ole voitettu ennen viimeisen aallon voittoa eikä loppuruutua näytetä", () => {
+  it("kampanja ei ole voitettu ennen siskon vapautusta eikä loppuruutua näytetä", () => {
     const state = played();
     expect(isWon(state)).toBe(false);
     expect(endingSummary(state)).toBeNull();
@@ -69,7 +69,7 @@ describe("voitto ja loppuruutu (V7)", () => {
     }));
     state = postEvent(state, WIN, GAME_WORLD).state;
     const summary = endingSummary(state)!;
-    expect(summary).toMatchObject({ days: 1, moons: 0, songsKnown: 3, songsTotal: 4, enemiesDefeated: 9, deaths: 0, thefts: 2 });
+    expect(summary).toMatchObject({ days: 1, moons: 0, songsKnown: 3, songsTotal: 5, enemiesDefeated: 7, deaths: 0, thefts: 2 });
     expect(summary.sideStories).toEqual([
       { id: "rumor", done: true }, { id: "louhi", done: true }, { id: "archer", done: true }, { id: "sword", done: false },
     ]);

@@ -33,6 +33,7 @@ import { updateTraderDialogue } from "./trader";
 import { closeLoot, lootOpen } from "./loot";
 import { beginDefeat, defeatPending, showRetry, syncEscapeButton, updateDefeat } from "./defeat";
 import { updateExit } from "./exit";
+import { homecomingBusy, updateHomecoming } from "./homecoming";
 import { updateWake, wakeBusy } from "./wake";
 import { postLeftBehind, returnToMap } from "./leave";
 import { cancelDraw, hunt, resetArrows, updateHunt, updateHuntInput, updateHuntVisuals } from "./hunt";
@@ -171,6 +172,7 @@ export function simulate(realDt: number) {
   }
   updateDefeat(realDt);
   updateWake(realDt);
+  updateHomecoming(realDt);
   updateShowcase(realDt);
   for (let i = g.debris.length - 1; i >= 0; i--) {
     if (!g.debris[i].update(dt, groundHeight)) { g.debris[i].dispose(); g.debris.splice(i, 1); }
@@ -229,7 +231,7 @@ export let pausedAt = 0;
 export let pointerLockWorked = false;
 
 export function pause(tab: PauseTab = "binds") {
-  if (!g.running || paused || lootOpen || g.gameOver || wakeBusy()) return;
+  if (!g.running || paused || lootOpen || g.gameOver || wakeBusy() || homecomingBusy()) return;
   paused = true;
   pausedAt = performance.now();
   clearInputs();

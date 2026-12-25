@@ -52,7 +52,10 @@ export const SONG = {
   sleepSlowScale: 0.5,
   sleepSlowSeconds: 6,
   /** Säekaarten hiipumisaika laulun päätyttyä, laulukohtaisesti (sekunteja, reaaliaikaa). */
-  fade: { bog: 3, heal: 3, sleep: 3, strength: 3 },
+  fade: { bog: 3, heal: 3, sleep: 3, strength: 3, fury: 3 },
+  /** Vihan Vimma: tehdyn vahingon kerroin ja kesto jokaista osumaa kohti (pelin sekunteja). */
+  furyDamage: 1.25,
+  furySecondsPerHit: 1.25,
 };
 
 /** Pienin osuus pairPause-maksimista, jonka arvottu tauko saa: tauon pitää aina erottua. */
@@ -292,7 +295,22 @@ export const STRENGTH_VERSES: readonly VerbatimText[] = [
   verbatim("miehen pienen miehuueksi", "fi", "Kalevala, runo 18"),
 ];
 
-export type SongId = "bog" | "heal" | "sleep" | "strength";
+/**
+ * Vihan Vimma kahdesta runosta (1849, vapaa käyttää): Kullervon sotaanlähtö (36) ja tulisen miekan pyyntö Ukolta (45).
+ * Kummankin runon säkeet ovat alkutekstissä peräkkäin.
+ */
+export const FURY_VERSES: readonly VerbatimText[] = [
+  verbatim("läksi soitellen sotahan,", "fi", "Kalevala, runo 36"),
+  verbatim("iloitellen tappelohon.", "fi", "Kalevala, runo 36"),
+  verbatim("Soitti suolla, soitti maalla,", "fi", "Kalevala, runo 36"),
+  verbatim("kajahutti kankahalla,", "fi", "Kalevala, runo 36"),
+  verbatim("Tuo mulle tulinen miekka,", "fi", "Kalevala, runo 45"),
+  verbatim("säkehinen säilä kanna,", "fi", "Kalevala, runo 45"),
+  verbatim("jolla ma pahat pitelen,", "fi", "Kalevala, runo 45"),
+  verbatim("ilkeät iki asetan,", "fi", "Kalevala, runo 45"),
+];
+
+export type SongId = "bog" | "heal" | "sleep" | "strength" | "fury";
 export interface SongDef {
   id: SongId;
   name: string;
@@ -318,18 +336,20 @@ export const SONGS: Record<SongId, SongDef> = {
     peaceful: true, peaceTargets: ["louhi"], combatTargets: ["louhi"],
   },
   strength: { id: "strength", name: t("song.strength.name"), rune: "ᚢ", verses: STRENGTH_VERSES, needsEnemy: false },
+  fury: { id: "fury", name: t("song.fury.name"), rune: "ᛏ", verses: FURY_VERSES, needsEnemy: true },
 };
 
 /** Laulu, joka avautuu laulupaikkaan vasta, kun moottorin lippu on asetettu (opeteltu). */
 export const SONG_UNLOCK_FLAG: Partial<Record<SongId, string>> = {
   heal: "song.heal.learned", sleep: "song.sleep.learned", strength: "song.strength.learned",
+  fury: "song.fury.learned",
 };
 
 /** Taustan mukaan suolaulu voi puuttua alussa. Vanhoilla matkoilla lippua ei ole, joten he osaavat laulun. */
 export const BOG_SONG_UNKNOWN_FLAG = "song.bog.unknown";
 
-/** Laulun kiinteä paikka (indeksi). Voimistava laulu on aina neljäntenä, opittiin se missä järjestyksessä tahansa. */
-export const SONG_FIXED_SLOT: Partial<Record<SongId, number>> = { strength: 3 };
+/** Laulun kiinteä paikka (indeksi). Voimistava laulu on aina neljäntenä ja Vihan Vimma viidentenä, opittiin ne missä järjestyksessä tahansa. */
+export const SONG_FIXED_SLOT: Partial<Record<SongId, number>> = { strength: 3, fury: 4 };
 
 /** Laulupaikat valintaringissä. null = tyhjä paikka. */
 export const SONG_SLOTS: readonly (SongId | null)[] = ["bog", null, null, null, null];

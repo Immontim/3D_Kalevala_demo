@@ -6,6 +6,7 @@ import { SAGE_AREA, SAGE_EXIT } from "./sageHomeLayout";
 import { FARM_BOUNDS, FARM_EXIT } from "./lakeFarmLayout";
 import { HERB_EXIT, herbRim } from "./herbBogLayout";
 import { MUORI_AREA, MUORI_EXIT } from "./muoriLayout";
+import { CAMP_ARENA, CAMP_BOUNDS, CAMP_EXIT } from "./raiderCampLayout";
 import { rotkoLayout } from "./rotkoLayout";
 
 export interface Vec2 { x: number; z: number }
@@ -295,6 +296,15 @@ function muoriScene(): SceneLayout {
   };
 }
 
+/** Vainolaisten pääleiri (raiderCampLayout.ts): tulokuja murroksen aukolle ja kotien välinen aukio. */
+function raiderCampScene(): SceneLayout {
+  return {
+    bounds: CAMP_BOUNDS.map((p) => ({ ...p })),
+    arena: { ...CAMP_ARENA },
+    exits: [{ id: "path", ...CAMP_EXIT, mapDir: "s" }],
+  };
+}
+
 /** Yrttisuo (herbBogLayout.ts): laaja avoin suo, jolle tulee yksi polku pohjoisesta. */
 function herbBogScene(): SceneLayout {
   return {
@@ -352,6 +362,7 @@ export const SCENE_LAYOUTS: Record<SceneId, SceneLayout> = {
   lakefarm: lakeFarmScene(),
   muori: muoriScene(),
   herbbog: herbBogScene(),
+  raidercamp: raiderCampScene(),
   // Rotkolaakso (rotkoLayout.ts): pohja seinien välissä, polunsuu etelässä ja karhun lippa perällä.
   rotko: rotkoLayout(),
 };

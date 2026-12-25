@@ -76,6 +76,10 @@ function healingLessonStep({ state, has, knows }: QuestContext, forest: boolean)
 const QUESTS: Readonly<Record<string, (context: QuestContext) => QuestStep | undefined>> = {
   // Matkan henkilökohtainen syy pysyy auki: siskon ja äidin tarina jatkuu myöhemmin.
   "find-family": ({ has }) => {
+    if (has("campaign.won")) return {
+      fi: "Sisko on turvassa. Äiti vietiin veneellä Pohjolaan.",
+      en: "Your sister is safe. Mother was taken by boat to Pohjola.",
+    };
     if (!has("home.arrived")) return;
     return has("home.tracksSeen") ? {
       fi: "Äiti ja sisko vietiin kotirannasta veneellä elossa. Etsi heidät.",
@@ -190,9 +194,19 @@ const QUESTS: Readonly<Record<string, (context: QuestContext) => QuestStep | und
   },
   "sleep-of-pohjola": ({ state, has, knows }) => {
     if (has("campaign.won")) return;
+    if (has("camp.cleared")) return {
+      fi: "Vainolaisten leiri on hiljaa, ja sisko on siellä vielä sidottuna. Palaa vapauttamaan hänet.",
+      en: "The raiders’ camp is silent, but your sister is still bound there. Go back and free her.",
+      siteId: "camp",
+    };
+    if (has("camp.awake")) return {
+      fi: "Vainolaisten pääleiri on hereillä, mutta portilla ei ole enää vahteja. Voita Kouranen ja hänen soturinsa.",
+      en: "The raiders’ main camp is awake, but its gate is no longer guarded. Defeat Kouranen and the remaining warriors.",
+      siteId: "camp",
+    };
     if (has("louhi.banished")) return {
-      fi: "Louhi on karkotettu ja vainolaisten pääleiri paljastui. Käy leiriin ja voita sen soturit.",
-      en: "Louhi has been banished and the raiders’ main camp is revealed. Enter the camp and defeat its warriors.",
+      fi: "Louhi on karkotettu ja vainolaisten pääleiri paljastui. Kaksi soturia vartioi sen porttia, ja asumuksissa on lisää väkeä.",
+      en: "Louhi has been banished and the raiders’ main camp is revealed. Two warriors guard its gate, and more wait in the lodges.",
       siteId: "camp",
     };
     if (has("song.sleep.learned")) return {
@@ -239,6 +253,19 @@ const QUESTS: Readonly<Record<string, (context: QuestContext) => QuestStep | und
       fi: "Löysin vainolaisleiristä noitakalun. Kysy emännältä, kuka tuntee sen merkit.",
       en: "I found a charm in the raiders’ camp. Ask a housewife who might recognise its marks.",
       siteId: has("raiders.firstFromArcher") ? "@archerYard" : "@otherYard",
+    };
+  },
+  // Vihan Vimma ei ole pakollinen: loki muistuttaa siitä vain, kunnes leiri on voitettu.
+  "fury-song": ({ has }) => {
+    if (!has("louhi.banished") || has("song.fury.learned") || has("campaign.won") || has("camp.cleared")) return;
+    return has("sage.furyTold") ? {
+      fi: "Käräjäkivien tietäjä osaa laulun, joka kestää tulta vastaan. Kerro, että Louhi on poissa.",
+      en: "The sage at the gathering stones knows a song that stands against fire. Tell them that Louhi is gone.",
+      siteId: "sagehome",
+    } : {
+      fi: "Kerro tietäjälle, että Louhi on karkotettu. Hän voi tietää, kuka leirissä laulaa.",
+      en: "Tell a sage that Louhi is banished. They may know who sings in the camp.",
+      siteId: SAGE_SITE_ID,
     };
   },
   "archer-wound": ({ has }) => {

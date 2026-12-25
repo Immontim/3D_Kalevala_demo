@@ -51,7 +51,7 @@ describe("2D-kohtaamisrekisteri", () => {
     expect(mapSiteDefinition("smithy", [smithy])).toMatchObject({ movement: "fixed", lifetime: "persistent" });
     const camp: SiteInstance = { id: "camp", kind: "camp", x: 3, y: 4, archer: false };
     expect(sceneForMapSite("camp", [camp])).toBeNull();                   // leiri on lukossa, kunnes Louhi on karkotettu
-    expect(sceneForMapSite("camp", [camp], { "louhi.banished": true })).toBe("clearing");
+    expect(sceneForMapSite("camp", [camp], { "louhi.banished": true })).toBe("raidercamp");
     expect(sceneForMapSite("unknown", shore)).toBeNull();
   });
 
@@ -72,7 +72,7 @@ describe("2D-kohtaamisrekisteri", () => {
     expect(discoverVisibleSites(map, [], { x: 10, y: 10 }, camp, 1, flags)).toEqual(["camp"]);
     expect(mapSiteDisplay("camp", visible, camp, flags)).toBe("normal");
     expect(mapSiteDisplay("camp", { ...visible, cellVisibility: "remembered" }, camp, flags)).toBe("dimmed");
-    expect(sceneForMapSite("camp", camp, flags)).toBe("clearing");
+    expect(sceneForMapSite("camp", camp, flags)).toBe("raidercamp");
     expect(siteUnlocked(mapSiteDefinition("lakeside", shore), {})).toBe(true);   // muut paikat eivät ole lukossa
     expect(siteIdAt(map, camp, 10, 10)).toBe("camp");
   });

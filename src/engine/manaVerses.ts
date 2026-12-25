@@ -1,6 +1,6 @@
 // Louhen manan laulun säkeet: ne laskeutuvat ruudun yläreunasta ja haihtuvat, ja ruudun reunat tummuvat laulun
 // edetessä. Kello tulee pelistä, joten tauko, laulun valinta ja hidastus pysäyttävät myös säkeet.
-import { renderVerbatim } from "../i18n";
+import { renderVerbatim, type VerbatimText } from "../i18n";
 import { MANA_VERSES } from "../manaSong";
 import { RUNES } from "./song";
 
@@ -19,7 +19,11 @@ function host(): HTMLElement {
 
 export function dropManaVerse(index: number) {
   const verse = MANA_VERSES[index];
-  if (!verse) return;
+  if (verse) dropVerse(verse, index);
+}
+
+/** Mikä tahansa vihollisen laulama säe (Kourasen pitkä laulu käyttää samaa kuvaa). */
+export function dropVerse(verse: VerbatimText, index: number) {
   const el = document.createElement("div");
   el.className = "manaVerse";
   const text = document.createElement("span");

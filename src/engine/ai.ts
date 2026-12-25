@@ -36,13 +36,21 @@ export interface Ai {
   archerSupportBroken: boolean;
   /** Väijyjä odottaa paikallaan, kunnes pelaaja on tätä lähempänä tai joku ryhmästä on havahtunut (0 = ei odota). */
   lurk: number;
+  /** Kohtauksen oma toiminta (Kourasen laulu): true = tavallinen tekoäly ohitetaan tällä askeleella. */
+  caster: ((e: Actor, dt: number) => boolean) | null;
+  /** Laulaa parhaillaan: kädet ylhäällä (animate.ts). */
+  casting: boolean;
+  /** Seuraava reittipiste, kun suora linja kohteeseen on tukossa; null = tie on vapaa. */
+  guide: ((e: Actor, to: { x: number; z: number }) => { x: number; z: number } | null) | null;
+  /** Väistää tulijuovaa tähän suuntaan pelin aikaan `until` asti. */
+  flee: { x: number; z: number; until: number } | null;
 }
 
 export function newAi(): Ai {
   return {
     // Ensimmäinen päätös arvotaan, ettei yhtä aikaa saapuva ryhmä päätä samassa ruudussa.
     decide: 1.0 + Math.random() * 0.6, strafeDir: Math.random() < 0.5 ? 1 : -1, reactedTo: -1, counter: false, reorient: false, resting: false,
-    arrowDefense: newArrowDefense(), bow: null, archerSupportBroken: false, lurk: 0,
+    arrowDefense: newArrowDefense(), bow: null, archerSupportBroken: false, lurk: 0, caster: null, casting: false, guide: null, flee: null,
     allyTarget: null, playerHitAt: -99,
     seen: g.player.pos.clone(), arriveUntil: -1, blockAt: -1, advance: false, attackAt: -1, attackQuick: false, waitUntil: -1,
   };
@@ -138,6 +146,24 @@ export function updateAi(e: Actor, dt: number) {
       return;
     }
     for (const o of g.enemies) if (o.ai) o.ai.lurk = 0;
+  }
+  if (ai.caster?.(e, dt)) return;
+  if (ai.flee) {
+    if (g.gameTime >= ai.flee.until) ai.flee = null;
+    else if (e.state === "idle" || e.state === "block") {
+      if (e.state === "block") setState(e, "idle");
+      moveActor(e, new THREE.Vector3(ai.flee.x, 0, ai.flee.z), e.stats.moveSpeed * ENEMY_AI.chaseScale, dt);
+      return;
+    }
+  }
+  if (ai.guide && e.state === "idle" && !ai.reorient && dist > 2.5) {
+    // Kota, murros tai nuotio on välissä: kuljetaan reittipisteiden kautta, kunnes kohteeseen pääsee suoraan.
+    const way = ai.guide(e, foe.pos);
+    if (way) {
+      e.yaw = turnToward(e.yaw, Math.atan2(way.x - e.pos.x, way.z - e.pos.z), e.stats.turnSpeed * DEG * dt);
+      moveActor(e, new THREE.Vector3(way.x - e.pos.x, 0, way.z - e.pos.z).normalize(), e.stats.moveSpeed * ENEMY_AI.chaseScale, dt);
+      return;
+    }
   }
   const facing = bearing(e.pos, ai.bow?.target ?? ai.seen);
   if (e.state === "rooted") {

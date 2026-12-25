@@ -36,7 +36,7 @@ const UP = new THREE.Vector3(0, 1, 0);
 const q1 = new THREE.Quaternion(), q2 = new THREE.Quaternion();
 const v1 = new THREE.Vector3();
 
-type OneShot = "hit" | "drum" | "mana";
+type OneShot = "hit" | "drum" | "mana" | "scene";
 
 export class ClipVillager {
   readonly root = new THREE.Group();
@@ -47,6 +47,8 @@ export class ClipVillager {
   private base: "idle" | "sing" | "mana" = "idle";
   private oneShot: { kind: OneShot; action: THREE.AnimationAction; fired: Set<string> } | null = null;
   private speed = 0;
+  /** Kohtauksen vaihtama lepoleike (esim. siskon seisominen vapautumisen jälkeen). */
+  private idle: string;
   private look = 0;
   private faceYaw: number | null = null;
   private readonly pending: string[] = [];
@@ -76,7 +78,8 @@ export class ClipVillager {
     this.mixer = new THREE.AnimationMixer(model);
     for (const clip of clips) this.actions.set(clip.name, this.mixer.clipAction(clip));
     this.head = model.getObjectByName("head") ?? null;
-    this.play(def.clips.idle, 0);
+    this.idle = def.clips.idle;
+    this.play(this.idle, 0);
     this.current?.setEffectiveTimeScale(1);
     if (this.current) this.current.time = Math.random() * this.current.getClip().duration;
   }
@@ -87,7 +90,7 @@ export class ClipVillager {
   get yaw() { return this.root.rotation.y; }
   /** Kertaliike (lyönti tai säpsähdys) on kesken. */
   get busy() { return this.oneShot !== null; }
-  get currentAction(): VillagerAction { return this.oneShot?.kind ?? this.base; }
+  get currentAction(): VillagerAction { return this.oneShot && this.oneShot.kind !== "scene" ? this.oneShot.kind : this.base; }
 
   /** Kohtaamisen ohjaus: paikka, suunta ja nopeus (m/s; kävelyleike nopeudesta, negatiivinen = takaperin). */
   drive(x: number, z: number, yaw: number, speed: number) {
@@ -123,6 +126,23 @@ export class ClipVillager {
     }
     this.base = action === "sing" && this.def.clips.sing ? "sing" : "idle";
   }
+
+  /** Kohtauksen oma leike kerran, ja sen jälkeen lepoasento `then`. Palauttaa leikkeen keston (s), 0 = leikettä ei ole. */
+  perform(name: string, then: string = this.idle): number {
+    this.base = "idle";
+    this.idle = then;
+    const a = this.actions.get(name);
+    if (!a) return 0;
+    a.reset();
+    a.setLoop(THREE.LoopOnce, 1);
+    a.clampWhenFinished = true;
+    this.oneShot = { kind: "scene", action: a, fired: new Set() };
+    this.play(name, 0.2);
+    return a.getClip().duration;
+  }
+
+  /** Hahmon malli (köysien piilotus). */
+  part(name: string) { return this.root.getObjectByName(name) ?? null; }
 
   /** Kertaliikkeiden tapahtumat (esim. "strike") tämän ruudun jälkeen; lista tyhjenee. */
   takeEvents(): string[] {
@@ -179,7 +199,7 @@ export class ClipVillager {
     if (!this.oneShot) {
       const moving = Math.abs(this.speed) > 0.05;
       const still = this.base === "sing" ? clips.sing : this.base === "mana" ? clips.mana : undefined;
-      const name = moving ? clips.walk : still ?? clips.idle;
+      const name = moving ? clips.walk : still ?? this.idle;
       this.play(name, 0.3);
       if (moving) this.current?.setEffectiveTimeScale(this.speed / clips.walkSpeed);
       else this.current?.setEffectiveTimeScale(1);

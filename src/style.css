@@ -100,11 +100,13 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: #1a1714; col
 .slot.sleep { background: rgba(90, 100, 200, 0.34); border-color: rgba(170, 180, 255, 0.75); cursor: pointer; }
 /* Voimistava laulu: samat siniset kuin kestävyysmittarissa (.fill.stamina). */
 .slot.strength { background: linear-gradient(rgba(74, 120, 208, 0.82), rgba(31, 58, 134, 0.82)); border-color: #7fa2e8; cursor: pointer; }
-.slot.bog:hover, .slot.heal:hover, .slot.sleep:hover, .slot.strength:hover { filter: brightness(1.35); box-shadow: 0 0 18px rgba(255, 240, 200, 0.6); }
+.slot.fury { background: linear-gradient(rgba(214, 92, 34, 0.82), rgba(120, 30, 16, 0.82)); border-color: #f0a060; cursor: pointer; }
+.slot.bog:hover, .slot.heal:hover, .slot.sleep:hover, .slot.strength:hover, .slot.fury:hover { filter: brightness(1.35); box-shadow: 0 0 18px rgba(255, 240, 200, 0.6); }
 .slot.off { filter: grayscale(0.8) brightness(0.7); cursor: default; }
 .slot small { position: absolute; top: 100%; left: 50%; transform: translateX(-50%); margin-top: 5px; white-space: nowrap; font-size: 13px; color: #e8dcc0; text-shadow: 0 1px 3px #000, 0 0 6px #000; text-align: center; line-height: 1.25; }
 .slot.empty small { color: var(--muted); }
 #song.strength #verse { color: #cfdefc; text-shadow: 0 0 12px rgba(74, 120, 208, 0.9), 0 2px 4px #000; }
+#song.fury #verse { color: #ffd3a8; text-shadow: 0 0 12px rgba(226, 92, 32, 0.9), 0 2px 4px #000; }
 #song.heal #verse { color: #ffd0c8; text-shadow: 0 0 12px rgba(230, 90, 80, 0.8), 0 2px 4px #000; }
 #verse { font-size: clamp(18px, 3vw, 30px); font-style: italic; color: #fbe7b0; text-shadow: 0 0 12px rgba(240, 190, 90, 0.8), 0 2px 4px #000;
   bottom: calc(14% + 138px); }
@@ -581,6 +583,7 @@ body.mode-scene > #mapRoot { display: none !important; }
 .inventory-song-rune.song-heal { background: #873e37; }
 .inventory-song-rune.song-sleep { background: #4a4b83; }
 .inventory-song-rune.song-strength { background: #315890; }
+.inventory-song-rune.song-fury { background: #a4431d; }
 .inventory-effects { display: grid; grid-template-columns: repeat(3, 58px); justify-content: center; gap: 8px; }
 .inventory-effect-slot { position: relative; display: grid; justify-items: center; align-content: start; gap: 2px; width: 58px; min-height: 74px; }
 .inventory-effect-slot > .inventory-empty-mark { width: 50px; height: 50px; background: #e7d9b8; border: 2px dashed #b48a62; box-sizing: border-box; }

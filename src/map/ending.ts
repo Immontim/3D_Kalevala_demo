@@ -1,6 +1,6 @@
 // Loppuruudun sisältö: voittaneen kampanjan tilastot tallennuksen lipuista ja laskureista. Puhdas moduuli.
 import { SONGS, songSlots } from "../songLogic";
-import { TOTAL_ENEMIES } from "../waves";
+import { TOTAL_ENEMIES } from "../finalCamp";
 import type { CampaignState } from "./campaign";
 import { totalDays } from "./uiState";
 

@@ -6,6 +6,7 @@ import { TALKABLES } from "../interact";
 import { t } from "../i18n";
 import type { CampaignState } from "../map/campaign";
 import { wakeScene } from "../map/defeat";
+import { homecomingScene } from "../map/homecoming";
 import { MUORI_BED_DOOR } from "../muoriLayout";
 import { ARENA, groundHeight, muoriState, yardHousewifeId } from "../world";
 import { $ } from "./dom";
@@ -33,7 +34,7 @@ export function wokeHere() { return woke; }
 /** Kesken jäänyt herääminen jatkuu oikeassa paikassa, vaikka sivu ladattaisiin uudelleen. */
 export function pendingWakeUrl(campaign: CampaignState, route: Extract<AppRoute, { mode: "scene" }>): string | null {
   if (!route.returnToMap) return null;
-  const target = wakeScene(campaign);
+  const target = wakeScene(campaign) ?? homecomingScene(campaign);
   if (!target || (target.scene === route.scene && target.site === route.site)) return null;
   return sceneUrl(location.href, target.scene, true, target.site).href;
 }

@@ -87,7 +87,7 @@ describe("maailmadatan eheys", () => {
         expect(node.choices.length, id).toBeGreaterThan(0);
         node.choices.forEach((c) => { if (c.next) expect(d.nodes[c.next], c.next).toBeDefined(); });
         // Heräämisen puhe etenee valinta kerrallaan loppuun asti (`defeat.test.ts`); Esc sulkee senkin.
-        if (!id.startsWith("wake.")) expect(node.choices.some((c) => !c.next), `${id}: sulkeva valinta`).toBe(true);
+        if (!/^(wake|final)\./.test(id)) expect(node.choices.some((c) => !c.next), `${id}: sulkeva valinta`).toBe(true);
       }
     }
   });
@@ -775,6 +775,7 @@ describe("repliikkien muunnelmat", () => {
       // Kotirannan jäljet ovat esineitä, joita tutkitaan yleensä kerran.
       if ((HOME_CLUES as readonly string[]).includes(d.npcId)) continue;
       for (const [id, node] of Object.entries(d.nodes)) {
+        if (id.startsWith("final.")) continue;   // loppukohtaus nähdään kerran matkassa
         const variants = nodeVariants(node);
         expect(variants.length, `${d.id}/${id}`).toBeGreaterThanOrEqual(3);
         expect(new Set(variants.map((k) => finnishText(k))).size, `${d.id}/${id} FI`).toBe(variants.length);

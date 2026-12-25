@@ -12,6 +12,7 @@ import { BROTH_EN, BROTH_FI } from "./brothText";
 import { HOME_EN, HOME_FI } from "./homeText";
 import { WAKE_EN, WAKE_FI } from "./wakeText";
 import { CURSE_EN, CURSE_FI } from "./curseText";
+import { FINAL_EN, FINAL_FI } from "./finalCampText";
 import { LAKE_FARM_EN, LAKE_FARM_FI } from "./lakeFarmText";
 import { MARKET_NEWS_EN, MARKET_NEWS_FI } from "./marketNewsText";
 
@@ -27,7 +28,7 @@ const FI = {
   ...URHO_FI,
   ...BACKGROUND_FI,
   ...HERB_FI,
-  ...HOME_FI, ...BROTH_FI, ...WAKE_FI, ...CURSE_FI,
+  ...HOME_FI, ...BROTH_FI, ...WAKE_FI, ...CURSE_FI, ...FINAL_FI,
   ...LAKE_FARM_FI,
   ...MARKET_NEWS_FI,
   "map.item.pohjaCharm": "Pohjan noitakalu",
@@ -867,7 +868,7 @@ const FI = {
   "song.rhythmHint": "Paina, kun merkki on sinisen alueen kohdalla: hiiren vasen vasemmalle radalle, oikea oikealle.",
   "song.lane.high": "<b>Hiiren oikea</b><br>yläsointu",
   "song.lane.low": "<b>Hiiren vasen</b><br>alasointu",
-  "song.rivalHint": "Älä osu Louhen punaisiin riimuihin: osuma vie seuraavan oman riimusi.",
+  "song.rivalHint": "Älä osu vastalaulajan punaisiin riimuihin: osuma vie seuraavan oman riimusi.",
   "song.bonusHint": "Vihreä riimu palauttaa laulun voimaa.",
   "song.bog.name": "Suolaulu",
   "song.heal.name": "Parannuslaulu",
@@ -901,7 +902,7 @@ const FI = {
   "wave.victory": "Voitto!",
   "wave.victorySub": "Leirin viimeinen vastustaja kaatui. Palaat kartalle…",
   "ending.title": "Vainolaiset on ajettu pois",
-  "ending.subtitle": "Pohjan akan lähettiläät on voitettu, ja Kalevalan väki saa jälleen rauhan. Laulu kantoi matkasi loppuun.",
+  "ending.subtitle": "Vainolaisten leiri on hiljaa ja sisko on turvassa. Äiti vietiin pohjoiseen, ja se tie on vielä kulkematta.",
   "ending.statsTitle": "Matkan tilasto",
   "ending.daysOne": "Matkaan meni {days} päivä",
   "ending.daysMany": "Matkaan meni {days} päivää",
@@ -1105,7 +1106,7 @@ const EN = {
   ...URHO_EN,
   ...BACKGROUND_EN,
   ...HERB_EN,
-  ...HOME_EN, ...BROTH_EN, ...WAKE_EN, ...CURSE_EN,
+  ...HOME_EN, ...BROTH_EN, ...WAKE_EN, ...CURSE_EN, ...FINAL_EN,
   ...LAKE_FARM_EN,
   ...MARKET_NEWS_EN,
   "map.item.pohjaCharm": "Pohjola charm",
@@ -1945,7 +1946,7 @@ const EN = {
   "song.rhythmHint": "Click when the marker is over the blue zone: left button for the left track, right for the right.",
   "song.lane.high": "<b>Right button</b><br>high chord",
   "song.lane.low": "<b>Left button</b><br>low chord",
-  "song.rivalHint": "Do not strike Louhi's red runes: each one takes your next rune.",
+  "song.rivalHint": "Do not strike the rival singer's red runes: each one takes your next rune.",
   "song.bonusHint": "A green rune restores song power.",
   "song.bog.name": "Swamp Song",
   "song.heal.name": "Healing Song",
@@ -1979,7 +1980,7 @@ const EN = {
   "wave.victory": "Victory!",
   "wave.victorySub": "The last opponent of the camp has fallen. You return to the map…",
   "ending.title": "The pursuers are driven away",
-  "ending.subtitle": "The messengers of the Crone of Pohjola are defeated, and the people of Kalevala have peace again. The song carried your journey to its end.",
+  "ending.subtitle": "The raiders' camp is silent and your sister is safe. Mother was taken north, and that road is still ahead.",
   "ending.statsTitle": "Journey statistics",
   "ending.daysOne": "The journey took {days} day",
   "ending.daysMany": "The journey took {days} days",

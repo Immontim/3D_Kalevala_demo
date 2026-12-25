@@ -624,6 +624,11 @@ function updateArrows(dt: number) {
       f.p = next.p;
       f.v = next.v;
     }
+    if (f.shooter === g.player && g.encounter.burnsArrow?.(f.from, hit?.kind === "actor" ? hit.hit : f.p)) {
+      f.mesh.removeFromParent();
+      flying.splice(i, 1);
+      continue;
+    }
     if (hit) {
       settleArrow(f, hit);
       if (hit.kind === "body") prey = preyBodies();

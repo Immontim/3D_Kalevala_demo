@@ -35,6 +35,8 @@ const ARCHER_WOUNDED: Condition = {
 const HEAL_LEARNED: Condition = { kind: "flag", flag: "song.heal.learned" };
 const ARCHER_CAN_BE_HEALED: Condition = { kind: "all", of: [ARCHER_WOUNDED, HEAL_LEARNED] };
 const STRENGTH_LEARNED: Condition = { kind: "flag", flag: "song.strength.learned" };
+const FURY_LEARNED: Condition = { kind: "flag", flag: "song.fury.learned" };
+const LOUHI_GONE: Condition = { kind: "flag", flag: "louhi.banished" };
 const HAS_CHARM: Condition = { kind: "hasItem", itemId: "pohja_charm", quantity: 1 };
 
 /** Repliikki ja sen kaksi samaa tarkoittavaa muunnelmaa: avaimet `<avain>`, `<avain>.2` ja `<avain>.3`. */
@@ -253,6 +255,17 @@ export const RULES: Rule[] = [
     ],
   },
   {
+    id: "sagehome.fury-learned",
+    intent: "Kun Louhi on karkotettu ja harjoituslaulu onnistuu, pelaaja oppii Vihan Vimman viidenteen laulupaikkaan. Opetus ei maksa mitään.",
+    on: { type: "song.performed", songId: "fury", context: "lesson", success: true, sceneId: "sagehome" },
+    when: { kind: "all", of: [{ kind: "flag", flag: "louhi.banished" }, { kind: "not", of: FURY_LEARNED }] },
+    then: [
+      { kind: "setFlag", flag: "song.fury.learned" },
+      { kind: "setFlag", flag: "sagehome.furyFresh" },
+      { kind: "message", text: "song.lesson.furyLearned", sub: "song.lesson.furyLearnedSub" },
+    ],
+  },
+  {
     id: "sage.offering-awaited",
     intent: "Kun pelaaja lähtee rannalta sen jälkeen, kun tietäjä on vaatinut uhrin, tietäjä kysyy seuraavalla käynnillä, onko uhrit toimitettu.",
     on: { type: "npc.leftBehind", npcId: "tietaja", sceneId: "lakeside" },
@@ -261,8 +274,8 @@ export const RULES: Rule[] = [
   },
   {
     id: "campaign.victory",
-    intent: "Kun leirin viimeinen aalto kaatuu, kampanja on voitettu: päivät ja tutkittu kartta kirjataan loppuruutua varten.",
-    on: { type: "battle.won", sceneId: "clearing" },
+    intent: "Kun sisko on vapautettu pääleiristä, kampanja on voitettu: päivät ja tutkittu kartta kirjataan loppuruutua varten.",
+    on: { type: "battle.won", sceneId: "raidercamp" },
     when: { kind: "flag", flag: "campaign.won", value: false },
     then: [{ kind: "recordVictory" }],
   },
@@ -457,6 +470,7 @@ export const SAGE_DIALOGUE: Dialogue = {
   intent: "Tietäjä opettaa Pohjolan unen saatuaan noitakalun ja lihauhrin jälkeen. Verenseisautuslaulun vastikkeeksi hän pyytää pelikohtaisen arvonnan mukaan joko sarvet tai suolaa ja neuvoo niiden hankintaan. Tuohikonttia saa yhä pyytää. Kirotun hän vapauttaa suolanassakkaa vastaan.",
   entries: [
     { when: { kind: "flag", flag: "sage.robbed" }, node: "robbed" },
+    { when: { kind: "all", of: [LOUHI_GONE, { kind: "flag", flag: "song.sleep.learned" }] }, node: "louhiGone" },
     { when: { kind: "flag", flag: "song.sleep.learned" }, node: "taught" },
     {
       when: { kind: "all", of: [CHARM_SEEN, { kind: "flag", flag: "sage.offeringAwaited" }, { kind: "flag", flag: "sage.offeringConfirmed", value: false }] },
@@ -510,6 +524,21 @@ export const SAGE_DIALOGUE: Dialogue = {
         { id: "leave", text: "dialogue.sage.leave" },
       ],
     },
+    louhiGone: {
+      text: lines("dialogue.sage.louhiGone"),
+      choices: [
+        {
+          id: "ask-fury", text: lines("dialogue.sage.askFury"), when: { kind: "not", of: FURY_LEARNED },
+          effects: [{ kind: "setFlag", flag: "sage.furyTold" }, { kind: "revealSite", siteId: "sagehome" }],
+          next: "furyHint",
+        },
+        { ...ASK_PACK, when: PACK_FREE },
+        GIVE_CHARM,
+        ...ASK_HELP,
+        LEAVE,
+      ],
+    },
+    furyHint: { text: lines("dialogue.sage.furyHint"), choices: [LEAVE] },
     robbed: {
       text: lines("dialogue.sage.robbed"),
       choices: [
@@ -1121,6 +1150,24 @@ const FOLLOW: DialogueChoice = {
   effects: [{ kind: "setNpcState", npcId: "runolaulaja", state: "leadToStones" }],
 };
 
+/** Vihan Vimma opetetaan missä tahansa tietäjän luona, ilman pronssia: Louhen karkottanut on sen jo ansainnut. */
+const ASK_FURY: DialogueChoice = {
+  id: "ask-fury", text: lines("dialogue.sagehome.askFury"),
+  when: { kind: "all", of: [LOUHI_GONE, { kind: "not", of: FURY_LEARNED }] },
+  next: "fury",
+};
+const FURY_NODES: Record<string, DialogueNode> = {
+  fury: {
+    text: lines("dialogue.sagehome.fury"),
+    choices: [{ id: "ready-fury", text: lines("dialogue.sagehome.readyFury"), effects: [{ kind: "startSongLesson", songId: "fury" }] }, NOT_NOW],
+  },
+  furyTaught: {
+    text: lines("dialogue.sagehome.furyTaught"),
+    choices: [{ ...NOT_NOW, id: "thanks", text: lines("dialogue.sagehome.furyThanks"), effects: [{ kind: "setFlag", flag: "sagehome.furyFresh", value: false }] }],
+  },
+};
+const FURY_FRESH = { when: { kind: "flag", flag: "sagehome.furyFresh" }, node: "furyTaught" } as const;
+
 /** Metsän tietäjä muualla kuin kivillä: laulusta puhutaan vasta käräjäkivillä, joten hän pyytää seuraamaan. */
 export const SAGE_HOME_DIALOGUE: Dialogue = {
   id: "runolaulaja.sagehome",
@@ -1128,23 +1175,25 @@ export const SAGE_HOME_DIALOGUE: Dialogue = {
   npcId: "runolaulaja",
   intent: "Metsän tietäjä tervehtii kulkijaa. Kun häneltä kysyy voimistavaa laulua muualla kuin käräjäkivillä, hän pyytää seuraamaan ja lähtee kiville.",
   entries: [
+    FURY_FRESH,
     { when: STRENGTH_LEARNED, node: "learned" },
     { when: BRONZE_WAITING, node: "bronzeWaiting" },
     { node: "greet" },
   ],
   nodes: {
     ...healingNodes(true),
+    ...FURY_NODES,
     ...curseNodesHome(FOLLOW, LEAVE, NOT_NOW),
     greet: {
       text: lines("dialogue.sagehome.greet"),
       choices: [{
         id: "ask-strength", text: lines("dialogue.sagehome.ask"),
         effects: [{ kind: "setFlag", flag: "sagehome.stonesDirected" }], next: "follow",
-      }, ...healingChoices(true), ...CURSE_CHOICES_HOME, LEAVE],
+      }, ASK_FURY, ...healingChoices(true), ...CURSE_CHOICES_HOME, LEAVE],
     },
     follow: { text: lines("dialogue.sagehome.follow"), choices: [FOLLOW, NOT_NOW] },
-    bronzeWaiting: { text: lines("dialogue.sagehome.bronzeWaiting"), choices: [FOLLOW, ...healingChoices(true), ...CURSE_CHOICES_HOME, NOT_NOW] },
-    learned: { text: lines("dialogue.sagehome.learned"), choices: [...healingChoices(true), ...CURSE_CHOICES_HOME, LEAVE] },
+    bronzeWaiting: { text: lines("dialogue.sagehome.bronzeWaiting"), choices: [FOLLOW, ASK_FURY, ...healingChoices(true), ...CURSE_CHOICES_HOME, NOT_NOW] },
+    learned: { text: lines("dialogue.sagehome.learned"), choices: [ASK_FURY, ...healingChoices(true), ...CURSE_CHOICES_HOME, LEAVE] },
   },
 };
 
@@ -1180,8 +1229,9 @@ export const SAGE_STONES_DIALOGUE: Dialogue = {
   sceneId: "sagehome",
   npcId: "runolaulaja",
   place: "stones",
-  intent: "Käräjäkivillä tietäjä opettaa voimistavan laulun, kun pelaaja antaa pronssia täyden rannerenkaan verran. Pronssi kuluu joka yrityksessä. Kirotun hän vapauttaa puolen renkaan pronssilla.",
+  intent: "Käräjäkivillä tietäjä opettaa voimistavan laulun, kun pelaaja antaa pronssia täyden rannerenkaan verran. Pronssi kuluu joka yrityksessä. Kirotun hän vapauttaa puolen renkaan pronssilla. Louhen karkotuksen jälkeen hän opettaa Vihan Vimman ilman maksua.",
   entries: [
+    FURY_FRESH,
     { when: STRENGTH_LEARNED, node: "taught" },
     { when: BRONZE_WAITING, node: "offered" },
     { when: { kind: "flag", flag: "sagehome.lessonFailed" }, node: "failed" },
@@ -1189,23 +1239,24 @@ export const SAGE_STONES_DIALOGUE: Dialogue = {
   ],
   nodes: {
     ...healingNodes(true),
+    ...FURY_NODES,
     ...curseNodesStones(LEAVE, NOT_NOW),
     greet: {
       text: lines("dialogue.sagehome.greetStones"),
       choices: [{
         id: "ask-strength", text: lines("dialogue.sagehome.ask"),
         effects: [{ kind: "setFlag", flag: "sagehome.bronzeAsked" }], next: "demand",
-      }, ...healingChoices(true), ...CURSE_CHOICES_STONES, LEAVE],
+      }, ASK_FURY, ...healingChoices(true), ...CURSE_CHOICES_STONES, LEAVE],
     },
     demand: { text: lines("dialogue.sagehome.demand"), choices: [GIVE_BRONZE, NO_BRONZE, WHY_BRONZE, NOT_NOW] },
     why: { text: lines("dialogue.sagehome.why"), choices: [GIVE_BRONZE, NO_BRONZE, NOT_NOW] },
     noBronze: { text: lines("dialogue.sagehome.noBronze"), choices: [LEAVE] },
     offered: {
       text: lines("dialogue.sagehome.offered"),
-      choices: [{ id: "ready-strength", text: lines("dialogue.sagehome.ready"), effects: [{ kind: "startSongLesson", songId: "strength" }] }, ...healingChoices(true), ...CURSE_CHOICES_STONES, NOT_NOW],
+      choices: [{ id: "ready-strength", text: lines("dialogue.sagehome.ready"), effects: [{ kind: "startSongLesson", songId: "strength" }] }, ASK_FURY, ...healingChoices(true), ...CURSE_CHOICES_STONES, NOT_NOW],
     },
-    failed: { text: lines("dialogue.sagehome.failed"), choices: [GIVE_BRONZE, NO_BRONZE, WHY_BRONZE, ...healingChoices(true), ...CURSE_CHOICES_STONES, NOT_NOW] },
-    taught: { text: lines("dialogue.sagehome.taught"), choices: [...healingChoices(true), ...CURSE_CHOICES_STONES, LEAVE] },
+    failed: { text: lines("dialogue.sagehome.failed"), choices: [GIVE_BRONZE, NO_BRONZE, WHY_BRONZE, ASK_FURY, ...healingChoices(true), ...CURSE_CHOICES_STONES, NOT_NOW] },
+    taught: { text: lines("dialogue.sagehome.taught"), choices: [ASK_FURY, ...healingChoices(true), ...CURSE_CHOICES_STONES, LEAVE] },
   },
 };
 

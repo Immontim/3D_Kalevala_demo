@@ -37,6 +37,8 @@ import { initDialogue } from "./engine/dialogue";
 import { configureLouhiEncounter, louhiEncounter } from "./engine/louhi";
 import { ambush, ambushCorpsePickables, ambushExitMapDir, configureAmbush, setAmbushCorpseLootHandler } from "./engine/ambush";
 import { setExitMapDir } from "./engine/exit";
+import { configureFinalCamp, finalCamp, finalCampPickables } from "./engine/finalCamp";
+import { configureHomecoming, initHomecomingMenu } from "./engine/homecoming";
 import { configureWake, initWakeMenu, pendingWakeUrl } from "./engine/wake";
 import { initLoot, openAmbushLoot } from "./engine/loot";
 import { sellerStock } from "./marketTradeStock";
@@ -53,6 +55,8 @@ export function initScene3d(route: Extract<AppRoute, { mode: "scene" }>) {
   const wakeUrl = pendingWakeUrl(campaign, route);
   if (wakeUrl) { location.replace(wakeUrl); return; }
   configureWake(campaign, route);
+  configureHomecoming(campaign, route);
+  configureFinalCamp(campaign);
   if (route.scene === "market" && !route.returnToMap) {
     // Suorakin markkina-URL tarvitsee saman siemenen uudelleenlatauksen jälkeen.
     try { if (localStorage.getItem(CAMPAIGN_STORE) === null) saveCampaign(campaign); } catch { /* esikatselu toimii myös ilman tallennusta */ }
@@ -130,10 +134,11 @@ export function initScene3d(route: Extract<AppRoute, { mode: "scene" }>) {
   });
   initHunt();
   setAmbushCorpseLootHandler(openAmbushLoot);
-  setPickableSource(() => [...huntPickables(), ...ambushCorpsePickables(), ...raiderCampPickables(), ...(ARENA === "rotko" ? rotkoPickables() : ARENA === "home" ? homePickables() : ARENA === "herbbog" ? herbBogPickables() : [])]);
+  setPickableSource(() => [...huntPickables(), ...ambushCorpsePickables(), ...raiderCampPickables(), ...(ARENA === "raidercamp" ? finalCampPickables() : ARENA === "rotko" ? rotkoPickables() : ARENA === "home" ? homePickables() : ARENA === "herbbog" ? herbBogPickables() : [])]);
   g.encounter = raiderCampState.active ? raiderCamp
     : merchant ? merchantEncounter
     : ARENA === "ambush" ? ambush
+    : ARENA === "raidercamp" ? finalCamp
     : !ARENA_PEACEFUL ? skirmish
     : ARENA === "lakeside" ? lakesideVisit
       : ARENA === "lakeruin" ? lakeruinVisit
@@ -156,6 +161,7 @@ export function initScene3d(route: Extract<AppRoute, { mode: "scene" }>) {
   initLoop();
   initStartMenu({ returnToMap: route.returnToMap, scene: route.scene, site: route.site });
   initWakeMenu();
+  initHomecomingMenu();
   initDebug();
   initWorldConsole();
   worldRuntime().post({ type: "scene.entered", sceneId: ARENA });

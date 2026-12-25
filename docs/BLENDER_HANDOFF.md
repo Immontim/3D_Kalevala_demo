@@ -6,7 +6,13 @@ Kanoninen Blender-mallien ja asset-putkien nykytila. Pidä tämä alle noin
 
 ## Nykytila
 
-Päivitetty 2026-12-24 (Claude, `claude/matkavaen-vaatteet`, tarkista merge-tila).
+Päivitetty 2026-12-25 (Claude, `claude/paaleiri`, tarkista merge-tila).
+
+- **Pääleiri** (pelissä v10.32). `paaleiri.py` → `paaleiri.glb` (4,7 Mt, taustalla noin 30 s; 15 solmua, mitat ja törmäykset
+  skriptin alussa). `jurtta_kouranen` on 14 kolmion päässä rajasta. `char_kouranen.py` ja `char_sisko.py` (yhteiset apurit
+  `camp_folk.py`, `characters.blend`in kopiolla) → `kouranen.glb` (asu osana hahmoa, `kourasen_sauva` irrallinen) ja `sisko.glb`
+  (`sidottu`, `vapautuu`, `seisoo`, `kavely` 0,70 m/s, `halaa`; `koydet` oma solmunsa, morphit `istuu` ja `nousu1`–`7`). Sisko istuu 0,556 m
+  paalun edessä; mallin `mount_sisko` on väärässä kohdassa, eikä peli käytä sitä. `halaa` ei ole vielä pelissä.
 
 - **Kylän väen vaatteet** (pelissä v10.20). `folk_dress.py` → `kyla_dress_m.glb` + `kyla_dress.json` (8 miestä, 6,9 Mt),
   `folk_dress_f.py` → `kyla_dress_f.glb` + `.json` (4 naista, 4,6 Mt); enintään 16 000 kolmiota/hahmo. Molemmat ajetaan
@@ -49,8 +55,7 @@ Päivitetty 2026-12-24 (Claude, `claude/matkavaen-vaatteet`, tarkista merge-tila
   (noin 3 200 kolmiota/vartalo) luurangoissa `RIG_*` samoilla luiden nimillä; suojan alku ja loppu vartaloittain `FILES`issa.
   `G_Nahka`: pelissä musta (`GLOVE_TINT.black`). Riski: taivutuksessa läpän reuna painuu ihoon.
 
-- **Iso tuohikontti** (`large_pack.glb`, `large_pack.py`, taustalla): staattinen `iso_tuohikontti` kulkukauppiaan kontista,
-  XYZ 0,453 × 0,657 × 0,389 m, pohja y=0, läppä +Z.
+- **Iso tuohikontti** (`large_pack.glb`, `large_pack.py`): pohja y=0, läppä +Z.
 - **Rantapolku** (`shore.glb`, `shore.py`). `rantamanty_a/b` ja `rantakoivu_a` kallistuvat
   veden puolelle (−Y), juuret olettavat törmän reunan 0,4 m eteen. `rantatorma_a/b` (3,0 / 2,5 m)
   ovat avoimia levyjä z=0…−1,8 m, peli rivittää 2,45 m:n välein. `rantatorma_paa_o/v` sulkee penkan pään:
@@ -118,7 +123,6 @@ Päivitetty 2026-12-24 (Claude, `claude/matkavaen-vaatteet`, tarkista merge-tila
   Kilven väli vartaloon, rengaspaitaan ja hihnaan ≥ 1,3 cm levossa ja kävelyn/juoksun ääriasennoissa (vienti:
   `build_hero_f_gear` + `build_jousineito_modular` + `export_folk`). Huotra menee kävellessä reiden läpi kuten miehen.
 - **Hävitetty ranta** (`lakeruin.glb`, `lakeruin.py`, lukee `lakeside.py`).
-  Veren väri verteksiväreistä.
 - **Kalmisto** (`assets/cairnfield.glb`, 5,0 Mt; `cairnfield.py`, taustalla, lukee ensin `homestead.py`:n ja
   `household.py`:n; `trees.py` omaan nimiavaruuteensa; esikatselu `KALEVALA_PREVIEW`): `kuppikivi` (26 000 kolmiota;
   lakipinta 2,2 x 1,75 m, 11 kuppia ja ura korkeuskentässä, helma 0,3 m maan alla), `roykkio_a`–`d` (sammalkumpu
@@ -162,8 +166,7 @@ Päivitetty 2026-12-24 (Claude, `claude/matkavaen-vaatteet`, tarkista merge-tila
   taustalla 1–3 min, `KALEVALA_SEX=uros|naaras`). 29 luuta, säkä 1,85 / 1,69 m, kuono–peppu 2,64 / 2,43 m, origo maassa,
   kuono −Y. Leikkeet 30 fps: `idle`, `graze`, `alert` → `alert_loop`, `walk`, `trot`, `hit`, `death`. Reisilihakset ovat
   rungon lohkoja (`HAM_D`). Kuolinasennossa runko lepää maassa (`DEATH_SINK`, `fit_death_head`).
-  Riskit: peppu ulkonee 0,08 × säkä kintereen taakse, pakaran ja säären välissä 2–3 cm:n reunus, turkin raidat
-  säteilevät hännästä (ympärysmitan mukainen UV hylättiin), säkäkyttyrä puuttuu, pää putkimainen, kuollut ruho jäykkä.
+  Riskit: turkin raidat säteilevät hännästä, säkäkyttyrä puuttuu, pää putkimainen, kuollut ruho jäykkä.
 - **Kyy ja suopursu** (`kyy.py` → `animals/kyy.glb`, `suopursu.py` → `suopursu.glb`). Kyy on yksi verkko
   ilman luurankoa (5 360 kolmiota), asennot muotoavaimina `lepo`, `isku`, `kuollut`, perusasento valpas, isku kohti +Z.
   Pelissä 1,45-kertainen. Suopursu 4 974 kolmiota, 0,8 m, verteksivärit, molemminpuolinen.
@@ -199,7 +202,6 @@ Päivitetty 2026-12-24 (Claude, `claude/matkavaen-vaatteet`, tarkista merge-tila
   kehyksessä; jänne on koodin Line, joka seuraa oikeaa kättä) ja nuoli (0,78 m, perä origossa, kärki +z).
   Blender-versiot samoin mitoin ja suunnin. Miessankarilla ei ole nuoliviiniä.
 
-- **Loukkaantunut jousineito**: `lying`-asento (kuin kuollut tietäjä), ei jousta. Tarvitaan istuva/kyljellään-asento.
 
 ## Seuraava Blender-tehtävä
 
