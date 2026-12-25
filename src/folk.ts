@@ -14,6 +14,7 @@ import type { FolkActivity, FolkBody, Routine } from "./folkRoutine";
 import type { NavGrid, Point } from "./navGrid";
 import { CHOP_PERIOD, CHOP_PLACE_AT, CHOP_RESUME_AT, CHOP_STRIKE_AT, LOG, axeAxes, axeLodged, chopPose, type ChopPose } from "./chopMotion";
 import { presentPose, presentSide, type ArmSide } from "./presentGesture";
+import { staffLift } from "./staffTap";
 import { aimBone, solveTwoBone } from "./boneIk";
 import { SeatPose, type SeatDef } from "./folkSeat";
 import { DogBrain, type DogConfig, type DogPlace, type DogSenses, type Walker } from "./dogLife";
@@ -186,6 +187,8 @@ interface ArmChain {
   upper: THREE.Object3D; fore: THREE.Object3D; hand: THREE.Object3D;
   l1: number; l2: number;
   shoulder: THREE.Vector3; wrist: THREE.Vector3;
+  /** Käden asento levossa juuren kehyksessä: kopauttaessa sauva pysyy pystyssä. */
+  handRootQ: THREE.Quaternion;
 }
 
 /** Nyrkin otekanava käden luun kehyksessä, mitattuna mallin nolla-asennossa ennen käsien kääntämistä. */
@@ -235,12 +238,14 @@ const VANISH_SECONDS = 2.2;
  * kykyjä voidaan myöhemmin lisätä tähän rajapintaan ilman Fighter/Actor-kytkentää.
  */
 export type VillagerAction = "idle" | "sing" | "hit" | "hammer" | "bellows" | "quench" | "chop" | "present" | "pet" | "bend"
-  | "singHips" | "lay" | "bless" | "play" | "listen" | "drum" | "mana";
+  | "singHips" | "lay" | "bless" | "play" | "listen" | "drum" | "mana"
+  /** Kopauttaa sauvalla maata kolmesti (`staffTap.ts`, tietäjä rannalla). */
+  | "tap";
 
 /** Toiminnat, joissa kädet ratkaistaan käänteiskinematiikalla kohteeseen (`folkRoutine.ts`). */
-function isReachAction(action: VillagerAction): action is "chop" | "present" | "pet" | "bend" | "singHips" | "lay" | "bless" {
+function isReachAction(action: VillagerAction): action is "chop" | "present" | "pet" | "bend" | "singHips" | "lay" | "bless" | "tap" {
   return action === "chop" || action === "present" || action === "pet" || action === "bend" || action === "singHips"
-    || action === "lay" || action === "bless";
+    || action === "lay" || action === "bless" || action === "tap";
 }
 
 /** Istuen tehtävät toiminnat (`folkSeat.ts`). */
@@ -790,7 +795,7 @@ class Villager implements Living, FolkBody, VillagerHandle {
       const upper = rig.getObjectByName(`upper_arm_${side}`), fore = rig.getObjectByName(`forearm_${side}`), hand = rig.getObjectByName(`hand_${side}`);
       if (upper && fore && hand) {
         const sh = at(upper), el = at(fore), wr = at(hand);
-        arms[side] = { upper, fore, hand, l1: sh.distanceTo(el), l2: el.distanceTo(wr), shoulder: sh, wrist: wr };
+        arms[side] = { upper, fore, hand, l1: sh.distanceTo(el), l2: el.distanceTo(wr), shoulder: sh, wrist: wr, handRootQ: hand.getWorldQuaternion(new THREE.Quaternion()) };
         this.handRest[side] = hand.quaternion.clone();
       }
     }
@@ -1140,6 +1145,7 @@ class Villager implements Living, FolkBody, VillagerHandle {
       spineLean = -0.03;
       headPitch = -0.12 - 0.09 * Math.max(0, breath) + 0.025 * Math.sin(this.actionTime * 4.1);
     }
+    else if (a === "tap") { lean = 0.03; headPitch = 0.14; }
     else if (carrying) lean = -0.03;
     // Hakkuussa selkä liukuu aluksi asentoon ja seuraa sitten liikettä viiveettä.
     const k = 1 - Math.exp(-(chop ? 7 + this.actionTime * 60 : 7) * dt);
@@ -1280,6 +1286,11 @@ class Villager implements Living, FolkBody, VillagerHandle {
           new THREE.Matrix4().makeBasis(palmAxis, fingers, palmAxis.clone().cross(fingers)));
         solve(side, local(wrist.x, wrist.y, wrist.z), handQ);
       }
+    } else if (a === "tap") {
+      // Sauva on oikean käden lapsi: käsi nousee ja laskee asentoaan muuttamatta, jolloin kärki osuu samaan kohtaan.
+      const rest = arms.R.wrist;
+      solve("R", local(rest.x, rest.y + staffLift(this.actionTime), rest.z), rootQ.clone().multiply(arms.R.handRootQ));
+      used.L = false;
     } else if (a === "bend" || a === "chop") {
       solve("L", local(0.13, 0.42, 0.45));
       solve("R", local(-0.13, 0.42, 0.45));
@@ -1289,7 +1300,7 @@ class Villager implements Living, FolkBody, VillagerHandle {
       solve("R", local(-0.12, y, 0.3));
     }
 
-    const kArm = chop ? (this.actionTime > 0.35 ? 1 : 1 - Math.exp(-(10 + this.actionTime * 200) * dt)) : 1 - Math.exp(-10 * dt);
+    const kArm = chop ? (this.actionTime > 0.35 ? 1 : 1 - Math.exp(-(10 + this.actionTime * 200) * dt)) : 1 - Math.exp(-(a === "tap" ? 45 : 10) * dt);
     (["L", "R"] as const).forEach((side, i) => {
       const arm = arms[side];
       const [u, f, h] = saved[i];

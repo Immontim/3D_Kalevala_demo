@@ -1,5 +1,6 @@
 // Maailmamoottorin tyypit. Pelkkää dataa: ei skriptikieltä eikä eval-kutsuja.
 // Sääntöjen kirjoittavat agentit; omistaja hyväksyy ne moottorin tulostaman suomenkielisen yhteenvedon kautta.
+import type { BronzePiece } from "../bronzeRing";
 import type { TextKey } from "../i18n";
 import type { ItemId, ItemTag, TakeMode } from "../map/campaign";
 import type { LongEffectId } from "../map/longEffects";
@@ -37,6 +38,10 @@ export type Condition =
   | { kind: "hasBackpack" }
   /** Pelaajalla on pronssia täyden rannerenkaan verran, ehyenä tai paloina (`bronzeRing.ts`). */
   | { kind: "hasBronzeRing" }
+  /** Pelaajalla on pronssia vähintään puolen renkaan verran (myös ehyt rengas käy). */
+  | { kind: "hasHalfBronzeRing" }
+  /** Pelaajalla on ainakin yksi voimassa oleva kirous. */
+  | { kind: "cursed" }
   /**
    * Kuunkierron arpa: pitää todennäköisyydellä `chance`, ja tulos pysyy samana koko kuunkierron
    * (siemen, kuunkierto ja `salt`). Esim. "kalaa on tällä kuulla noussut hyvin".
@@ -75,6 +80,10 @@ export type Effect =
   | { kind: "takeTagged"; tag: ItemTag; quantity: number }
   /** Ottaa pelaajalta pronssia täyden rannerenkaan verran ja kirjaa laskuriin annettujen palojen määrän (1–4). */
   | { kind: "takeBronzeRing"; counter: string }
+  /** Ottaa pronssia puolen renkaan verran; ehyestä renkaasta toinen puolikas jää pelaajalle. */
+  | { kind: "takeHalfBronzeRing" }
+  /** Poistaa kaikki kiroukset ja pyytää 3D:tä näyttämään tietäjän eleen. */
+  | { kind: "liftCurses" }
   /** Muuttaa ottamisen luvan. `instanceId` voi viitata pihan rooliin (`@archerYard.` / `@otherYard.`). */
   | { kind: "setSceneItemTakeMode"; instanceId: string; takeMode: TakeMode }
   /** Viesti pelaajalle. Ei muuta tilaa; moottori palauttaa sen kutsujalle näytettäväksi. */
@@ -124,6 +133,8 @@ export type OutAction =
   | { kind: "songLesson"; songId: string }
   | { kind: "openHomeCache" }
   | { kind: "digNeedle" }
+  /** Kirouksia poistettiin `count`; `bronze` = kivelle vietävät palat (tyhjä = maksu ei ollut pronssia). */
+  | { kind: "cursesLifted"; count: number; bronze: readonly BronzePiece[] }
   | { kind: "removeNpc"; npcId: string }
   | { kind: "npcState"; npcId: string; state: string }
   | { kind: "merchantPoint"; dx: number; dz: number }

@@ -3,9 +3,10 @@
 import { takeUrhoSword } from "./urhoGift";
 import { taggedItemCount, type CampaignState, type ItemId } from "../map/campaign";
 import { huntTipAvailable, nearestUnknownHuntGround } from "../map/huntGrounds";
-import { bronzeRingPieces } from "../bronzeRing";
+import { bronzeRingPieces, halfRingPieces } from "../bronzeRing";
 import { raiderTipAvailable } from "../map/storySites";
 import { marketDaysLeft, marketMark, marketNews, marketRoll } from "../map/marketSeason";
+import { curseCount } from "../map/longEffects";
 import { mapCalendarTime } from "../map/uiState";
 import { counterValue, flagValue } from "./state";
 import { resolveInstanceId, resolveSiteId } from "./instances";
@@ -156,6 +157,14 @@ export function evaluate(cond: Condition, state: CampaignState, data: WorldData)
       const pieces = bronzeRingPieces(state.player.inventory);
       return { pass: pieces !== null, reason: pieces ? `pronssia on renkaan verran (${pieces.join(", ")})` : "pronssia ei ole täyden renkaan verran (ei täyty)" };
     }
+    case "hasHalfBronzeRing": {
+      const pass = halfRingPieces(state.player.inventory) !== null;
+      return { pass, reason: `pronssia ${pass ? "on" : "ei ole"} puolen renkaan verran${pass ? "" : " (ei täyty)"}` };
+    }
+    case "cursed": {
+      const count = curseCount(state);
+      return { pass: count > 0, reason: `pelaajalla on ${count} voimassa olevaa kirousta` };
+    }
     case "moonChance": {
       const roll = moonRoll(state, cond.salt);
       const pass = roll < cond.chance;
@@ -272,6 +281,8 @@ export function conditionRefs(cond: Condition, out: { flags: string[]; counters:
     case "hasItem":
     case "hasTagged":
     case "hasBronzeRing":
+    case "hasHalfBronzeRing":
+    case "cursed":
     case "moonChance":
     case "marketNews":
     case "marketChance":

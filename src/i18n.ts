@@ -11,6 +11,7 @@ import { BACKGROUND_EN, BACKGROUND_FI, HERB_EN, HERB_FI } from "./backgroundText
 import { BROTH_EN, BROTH_FI } from "./brothText";
 import { HOME_EN, HOME_FI } from "./homeText";
 import { WAKE_EN, WAKE_FI } from "./wakeText";
+import { CURSE_EN, CURSE_FI } from "./curseText";
 import { LAKE_FARM_EN, LAKE_FARM_FI } from "./lakeFarmText";
 import { MARKET_NEWS_EN, MARKET_NEWS_FI } from "./marketNewsText";
 
@@ -26,7 +27,7 @@ const FI = {
   ...URHO_FI,
   ...BACKGROUND_FI,
   ...HERB_FI,
-  ...HOME_FI, ...BROTH_FI, ...WAKE_FI,
+  ...HOME_FI, ...BROTH_FI, ...WAKE_FI, ...CURSE_FI,
   ...LAKE_FARM_FI,
   ...MARKET_NEWS_FI,
   "map.item.pohjaCharm": "Pohjan noitakalu",
@@ -1104,7 +1105,7 @@ const EN = {
   ...URHO_EN,
   ...BACKGROUND_EN,
   ...HERB_EN,
-  ...HOME_EN, ...BROTH_EN, ...WAKE_EN,
+  ...HOME_EN, ...BROTH_EN, ...WAKE_EN, ...CURSE_EN,
   ...LAKE_FARM_EN,
   ...MARKET_NEWS_EN,
   "map.item.pohjaCharm": "Pohjola charm",
