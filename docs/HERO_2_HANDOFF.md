@@ -81,6 +81,8 @@ v10.23.00, `claude/combat-step`. A = `705b6e5`. R = `ElevenLabs_video_seedance-2
 - **Arvio** Erillinen agentti hyväksyi kolmannen kierroksen kuvasarjoista. Sivuväistössä johtava jalka leijuu yhä noin 0,1 s.
 - **Rajat** Normaalinopeutta ei ole arvioitu. Lantio liikkuu täydessä vauhdissa vain noin 1 cm (R arviolta 5–8 cm).
   Vanha juoksu yli 6 m:ssä liukuu yhä 6–8 cm/ruutu. Kilpi-iskussa lantio laskee 5,6 cm.
+- **Vapaa käsi (v10.25.01)** `FREE_ARM_WIDE` siirtää tanakan, urhon ja vanhan pohjalaisen kyynärpään ulommas. Kämmen upposi 6–13 cm, nyt irti.
+  Uusi vartalo: aja `freeArm.test.ts`.
 - **Kuvaus** `__game.freeze()` + `step(2)` + `setCamera` ruutua kohti; iskunappi pitää myös vapauttaa, muuten isku ei lähde.
 
 ## Pisto ja sivuisku
