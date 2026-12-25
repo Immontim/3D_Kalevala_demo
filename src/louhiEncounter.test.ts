@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   bogSongElapsed,
+  chantElapsed,
   LOUHI_ENCOUNTER,
   createLouhiEncounterState,
   drumInterval,
@@ -132,7 +133,7 @@ describe("Louhen kalmistokohtaamisen tilakone", () => {
     ]);
   });
 
-  it("rumpu lyö ensin viiden sekunnin päästä ja tihenee 20 sekunnista 10 sekuntiin kahdessa minuutissa", () => {
+  it("lausahdus alkaa viiden sekunnin päästä ja tihenee 20 sekunnista 10 sekuntiin kahdessa minuutissa", () => {
     expect(drumInterval(0)).toBe(20);
     expect(drumInterval(60)).toBe(15);
     expect(drumInterval(120)).toBe(10);
@@ -140,16 +141,18 @@ describe("Louhen kalmistokohtaamisen tilakone", () => {
 
     let state = challenge(createLouhiEncounterState(), 0).state;
     const tick = (gameNow: number, distance = 20) => {
-      const out = stepLouhiEncounter(state, { type: "tick", now: gameNow, gameNow, playerDistance: distance, playerRooted: false });
+      const out = stepLouhiEncounter(state, { type: "tick", now: gameNow, gameNow, playerDistance: distance, playerRooted: false }, LOUHI_ENCOUNTER, () => 0);
       state = out.state;
       return out.effects;
     };
     expect(tick(100)).toEqual([]);                       // rytmi alkaa ensimmäisestä tikistä (pelin aika)
     expect(state.nextDrumAt).toBe(105);
     expect(tick(104.9)).toEqual([]);
-    expect(tick(105)).toEqual([{ kind: "drum-strike" }]);
+    expect(tick(105)).toEqual([{ kind: "chant-started", variant: 0 }]);
     expect(state.nextDrumAt).toBeCloseTo(105 + drumInterval(5));
-    expect(tick(state.nextDrumAt)).toEqual([{ kind: "drum-strike" }]);
+    expect(tick(107.9)).toEqual([]);
+    expect(tick(108)).toEqual([{ kind: "drum-strike" }]);   // vasara nousee 0,52 s ennen lausahduksen loppua (3,5 s)
+    expect(tick(state.nextDrumAt)).toEqual([{ kind: "chant-started", variant: 0 }]);
   });
 
   it("rumpu käy pelin ajassa: reaaliaika ei laukaise lyöntiä laulun hidastuksessa", () => {
@@ -159,9 +162,27 @@ describe("Louhen kalmistokohtaamisen tilakone", () => {
     expect(slow.effects).toEqual([]);
   });
 
+  it("lausahdus arvotaan kahdesta, kulkee reaaliajassa ja vaikenee soturien kaaduttua tai Louhen kadottua", () => {
+    const active = { ...challenge(createLouhiEncounterState(), 0).state, battleStartedAt: 0, nextDrumAt: 5 };
+    const tick = (state: LouhiEncounterState, now: number, gameNow: number, roll = 0.9) =>
+      stepLouhiEncounter(state, { type: "tick", now, gameNow, playerDistance: 4, playerRooted: false }, LOUHI_ENCOUNTER, () => roll);
+    expect(tick(active, 5, 5, 0.1).effects).toEqual([{ kind: "chant-started", variant: 0 }]);
+    const chanting = tick(active, 5, 5);
+    expect(chanting.effects).toEqual([{ kind: "chant-started", variant: 1 }]);
+    expect(chantElapsed(chanting.state, 7)).toEqual({ variant: 1, elapsed: 2 });
+    // Suolaulu odottaa lausahduksen ajan, vaikka sen jäähy on ohi.
+    expect(tick(chanting.state, 8, 8).effects).toEqual([]);
+    const struck = tick(chanting.state, 8.5, 5.3);
+    expect(struck.effects).toEqual([{ kind: "drum-strike" }]);
+    expect(chantElapsed(struck.state, 8.5)).toBeNull();
+    expect(stepLouhiEncounter({ ...chanting.state, guardsAlive: 1 }, { type: "guard-down", now: 6 }).state.chant).toBeNull();
+    expect(stepLouhiEncounter(chanting.state, { type: "louhi-removed", now: 6 }).state.chant).toBeNull();
+  });
+
   it("suolaulu ei ala lyöntiliikkeen aikana ja valmis suolaulu lykkää seuraavaa lyöntiä", () => {
     let state = challenge(createLouhiEncounterState(), 0).state;
     state = stepLouhiEncounter(state, { type: "tick", now: 0, gameNow: 0, playerDistance: 20, playerRooted: false }).state;
+    state = { ...state, chant: { variant: 0, startedAt: 1 }, nextDrumAt: 25 };
     const struck = stepLouhiEncounter(state, { type: "tick", now: 5, gameNow: 5, playerDistance: 20, playerRooted: false });
     expect(struck.effects).toEqual([{ kind: "drum-strike" }]);
     const busy = stepLouhiEncounter(struck.state, { type: "tick", now: 6, gameNow: 6, playerDistance: 4, playerRooted: false });

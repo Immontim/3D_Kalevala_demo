@@ -11,6 +11,7 @@ import { louhiPost, orbitPoint, walkFacing, type Spot } from "../louhiMove";
 import { t, type TextKey } from "../i18n";
 import {
   bogSongElapsed,
+  chantElapsed,
   LOUHI_ENCOUNTER,
   createLouhiEncounterState,
   stepLouhiEncounter,
@@ -53,6 +54,9 @@ let pendingInterruptedEffects: LouhiEncounterEffect[] = [];
 const guardActors = new Set<Actor>();
 /** Rummun ohje näytetään kerran käynnillä. */
 let drumTold = false;
+/** Riimuvitja syntyy hetken rummun iskun jälkeen (pelin aikaa, s); null = ei tulossa. */
+const VERSE_DELAY = 0.22;
+let verseIn: number | null = null;
 
 /**
  * Louhen liike taistelussa: hän hakeutuu soturiensa taakse noin kahdeksan metrin päähän sankarista (louhiMove.ts).
@@ -81,6 +85,7 @@ export function configureLouhiEncounter(louhiPresent: boolean) {
   mana = null;
   manaFall = false;
   deathReturn = null;
+  verseIn = null;
   clearVerses();
 }
 
@@ -135,10 +140,13 @@ function applyEffects(effects: readonly LouhiEncounterEffect[]) {
         showMsg(t("world.louhi.bogged"), t("world.louhi.boggedSub"), 2.8);
         break;
       }
+      case "chant-started":
+        break;   // ääni seuraa tilaa joka ruudulla (loop.ts)
       case "drum-strike":
         setVillagerAction("louhi", "drum");
         break;
       case "battle-cleared":
+        verseIn = null;
         dissolveVerses();
         setVillagerAction("louhi", "idle");
         showMsg(t("world.louhi.guardsDown"), "", MANA_SONG.delay + 0.6);
@@ -168,6 +176,7 @@ function restartActiveBattle() {
     nextAbilityAt: g.realTime + LOUHI_ENCOUNTER.initialAbilityDelay,
     battleStartedAt: null,
     nextDrumAt: Infinity,
+    chant: null,
     lastDrumAt: -Infinity,
   };
   setVillagerAction("louhi", "idle");
@@ -316,19 +325,26 @@ function updateMana(dt: number) {
   updateManaVerses(dt, progress);
 }
 
-/** Rummun osumahetki: ääni ja uusi säe kohti sankaria. */
+/** Rummun osumahetki: isku kuuluu, ja riimuvitja syntyy heti sen perään (`updateVerseLaunch`). */
 function drumStrike(body: ClipVillager) {
   const p = g.player.pos;
   const d = Math.hypot(p.x - body.x, p.z - body.z);
-  sfx.drum(Math.max(0.25, Math.min(1, 9 / Math.max(1, d))));
+  sfx.louhiDrumBeat(Math.max(0.25, Math.min(1, 9 / Math.max(1, d))));
   fx.shake = Math.max(fx.shake, d < 8 ? 0.05 : 0);
-  launchVerse(body.x, body.z, yawTo(body.x, body.z, p.x, p.z));
+  verseIn = VERSE_DELAY;
   g.events.push("louhi:rumpu");
   if (g.events.length > 30) g.events.shift();
   if (!drumTold) {
     drumTold = true;
     showMsg(t("world.louhi.drum"), t("world.louhi.drumSub"), 3.4);
   }
+}
+
+function updateVerseLaunch(body: ClipVillager, dt: number) {
+  if (verseIn === null || (verseIn -= dt) > 0) return;
+  verseIn = null;
+  const p = g.player.pos;
+  launchVerse(body.x, body.z, yawTo(body.x, body.z, p.x, p.z));
 }
 
 /** Säkeen osuma: sankariin vahinko ohi haarniskan ja kirous, soturiin parannus. Ei horjutusta eikä keskeytystä. */
@@ -354,6 +370,7 @@ function applyVerseHit(hit: VerseHit) {
 
 /** Restart: Louhi takaisin paikalleen ja säkeet pois (maailmaa ei rakenneta uudelleen). */
 function resetLouhiBody() {
+  verseIn = null;
   clearVerses();
   endMana();
   manaFall = false;
@@ -402,7 +419,8 @@ export const louhiEncounter: Encounter = {
     const body = clipVillager("louhi");
     if (body) {
       steerLouhi(body, dt);
-      for (const event of body.takeEvents()) if (event === "strike" && state.presence === "present") drumStrike(body);
+      for (const event of body.takeEvents()) if (event === "strike" && present() && state.battle !== "cleared") drumStrike(body);
+      updateVerseLaunch(body, dt);
     }
     // Louhen paikka on alueen reunan takana: säe haihtuu vasta selvästi kalmiston ulkopuolella.
     for (const hit of updateVerses(dt, (x, z) => walkableDepth(LAYOUT, x, z) > -3.5)) applyVerseHit(hit);
@@ -414,6 +432,7 @@ export const louhiEncounter: Encounter = {
   },
 
   bogSongElapsed() { return bogSongElapsed(state, g.realTime); },
+  chantElapsed() { return chantElapsed(state, g.realTime); },
 
   songPattern(songId: SongId) {
     return songId === "sleep" && manaActive() ? { rival: MANA_SONG.rivalRunes } : {};
@@ -496,6 +515,7 @@ export const louhiEncounter: Encounter = {
 
   onNpcRemoved(npcId: string) {
     if (npcId !== "louhi") return;
+    verseIn = null;
     dissolveVerses();
     endMana();
     applyEffects(step({ type: "louhi-removed", now: g.realTime }));

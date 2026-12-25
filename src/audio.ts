@@ -18,6 +18,9 @@ import pigOinkUrl from "../assets/audio/pig-oink.mp3?url";
 import shieldHitUrl from "../assets/audio/shield-hit.mp3?url";
 import shieldCrack1Url from "../assets/audio/shield-crack-1.mp3?url";
 import shieldCrack2Url from "../assets/audio/shield-crack-2.mp3?url";
+import louhiSpell1Url from "../assets/audio/louhi-spell-1.mp3?url";
+import louhiSpell2Url from "../assets/audio/louhi-spell-2.mp3?url";
+import louhiDrumBeatUrl from "../assets/audio/louhi-drum-beat.mp3?url";
 import shamanDrumUrl from "../assets/audio/shaman-drum.mp3?url";
 import woodBlock1Url from "../assets/audio/wood-block-1.mp3?url";
 import woodBlock2Url from "../assets/audio/wood-block-2.mp3?url";
@@ -179,7 +182,12 @@ export class Sfx {
     void this.loadSample(this.ctx, "pigOink", pigOinkUrl);
     if (ambience.shore) void this.loadSample(this.ctx, "shore", shoreSplashesUrl);
     if (ambience.songbirds) void this.loadSample(this.ctx, "bird", distantBirdsUrl);
-    if (ambience.louhi) void this.loadSample(this.ctx, "shamanDrum", shamanDrumUrl);
+    if (ambience.louhi) {
+      const samples = {
+        shamanDrum: shamanDrumUrl, louhiSpell1: louhiSpell1Url, louhiSpell2: louhiSpell2Url, louhiDrumBeat: louhiDrumBeatUrl,
+      };
+      for (const [name, url] of Object.entries(samples)) void this.loadSample(this.ctx, name, url);
+    }
     if (ambience.rain) this.startRain();
     for (const [name, sample] of Object.entries(COMBAT_SAMPLES)) {
       void this.loadSample(this.ctx, name, sample.url);
@@ -519,17 +527,18 @@ export class Sfx {
     this.drone = null;
   }
 
-  private shamanDrum: { source: AudioBufferSourceNode; gain: GainNode; startedAt: number } | null = null;
+  /** Kohtaamisen tahdissa soivat äänitteet: nimi → käynnissä oleva ääni. */
+  private readonly followed = new Map<string, { source: AudioBufferSourceNode; gain: GainNode; startedAt: number }>();
 
   /**
-   * Louhen suolaulun rummutus. Kutsutaan joka ruudulla: `elapsed` = laulun kulunut aika (s), null = hiljaisuus.
-   * Äänite on laulun mittainen (18 s) ja jatkuu tauon jälkeen laulun kohdasta.
+   * Soittaa äänitettä pelin tilan tahdissa. Kutsutaan joka ruudulla: `elapsed` = kulunut aika (s), null = hiljaisuus.
+   * Tauon jälkeen ääni jatkuu samasta kohdasta.
    */
-  updateShamanDrum(elapsed: number | null) {
-    const ctx = this.ctx, buffer = this.buffers.get("shamanDrum");
+  private follow(name: string, elapsed: number | null, volume: number) {
+    const ctx = this.ctx, buffer = this.buffers.get(name);
     if (!ctx || !buffer) return;
     const now = ctx.currentTime;
-    const playing = this.shamanDrum;
+    const playing = this.followed.get(name);
     if (playing) {
       // Äänikello seisoo ikkunan ollessa taustalla: tahti korjataan vasta, kun ääni taas kulkee.
       const drift = elapsed === null ? 0 : Math.abs(now - playing.startedAt - elapsed);
@@ -539,12 +548,26 @@ export class Sfx {
       gain.gain.setValueAtTime(gain.gain.value, now);
       gain.gain.linearRampToValueAtTime(0, now + 0.12);
       source.stop(now + 0.15);
-      this.shamanDrum = null;
+      this.followed.delete(name);
     }
     if (elapsed === null || elapsed >= buffer.duration || ctx.state !== "running") return;
-    this.shamanDrum = {
-      ...this.playClip(buffer, { volume: 0.7, rate: 1, offset: elapsed }), startedAt: now - elapsed,
-    };
+    this.followed.set(name, { ...this.playClip(buffer, { volume, rate: 1, offset: elapsed }), startedAt: now - elapsed });
+  }
+
+  /** Louhen suolaulun rummutus: äänite on laulun mittainen (18 s). */
+  updateShamanDrum(elapsed: number | null) { this.follow("shamanDrum", elapsed, 0.7); }
+
+  /** Louhen lausahdus ennen riimuvitjaa. */
+  updateLouhiChant(chant: { variant: 0 | 1; elapsed: number } | null) {
+    this.follow("louhiSpell1", chant?.variant === 0 ? chant.elapsed : null, 1);
+    this.follow("louhiSpell2", chant?.variant === 1 ? chant.elapsed : null, 1);
+  }
+
+  /** Rummun isku, josta riimuvitja lähtee; syntetisoitu lyönti, jos äänite ei ole latautunut. */
+  louhiDrumBeat(volume = 1) {
+    const buffer = this.buffers.get("louhiDrumBeat");
+    if (this.ctx && buffer) this.playClip(buffer, { volume: 0.9 * volume, rate: 1, offset: 0 });
+    else this.drum(volume);
   }
 
   private manaDrone: { gain: GainNode; oscs: OscillatorNode[] } | null = null;

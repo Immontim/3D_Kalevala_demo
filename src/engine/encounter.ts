@@ -18,6 +18,8 @@ export interface Encounter {
   onAllyDown?(a: Actor): void;
   /** Louhen suolaulun kulunut aika (s): rummutus soi sen tahdissa. null = ei laulua. */
   bogSongElapsed?(): number | null;
+  /** Louhen lausahdus ennen riimuvitjaa: kumpi äänite ja sen kulunut aika (s). null = ei lausahdusta. */
+  chantElapsed?(): { variant: 0 | 1; elapsed: number } | null;
   /** Laulun riimut tässä kohtaamisessa: omat, Louhen ja bonusriimut. Ilman tätä kahdeksan omaa. */
   songPattern?(songId: SongId): SongPattern;
   /** Kuulija, jolle laulu menee matkasta riippumatta (kaksinlaulu Louhen kanssa); null = tavallinen haku. */

@@ -4,8 +4,8 @@ Pelikoodi ja integraatio. Mallit [Blender-handoffissa](BLENDER_HANDOFF.md).
 
 ## Nykytila
 
-2026-12-25 · pohja `origin/main` `186b24a` · `claude/laulun-pystyradat`, commit `git log -1 -- src/version.ts`.
-Tarkista merge päivityksen jälkeen komennolla `git merge-base --is-ancestor claude/laulun-pystyradat origin/main`.
+2026-12-25 · pohja `origin/main` `5142dfd` · `claude/louhi-lausahdukset`, commit `git log -1 -- src/version.ts`.
+Tarkista merge päivityksen jälkeen komennolla `git merge-base --is-ancestor claude/louhi-lausahdukset origin/main`.
 
 - **Hiivintä v10.26.00** Koodi valmis, ei deployattu. Käsin testattu @Browserissa (Codex, ei omistaja).
   `fighter.ts` LOW_SNEAK, bowArms.
@@ -31,8 +31,9 @@ Tarkista merge päivityksen jälkeen komennolla `git merge-base --is-ancestor cl
   - Karkotus `snowVanish.ts`: hiutaleet kiinnitetään kohtaukseen, koska pisteet ovat maailman koordinaateissa.
   - Savutesti `__game.louhi` (`state`, `body`, `provoke()`, `drum()`, `act("mana")`), `__game.beat(rata)`,
     `__game.view(...)`; taustapaneelissa `autoPause(false)` ja `tick(n)`. `louhi.banished` jää tallennukseen: nollaa ennen uutta koetta.
-  - Suolaulun rummutus v10.19.00: `sfx.updateShamanDrum(elapsed)` joka ruudulla (`loop.ts`), aika `Encounter.bogSongElapsed`.
-    Äänite on `bogCastSeconds`in mittainen (18 s): jos kesto muuttuu, muokkaa `shaman-drum.mp3`.
+  - Suolaulun rummutus ja riimuvitjan lausahdus soivat pelin tilan tahdissa (`audio.ts` `follow`, `loop.ts`). `shaman-drum.mp3`
+    on `bogCastSeconds`in mittainen, `chantSeconds` = lausahdusten kesto iskuun: vaihda äänite ja luku yhdessä.
+    Lausahdus kulkee reaaliajassa, isku ja vitja pelin ajassa. Rummuniskun lisenssi vahvistamatta (`CREDITS.md`).
 - **Laulun pystyradat v10.27.00.** Koodi valmis, ei deployattu, omistaja ei ole testannut. `songLogic.ts`, `engine/song.ts`.
   Rata 0 = vasen, 1 = oikea; `inputs.beatsQueued`. Paikka `songArcs.ts` `place` (`--song-x`, `--song-side`), `HERO_SHIFT` seuraa
   laulukameraa. Kokeilu `__game.songPattern({ own, rival, bonus })`. Testit, lint, build OK; selaimessa 900–1920 px. Louhen kaksintaistelu katsomatta.
