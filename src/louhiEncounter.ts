@@ -13,6 +13,9 @@ export type LouhiAction =
   | { kind: "idle" }
   | { kind: "casting"; ability: LouhiAbilityId; startedAt: number; completesAt: number };
 
+/** Lausahdus ennen rummun lyöntiä. Reaaliaikaa kuten ääni, joten pelaajan laulun hidastus ei venytä sitä. */
+export interface LouhiChant { variant: 0 | 1; startedAt: number }
+
 export interface LouhiEncounterState {
   battle: LouhiBattlePhase;
   presence: LouhiPresence;
@@ -26,8 +29,10 @@ export interface LouhiEncounterState {
   nextAbilityAt: number;
   /** Pelin aika, jolloin rummutus alkoi (ensimmäinen taistelun tikki); null ennen sitä. */
   battleStartedAt: number | null;
-  /** Pelin aika seuraavalle rummun lyönnille; Infinity, kun rumpua ei lyödä. */
+  /** Pelin aika seuraavalle lausahdukselle, joka päättyy rummun lyöntiin; Infinity, kun rumpua ei lyödä. */
   nextDrumAt: number;
+  /** Käynnissä oleva lausahdus; null, kun Louhi ei lausu. */
+  chant: LouhiChant | null;
   /** Pelin aika viimeisimmälle lyönnille (suolaulu ei ala kesken lyöntiliikkeen). */
   lastDrumAt: number;
 }
@@ -42,15 +47,18 @@ export interface LouhiEncounterConfig {
   bogDamagePerSecond: number;
   /** Louhen suossa vartijoiden asevahinko säilyy normaalina. */
   bogMeleeDamageMultiplier: number;
-  /** Ensimmäinen rummun lyönti taistelun alusta (pelin aikaa, s). */
+  /** Lausahdusten (louhi-spell-1 ja -2) kesto rummun iskuun ja vasaran noston osuus siitä (s). */
+  chantSeconds: readonly [number, number];
+  drumWindup: number;
+  /** Ensimmäinen lausahdus taistelun alusta (pelin aikaa, s). */
   firstDrumDelay: number;
-  /** Lyöntiväli taistelun alussa ja lopussa sekä aika, jossa väli on tihentynyt lopulliseksi (s). */
+  /** Lausahdusten väli taistelun alussa ja lopussa sekä aika, jossa väli on tihentynyt lopulliseksi (s). */
   drumIntervalStart: number;
   drumIntervalEnd: number;
   drumRampSeconds: number;
   /** Lyöntiliikkeen kesto: suolaulu ei ala tämän aikana. */
   drumBusySeconds: number;
-  /** Valmiin suolaulun jälkeen ensimmäinen lyönti aikaisintaan tämän päästä (juuttunut + säe olisi varma osuma). */
+  /** Valmiin suolaulun jälkeen ensimmäinen lausahdus aikaisintaan tämän päästä (juuttunut + säe olisi varma osuma). */
   drumAfterBogSeconds: number;
 }
 export const LOUHI_ENCOUNTER: Readonly<LouhiEncounterConfig> = {
@@ -64,6 +72,8 @@ export const LOUHI_ENCOUNTER: Readonly<LouhiEncounterConfig> = {
   bogSeconds: 4,
   bogDamagePerSecond: 5,
   bogMeleeDamageMultiplier: 1,
+  chantSeconds: [3.5, 4],
+  drumWindup: 0.52,
   firstDrumDelay: 5,
   drumIntervalStart: 20,
   drumIntervalEnd: 10,
@@ -81,6 +91,11 @@ export function drumInterval(elapsed: number, config: Readonly<LouhiEncounterCon
 /** Suolaulun kulunut aika (s) rummutusta varten; null, kun Louhi ei laula. */
 export function bogSongElapsed(state: Pick<LouhiEncounterState, "action">, now: number): number | null {
   return state.action.kind === "casting" ? Math.max(0, now - state.action.startedAt) : null;
+}
+
+/** Lausahduksen numero ja kulunut aika (s) ääntä varten; null, kun Louhi ei lausu. */
+export function chantElapsed(state: Pick<LouhiEncounterState, "chant">, now: number): { variant: 0 | 1; elapsed: number } | null {
+  return state.chant && { variant: state.chant.variant, elapsed: Math.max(0, now - state.chant.startedAt) };
 }
 
 export type LouhiEncounterEvent =
@@ -105,6 +120,8 @@ export type LouhiEncounterEffect =
       meleeDamageMultiplier: number;
     }
   | { kind: "battle-cleared" }
+  /** Louhi aloittaa lausahduksen; ääni soi `chantElapsed`in tahdissa. */
+  | { kind: "chant-started"; variant: 0 | 1 }
   /** Louhi lyö rumpua: engine soittaa lyöntiliikkeen ja lähettää noitasäkeen osumahetkellä. */
   | { kind: "drum-strike" };
 
@@ -124,6 +141,7 @@ export function createLouhiEncounterState(presence: LouhiPresence = "present"): 
     nextAbilityAt: Infinity,
     battleStartedAt: null,
     nextDrumAt: Infinity,
+    chant: null,
     lastDrumAt: -Infinity,
   };
 }
@@ -203,7 +221,7 @@ export function stepLouhiEncounter(
       if (guardsAlive > 0) return { state: { ...state, guardsAlive }, effects: [] };
       const cancelled = cancelCast({ ...state, guardsAlive: 0 }, "battle-cleared", event.now, config);
       return {
-        state: { ...cancelled.state, battle: "cleared", nextAbilityAt: Infinity, nextDrumAt: Infinity },
+        state: { ...cancelled.state, battle: "cleared", nextAbilityAt: Infinity, nextDrumAt: Infinity, chant: null },
         effects: [...cancelled.effects, { kind: "battle-cleared" }],
       };
     }
@@ -232,11 +250,17 @@ export function stepLouhiEncounter(
       if (state.battleStartedAt === null) {
         state = { ...state, battleStartedAt: gameNow, nextDrumAt: gameNow + config.firstDrumDelay };
       }
+      if (state.chant) {
+        // Vasara nousee lausahduksen lopussa, jotta isku osuu heti viimeisen sanan perään.
+        if (event.now < state.chant.startedAt + config.chantSeconds[state.chant.variant] - config.drumWindup) return { state, effects: [] };
+        return { state: { ...state, chant: null, lastDrumAt: gameNow }, effects: [{ kind: "drum-strike" }] };
+      }
       if (gameNow >= state.nextDrumAt) {
         const elapsed = gameNow - (state.battleStartedAt ?? gameNow);
+        const variant = rng() < 0.5 ? 0 : 1;
         return {
-          state: { ...state, lastDrumAt: gameNow, nextDrumAt: gameNow + drumInterval(elapsed, config) },
-          effects: [{ kind: "drum-strike" }],
+          state: { ...state, chant: { variant, startedAt: event.now }, nextDrumAt: gameNow + drumInterval(elapsed, config) },
+          effects: [{ kind: "chant-started", variant }],
         };
       }
       if (
@@ -263,6 +287,7 @@ export function stepLouhiEncounter(
           pendingSleepInterruptBeat: null,
           nextAbilityAt: Infinity,
           nextDrumAt: Infinity,
+          chant: null,
         },
         effects: cancelled.effects,
       };
