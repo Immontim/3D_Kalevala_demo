@@ -1,6 +1,7 @@
 import { SkinnedMesh, Box3, Matrix4, Mesh, Object3D, Quaternion, Raycaster, Vector3 } from "three";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { Fighter, POSES, type FighterLook } from "./fighter";
+import { bowPose, Fighter, POSES, type FighterLook } from "./fighter";
+import { buildBow } from "./hunt/models";
 import { ARROW_COMBAT, arrowDamage } from "./projectileDamage";
 import { segmentEllipsoid, shieldNotchAt } from "./projectileTargets";
 import { blockPoseRate } from "./combat";
@@ -85,6 +86,93 @@ function weaponShot(weapon: Object3D, tip: Vector3): { ray: Raycaster; end: Vect
   const from = point.clone().addScaledVector(normal, 0.06);
   return { ray: new Raycaster(from, normal.clone().negate(), 0, 0.12), end: point.addScaledVector(normal, -0.06) };
 }
+
+it("aseeton hiivintä pysyy matalana ja tukijalka paikallaan pitkän askeleen aikana", async () => {
+  const fighter = await readyLook({ character: "hero", loadout: "sword_shield", heroGear2: true, heroBody2: true });
+  fighter.setEquipmentCarry(false, false, false);
+  const step = (speed: number, sneak: boolean) => {
+    fighter.root.position.z += speed / 60;
+    fighter.animate(POSES.rest, 12, 1 / 60, speed, sneak);
+    return fighter.feetDebug()!;
+  };
+  for (let i = 0; i < 60; i++) step(0, false);
+  const standing = step(0, false);
+  for (let i = 0; i < 60; i++) step(0, true);
+  const rest = step(0, true);
+  expect(standing.hips[1] - rest.hips[1]).toBeGreaterThan(0.2);
+  expect(Math.abs(rest.L[2] - rest.R[2])).toBeGreaterThan(0.32);
+  const sheath = fighter.root.getObjectByName("hero_sheath")!;
+  expect(new Box3().setFromObject(sheath, true).min.y).toBeGreaterThan(0.05);
+  for (let i = 0; i < 60; i++) step(1.5, true);
+  const frames = Array.from({ length: 60 }, () => step(1.5, true));
+  const hips = frames.map(f => f.hips[1]);
+  expect(Math.max(...hips) - Math.min(...hips)).toBeLessThan(0.025);
+  expect(Math.max(...frames.map(f => Math.abs(f.L[2] - f.R[2])))).toBeGreaterThan(0.46);
+  expect(Math.max(...frames.map(f => f.L[1])) - rest.L[1]).toBeLessThan(0.06);
+  const planted = frames.filter(f => f.phase > 0.05 && f.phase < 0.62);
+  expect(planted.length).toBeGreaterThan(20);
+  for (const f of planted) {
+    expect(Math.abs(f.L[1] - rest.L[1])).toBeLessThan(0.01);
+    expect(Math.abs(f.pitch.L)).toBeLessThan(2);
+  }
+  for (let i = 1; i < planted.length; i++) {
+    if (planted[i].phase > planted[i - 1].phase) expect(Math.abs(planted[i].L[2] - planted[i - 1].L[2])).toBeLessThan(0.006);
+  }
+});
+
+it("hiivintä kääntää jousta nuolen ympäri ja säilyttää jänteen nyrkissä", async () => {
+  const fighter = await readyLook({ character: "hero", loadout: "sword_shield", heroBody2: true });
+  const bow = buildBow();
+  fighter.setEquipmentCarry(false, false, false);
+  fighter.setBow(bow.group);
+  fighter.setBowMode(true);
+  const pose = (sneak: boolean, aim: number, draw: number, elev: number) => {
+    fighter.setBowAim(aim, elev, draw);
+    fighter.animate(bowPose(aim, draw, elev), 100, 0.3, 0, sneak);
+    fighter.root.updateMatrixWorld(true);
+    const axis = new Vector3(0, 0, 1).transformDirection(bow.group.matrixWorld);
+    const fist = fighter.fistWorld("R", new Vector3())!;
+    bow.setNock(bow.group.worldToLocal(fist.clone()));
+    const nock = bow.nockWorld(new Vector3());
+    const arrow = bow.group.getWorldPosition(new Vector3()).sub(nock).normalize();
+    if (aim === 1 || (sneak && aim >= 0.6)) {
+      expect(nock.distanceTo(fist)).toBeLessThan(0.01);
+      if (draw >= 0.5) expect(arrow.dot(new Vector3(0, Math.sin(elev), Math.cos(elev)))).toBeGreaterThan(0.995);
+    }
+    return axis;
+  };
+  const carry = pose(true, 0, 0, 0);
+  expect(Math.abs(carry.x)).toBeGreaterThan(0.8);
+  const height = bow.group.getWorldPosition(new Vector3()).y;
+  expect(height - Math.abs(carry.y) * 0.72).toBeGreaterThan(0.12);
+  const hand = fighter.root.getObjectByName("hand_R")!;
+  const prev = hand.getWorldQuaternion(new Quaternion());
+  for (let i = 1; i <= 60; i++) {
+    pose(true, Math.min(i / 30, 1), Math.max(0, i / 30 - 1), 0);
+    const q = hand.getWorldQuaternion(new Quaternion());
+    expect(prev.angleTo(q)).toBeLessThan(0.4);
+    prev.copy(q);
+  }
+  for (const elev of [-0.5, 0, 0.5]) {
+    pose(true, 0.61, 0, elev);
+    for (const draw of [0, 0.5, 1, 0]) {
+      expect(Math.abs(pose(true, 1, draw, elev).x)).toBeGreaterThan(0.94);
+      expect(bow.group.getWorldPosition(new Vector3()).y).toBeGreaterThan(0.4);
+    }
+    expect(Math.abs(pose(false, 1, 1, elev).x)).toBeLessThan(0.01);
+  }
+  // Alaviistoon tähdätessä lyhimmän kierron valinta käänsi ranteen 179° yhdessä ruudussa.
+  pose(false, 1, 0, -0.5);
+  hand.getWorldQuaternion(prev);
+  for (const sneak of [true, false]) {
+    for (let i = 0; i < 80; i++) {
+      fighter.animate(bowPose(1, 0, -0.5), 12, 1 / 60, 0, sneak);
+      const q = hand.getWorldQuaternion(new Quaternion());
+      expect(prev.angleTo(q)).toBeLessThan(0.4);
+      prev.copy(q);
+    }
+  }
+});
 
 describe("Hero 2.0 -kasvot", () => {
   const look = { character: "hero", loadout: "sword_shield", heroFace2: true, heroBody2: true, helmet: true } as const;
