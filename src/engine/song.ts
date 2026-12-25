@@ -10,7 +10,7 @@ import { focusEnemy } from "./enemies";
 import { flash, showMsg, showWorldMessages } from "./hud";
 import { bindings, clearInputs, lockPointer } from "./input";
 import { paused } from "./loop";
-import { beginSongArcs, fadeSongArcs, revealVerse } from "./songArcs";
+import { LANE_LINE, beginSongArcs, fadeSongArcs, revealVerse } from "./songArcs";
 import { fx, g, inputs, sfx } from "./state";
 import { campaignStore, isCampaignVisit, worldRuntime } from "./store";
 import { heroStats, rewardOnce } from "../progression";
@@ -21,7 +21,7 @@ import { camera, setSongLook, world } from "./view";
 
 // ---------- Laulu ----------
 // Kulku: 1) maailma hidastuu, 2) pelaaja ottaa lauluasennon normaalinopeudella,
-// 3) rytmipeli kahdella radalla: hiiren vasen nappi alaradalle, oikea yläradalle, 4) loitsu laukeaa tai ei.
+// 3) rytmipeli kahdella radalla: hiiren vasen nappi vasemmalle radalle, oikea oikealle, 4) loitsu laukeaa tai ei.
 // Jos hidastettu vastustaja ehtii osua, laulu katkeaa heti.
 /** Tietäjän opetus: sama rytmipeli, mutta maailma ei hidastu ja säe näytetään etukäteen. */
 export interface SongLesson { npcId: string; name: string }
@@ -202,17 +202,17 @@ export function startSong(id: SongId, lesson: SongLesson | null = null) {
   const verses = SONGS[id].verses;
   g.songPower = 0; // voima kuluu kokonaan, kävi laululle miten tahansa
   sfx.startDrone();
-  const track = $("track");
-  track.querySelectorAll(".rune, .zone").forEach((r) => r.remove());
+  const tracks = [$("track0"), $("track1")];
+  tracks.forEach((track) => track.replaceChildren());
   const playAt = g.realTime + SONG.intro;
   // Riimut tulevat pareittain, ja parien väliin arvotaan tauko (SONG.pairPause). Rata arvotaan riimuittain.
   const pattern = patternOverride ?? (lesson ? null : g.encounter.songPattern?.(id)) ?? {};
   const notes = songNotes({ own: verses.length, ...pattern }, playAt);
   const add = (cls: string, n: SongNote, text = "") => {
     const d = document.createElement("div");
-    d.className = `${cls} lane${n.lane} ${n.kind}`;
+    d.className = `${cls} ${n.kind}`;
     d.textContent = text;
-    track.appendChild(d);
+    tracks[n.lane].appendChild(d);
     return d;
   };
   const zones = notes.map((n) => add("zone", n));
@@ -236,22 +236,24 @@ export function startSong(id: SongId, lesson: SongLesson | null = null) {
   if (!lesson) g.encounter.onPlayerSongStart?.(id, songListener(id)?.id ?? null);
 }
 
+/** Aika radan yläreunasta osumaviivalle nauhan nopeudella 1 (s): riimu näkyy yhtä kauan ikkunan koosta riippumatta. */
+const LANE_LEAD = 1.67;
+
 export let lastTick = -1;
 export function updateSong() {
   const s = songState;
   if (!s) return;
   if (g.realTime < s.playAt) return; // lauluasento kesken: painallukset eivät vielä laske
   if (!s.shown) { s.shown = true; $("song").classList.remove("hidden"); }
-  const trackW = $("track").clientWidth;
-  const markerX = trackW * 0.25;
-  const pxPerSec = trackW * 0.45 * SONG.speed;
+  const lineY = $("track0").clientHeight * LANE_LINE;
+  const pxPerSec = (lineY / LANE_LEAD) * SONG.speed;
   s.notes.forEach((n, i) => {
     if (songState !== s) return;
-    const x = markerX + (n.at - g.realTime) * pxPerSec;
-    const w = 2 * n.half * pxPerSec;
-    s.runes[i].style.left = `${x}px`;
-    s.zones[i].style.left = `${x - w / 2}px`;
-    s.zones[i].style.width = `${w}px`;
+    const y = lineY - (n.at - g.realTime) * pxPerSec;
+    const h = 2 * n.half * pxPerSec;
+    s.runes[i].style.top = `${y}px`;
+    s.zones[i].style.top = `${y - h / 2}px`;
+    s.zones[i].style.height = `${h}px`;
     if (s.results[i] === null && g.realTime > n.at + n.half) judge(i, false);
   });
   if (songState !== s) return;
@@ -308,7 +310,7 @@ export function judge(i: number, hit: boolean) {
   }
   // Säe singahtaa kaarelleen sankarin ylle (kulta = osuma, tuhka = ohi). Nauhan yläpuolinen
   // säerivi on käytössä vain opetuksessa, jossa tietäjä laulaa seuraavan säkeen etukäteen.
-  revealVerse(note.order, hit);
+  revealVerse(note.order, hit, note.lane);
   if (hit && s.id === "heal" && !s.lesson) {
     // Parannus tulee heti jokaisesta osumasta, joten katkennutkin laulu ehtii auttaa.
     const before = g.player.hp;

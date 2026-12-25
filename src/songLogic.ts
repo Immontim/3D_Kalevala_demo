@@ -105,7 +105,7 @@ export function inZone(offset: number, i: number, count = BASE_RUNES): boolean {
 
 // ---------- Riimuradat ----------
 
-/** Rata: 0 = alasointu (hiiren vasen nappi, alempi rata), 1 = yläsointu (oikea nappi, ylempi rata). */
+/** Rata: 0 = alasointu (hiiren vasen nappi, vasen rata), 1 = yläsointu (oikea nappi, oikea rata). */
 export type SongLane = 0 | 1;
 /** own = laulajan oma riimu, rival = Louhen riimu (ei saa osua), bonus = palauttaa laulun voimaa. */
 export type RuneKind = "own" | "rival" | "bonus";
