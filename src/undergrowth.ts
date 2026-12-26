@@ -116,6 +116,12 @@ const ZONES: Partial<Record<SceneId, readonly Zone[]>> = {
     { plant: "leaf", count: 5, half: [25, 25], gap: 5, pair: 0.3, where: edge(-1.2, 9) },
     { plant: "spruce", count: 6, half: [26, 26], gap: 2.5, where: edge(0, 11) },
   ],
+  // Pääleiri: tiheä reuna, jotta kodat näkyvät metsää vasten eikä tulokujasta näe sivuille.
+  raidercamp: [
+    { plant: "juniper", count: 12, half: [32, 38], gap: 4, pair: 0.4, where: edge(-0.9, 7) },
+    { plant: "spruce", count: 14, half: [33, 38], gap: 2.5, where: edge(-0.8, 10) },
+    { plant: "birch", count: 6, half: [33, 38], gap: 2.5, where: edge(-0.8, 10) },
+  ],
   // Kalmiston kalliokankaalla kataja on luonteva; järvi näkyy yhä kumpareen takaa.
   cairnfield: [
     { plant: "juniper", count: 8, half: [24, 24], gap: 4.5, pair: 0.4, where: (x, z, env) => edge(-0.9, 12)(x, z, env) && !(z > 5 && Math.abs(x) < 14) },

@@ -7,7 +7,7 @@ Kaavio paljastaa juonen käänteet. Pelissä loki näyttää tehtävän sen muka
 ```mermaid
 flowchart TD
   subgraph Home["Poltettu koti"]
-    homestart["Uusi matka: kotiranta on poltettu"] --> family["Etsi äiti ja sisko (jää auki)"]
+    homestart["Uusi matka: kotiranta on poltettu"] --> family["Etsi äiti ja sisko (sisko löytyy pääleiristä, äiti jää auki)"]
     homestart -->|Lähtö kodista| aunt["Äidin tädin, rohtomuorin, asumus paljastuu"]
     aunt --> asksong["Jos Suolaulua ei osata: pyydä muorilta laulua"]
     asksong --> herbbog["Yrttisuo: kalman kyy ja suonsilmän suopursu"]
@@ -34,7 +34,12 @@ flowchart TD
     offer --> sleep["Palaa tietäjän luo ja opi Pohjolan uni"]
     sleep --> louhi["Laula Louhen kalmistolla hänen kuuluvillaan"]
     louhi --> camp["Louhi väistyy ja vainolaisten pääleiri paljastuu"]
-    camp --> won["Viimeisen aallon voitto päättää kampanjan"]
+    louhi --> fury["Valinnainen: tietäjä neuvoo käräjäkiville oppimaan Vihan Vimman"]
+    fury --> camp
+    camp -->|Kaaduit| awake["Leiri on hereillä, porttia ei enää vartioida"]
+    awake --> camp
+    camp --> sister["Kouranen kaatuu: katkaise siskon köydet"]
+    sister --> won["Loppukohtaus muorin luona päättää kampanjan. Äiti on viety Pohjolaan."]
   end
 
   subgraph Heal["Jousineidon haava"]

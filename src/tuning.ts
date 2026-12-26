@@ -150,6 +150,7 @@ export const FIELDS: readonly Field[] = [
   { group: t("tune.group.song"), label: t("tune.field.fadeHeal"), path: "song.fade.heal", min: 0, max: 3, step: 0.1 },
   { group: t("tune.group.song"), label: t("tune.field.fadeSleep"), path: "song.fade.sleep", min: 0, max: 3, step: 0.1 },
   { group: t("tune.group.song"), label: t("tune.field.fadeStrength"), path: "song.fade.strength", min: 0, max: 3, step: 0.1 },
+  { group: t("tune.group.song"), label: t("tune.field.fadeFury"), path: "song.fade.fury", min: 0, max: 3, step: 0.1 },
   { group: t("tune.group.song"), label: t("tune.field.songHits"), path: "song.minHits", min: 1, max: 8, step: 1 },
   { group: t("tune.group.song"), label: t("tune.field.rootTime"), path: "song.rootTimePerHit", min: 0, max: 10, step: 0.05 },
   { group: t("tune.group.song"), label: t("tune.field.bogDot"), path: "song.bogDotPerSec", min: 0, max: 100, step: 1 },

@@ -100,7 +100,7 @@ export function visitSite(state: CampaignState, scene: string, site: string): Ca
 }
 
 const STORY_XP = {
-  "song.heal.learned": 30, "song.sleep.learned": 30, "song.strength.learned": 30,
+  "song.heal.learned": 30, "song.sleep.learned": 30, "song.strength.learned": 30, "song.fury.learned": 30,
   "raiders.defeated": 50, "sage.charmSeen": 30, "archer.healed": 75,
   "louhi.banished": 100, "campaign.won": 100,
 };

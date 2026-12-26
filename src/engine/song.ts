@@ -15,6 +15,7 @@ import { fx, g, inputs, sfx } from "./state";
 import { campaignStore, isCampaignVisit, worldRuntime } from "./store";
 import { heroStats, rewardOnce } from "../progression";
 import { COMBAT } from "../combat";
+import { withModifier } from "../stats";
 import { heroAtPeace } from "./hero";
 import { TALKABLES, nearestTalkable } from "../interact";
 import { camera, setSongLook, world } from "./view";
@@ -57,6 +58,8 @@ export interface SongState {
   endAt: number;
 }
 export let songState: SongState | null = null;
+/** Vihan Vimman vahinkokertoimen tunniste sankarin muuntimissa. */
+export const FURY_MODIFIER = "song:fury";
 
 /** Louhen ja bonusriimun merkit; omat riimut kulkevat RUNES-järjestyksessä. */
 const KIND_RUNES: Record<Exclude<RuneKind, "own">, string> = { rival: "ᚦ", bonus: "ᛋ" };
@@ -226,6 +229,7 @@ export function startSong(id: SongId, lesson: SongLesson | null = null) {
   setSongLook(true, lesson && id === "strength" ? 0.4 : 1);
   $("song").classList.toggle("heal", id === "heal");
   $("song").classList.toggle("strength", id === "strength");
+  $("song").classList.toggle("fury", id === "fury");
   $("songHint").textContent = [
     t(lesson ? "song.lesson.hint" : "song.rhythmHint"),
     notes.some((n) => n.kind === "rival") ? t("song.rivalHint") : "",
@@ -386,6 +390,14 @@ export function endSong(id: SongId, success: boolean, rootTime: number, score: S
   } else if (id === "strength") {
     if (hits > 0) showMsg(t("song.strengthSuccess"), t("song.strengthened", { hits, total, restored: Math.round(restored) }), 2.4);
     else showMsg(t("song.failed"), t("song.rhythmFailed"), 1.6);
+  } else if (id === "fury") {
+    if (success) {
+      const seconds = baseHits(hits, total) * SONG.furySecondsPerHit * effect;
+      g.player.mods = withModifier(g.player.mods, { id: FURY_MODIFIER, stat: "damageDealt", mul: SONG.furyDamage, until: g.gameTime + seconds });
+      flash("#d8542a", 0.3);
+      fx.shake = 0.2;
+      showMsg(t("song.furySuccess"), t("song.furious", { hits, total, percent: Math.round((SONG.furyDamage - 1) * 100), seconds: seconds.toFixed(0) }), 2.4);
+    } else showMsg(t("song.failed"), t("song.rhythmFailed"), 1.6);
   } else if (id === "sleep") {
     if (success) {
       const until = g.gameTime + SONG.sleepSlowSeconds * effect;

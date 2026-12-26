@@ -71,7 +71,7 @@ const SITE_KIND_RULES: Record<SiteInstanceKind, {
 }> = {
   yard: { sceneId: "yard", lifetime: "persistent" },
   smithy: { sceneId: "smithy", lifetime: "persistent" },
-  camp: { sceneId: "clearing", lifetime: "persistent", requiresFlag: CAMP_REQUIRES_FLAG },
+  camp: { sceneId: "raidercamp", lifetime: "persistent", requiresFlag: CAMP_REQUIRES_FLAG },
   raiderCamp: { sceneId: "clearing", lifetime: "persistent" },
   hunt: { sceneId: "wilds", lifetime: "temporary" },
   esker: { sceneId: "esker", lifetime: "temporary" },
@@ -87,7 +87,7 @@ const SITE_KIND_RULES: Record<SiteInstanceKind, {
 
 /**
  * Instanssin 2D-metadata: sama kohtaus ajetaan jokaiselle instanssille omilla parametreillaan.
- * Piha avaa `yard`-kohtauksen; vainolaisten leiri (punainen käsi) avaa `clearing`-taistelun ja on lukossa.
+ * Piha avaa `yard`-kohtauksen; vainolaisten pääleiri (punainen käsi) avaa `raidercamp`-kohtauksen ja on lukossa.
  * Metsästysapaja avaa erämaan ja on kertakäyttöinen (huntGrounds.ts).
  */
 export function instanceSiteDefinition(instance: SiteInstance): MapSiteDefinition {

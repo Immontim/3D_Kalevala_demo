@@ -858,6 +858,67 @@ export class Sfx {
     o.stop(now + 1.0);
   }
 
+  /** Pääleirin torvi: karhea kaksiääninen tuohitorvi. */
+  horn() {
+    if (!this.ctx) return;
+    const ctx = this.ctx, now = ctx.currentTime;
+    for (const [at, freq, len] of [[0, 174, 0.7], [0.75, 233, 1.5]] as const) {
+      const f = ctx.createBiquadFilter();
+      f.type = "lowpass";
+      f.frequency.setValueAtTime(500, now + at);
+      f.frequency.linearRampToValueAtTime(1500, now + at + 0.2);
+      const g = ctx.createGain();
+      g.gain.setValueAtTime(0.0001, now + at);
+      g.gain.exponentialRampToValueAtTime(0.2, now + at + 0.09);
+      g.gain.setValueAtTime(0.2, now + at + len * 0.7);
+      g.gain.exponentialRampToValueAtTime(0.0001, now + at + len);
+      for (const detune of [-7, 6]) {
+        const o = ctx.createOscillator();
+        o.type = "sawtooth";
+        o.detune.value = detune;
+        o.frequency.setValueAtTime(freq * 0.94, now + at);
+        o.frequency.exponentialRampToValueAtTime(freq, now + at + 0.12);
+        o.connect(f);
+        o.start(now + at);
+        o.stop(now + at + len + 0.05);
+      }
+      f.connect(g).connect(this.channels.effects);
+    }
+  }
+
+  /** Kouranen kutsuu tulta: voimistuva kohina ja rätinä varoituksen ajan. */
+  fireKindle(duration: number) {
+    if (!this.ctx) return;
+    const ctx = this.ctx, now = ctx.currentTime;
+    const n = this.noise(duration + 0.2);
+    const f = ctx.createBiquadFilter();
+    f.type = "bandpass";
+    f.Q.value = 0.9;
+    f.frequency.setValueAtTime(180, now);
+    f.frequency.exponentialRampToValueAtTime(900, now + duration);
+    const g = ctx.createGain();
+    g.gain.setValueAtTime(0.02, now);
+    g.gain.exponentialRampToValueAtTime(0.5, now + duration);
+    g.gain.exponentialRampToValueAtTime(0.0001, now + duration + 0.18);
+    n.connect(f).connect(g).connect(this.channels.effects);
+    n.start(now);
+  }
+
+  /** Tuli juoksee: lyhyt humahdus. */
+  fireRush(volume = 1) {
+    if (!this.ctx) return;
+    const ctx = this.ctx, now = ctx.currentTime;
+    const n = this.noise(1.3);
+    const f = ctx.createBiquadFilter();
+    f.type = "lowpass";
+    f.frequency.setValueAtTime(2600, now);
+    f.frequency.exponentialRampToValueAtTime(240, now + 1.1);
+    const g = ctx.createGain();
+    this.env(g, 0.75 * volume, 0.05, 1.1);
+    n.connect(f).connect(g).connect(this.channels.effects);
+    n.start(now);
+  }
+
   swamp() {
     if (!this.ctx) return;
     const ctx = this.ctx;

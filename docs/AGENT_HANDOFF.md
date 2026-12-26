@@ -4,21 +4,26 @@ Pelikoodi ja integraatio. Mallit [Blender-handoffissa](BLENDER_HANDOFF.md).
 
 ## Nykytila
 
-2026-12-25 · pohja `origin/main` `7a2c4d5` · `claude/kirousten-poisto`, commit `git log -1 -- src/version.ts`.
-Tarkista merge päivityksen jälkeen komennolla `git merge-base --is-ancestor claude/kirousten-poisto origin/main`.
+2026-12-25 · pohja `origin/main` `7a163ba` · `claude/paaleiri`, commit `git log -1 -- src/version.ts`.
+Tarkista merge päivityksen jälkeen komennolla `git merge-base --is-ancestor claude/paaleiri origin/main`.
 
-- **Kirousten poisto v10.31.00.** Koodi valmis, ei deployattu, omistaja ei ole testannut. `world/curseDialogue.ts`,
-  `curseText.ts`, `engine/curseRite.ts`, `staffTap.ts` (`tap`-ele). Maksu ja poisto tallentuvat ennen elettä.
-  Selaimessa katsottu: suola, ehyt rengas, neljännekset, Esc. Katsomatta: laituri, englanti, tukossa oleva kivi.
-- **Kaatuminen ja herääminen v10.30.00.** Koodi valmis, ei deployattu, omistaja ei ole testannut. Säännöt puhtaina
-  `map/defeat.ts` (`applyDefeat` = yksi tallennus), tila `CampaignState.wake` ja `stolenGear`. 3D: `engine/defeat.ts`
-  (häivytys, valikkolukko, pakovihje), `engine/wake.ts`, puhe `world/wakeDialogue.ts` + `wakeText.ts`. Kartta ja muut kohtaukset
-  ohjaavat keskeneräiseen heräämiseen. Suora avaus ilman `return=map&site=` jää uusintayritykseen (R).
-  Katsomatta: pelastettujen tuonti, Koivurannan emäntä, naissankari, englanti.
+- **Pääleiri, Kouranen, Vihan Vimma ja siskon pelastus v10.32.00.** Koodi valmis, ei deployattu, omistaja ei ole testannut.
+  Suunnitelma ja päätökset [FINAL_CAMP.md](FINAL_CAMP.md). Kohtaus `raidercamp` (`raiderCampLayout.ts`), kulku `finalCamp.ts`
+  (puhdas tilakone) + `engine/finalCamp.ts`, tietäjä `kouranenFire.ts`, `kouranenSong.ts`, `engine/kouranen.ts`, `fireRun.ts`,
+  loppu `map/homecoming.ts` + `engine/homecoming.ts`, tekstit `finalCampText.ts`. Liput `camp.awake`, `camp.cleared`,
+  `final.homecoming`. Vihjeleirit ovat yhä `clearing`. `ai.guide` = reitti esteiden ohi, `ai.caster` = oma toiminta,
+  `ai.flee` = väistö. Älä vaihda nuotion `light.visible`-arvoa (varjostimet käännetään uudelleen): käytä `campFireStrength`iä.
+  Debug `__game.camp` (`state`, `down("gate")`, `fire()`, `long()`). Selaimessa ajettu alusta loppuruutuun ja häviö
+  debug-kaadoilla, ei oikeana pelinä: **vaikeustaso ja 75 s:n rytmi ovat kokeilematta**, samoin naissankari ja englanti.
+- **Kirousten poisto v10.31.00.** Omistaja ei ole testannut. `world/curseDialogue.ts`, `engine/curseRite.ts`, `staffTap.ts`.
+  Katsomatta: laituri, englanti, tukossa oleva kivi.
+- **Kaatuminen ja herääminen v10.30.00.** Omistaja ei ole testannut. Säännöt `map/defeat.ts` (`applyDefeat` = yksi tallennus),
+  tila `CampaignState.wake` ja `stolenGear`, 3D `engine/defeat.ts` ja `engine/wake.ts`, puhe `world/wakeDialogue.ts`.
+  Suora avaus ilman `return=map&site=` jää uusintayritykseen (R). Katsomatta: pelastettujen tuonti, Koivuranta, englanti.
 - **Hiivintä v10.26.00** Omistajan testi puuttuu. `fighter.ts` LOW_SNEAK, bowArms. Rinteet, naishahmon helma ja vanha huotra testaamatta.
 - **Taistelu** Omistajan testi puuttuu. [Iskut](HERO_2_HANDOFF.md#pisto-ja-sivuisku) ja
   [taisteluaskel](HERO_2_HANDOFF.md#taisteluaskel). `foeDistance` ei huomioi karhua, sikaa eikä Louhea.
-- **Muorin sydänliemi ja Karvakorvan kaveri v10.21.00.** Koodi valmis, ei deployattu, omistaja ei ole testannut.
+- **Muorin sydänliemi ja Karvakorvan kaveri v10.21.00.** Omistaja ei ole testannut.
   `homeDialogue.ts`, `brothText.ts`, `herbNeeds.ts` (`herbs.freshTea` on eri lippu kuin suolaulun `herbs.marshTea`),
   `map/drink.ts`, `engine/dogFriend.ts`. Kyyn voi poimia vain, kun muori odottaa sitä.
 - **Vaatteet** Omistajan testi puuttuu. [Kylä ja matkaväki](VILLAGE_DRESS_GOAL.md#tulokset),
@@ -37,9 +42,9 @@ Tarkista merge päivityksen jälkeen komennolla `git merge-base --is-ancestor cl
   - Suolaulun rummutus ja riimuvitjan lausahdus soivat pelin tilan tahdissa (`audio.ts` `follow`, `loop.ts`). `shaman-drum.mp3`
     on `bogCastSeconds`in mittainen, `chantSeconds` = lausahdusten kesto iskuun: vaihda äänite ja luku yhdessä.
     Lausahdus kulkee reaaliajassa, isku ja vitja pelin ajassa. Rummuniskun lisenssi vahvistamatta (`CREDITS.md`).
-- **Laulun pystyradat v10.27.00.** Koodi valmis, ei deployattu, omistaja ei ole testannut. `songLogic.ts`, `engine/song.ts`.
+- **Laulun pystyradat v10.27.00.** Omistaja ei ole testannut. `songLogic.ts`, `engine/song.ts`.
   Rata 0 = vasen, 1 = oikea; `inputs.beatsQueued`. Paikka `songArcs.ts` `place` (`--song-x`, `--song-side`), `HERO_SHIFT` seuraa
-  laulukameraa. Kokeilu `__game.songPattern({ own, rival, bonus })`. Louhen kaksintaistelu katsomatta.
+  laulukameraa. Kokeilu `__game.songPattern({ own, rival, bonus })`.
 - **Taistelun äänet v10.13.00.** Kuuntelutesti avoinna. `combatSounds.ts`, `audio.ts`, `tools/combat-sounds.py <ffmpeg>`.
 - **Uuden matkan alku, vaiheet 1–4 (v10.09–v10.12).** Omistaja ei ole testannut. Paikat
   `home`, `muori` ja `herbbog` vain uudella matkalla (`placement.ts`, `withHome`). `generator.start` on yhä sijoittelun
@@ -67,7 +72,7 @@ Tarkista merge päivityksen jälkeen komennolla `git merge-base --is-ancestor cl
   lakefarm.*. placeLakeFarmInstance viimeisenä omasta virrastaan myös vanhaan matkaan. Sarvet ilman mallia.
 - **Palautuminen** `combat.ts` hpTick 1/s (`COMBAT.hpRegen`, `hpRegenDelay`), viive 3 s, vain sankari. `Encounter.noShieldRest` estää
   kilven palautumisen aaltojen välissä.
-- **Rotko ja karhu** [integraatio](ROTKO_INTEGRATION.md). Kokeile kohtausoikotiestä. Debug `__game.bear`, `hurtBear`, `resetBear`. Omistaja ei ole testannut korjauksia.
+- **Rotko ja karhu** [integraatio](ROTKO_INTEGRATION.md). Debug `__game.bear`, `hurtBear`, `resetBear`.
   Kätkö `rotko-cache:<siemen>:loot:<i>`.
 - **Kehitys** `progression.ts` johtaa XP:stä tasot 1–8 ja vapaat pisteet. Vahvistettu jako on pysyvä.
   Debug `__map.raiseLevel`, `__game.raiseLevel`.
@@ -82,18 +87,15 @@ Tarkista merge päivityksen jälkeen komennolla `git merge-base --is-ancestor cl
   - `engine/couple.ts`, `coupleCombat.ts`. Puolustus tai pako siemenestä 50/50. Mies torjuu 95 %,
     arvaa suunnan 90 %, ei lyö kahden puristuksessa. Hän sitoo soturit (`holdsFoes`, alle 5 m): vain sankarin
     osuma kääntää. Kauppiaalla läheisyys (2,8 m) kääntää yhä. Nainen vetäytyy (`retreat`) ja palaa voiton jälkeen. Puheet `*_DIALOGUE`. XP +20 kummastakin pelastetusta.
-    `rescueLootRoll` 101/102. Tikari ei ole puettava, seppä ostaa 50.
-  - `engine/trader.ts`, `allyCombat.ts`, `merchantLook.ts`, `traderDialogue.ts`. Ei jousta.
+    - `engine/trader.ts`, `allyCombat.ts`, `merchantLook.ts`, `traderDialogue.ts`. Ei jousta.
     `STAFF_GUARD` ei kulu, `windupHandicap` +0,23 s. Kaatuneen kontti 1/3 (100). Pelastus +40 XP.
   - Debug `__game.couple`, `__game.trader`,
     `?scene=ambush&site=couple-7-n` (puolustus), `couple-2-n` (pako), `trader-19-n`.
 - **Kesäsää.** `world/summer.ts` johtaa sään, märkyyden ja kellon kampanjasta. `summerLighting.ts` ja
   `summerRain.ts` piirtävät 3D:n. Sateen kuuntelutesti avoinna.
   v10.26.01: vesimateriaalit kulkevat `dimSunGlint`in kautta (vain aurinko himmenee, nuotio ei); uusi vesipinta tarvitsee
-  saman. `siteEnvironment` pitää Louhen kalmiston (`cairnfield`) aina sumussa, ei `cairn-b`:tä. Koodi valmis, ei
-  deployattu. Testit (1226), tsc, lint, build ja Clauden selaintesti (sade, sumu, selkeä; ranta, suo, molemmat kalmistot)
-  OK, omistaja ei ole testannut.
-  Testiosoite `?scene=yard&weather=rain&hour=14`, lisävalinnat `mist=1`, `wet=1`, `shade=0..1`.
+  saman. `siteEnvironment` pitää Louhen kalmiston (`cairnfield`) aina sumussa, ei `cairn-b`:tä. Omistaja ei ole testannut.
+  Testi `?scene=yard&weather=rain&hour=14`, lisäksi `mist=1`, `wet=1`, `shade=0..1`.
 - **Ranta ja kannas** `ambushWide.ts`, `ambushLandscape.ts`, `world.ts` → `LAYOUT`. `sideWaterAt`
   huomioi viereiset vedet (ei jokia). `Ai.lurk` 24 m tai sankarin osuma/laukaus.
   Polku ja penkka (`banks`) jatkuvat `WIDE_TRAIL_END`iin (126 m, polkumaskin raja 128 m), kulkualue 58 m:iin.
@@ -103,7 +105,7 @@ Tarkista merge päivityksen jälkeen komennolla `git merge-base --is-ancestor cl
 - **Tehtäväloki** (`world/questJournal.ts`, `docs/QUEST_JOURNAL.md`). Juoniketjut odottavat pelitestiä.
   3D:n kohdepainike käyttää tavallista lähtösääntöä. Se voi tappaa parantamatta jätetyn jousineidon.
 - **Jousiryhmän yhteistyö.** `archerSupport.ts`: 3 laukausta, enintään 10 s, purku lähitaistelijalle 5,2 m:stä.
-  `enemyBow.ts` väistää toverit, mutta lentävä nuoli voi osua heihin. Tiheiden maastojen rytmi odottaa pelitestiä.
+  `enemyBow.ts` väistää toverit, mutta lentävä nuoli voi osua heihin.
 - **Polun kauppias:** `ambush`-maasto `merchant-...`-tunnisteella, väijytysten suojajakso; neidon haavaan lasketaan
   vain vihamieliset. `world/merchantDialogue.ts`, `merchantAdvice.ts`, `merchantTrade.ts` (varasto käyntisiemenestä).
   Savutesti: `?scene=ambush&return=map&site=merchant-42-e-esker`, `__game.merchant`.
@@ -113,25 +115,22 @@ Tarkista merge päivityksen jälkeen komennolla `git merge-base --is-ancestor cl
   kahden soturin Encounter, ei kampanjavoittoa. `raiders.*` tallentaa antajan, arvan, tyhjän käynnin ja voiton;
   `removeFinishedRaiderCamps` poistaa käydyn tyhjän ja ryöstetyn voitetun leirin. 3D tunnistaa leirin lipuista.
   Harjun `hunt-healing` takaa uroksen; uusi sarviretki tietäjältä. Neito: `archer.wounded` kolmannesta
-  polkuväijytyksestä, `song.heal.learned` jommankumman tietäjän vastikkeen ja oppitunnin jälkeen. Matkan rytmiä ei pelattu läpi.
+  polkuväijytyksestä, `song.heal.learned` jommankumman tietäjän vastikkeen ja oppitunnin jälkeen.
 - **Vaihtokauppa.** `marketTrade.ts` (arvio ja vaihto `CampaignStore`n kautta), `marketTradeStock.ts` (siemenestä,
   uusi varasto joka markkinalle, pajan nuolet ja 2 kilpeä 30 päivän jaksoissa). Tinkimissieto 2 hylkäystä ja porttikielto
   nollautuvat seuraavalla markkinalla. Repliikit `marketTradeLines.ts`.
   `smith` varaa paidalle kaksi ehjää rengasta tai palojen kanssa 2¼ ennen tinkimistä. Hansikkaat käyvät hänelle ja `trader`ille.
 - **Väijytykset** ambushMapStep tallentaa chanceSteps ja cooldown, rollPathEncounter lajin (ambush.afterSpecial).
-  Taso 1 nyt 60 XP, vaikeus testaamatta. ambushTerrain.ts ja AMBUSH_SCENERY, vanha tunniste → metsäpolku.
+  ambushTerrain.ts ja AMBUSH_SCENERY, vanha tunniste → metsäpolku.
   Debug `__map.ambushChance`, `__map.setAmbushChance(1)`.
 - **Uusi kohtaus tarvitsee `world.ts`:n kohtausketjuun oman haaran** (muuten pihan aita tulee mukaan).
-- **Sepän paja (`smithyLayout.ts`, `smithyLife.ts`, `world.ts`, `world/content.ts`).** Käynti arpoo
-  työn tai kaupan kokoonpanon. Keihäs maksaa 8 lihaa. Jo maksetut vanhan tallenteen säärisuojat saa
-  puhumalla sepälle, kun keihäs on jo haettu. Sällin
-  kertadialogi paljastaa neidon maatilan. Paljemorphit ja kisällin IK lukevat samaa `actionTime`-kelloa.
+- **Sepän paja (`smithyLayout.ts`, `smithyLife.ts`).** Käynti arpoo kokoonpanon. Paljemorphit ja kisällin IK lukevat
+  samaa `actionTime`-kelloa.
 - **Villisika (`hunt/boar.ts` + `engine/boars.ts`).** Luvut `BOAR`-vakiossa; lyönnit
   `melee.setCreatureStrike`. `g.danger` kumoaa `heroAtPeace`n. Lukitus ei tunne sikaa.
 - **Piha (`content.ts`, `world.ts`, `yardLife.ts`).** Neito terveenä/parannettuna seisoo, haavoittuneena
   makaa vuoteella. `housewifeDialogue(npc)` (`emanta`, `emanta_b`): huhu, kuukausittainen
   apaja, tervehdykset `meetingRules`; ruoka `householdFood`/`theftRule` (`world/instances.ts`).
-  Väen ja eläinten paikat arvotaan käynnittäin (`pickSpot`, `planYardAnimals`; `__world.yard`).
 - **Kohtausmalli (`src/sceneLayout.ts`, puhdas).** `SceneLayout`: kuljettava monikulmio `bounds`, `arena`
   ja polunsuut `exits` (`mapDir`); kuljettava = monikulmio tai polunsuun käytävä, rajaus `clampToWalkable`.
   Konventio: 3D:n −z = pohjoinen, +x = itä.
@@ -148,27 +147,24 @@ Tarkista merge päivityksen jälkeen komennolla `git merge-base --is-ancestor cl
   UI-toimet `OutAction`eina), `engine.ts` (`postEvent`; ei ajastimia eikä ketjureaktioita), `content.ts`
   (**pelin oikea data**). Jokaisella säännöllä ja dialogilla pakollinen `intent`. Konsoli `__world`:
   `flags`, `counters`, `post`, `explain`, `describe()`, `items`. Dialogi 3D:ssä `engine/dialogue.ts`.
-- **3D-esineet.** `sceneInteraction.ts`: Käytä-ele lukitsee katseakselin kohteen (≤ 2,8 m).
-  Pysyvän oton tallennus edeltää 3D-poistoa. `CampaignWorld.sceneItems` säilyttää otot, varkaudet ja
-  `allowed|theft`-poikkeamat. Pudotetuille esineille on datavaraus.
+- **3D-esineet.** `sceneInteraction.ts`: Käytä-ele lukitsee katseakselin kohteen (≤ 2,8 m). Pysyvän oton tallennus edeltää 3D-poistoa. `CampaignWorld.sceneItems` säilyttää otot, varkaudet ja
+  `allowed|theft`-poikkeamat.
 - **Rauhan kävely ja eleet** (`fighter.ts`, `interact.ts`, `engine/{hero,melee,animate}.ts`): rauhassa
   (`heroAtPeace`) iskunappi = `talk`, torjuntanappi = `use`; eleet ovat `gesturePose()`-avainkehyksiä ja
   vaikutus ratkeaa `gestureEffect`issä (`TALK_ZONE` 2,3 m / ±60°). Puhuteltava väki `world.ts`:n `solid()`ista.
 - **Naissankari 3D:ssä.** `PLAYER_LOOK.female`; vartalo `villagers_f.glb`:stä, varusteet `attachFemaleGear`.
-  Keihästä ja kilvetöntä asetta naisella ei katsottu.
 - **lakeside / lakeruin** Syvä vesi estää kulun. Tietäjä padalla, ovella tai laiturilla, koira yleensä lähellä.
   Repliikit eivät saa olettaa tulta. Debug `__world.lake`.
 - **Savutesti:** 3D alkaa painikkeesta `#startBtn`. Piilotetun paneelin mittaus `__game.renderBench(n)`.
-- **Laulun tahmaus heikolla koneella:** shaderisiirto vahvistamatta; jos tahmaa, poista ensin
-  säekaarten `verseGlow` (CSS `drop-shadow`).
+- **Laulun tahmaus heikolla koneella:** poista ensin säekaarten `verseGlow`.
 - **Kartta:** `generateMap` välimuistittaa 16 siementä. `?scene=<id>&return=map` lataa `scene3d.ts`:n.
 - **Kampanjatallennus** (`campaign.ts`, `storage.ts`): `campaign.v14` hyväksyy vain
   `kalevala-generated-30-v2`-kartan. Vanhat ohitetaan hiljaa. Viallinen v14 kopioidaan `campaign.rejected`-avaimeen.
 - **2D↔3D-sillat.** `transition.ts` vähentää nälkäisessä taistelussa HP- ja staminakattoa 20 %,
-  nääntyneenä 40 % ennen pitkävaikutuksia. Vaikutus on idempotentti eikä koske ystävällisiä kohtauksia. Paluukuorma
+  nääntyneenä 40 % ennen pitkävaikutuksia. Paluukuorma
   `laulun-miekka.scene-return.v3` kulutetaan kerran. Valikko, polunsuu ja voitto välittävät
   `revealedSiteIds`-listan käynnin tunnetuista uusista paikoista. `rewards` on tyhjä varaus.
-- **Riippuvuustarkistus:** 2026-12-22: TypeScript 7.1.2 ja Vite 8.4.5 päivitetty, `bun audit` puhdas.
+- **Riippuvuustarkistus:** 2026-12-25: `bun audit` puhdas. Odottaa omistajan lupaa: Vite 8.4.6 (rajojen sisällä).
   Rajojen ulkopuolella: three ja @types/three 0.188 (vaatii oman renderöintitestin).
 - Debug: kartalla `window.__map` (tila, `move`, `enterSite`, paluukuorma),
   3D:ssä `window.__game`. Selainpaneelin fokus voi pysäyttää 3D-pelin.
@@ -210,12 +206,11 @@ Tarkista merge päivityksen jälkeen komennolla `git merge-base --is-ancestor cl
 
 ## Seuraava tehtävä
 
-Omistajan pelitesti häviöstä: kaadu polulla, herää muorin luona ja hae viety varuste seuraavasta väijytyksestä. Onko rangaistus sopiva?
+Omistajan pelitesti pääleiristä: onko portin ja heräämisen rytmi sopiva, ehtiikö tulijuovan väistää ja voittaako Kourasen ilman Vihan Vimmaa?
 
 ## Ei vielä aloiteta
 
 - Muiden aseiden hiivintä ennen niille suunniteltua tehtävää.
-
 - Vuodenajat, oikea pimeys ja säästä riippuvat havainto- tai liikkumissäännöt.
 - Vihollisleireihin hiipiminen ennen metsästyksen säätöä ja erillistä vartijoiden havaintosuunnitelmaa.
 - Louhen muut uudet kyvyt ennen taistelun omistajatestiä.
@@ -235,8 +230,10 @@ Omistajan pelitesti häviöstä: kaadu polulla, herää muorin luona ja hae viet
 - Puhutut repliikit (2026-12-19): tiedosto `assets/voice/<kieli>/<tekstiavain>.mp3`, tekstiavain on repliikin
   pysyvä tunniste. Älä nimeä uudelleen avainta, jolla on puhetiedosto. Ohje `docs/VOICE_LINES.md`.
 - Kilpi kuluu pysyvästi (omistaja 2026-12-12): taistelun jälkeen palautuu 80 % sen aikana kärsitystä vahingosta.
-  Lopputaistelun aaltojen välissä kilpi ei parane, ja elämää ja kestävyyttä palautuu vain 10 (omistaja 2026-12-22). Alle 50 %:n kilpeä ei oteta vaihtokaupassa, ja samasta rajasta kilpeen tulee iso lovi.
+  Lopputaistelussa kilpi ei parane, ja elämää ja kestävyyttä palautuu ryhmien välissä vain 10 (omistaja 2026-12-22). Alle 50 %:n kilpeä ei oteta vaihtokaupassa, ja samasta rajasta kilpeen tulee iso lovi.
   Hajonnut kilpi menetetään. Kilpiä voi kantaa useita, eivätkä ne pinoudu.
+- Pääleiri (omistaja 2026-12-25): porttivahdit pysyvät poissa ja leiri on hereillä uudella yrityksellä; ryöstö vie vain ruoan ja pronssin.
+  Kouranen on tietäjäsuvusta, ja nokimerkki on suvun merkki. Ei yötä eikä hiivintää leirissä.
 - Häviö (omistaja 2026-12-25): sankari herää 3 päivän päästä muorin pihalta, tai löydetyssä talossa, jos muoria ei ole tavattu.
   Soturit vievät ruoat, pronssin, kilven kädestä ja yhden arvotun aseen tai suojan; viety varuste on seuraavien väijyjien
   saaliina. Jousi, nuolet, kontti, kengät, noitakalu, suola, kätkö, laulut ja kokemus säilyvät. Eläin ei ryöstä. Kylläisyys ≥ 60.

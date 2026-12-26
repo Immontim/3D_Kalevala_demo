@@ -412,3 +412,11 @@ Rotkolaakson kallioseinät, lippa, lohkareet, louhikko ja aarniokuuset. Geometri
 `forest_leaves_02` (CC0), kuusen kaarna `fir_tree_01` (CC0) ja oma oksakorttiatlas kuten `forest.glb`:ssä. Omistajan
 valokuvat (Kolvananuuro, Orinoro, Pirunkirkko) olivat vain muodon ja tunnelman viite; niitä ei ole jäljennetty eikä
 käytetty tekstuurina. Ei uusia ulkopuolisia lähteitä.
+
+## `paaleiri.glb`, `kouranen.glb` ja `sisko.glb`
+
+Vainolaisten pääleirin jurtat, arkut, ryöstösaalis, murrokset, vankikatos, asepuu ja nokipaalu sekä Kouranen, hänen sauvansa ja
+sankarin pikkusisko. Geometria, painot, leikkeet ja kuviot itse tehty Blenderissä (skriptit `assets-src/blender/paaleiri.py`,
+`char_kouranen.py`, `char_sisko.py`, `camp_folk.py`); hahmojen vartalot, kasvot ja luusto tulevat pelin omista hahmoista. Nahan,
+kaarnan ja kankaan rakenne samoista Poly Havenin (CC0) tekstuureista kuin muissa malleissa. Omistajan jurttakuva oli vain
+tyyliviite; sitä ei ole jäljennetty eikä käytetty tekstuurina. Ei uusia ulkopuolisia lähteitä.

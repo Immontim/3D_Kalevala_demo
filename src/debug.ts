@@ -9,7 +9,10 @@ import { tmpB } from "./engine/animate";
 import { peace } from "./engine/encounter";
 import { addEnemy, focusEnemy, lockTarget, startEncounter } from "./engine/enemies";
 import { bindings, strikeHeld } from "./engine/input";
+import { finalCampDebug, finalCampDown } from "./engine/finalCamp";
+import { kouranenTest } from "./engine/kouranen";
 import { killActor, wearShield } from "./engine/melee";
+import type { CampFighter } from "./finalCamp";
 import { breakPlayerHelmet, refreshHeroLook, setPlayerShieldCondition } from "./engine/hero";
 import { campaignStore } from "./engine/store";
 import { exitState } from "./engine/exit";
@@ -126,6 +129,13 @@ export function initDebug() {
     /** Asettaa kestävyydet (savutestit); null jättää ennalleen. */
     /** Savutesti: kaataa kaikki elävät vastustajat kuin kuolettavalla iskulla (aalto etenee, viimeinen aalto voittaa). */
     killEnemies() { for (const e of [...g.enemies]) { e.hp = 0; killActor(e, false); } return g.enemies.length; },
+    /** Pääleiri: vaihe ja väki. `camp.down("gate")` kaataa ryhmän, `camp.fire()` ja `camp.long()` käynnistävät Kourasen loitsut. */
+    camp: {
+      get state() { return finalCampDebug(); },
+      down(who?: CampFighter) { finalCampDown((e) => { e.hp = 0; killActor(e, false); }, who); return finalCampDebug().phase; },
+      fire() { return kouranenTest("fire"); },
+      long() { return kouranenTest("long"); },
+    },
     /** Kampanjan kilven kunto 0–1; palauttaa kulumisvaiheen 0–4 (null = ei kampanjan kilpeä). */
     shieldCondition(c: number) { return setPlayerShieldCondition(c); },
     /** Rikkoo sankarin kypärän kuten 25 %:n osuma; palauttaa kampanjan päähineen. */

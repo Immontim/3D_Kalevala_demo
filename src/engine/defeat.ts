@@ -32,7 +32,7 @@ function defeatCause(): DefeatCause {
   if (raiderCampState.active) return "camp";
   if (ARENA === "cairnfield") return "louhi";
   if (ARENA === "herbbog") return "viper";
-  return ARENA === "clearing" || ARENA === "homestead" ? "final" : "beast";
+  return ARENA === "raidercamp" || ARENA === "clearing" || ARENA === "homestead" ? "final" : "beast";
 }
 
 const TITLES: Record<Exclude<DefeatCause, "beast">, TextKey> = {

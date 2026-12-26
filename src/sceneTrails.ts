@@ -8,6 +8,7 @@ import { HERB_TRAIL } from "./herbBogLayout";
 import { MARKET_SQUARE } from "./marketLayout";
 import { noise2 } from "./noise";
 import { SAGE_TRAILS } from "./sageHomeLayout";
+import { CAMP_GATE } from "./raiderCampLayout";
 import { ROTKO_HEAD_Z, rotkoCenter } from "./rotkoLayout";
 import { AMBUSH_RZ, sceneLayout, type SceneExit, type Vec2 } from "./sceneLayout";
 
@@ -98,6 +99,14 @@ export function sceneTrails(scene: SceneId, ambush: AmbushVariant | boolean = fa
     ], 56)];
   }
   if (scene === "ambush" && ambushOnEsker) return [AMBUSH_ESKER_PATH];
+  if (scene === "raidercamp") {
+    // Yksi polku metsästä murroksen aukon läpi päänuotiolle.
+    const [exit] = exits;
+    return [curve([
+      { x: 0.8, z: -0.6 }, { x: 1.2, z: 4 }, CAMP_GATE, { x: 0.9, z: 16 }, exitPoint(exit, -4), exitPoint(exit, 3),
+      exitPoint(exit, 16, 2), exitPoint(exit, 40, -4), exitPoint(exit, 66, -2),
+    ], 60)];
+  }
   if (scene === "herbbog") return [curve([...HERB_TRAIL], 40)];
   if (scene === "rotko") {
     // Kuivunut puronuoma mutkittelee rotkon pohjaa pitkin polunsuulta lipan eteen.

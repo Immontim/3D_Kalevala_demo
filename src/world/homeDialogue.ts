@@ -4,6 +4,7 @@ import type { TextKey } from "../i18n";
 import type { CampaignState } from "../map/campaign";
 import { HERB_BOG_SITE_ID, MUORI_SITE_ID } from "../map/sites";
 import { BROTH_MEAT, FRESH_PLANT_FLAG } from "./herbNeeds";
+import { withHomecoming } from "./finalDialogue";
 import { withWake } from "./wakeDialogue";
 import type { Condition, Dialogue, DialogueChoice, DialogueNode, Effect, Rule } from "./types";
 
@@ -122,7 +123,7 @@ const TOPICS: DialogueChoice[] = [
 ];
 const answer = (key: string): DialogueNode => ({ text: lines(key), choices: [...TOPICS, ...LEAVE] });
 
-export const MUORI_DIALOGUE: Dialogue = withWake({
+export const MUORI_DIALOGUE: Dialogue = withHomecoming(withWake({
   id: "muori.muori",
   sceneId: "muori",
   npcId: "muori",
@@ -156,7 +157,7 @@ export const MUORI_DIALOGUE: Dialogue = withWake({
     // Kehu kuullaan kerran heti opetuksen jälkeen.
     taught: { text: lines("dialogue.muori.taught"), choices: [...TOPICS, ...LEAVE].map((choice) => ({ ...choice, effects: [...(choice.effects ?? []), { kind: "setFlag", flag: "muori.songTaught", value: false }] })) },
   },
-});
+}));
 
 export const HOME_DIALOGUES: readonly Dialogue[] = [...CLUE_DIALOGUES, MUORI_DIALOGUE];
 

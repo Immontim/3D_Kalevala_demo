@@ -36,6 +36,7 @@ import { clearCampaign, loadCampaignReport, newCampaign, saveCampaign } from "./
 import { riverTile, shoreEdgeTurns, terrainFrame, waterShoreMask, type AtlasFrame } from "./tiles";
 import { consumeSceneReturn } from "./transition";
 import { wakeScene, withoutWake } from "./defeat";
+import { homecomingScene, withoutHomecoming } from "./homecoming";
 import type { MapDir } from "../sceneLayout";
 import {
   AMBUSH_COOLDOWN_COUNTER,
@@ -63,7 +64,7 @@ import { questJournalEntries } from "../world/questJournal";
 const TILE = 48;
 const VIEW_COLS = 17;
 const VIEW_ROWS = 13;
-const SCENE_SHORTCUTS = ["yard", "smithy", "lakeside", "lakeruin", "cairnfield", "clearing", "homestead", "wilds", "esker", "ambush", "market", "sagehome", "lakefarm", "home", "muori", "herbbog", "rotko"] as const satisfies readonly SceneId[];
+const SCENE_SHORTCUTS = ["yard", "smithy", "lakeside", "lakeruin", "cairnfield", "clearing", "homestead", "wilds", "esker", "ambush", "market", "sagehome", "lakefarm", "home", "muori", "herbbog", "raidercamp", "rotko"] as const satisfies readonly SceneId[];
 
 const HERO_FRAME: Record<MapDirection, [number, number]> = {
   up: [0, 2], right: [1, 2], down: [2, 2], left: [3, 2],
@@ -410,7 +411,7 @@ function siteMessage(siteId: string | undefined, fallback: string) {
   if (scene === "yard") return t("map.yardFound");
   if (scene === "smithy") return t("map.smithyFound");
   if (scene === "lakeside") return t("map.lakesideFound");
-  if (scene === "clearing") return t("map.campfireFound");
+  if (scene === "clearing" || scene === "raidercamp") return t("map.campfireFound");
   if (scene === "cairnfield") return t("map.cairnfieldFound");
   if (scene === "market") return t("map.marketFound");
   if (scene === "sagehome") return t("map.sagehomeFound");
@@ -914,7 +915,7 @@ function renderMap() {
         if (sceneId === "yard" || sceneId === "lakefarm") sprite(ctx, [2, 1], px, py);
         if (sceneId === "smithy") imageTile(ctx, smithySite, px, py);
         if (sceneId === "lakeside") sprite(ctx, [3, 1], px, py);
-        if (sceneId === "clearing") drawRedHand(ctx, px, py);
+        if (sceneId === "clearing" || sceneId === "raidercamp") drawRedHand(ctx, px, py);
         if (sceneId === "cairnfield") drawCairnSite(ctx, px, py, siteId === LOUHI_CAIRN_ID);
         if (sceneId === "wilds") drawHuntSite(ctx, px, py);
         if (sceneId === "esker") drawHuntSite(ctx, px, py, true);
@@ -1009,9 +1010,9 @@ export function initMap() {
   // Tutkittu tyhjä leiri ja tyhjennetty täysi leiri poistuvat kartalta ennen ensimmäistä piirtoa.
   campaign = removeFinishedRaiderCamps(loaded.campaign);
   // Häviön jälkeen matka jatkuu heräämisestä, vaikka sivu olisi ladattu kesken häivytyksen.
-  const wake = wakeScene(campaign);
+  const wake = wakeScene(campaign) ?? homecomingScene(campaign);
   if (wake && saveCampaign(campaign)) { location.replace(sceneUrl(location.href, wake.scene, true, wake.site).href); return; }
-  campaign = withoutWake(campaign);
+  campaign = withoutHomecoming(withoutWake(campaign));
   const generated = rebuildJourneyMap();
   campaign = advanceMarket(advanceHuntGrounds(campaign, journeyMap, generated.start), journeyMap, generated.start);
   refreshMapFeature();

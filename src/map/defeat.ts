@@ -80,6 +80,13 @@ export function robHero(state: CampaignState, roll: number, spareLast = false): 
 /** Ryöstäjät vievät tavarat, eläin ei. */
 export const robs = (cause: DefeatCause) => cause !== "beast" && cause !== "viper";
 
+/** Pääleirissä viedään vain ruoka ja pronssi: uusi yritys ei saa kaatua siihen, että varusteet jäivät leiriin. */
+export function robPouch(state: CampaignState): RobberyResult {
+  const { inventory } = state.player;
+  const stacks = inventory.stacks.filter(({ itemId }) => !isFood(itemId) && !BRONZE.has(itemId));
+  return { state: { ...state, player: { ...state.player, inventory: { ...inventory, stacks } } }, stolen: [], needle: false };
+}
+
 /** Ketkä voivat olla tuojia. Pelastuskohtauksesta selvinnyt matkalainen tuo aina itse. */
 export function rescuers(state: CampaignState, cause: DefeatCause, companion: "trader" | "couple" | null = null): Rescuer[] {
   const { flags } = state.engine;
@@ -125,7 +132,7 @@ export function applyDefeat(state: CampaignState, defeat: Defeat): CampaignState
   let { cause } = defeat;
   const robbed = robs(cause);
   const atMuori = site.id === MUORI_SITE_ID;
-  const robbery = robbed ? robHero(state, rolls[0], !atMuori) : { state, stolen: [], needle: false };
+  const robbery = cause === "final" ? robPouch(state) : robbed ? robHero(state, rolls[0], !atMuori) : { state, stolen: [], needle: false };
   const { player } = robbery.state;
   // Kyyn purema on muorin oma kertomus: muualla sankarin toivat kylän miehet.
   if (cause === "viper" && !atMuori) cause = "beast";

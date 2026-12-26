@@ -27,6 +27,11 @@ export const MUORI_WAKE_SPOTS: Record<"door" | "dig", Place> = {
   dig: { x: 1.6, z: 7.6, yaw: 0.4 },
 };
 
+/** Loppukohtaus: sankari ja sisko ovat tulleet polulta tulen ääreen, muori hämmentää pataa. Sisko jää pihaan myös myöhemmin. */
+export const MUORI_HOMECOMING: { hero: { x: number; z: number }; sister: Place } = {
+  hero: { x: 1.1, z: -2.0 }, sister: { x: 3.5, z: -1.7, yaw: -0.45 },
+};
+
 /** Muorin puuhapaikat: hän hämmentää pataa, lajittelee rohtoja ja kohentaa kuivuvia nippuja. */
 export const MUORI_SPOTS: Record<"pot" | "table" | "rack", Place> = {
   pot: { x: MUORI_FIRE.x - 0.95, z: MUORI_FIRE.z + 0.35, yaw: Math.atan2(0.95, -0.35) },

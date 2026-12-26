@@ -36,6 +36,8 @@ export interface Encounter {
   afterPlayerSongInterrupted?(): void;
   /** Vahingoittumaton kohtauskohde voi kuluttaa pelaajan iskun. */
   onPlayerStrike?(attacker: Actor, combatTarget: Actor | null): boolean;
+  /** Palaako sankarin nuoli ilmassa tässä kohdassa. `from` = ampumapaikka. */
+  burnsArrow?(from: { x: number; z: number }, at: { x: number; y: number; z: number }): boolean;
   /** Laulun opetus päättyi; kutsutaan ennen kuin tulos kirjataan ja opettajan dialogi avautuu. */
   onLessonEnd?(songId: SongId): void;
   /** Maailmasääntö poisti paikallisen hahmon kesken kohtaamisen. */

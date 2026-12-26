@@ -11,6 +11,7 @@ import { GAME_WORLD } from "./content";
 import { resolveSiteId } from "./instances";
 import { recordAmbushEncounter } from "./progress";
 import { questJournalEntries } from "./questJournal";
+import { withFlag } from "./state";
 import { createWorldRuntime, type ActiveDialogue } from "./runtime";
 
 function journey(seed = 42) {
@@ -57,8 +58,15 @@ describe("tehtäväloki", () => {
     expect(entry("sleep-of-pohjola")?.site?.id).toBe("cairnfield");
     world.post({ type: "song.performed", context: "cast", success: true, hits: 8, sceneId: "cairnfield", songId: "sleep", nearNpcId: "louhi" });
     expect(entry("sleep-of-pohjola")?.site?.id).toBe("camp");
-    world.post({ type: "battle.won", sceneId: "clearing", wave: 5 });
+    expect(entry("fury-song")?.site?.id).toBe("lakeside");
+    store.update((state) => ({ ...state, engine: withFlag(state.engine, "sage.furyTold", true) }));
+    expect(entry("fury-song")?.text).toContain("Käräjäkivien");
+    store.update((state) => ({ ...state, engine: withFlag(state.engine, "camp.awake", true) }));
+    expect(entry("sleep-of-pohjola")?.text).toContain("hereillä");
+    world.post({ type: "battle.won", sceneId: "raidercamp", wave: 5 });
     expect(entry("sleep-of-pohjola")).toBeUndefined();
+    expect(entry("fury-song")).toBeUndefined();
+    expect(entry("find-family")?.text).toContain("Pohjolaan");
   });
 
   it("muistuttaa kotitalon kätköön jätetystä noitakalusta", () => {

@@ -4,6 +4,7 @@ import * as SkeletonUtils from "three/examples/jsm/utils/SkeletonUtils.js";
 import charactersUrl from "../assets/characters.glb?url";
 import villagersFUrl from "../assets/villagers_f.glb?url";
 import pohjaTanakkaUrl from "../assets/pohja_tanakka.glb?url";
+import kouranenUrl from "../assets/kouranen.glb?url";
 import pohjaHoikkaUrl from "../assets/pohja_hoikka.glb?url";
 import pohjaDressUrl from "../assets/pohja_dress.glb?url";
 import kirveetUrl from "../assets/kirveet.glb?url";
@@ -330,15 +331,17 @@ export interface TravellerBody {
 }
 export type { Loadout };
 /** Pohjan soturin vartalo omasta tiedostostaan (docs/POHJA_WARRIORS.md): tanakka 1,58 m, hoikka 1,86 m. */
-export type PohjaBuild = "tanakka" | "hoikka";
-export const POHJA_BUILDS: readonly PohjaBuild[] = ["tanakka", "hoikka"];
+export type PohjaWarriorBuild = "tanakka" | "hoikka";
+/** Kouranen on oma hahmonsa (kouranen.glb): asu on mallissa, eikä häntä arvota sotureihin. */
+export type PohjaBuild = PohjaWarriorBuild | "kouranen";
+export const POHJA_BUILDS: readonly PohjaWarriorBuild[] = ["tanakka", "hoikka"];
 /** Nutun väri uusilla Pohjan vartaloilla. */
 export type PohjaTunic = "vaalea" | "tumma";
 export const POHJA_TUNICS: readonly PohjaTunic[] = ["vaalea", "tumma"];
 /** Kirves (assets/kirveet.glb): parrakas ja karjalainen leviäväterä. */
 export type AxeModel = "parta" | "karjala";
 export const AXE_MODELS: readonly AxeModel[] = ["parta", "karjala"];
-const POHJA_URLS: Record<PohjaBuild, string> = { tanakka: pohjaTanakkaUrl, hoikka: pohjaHoikkaUrl };
+const POHJA_URLS: Record<PohjaBuild, string> = { tanakka: pohjaTanakkaUrl, hoikka: pohjaHoikkaUrl, kouranen: kouranenUrl };
 
 export interface FighterLook {
   character: CharacterId;
@@ -750,6 +753,8 @@ export class Fighter {
   private weaponModel: THREE.Object3D | null = null;
   /** Kävelysauvan liuku otteessa; null muilla aseilla. */
   private staffHolder: THREE.Group | null = null;
+  /** Kourasen sauva vasemmassa kädessä; putoaa kaatuessa. */
+  private sageStaff: THREE.Group | null = null;
   /** Kirveen ranteenkierto varren ympäri (rad) ja sen ryhmä; null muilla aseilla. */
   private axeRoll: THREE.Group | null = null;
   private axeRollAngle = 0;
@@ -923,7 +928,7 @@ export class Fighter {
       pilot ? loadGltf(heroShieldUrl).catch(() => null) : null,
       look.heroGear2 && maleHero ? loadHeroGear() : undefined,
       (look.heroBody2 || look.heroFace2) && maleHero ? loadHeroClothing(look) : undefined,
-      look.character === "pohja" && !look.traveller ? loadGltf(pohjaDressUrl).catch(() => loadGltf(pohjaDressUrl)).catch((e) => {
+      look.character === "pohja" && !look.traveller && look.build !== "kouranen" ? loadGltf(pohjaDressUrl).catch(() => loadGltf(pohjaDressUrl)).catch((e) => {
         console.warn("Pohjan soturien vaatteet eivät latautuneet, käytetään vanhoja.", e);
       }) : undefined,
       look.character === "urho" ? loadFolkDress("urho", loadGltf) : null])
@@ -1017,7 +1022,7 @@ export class Fighter {
     }
     if (shoePart && useModular && !build && this.look.shoes !== false) attachPart(clone, shoesSource!, shoePart, bodyName);
     // Uuden helman alla reisi mahtuu liikkumaan, joten kilpitorjunnan koko askel on käytössä.
-    if (pohjaDress && dressPohja(clone, pohjaDress, build ?? "pohja", bodyName, this.look)) this.braceK = 1;
+    if (pohjaDress && build !== "kouranen" && dressPohja(clone, pohjaDress, build ?? "pohja", bodyName, this.look)) this.braceK = 1;
     if (folkDress && dressFolk(clone, folkDress, bodyName)) this.braceK = 1;
     const hasTunic = clothes && useModular && dressHero(clone, bodyName, clothes);
     if (hasTunic) this.braceK = 1;
@@ -1168,6 +1173,18 @@ export class Fighter {
       if (this.look.needle && weaponName === "sword") weaponModel.scale.x *= 0.6;
       this.weapon.add(weaponModel);
       this.weaponModel = weaponModel;
+    }
+    const sageStaff = build === "kouranen" ? clone.getObjectByName("kourasen_sauva") : undefined;
+    if (sageStaff) {
+      // Tietäjän sauva vasempaan nyrkkiin samassa kehyksessä kuin ase oikeassa (ote origossa, varsi +z).
+      const left = this.bones.get("hand_L")!, inv = left.canon.clone().invert();
+      this.sageStaff = new THREE.Group();
+      this.sageStaff.quaternion.copy(inv);
+      this.sageStaff.position.copy(vTmp.set(-GRIP.x, GRIP.y, GRIP.z).applyQuaternion(inv));
+      sageStaff.removeFromParent();
+      sageStaff.position.set(0, 0, 0);
+      this.sageStaff.add(sageStaff);
+      left.bone.add(this.sageStaff);
     }
     if (this.look.loadout === "sword_shield") {
       const shield = shieldSource?.clone() ?? equip[`shield_${this.look.character}`];
@@ -1346,6 +1363,10 @@ export class Fighter {
     if (this.meleeReady && this.weaponModel?.parent === this.weapon) {
       // Aseen pituusakseli on sen oma z: maassa se on vaakasuorassa.
       out.push(new DroppedProp(this.weapon, toSide(-1), { long: new THREE.Vector3(0, 0, 1), rest: 0.03 }));
+    }
+    if (this.sageStaff) {
+      out.push(new DroppedProp(this.sageStaff, toSide(1), { long: new THREE.Vector3(0, 0, 1), rest: 0.04 }));
+      this.sageStaff = null;
     }
     if (this.shieldReady && this.hasShield && this.shieldHolder && this.shieldModel?.parent === this.shieldHolder) {
       // Kilven pinnan normaali pidikkeen koordinaateissa.
@@ -1554,7 +1575,7 @@ export class Fighter {
     for (const side of ["R", "L"] as const) {
       const s = side === "R" ? 1 : -1;
       const b = this.bones.get(`hand_${side}`)!;
-      const ch = this.look.traveller && clone.getObjectByName("mount_kavelysauva") ? staffChannel(clone) : this.look.female ? GRIP_CHANNEL_F : build ? GRIP_CHANNEL_POHJA[build] : GRIP_CHANNEL;
+      const ch = this.look.traveller && clone.getObjectByName("mount_kavelysauva") ? staffChannel(clone) : this.look.female ? GRIP_CHANNEL_F : build && build !== "kouranen" ? GRIP_CHANNEL_POHJA[build] : GRIP_CHANNEL;
       const pW = clone.localToWorld(ch.p.clone().setX(ch.p.x * s));
       const dW = ch.d.clone().setX(ch.d.x * s).transformDirection(clone.matrixWorld);
       const rest = b.bone.getWorldQuaternion(new THREE.Quaternion()).premultiply(bodyInv);
@@ -2995,7 +3016,7 @@ export const AXE_ARM = new Map<Pose, Partial<Pose>>([
   [POSES.guard, { rShX: -0.4, rShZ: -0.15, rEl: -1.95, rHandX: 1.15, rHandY: 0 }],
 ]);
 /** Pohjan uusien vartaloiden otekanavat (docs/POHJA_WARRIORS.md, mitattu Blenderissä, pelin koordinaatit). */
-const GRIP_CHANNEL_POHJA: Record<PohjaBuild, { p: THREE.Vector3; d: THREE.Vector3 }> = {
+const GRIP_CHANNEL_POHJA: Record<PohjaWarriorBuild, { p: THREE.Vector3; d: THREE.Vector3 }> = {
   tanakka: { p: new THREE.Vector3(-0.4026, 0.7364, 0.0981), d: new THREE.Vector3(0.3324, -0.0135, 0.9431).normalize() },
   hoikka: { p: new THREE.Vector3(-0.3855, 0.884, 0.1277), d: new THREE.Vector3(0.2781, -0.1217, 0.9528).normalize() },
 };

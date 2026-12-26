@@ -1,7 +1,7 @@
 /** Sovelluksen kevyet kartta- ja 3D-reitit. Tämä moduuli ei riipu 3D-moottorista. */
 import { isMerchantSite } from "../ambushTerrain";
 
-export const SCENE_IDS = ["clearing", "homestead", "yard", "smithy", "lakeside", "lakeruin", "cairnfield", "wilds", "esker", "ambush", "market", "sagehome", "rotko", "lakefarm", "home", "muori", "herbbog"] as const;
+export const SCENE_IDS = ["clearing", "homestead", "yard", "smithy", "lakeside", "lakeruin", "cairnfield", "wilds", "esker", "ambush", "market", "sagehome", "rotko", "lakefarm", "home", "muori", "herbbog", "raidercamp"] as const;
 export type SceneId = (typeof SCENE_IDS)[number];
 export type SceneKind = "battle" | "friendly";
 
@@ -24,6 +24,8 @@ export const SCENE_KINDS: Record<SceneId, SceneKind> = {
   muori: "friendly",
   // Yrttisuo: kyy on riistaeläimen tapaan vaara (`g.danger`), ei aaltotaistelu.
   herbbog: "friendly",
+  // Pääleiri (docs/FINAL_CAMP.md): loppukohtaus, jossa leiri herää.
+  raidercamp: "battle",
   // Rotkolaakso: karhu on riistaeläimen tapaan vaara (`g.danger`), ei aaltotaistelu.
   rotko: "friendly",
 };
@@ -69,7 +71,8 @@ export function parseAppRoute(value: URL | string): AppRoute {
   const site = url.searchParams.get("site");
   return {
     mode: "scene",
-    scene,
+    // Kesken jäänyt vanha osoite: pääleiri oli ennen samassa kohtauksessa kuin vihjeleirit.
+    scene: scene === "clearing" && site === "camp" ? "raidercamp" : scene,
     returnToMap: url.searchParams.get("return") === "map",
     site: site !== null && SITE_PATTERN.test(site) ? site : null,
   };

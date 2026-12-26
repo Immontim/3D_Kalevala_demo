@@ -13,6 +13,8 @@ import firesUrl from "../assets/fires.glb?url";
 import kotitaloUrl from "../assets/kotitalo.glb?url";
 import muoriUrl from "../assets/muori.glb?url";
 import muorinkotaUrl from "../assets/muorinkota.glb?url";
+import paaleiriUrl from "../assets/paaleiri.glb?url";
+import siskoUrl from "../assets/sisko.glb?url";
 import lakeruinUrl from "../assets/lakeruin.glb?url";
 import cairnfieldUrl from "../assets/cairnfield.glb?url";
 import smithyUrl from "../assets/smithy.glb?url";
@@ -56,7 +58,7 @@ import matkanainenUrl from "../assets/matkanainen.glb?url";
 import kulkukauppiasUrl from "../assets/kulkukauppias.glb?url";
 import { travellerOutfit, travellerOutfitCount, type TravellerId } from "./travellerOutfit";
 import type { MarketGuests } from "./map/marketSeason";
-import { animalDebug, animalPose, dogGreetNext, folkBody, folkDebug, folkPath, equipVillagerSword, loadGltf, setFolkNav, spawnAnimal, spawnVillager, updateFolk, vanishVillager, villagerWorkState, type VillagerDef } from "./folk";
+import { animalDebug, animalPose, clipVillager, dogGreetNext, folkBody, folkDebug, folkPath, equipVillagerSword, loadGltf, setFolkNav, spawnAnimal, spawnVillager, updateFolk, vanishVillager, villagerWorkState, type VillagerDef } from "./folk";
 import type { ClipSet } from "./clipVillager";
 import type { DogConfig, DogPlace } from "./dogLife";
 import type { PigPen } from "./pigLife";
@@ -99,7 +101,8 @@ import {
   FARM_SHORE_SHIFT, FARM_SLOPE, FARM_TABLE, FARM_TODDLER_SPOTS, FARM_TREES, FARM_TROUGH, farmLocal, penPanels, type Place,
 } from "./lakeFarmLayout";
 import { HERB_POOLS, HERB_PROPS, HERB_PLANT, VIPER_DEN, herbBogMix, herbHummock, herbRim } from "./herbBogLayout";
-import { MUORI_FIRE, MUORI_HOUSE, MUORI_PORCH, MUORI_RACK, MUORI_SEAT, MUORI_SPOTS, MUORI_WAKE_SPOTS, MUORI_TABLE, MUORI_TREES } from "./muoriLayout";
+import { MUORI_FIRE, MUORI_HOMECOMING, MUORI_HOUSE, MUORI_PORCH, MUORI_RACK, MUORI_SEAT, MUORI_SPOTS, MUORI_WAKE_SPOTS, MUORI_TABLE, MUORI_TREES } from "./muoriLayout";
+import { BARRICADES, CAMP_ARENA, CAMP_FIRES, CAMP_HOUSES, CAMP_PROPS, CAMP_STONE, CAMP_TREES, PRISON } from "./raiderCampLayout";
 import { buildCoveredBody, buildMark, buildSootPrints, buildTrunkMark, buildWallArrows } from "./homeProps";
 import { buildShoreMarks } from "./shoreMarks";
 import type { HomeClue } from "./world/homeDialogue";
@@ -138,6 +141,7 @@ export const ARENAS: Record<ArenaId, { name: string; desc: string }> = {
   home: { name: t("arena.home.name"), desc: t("arena.home.desc") },
   muori: { name: t("arena.muori.name"), desc: t("arena.muori.desc") },
   herbbog: { name: t("arena.herbbog.name"), desc: t("arena.herbbog.desc") },
+  raidercamp: { name: t("arena.raidercamp.name"), desc: t("arena.raidercamp.desc") },
   rotko: { name: t("arena.rotko.name"), desc: t("arena.rotko.desc") },
 };
 const ARENA_STORE = "laulun-miekka.arena.v1";
@@ -157,6 +161,8 @@ function savedArena(): ArenaId {
 function requestedArena(): ArenaId | null {
   try {
     const value = new URL(location.href).searchParams.get("scene");
+    // Vanha osoite: pääleiri oli ennen samassa kohtauksessa kuin vihjeleirit (sama muunnos route.ts:ssä).
+    if (value === "clearing" && new URL(location.href).searchParams.get("site") === "camp") return "raidercamp";
     return isArena(value) ? value : null;
   } catch { return null; }
 }
@@ -305,8 +311,12 @@ const SAGE_HOME = ARENA === "sagehome";
 const MUORI = ARENA === "muori";
 /** Muorin yrttisuo (herbBogLayout.ts): avoin suo suonsilmineen; maasto ja sijoittelu kuten suopolulla. */
 const HERB_BOG = ARENA === "herbbog";
+/** Vainolaisten pääleiri (raiderCampLayout.ts): kodat aukion reunoilla, murros ja kolme tulta. */
+const MAIN_CAMP = ARENA === "raidercamp";
 /** Rotkolaakso (rotkoLayout.ts): kallioseinät, lippa ja karhun pesä; ei nuotiota eikä rakennuksia. */
 export const ROTKO = ARENA === "rotko";
+/** Pääleirin tulien voima 0..1; Kourasen loitsu kuluttaa nuotion hetkeksi (engine/kouranen.ts). */
+export const campFireStrength: Record<(typeof CAMP_FIRES)[number]["id"], number> = { main: 1, cook: 1, sage: 1 };
 /** Kohtaukset, joissa ei ole nuotiota: SITE.fire on kaukana pelialueen ulkopuolella. */
 const NO_FIRE = CAIRN || HUNT_LAND || AMBUSH || HERB_BOG || SAGE_HOME || ROTKO;
 interface AmbushScenery {
@@ -676,6 +686,18 @@ const SITES: Record<ArenaId, Site> = {
     footprints: [],
     circles: [...HERB_PROPS.map((p) => ({ x: p.x, z: p.z, r: p.clear })), { x: HERB_PLANT.x, z: HERB_PLANT.z, r: 0.9 }, { x: VIPER_DEN.x, z: VIPER_DEN.z, r: 2.5 }],
   },
+  raidercamp: {
+    // Tallattu maa seuraa tulia ja kotien edustoja (buildGround); metsä alkaa heti kuljettavan alueen takaa.
+    fire: { x: CAMP_FIRES[0].x, z: CAMP_FIRES[0].z }, flat0: 31, flat1: 50, rough: 0.05,
+    treeMin: 9, shrub0: 4, shrub1: 16, dirtR: 0, camMaxR: Infinity,
+    footprints: [],
+    circles: [
+      ...CAMP_FIRES.map((f) => ({ x: f.x, z: f.z, r: f.r + 1.3 })), ...CAMP_HOUSES.map((h) => ({ x: h.x, z: h.z, r: h.r + 0.4 })),
+      ...BARRICADES.map((b) => ({ x: b.x, z: b.z, r: 1.9 })), { x: PRISON.x, z: PRISON.z, r: 2.4 },
+      ...CAMP_PROPS.map((p) => ({ x: p.x, z: p.z, r: 1.1 })), ...CAMP_TREES.map((p) => ({ x: p.x, z: p.z, r: 0.9 })),
+      { x: CAMP_STONE.x, z: CAMP_STONE.z, r: 1.6 },
+    ],
+  },
   market: {
     // Rantaniitty: tasainen ja avoin kojujen ja rannan välillä, metsä vasta kuljettavan alueen takana
     // (puut karsitaan populatessa). Laivan vetouoma on blocked()-tarkistuksessa erikseen.
@@ -815,6 +837,20 @@ export const PROP_COLLIDERS: Record<string, PropColliderTemplate> = {
   lohkare_d: { kind: "box", halfX: 1.8, halfZ: 0.8, blocksMelee: true, height: 1.9, relief: true },
   aarniokuusi_a: { kind: "circle", radius: 0.45, blocksMelee: true, blocksCamera: true },
   aarniokuusi_b: { kind: "circle", radius: 0.38, blocksMelee: true, blocksCamera: true },
+  // Pääleiri (paaleiri.glb, mitat paaleiri.py:stä).
+  jurtta_a: { kind: "circle", radius: 3.3, blocksMelee: true, blocksCamera: true },
+  jurtta_b: { kind: "circle", radius: 2.8, blocksMelee: true, blocksCamera: true },
+  jurtta_kouranen: { kind: "circle", radius: 2.2, blocksMelee: true, blocksCamera: true },
+  murros_a: { kind: "box", halfX: 1.8, halfZ: 0.45, blocksMelee: true, height: 1.3 },
+  murros_b: { kind: "box", halfX: 1.8, halfZ: 0.45, blocksMelee: true, height: 1.3 },
+  arkku_a: { kind: "box", halfX: 0.55, halfZ: 0.32, blocksMelee: false, height: 0.55 },
+  arkku_b: { kind: "box", halfX: 0.55, halfZ: 0.32, blocksMelee: false, height: 0.55 },
+  arkku_auki: { kind: "box", halfX: 0.55, halfZ: 0.35, blocksMelee: false, height: 0.55 },
+  saalis_nyytit: { kind: "circle", radius: 0.6, blocksMelee: false, height: 0.5 },
+  saalis_sakit: { kind: "circle", radius: 0.6, blocksMelee: false, height: 0.6 },
+  saalis_turkikset: { kind: "circle", radius: 0.7, blocksMelee: false, height: 0.6 },
+  asepuu: { kind: "box", halfX: 0.9, halfZ: 0.2, blocksMelee: true, height: 1.4 },
+  nokipaalu: { kind: "circle", radius: 0.18, blocksMelee: true, height: 2.4 },
 };
 
 /** Nuolten korkeuskartan ruutu mallin mittakaavassa 1 (m). */
@@ -1270,6 +1306,17 @@ function buildGround(
       const slip = Math.max(Math.abs(u) - SHIP.halfWidth - 0.4, -s - SHIP.bow - 1.2) + (noise2(x * 0.8, z * 0.8) - 0.5) * 0.9;
       dirt = Math.max(dirt, (1 - THREE.MathUtils.smoothstep(slip, 0, 1.4)) * 0.9);
     }
+    if (MAIN_CAMP) {
+      // Puolivakinainen leiri: tulien ympärys, kotien edustat ja aukion keskusta on tallattu, reunat jäävät kasvulle.
+      const wobble = (noise2(x * 0.5, z * 0.5) - 0.5) * 2;
+      for (const f of CAMP_FIRES) dirt = Math.max(dirt, (1 - THREE.MathUtils.smoothstep(Math.hypot(x - f.x, z - f.z) + wobble, f.r + 1.2, f.r + 3.4)) * 0.9);
+      for (const h of CAMP_HOUSES) {
+        const dx = x - h.x - Math.sin(h.yaw) * (h.r + 0.8), dz = z - h.z - Math.cos(h.yaw) * (h.r + 0.8);
+        dirt = Math.max(dirt, (1 - THREE.MathUtils.smoothstep(Math.hypot(dx, dz) + wobble * 0.6, 1.0, 2.8)) * 0.8);
+      }
+      const centre = Math.hypot((x - CAMP_ARENA.x) * 0.8, z - CAMP_ARENA.z) + wobble * 1.6;
+      dirt = Math.max(dirt, (1 - THREE.MathUtils.smoothstep(centre, 5, 10.5)) * 0.62);
+    }
     if (FARM) {
       // Aitauksen maa on tongittua; kotipolku kulkee polunsuulta talolle, rantaan ja aitaukselle.
       const out = Math.max(FARM_PEN.x0 - x, x - FARM_PEN.x1, FARM_PEN.z0 - z, z - FARM_PEN.z1) + (noise2(x * 0.8, z * 0.8) - 0.5) * 0.9;
@@ -1693,6 +1740,7 @@ const FIRE_PITS: Partial<Record<ArenaId, { model: string; w: number; h: number; 
   smithy: { model: "keittotuli", w: 1.5, h: 0.37, lift: 0, r: 0.55, embers: 24 },
   lakefarm: { model: "keittotuli", w: 1.5, h: 0.37, lift: 0, r: 0.55, embers: 24 },
   muori: { model: "keittotuli", w: 1.5, h: 0.37, lift: 0, r: 0.55, embers: 24 },
+  raidercamp: { model: "nuotio_ristikko", w: 0.92, h: 0.9, lift: 0.14, r: CAMP_FIRES[0].r },
 };
 const FIRE_PIT = FIRE_PITS[ARENA];
 
@@ -1712,6 +1760,8 @@ interface FireOptions {
   emberRing?: number;
   /** Tuli on piilossa (esim. vihjeleirin sammunut nuotio). */
   out?: () => boolean;
+  /** Tulen voima 0..1 (pääleirin käytetty nuotio hiipuu). Valo himmenee, mutta pysyy näkyvissä: valojen määrä ei saa vaihtua. */
+  strength?: () => number;
 }
 
 /** Liekki, hehku, kipinät, savu ja valo; malli (kivet ja puut) sijoitetaan erikseen. */
@@ -1793,11 +1843,15 @@ function makeFire(scene: THREE.Scene, o: FireOptions) {
       ft += dt;
       flames.forEach((m) => (m.uniforms.uTime.value = ft));
       billboard.rotation.y = Math.atan2(camera.position.x - o.x, camera.position.z - o.z);
+      const power = o.strength?.() ?? 1;
+      billboard.scale.setScalar(0.25 + 0.75 * power);
+      billboard.visible = power > 0.08;
+      embers.visible = power > 0.3;
       const flick = 0.78 + 0.14 * Math.sin(ft * 11 + o.x) * Math.sin(ft * 6.3 + 1) + 0.08 * Math.sin(ft * 23.7);
-      light.intensity = lightMax * flick;
+      light.intensity = lightMax * flick * power;
       light.position.x = o.x + Math.sin(ft * 7.1) * 0.06;
       light.position.z = o.z + Math.cos(ft * 5.3) * 0.06;
-      (glow.material as THREE.MeshBasicMaterial).opacity = 0.6 + 0.4 * flick;
+      (glow.material as THREE.MeshBasicMaterial).opacity = (0.6 + 0.4 * flick) * (0.3 + 0.7 * power);
       for (let i = 0; i < emberCount; i++) {
         eLife[i] += dt;
         if (eLife[i] > 2.4) eLife[i] = 0;
@@ -1826,6 +1880,7 @@ function buildFire(scene: THREE.Scene) {
     embers: FIRE_PIT?.embers, emberRing: FIRE_PIT?.model === "keittotuli" ? 0.24 : 0,
     // Keittotulella padasta nousee höyry (rannan padan suu 0,92 m, maapadan 0,48 m).
     steamY: LAKESIDE ? 0.92 : FIRE_PIT?.model === "keittotuli" ? 0.48 : undefined, out: raidFireOut,
+    strength: MAIN_CAMP ? () => campFireStrength.main : undefined,
   });
 }
 
@@ -2036,7 +2091,7 @@ function populate(
     // Koivurannan piha on avoin: metsä alkaa heti sen takaa, pihakoivut ovat käsin sijoitettuja (FARM_TREES).
     if (FARM && walkableDepth(LAYOUT, x, z) > -1.2) return;
     // Tietäjän pihalla kulkualueen puut ovat käsin sijoitettuja (SAGE_TREES).
-    if (MUORI && walkableDepth(LAYOUT, x, z) > -0.8) return;
+    if ((MUORI || MAIN_CAMP) && walkableDepth(LAYOUT, x, z) > -0.8) return;
     if (SAGE_HOME && (walkableDepth(LAYOUT, x, z) > -0.8 || SAGE_TREES.some((t) => Math.hypot(t.x - x, t.z - z) < 2.6))) return;
     // Kalmisto: näkymä järvelle jää auki, mäntymetsä on harvaa ja kumpareen ympärillä on tilaa.
     if (CAIRN && ((z > 7 && Math.abs(x) < 14) || Math.hypot(x - 1, z - 3) < 13 || r() < 0.4)) return;
@@ -2079,6 +2134,17 @@ function populate(
     else if (AMBUSH) { const p = ambushRim(a, d / SITE.treeMin); tryTree(p.x, p.z); }
     else tryTree(Math.cos(a) * d, Math.sin(a) * d);
   }
+  if (MAIN_CAMP) {
+    // Pääleirin aukio ei ole pyöreä: tiheä metsänreuna kiertää kuljettavan alueen monikulmiota.
+    LAYOUT.bounds.forEach((a, i) => {
+      const b = LAYOUT.bounds[(i + 1) % LAYOUT.bounds.length];
+      const len = Math.hypot(b.x - a.x, b.z - a.z), side = Math.sign((b.x - a.x) * (CAMP_ARENA.z - a.z) - (b.z - a.z) * (CAMP_ARENA.x - a.x)) || 1;
+      for (let s = 0.6; s < len; s += 1.15) {
+        const out = 0.95 + r() * 3.6, k = s / len;
+        tryTree(a.x + (b.x - a.x) * k + side * (b.z - a.z) / len * out, a.z + (b.z - a.z) * k - side * (b.x - a.x) / len * out);
+      }
+    });
+  }
   for (let i = 0; i < (OWN_PLACEMENT ? 0 : 520); i++) {
     const a = r() * Math.PI * 2, d = SITE.treeMin + 1.8 + Math.pow(r(), 0.8) * 62;
     tryTree(Math.cos(a) * d, Math.sin(a) * d);
@@ -2095,7 +2161,7 @@ function populate(
     if (OPEN_LAND && (insideAmbush(x, z, -1.5) || (PATH_SCENERY?.bogMix?.(x, z) ?? 0) > 0.25 ||
       (PATH_SCENERY?.eskerSourceX && pathDist(x, z) < 2.3))) continue;
     // Käräjäkiviä on tasan kuusi: muita kiviä ei tule mäelle eikä kulkualueelle.
-    if (MUORI && walkableDepth(LAYOUT, x, z) > -0.6) continue;
+    if ((MUORI || MAIN_CAMP) && walkableDepth(LAYOUT, x, z) > -0.6) continue;
     if (SAGE_HOME && (walkableDepth(LAYOUT, x, z) > -0.6 || sageHillMix(x, z) > 0.02)) continue;
     const s = i < 9 ? 0.35 + r() * 0.35 : 0.25 + r() * 0.75;
     put(`rock_${1 + Math.floor(r() * 6)}@near`, x, z, s, r() * 6.28, 0.05, 0.3);
@@ -2110,12 +2176,12 @@ function populate(
   if (LAKESIDE) put("istuinhirsi@near", FIRE.x - 1.75, FIRE.z + 0.35, 1, Math.PI / 2 + 0.2, 0.02);     // istuinhirsi keittotulella
   else if (FARM) for (const s of FARM_SEATS) put("istuinhirsi@near", s.x, s.z, 1, s.yaw, 0.02);
   else if (MUORI) put("istuinhirsi@near", MUORI_SEAT.x, MUORI_SEAT.z, 1, MUORI_SEAT.yaw, 0.02);
-  else if (!NO_FIRE) put("log@near", FIRE.x + 1.9, FIRE.z + 1.3, 0.75, 2.2, 0.02);       // istuinpuu nuotiolla
+  else if (!NO_FIRE && !MAIN_CAMP) put("log@near", FIRE.x + 1.9, FIRE.z + 1.3, 0.75, 2.2, 0.02);       // istuinpuu nuotiolla
   for (let i = 0; i < (OWN_PLACEMENT ? 0 : 7); i++) {
     const a = r() * 6.28, d = SITE.treeMin + 0.8 + r() * 26;
     const x = Math.cos(a) * d, z = Math.sin(a) * d;
     if (OPEN_LAND && (insideAmbush(x, z, 0.5) || pathDist(x, z) < 1.5 || (PATH_SCENERY?.bogMix?.(x, z) ?? 0) > 0.25)) continue;
-    if ((SAGE_HOME || FARM || MUORI) && walkableDepth(LAYOUT, x, z) > -1.5) continue;
+    if ((SAGE_HOME || FARM || MUORI || MAIN_CAMP) && walkableDepth(LAYOUT, x, z) > -1.5) continue;
     put("log@near", x, z, 0.7 + r() * 0.5, r() * 6.28, 0.04, 0.1);
   }
   for (let i = 0; i < (OWN_PLACEMENT ? 0 : 110); i++) {
@@ -2185,6 +2251,14 @@ function populate(
     for (const b of [SAGE_TABLE_BENCH, SAGE_BENCH]) put("penkki_matala@near", b.x, b.z, 1, b.yaw, 0);
     for (const s of COURT_STONES) put(`${s.model}@near`, s.x, s.z, s.scale, s.yaw, 0.02);
     for (const p of SAGE_TREES) put(`${p.key}@near`, p.x, p.z, p.s, p.yaw, 0.05);
+  } else if (MAIN_CAMP) {
+    put("keittotuli@near", CAMP_FIRES[1].x, CAMP_FIRES[1].z, 1.1, 0.4, 0.02, 0, { solid: false }); put("nuotio_keko@near", CAMP_FIRES[2].x, CAMP_FIRES[2].z, 0.9, 1.1, 0.02, 0, { solid: false });
+    for (const h of CAMP_HOUSES) put(`${h.key}@near`, h.x, h.z, 1, h.yaw, 0.03);
+    for (const b of BARRICADES) put(`${b.key}@near`, b.x, b.z, 1, b.yaw, 0.03);
+    for (const p of CAMP_PROPS) put(`${p.key}@near`, p.x, p.z, p.s ?? 1, p.yaw, 0.02);
+    put("vankikatos@near", PRISON.x, PRISON.z, 1, PRISON.yaw, 0.02);
+    put(`${CAMP_STONE.key}@near`, CAMP_STONE.x, CAMP_STONE.z, CAMP_STONE.s, CAMP_STONE.yaw, 0.25);
+    for (const p of CAMP_TREES) put(`${p.key}@near`, p.x, p.z, p.s, p.yaw, 0.05);
   } else if (MUORI) {
     place("muorinkota@near", MUORI_HOUSE, 0.03);
     put("poyta_matala@near", MUORI_TABLE.x, MUORI_TABLE.z, 1, MUORI_TABLE.yaw, 0.01);
@@ -3473,7 +3547,8 @@ function populateYardLife(scene: THREE.Scene, collision: CollisionWorld) {
 }
 
 /** Häviön jälkeinen herääminen muorin luona (asetetaan ennen maailman rakentamista) ja muorin rutiini. */
-export const muoriState: { waking: boolean; routine: Routine | null } = { waking: false, routine: null };
+/** `homecoming` = loppukohtaus, jossa muori pysyy padan ääressä; `sister` = pelastettu sisko on pihassa. */
+export const muoriState: { waking: boolean; homecoming: boolean; sister: boolean; routine: Routine | null } = { waking: false, homecoming: false, sister: false, routine: null };
 
 /** Muori: hämmentää pataa, lajittelee rohtoja pöydällä ja kohentaa kuivuvia nippuja. */
 function populateMuoriLife(scene: THREE.Scene, collision: CollisionWorld) {
@@ -3484,8 +3559,18 @@ function populateMuoriLife(scene: THREE.Scene, collision: CollisionWorld) {
     const p = spots[key], free = freeNear(collision, p.x, p.z);
     return stationAt(key, free.x, free.z, p.yaw, extra);
   };
-  const start = muoriState.waking ? "door" : Math.random() < 0.7 ? "pot" : "table";
+  const start = muoriState.waking ? "door" : muoriState.homecoming ? "pot" : Math.random() < 0.7 ? "pot" : "table";
   const at = spots[start], free = freeNear(collision, at.x, at.z);
+  if (muoriState.sister) {
+    const s = MUORI_HOMECOMING.sister, spot = freeNear(collision, s.x, s.z);
+    collision.add({ id: "folk:sisko", kind: "circle", x: spot.x, z: spot.z, radius: 0.3, blocksMovement: true, blocksMelee: false });
+    const arrived = spawnVillager(scene, {
+      id: "sisko", url: siskoUrl, character: "sisko", x: spot.x, y: groundHeight(spot.x, spot.z), z: spot.z, yaw: s.yaw, ground: groundHeight,
+      clips: { idle: "seisoo", walk: "kavely", walkSpeed: 0.7 },
+    });
+    // Leirin köydet kuuluvat samaan malliin.
+    void Promise.resolve(arrived).then(() => { const ropes = clipVillager("sisko")?.part("koydet"); if (ropes) ropes.visible = false; });
+  }
   return spawnVillager(scene, {
     id: "muori", x: free.x, y: groundHeight(free.x, free.z), z: free.z, yaw: at.yaw, ground: groundHeight,
     url: muoriUrl, character: "muori",
@@ -3493,13 +3578,47 @@ function populateMuoriLife(scene: THREE.Scene, collision: CollisionWorld) {
     outfit: { hide: ["jalat", "veri"] },
     routine: muoriState.routine = new Routine([
       ...(muoriState.waking ? [station("door", { weight: 0, dwell: [20, 30] }), station("dig", { weight: 0, activity: "bend", dwell: [30, 30] })] : []),
-      station("pot", { weight: 3, activity: "bend", dwell: [12, 22] }),
+      station("pot", { weight: 3, activity: "bend", dwell: muoriState.homecoming ? [600, 600] : [12, 22] }),
       station("table", { weight: 1.6, activity: "bend", dwell: [12, 22] }),
       station("rack", { activity: "present", dwell: [8, 14], aim: { x: MUORI_RACK.x, z: MUORI_RACK.z, y: groundHeight(MUORI_RACK.x, MUORI_RACK.z) + 1.2 } }),
     ], start),
     follow: walkerPresence(collision, "muori", "muori", free.x, free.z, 0.34, folkName("muori")),
   });
 }
+
+/** Pikkusisko katoksessa: `sisterState` tulee kampanjasta ja moottori vaihtaa leikkeet (engine/finalCamp.ts). */
+export const sisterState = { here: true };
+function populateMainCamp(scene: THREE.Scene, collision: CollisionWorld) {
+  // Katoksen kulmapylväät ja paalu; seinävuotien läpi ei kuljeta. Mitat: assets-src/blender/paaleiri.py.
+  const sin = Math.sin(PRISON.yaw), cos = Math.cos(PRISON.yaw);
+  const inShed = (x: number, z: number) => ({ x: PRISON.x + cos * x + sin * z, z: PRISON.z - sin * x + cos * z });
+  for (const [i, [x, z, radius]] of ([[1.32, 0.95, 0.12], [-1.32, 0.95, 0.12], [1.31, -1.15, 0.12], [-1.31, -1.15, 0.12], [0, -0.18, 0.14]] as const).entries()) {
+    collision.add({ id: `prison:post${i}`, kind: "circle", ...inShed(x, z), radius, blocksMovement: true, blocksMelee: false });
+  }
+  for (const [id, x, z, halfX, halfZ] of [["side", -1.42, -0.12, 0.08, 0.95], ["back", -0.47, -1.22, 0.8, 0.08]] as const) {
+    collision.add({ id: `prison:${id}`, kind: "box", ...inShed(x, z), yaw: PRISON.yaw, halfX, halfZ, blocksMovement: true, blocksMelee: false });
+  }
+  if (!sisterState.here) return;
+  const at = campSisterAt();
+  collision.add({ id: "folk:sisko", kind: "circle", x: at.x, z: at.z, radius: 0.35, blocksMovement: true, blocksMelee: false });
+  return spawnVillager(scene, {
+    id: "sisko", url: siskoUrl, character: "sisko", x: at.x, y: groundHeight(at.x, at.z) + SISTER_HIDE, z: at.z, yaw: at.yaw,
+    ground: (x, z) => groundHeight(x, z) + SISTER_HIDE,   // istuu vuodan päällä: helma ei saa upota siihen
+    clips: SISTER_BOUND_CLIPS,
+  });
+}
+/** Siskon paikka katoksessa: polvillaan paalun edessä. Paalu on katoksen pisteessä z = −0,18 ja 0,556 m siskon takana. */
+export function campSisterAt() {
+  const m = SISTER_MOUNT;
+  return {
+    x: PRISON.x + Math.cos(PRISON.yaw) * m.x + Math.sin(PRISON.yaw) * m.z, z: PRISON.z - Math.sin(PRISON.yaw) * m.x + Math.cos(PRISON.yaw) * m.z,
+    yaw: PRISON.yaw,
+  };
+}
+/** Makuuvuodan paksuus katoksen maassa (m). */
+const SISTER_HIDE = 0.025;
+const SISTER_MOUNT = { x: 0, z: 0.376 } as const;
+const SISTER_BOUND_CLIPS: ClipSet = { idle: "sidottu", walk: "kavely", walkSpeed: 0.7 };
 
 /** Koivurannan esteet, joita mallien omat törmäykset eivät kata: kuivausorsi ja verkkotanko. */
 function addLakeFarmColliders(collision: CollisionWorld) {
@@ -4403,12 +4522,20 @@ export function buildWorld(scene: THREE.Scene, renderer: THREE.WebGLRenderer, en
     x: YARD_POT.x, z: YARD_POT.z, scale: 0.45, w: 1.9, h: 0.48, light: 3.2, range: 7, embers: 24, emberRing: 0.24, smoke: false,
     steamY: 0.48,
   }) : null;
+  // Pääleirin kaksi muuta tulta. Kaikki kolme ovat Kourasen loitsujen lähteitä.
+  const campFires = MAIN_CAMP ? CAMP_FIRES.slice(1).map((f) => makeFire(scene, {
+    x: f.x, z: f.z, scale: f.scale, w: 1.5, h: f.id === "sage" ? 0.75 : 0.4, light: 4, range: 9, embers: 24, emberRing: f.id === "cook" ? 0.24 : 0,
+    steamY: f.id === "cook" ? 0.48 : undefined, strength: () => campFireStrength[f.id],
+  })) : [];
   const fireCore = FIRE_PIT?.r ?? COLLISION.fireCoreRadius;
   const collision = new CollisionWorld();
   if (!NO_FIRE) collision.add({
     id: "campfire", kind: "circle", x: FIRE.x, z: FIRE.z, radius: fireCore,
     blocksMovement: true, blocksMelee: true,
   });
+  if (MAIN_CAMP) for (const f of CAMP_FIRES.slice(1)) {
+    collision.add({ id: `campfire:${f.id}`, kind: "circle", x: f.x, z: f.z, radius: f.r, blocksMovement: true, blocksMelee: false, top: groundHeight(f.x, f.z) + 0.5 });
+  }
   if (!RUIN && !NO_FIRE) collision.addHazard({
     // Rantakohtauksen keittotuli on pieni ja rauhallinen: kivikehän vierestä ei pala.
     id: "campfire", kind: "circle", x: FIRE.x, z: FIRE.z, radius: LAKE ? COLLISION.fireHazardRadius * 0.45 : Math.max(COLLISION.fireHazardRadius, fireCore + 0.35),
@@ -4455,6 +4582,7 @@ export function buildWorld(scene: THREE.Scene, renderer: THREE.WebGLRenderer, en
     : CAIRN ? [forestUrl, cairnfieldUrl]
     : SAGE_HOME ? [forestUrl, sagehomeUrl]
     : MUORI ? [forestUrl, homesteadUrl, householdUrl, lakesideUrl, sagehomeUrl, muorinkotaUrl]
+    : MAIN_CAMP ? [forestUrl, paaleiriUrl]
     : FARM ? [forestUrl, homesteadUrl, householdUrl, yardUrl, lakesideUrl, marketUrl, marketGoodsUrl]
     : ROTKO ? [forestUrl, rotkoUrl]
     : MARKET ? [forestUrl, homesteadUrl, householdUrl, marketUrl, marketGoodsUrl, largePackUrl, marketBoatUrl, charactersUrl, kirveetUrl]
@@ -4517,6 +4645,7 @@ export function buildWorld(scene: THREE.Scene, renderer: THREE.WebGLRenderer, en
     if (SAGE_HOME) return populateSageLife(scene, collision, protos);
     if (FARM) return populateLakeFarmLife(scene, collision, protos);
     if (MUORI) return populateMuoriLife(scene, collision);
+    if (MAIN_CAMP) return populateMainCamp(scene, collision);
   });
   ready.catch((e) => console.error("Maailman mallien lataus epäonnistui", e));
 
@@ -4550,6 +4679,7 @@ export function buildWorld(scene: THREE.Scene, renderer: THREE.WebGLRenderer, en
       sky.position.copy(camera.position);
       fire.update(dt, camera);
       cookfire?.update(dt, camera);
+      for (const campFire of campFires) campFire.update(dt, camera);
       // Työväki päivitetään ensin: palkeet ja kipinät lukevat saman ruudun hahmokelloa.
       updateFolk(dt, focus ?? null);
       rain.update(dt, camera);
