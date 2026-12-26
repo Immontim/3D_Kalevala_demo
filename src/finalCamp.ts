@@ -12,13 +12,15 @@ export const FINAL_CAMP = {
   wakeAfterGuards: 6,
   /** Viimeiset soturit tulevat näin pian kovan parin kaaduttua. */
   lastAfter: 10,
+  /** Viimeisten kolmas soturi tulee näin paljon muiden perässä. */
+  lateAfter: 8,
   /** Hereillä oleva leiri (uusi yritys) käy päälle, kun sankari on näin lähellä. */
   awakeRange: 17,
 } as const;
 
 export type CampGroup = "gate" | "hard" | "last";
 
-/** Sotureita on kuusi. Luokat: ambush.ts WARRIOR_CLASSES (2–3 keskitasoa, 4–5 kovia). */
+/** Sotureita on seitsemän. Luokat: ambush.ts WARRIOR_CLASSES (2–3 keskitasoa, 4–5 kovia). */
 export const CAMP_GROUPS: Record<CampGroup, readonly WaveEnemy[]> = {
   gate: [
     { character: "pohja", loadout: "sword_shield", rank: 2, build: "hoikka", ringMail: false, greaves: false },
@@ -29,10 +31,15 @@ export const CAMP_GROUPS: Record<CampGroup, readonly WaveEnemy[]> = {
     { character: "pohja", loadout: "sword_shield", rank: 5 },
   ],
   last: [
-    { character: "pohja", loadout: "sword_shield", rank: 4 },
-    { ...POHJA_ARCHER, rank: 4 },
+    { character: "pohja", loadout: "sword_shield", rank: 5 },
+    { ...POHJA_ARCHER, rank: 3, helmet: false },
+    // Myöhästyjä: tulee vasta `lateAfter` sekunnin päästä.
+    { character: "pohja", loadout: "sword", rank: 4, axe: "parta" },
   ],
 };
+
+/** Viimeisistä heti tulevat; loput tulevat myöhästyjinä. */
+export const LAST_FIRST = 2;
 
 /** Soturit ja Kouranen (loppuruudun tilasto). */
 export const TOTAL_ENEMIES = Object.values(CAMP_GROUPS).reduce((sum, group) => sum + group.length, 0) + 1;
@@ -51,6 +58,8 @@ export interface CampState {
   kouranen: "home" | "alive" | "down";
   wakeAt: number;
   lastAt: number;
+  /** Myöhästyjän tuloaika. Hän on mukana `alive.last`-luvussa jo ennen tuloaan, joten kaksintaistelu odottaa häntä. */
+  lateAt: number;
 }
 
 export type CampEffect =
@@ -59,6 +68,7 @@ export type CampEffect =
   /** Kova pari ja Kouranen lähtevät kodeistaan. */
   | { kind: "wake" }
   | { kind: "last" }
+  | { kind: "late" }
   /** Ryhmä kaatui: sankari saa hengähtää. */
   | { kind: "breather" }
   | { kind: "duel" }
@@ -71,11 +81,11 @@ export type CampEvent =
 /** `awake` = aiempi yritys herätti jo leirin: vahteja ei ole, ja kova pari odottaa Kourasen kanssa tulilla. */
 export function createCampState(start: "guarded" | "awake" | "cleared"): CampState {
   const alive = { gate: null, hard: null, last: null } as CampState["alive"];
-  if (start === "cleared") return { phase: "silent", alive: { gate: 0, hard: 0, last: 0 }, kouranen: "down", wakeAt: Infinity, lastAt: Infinity };
+  if (start === "cleared") return { phase: "silent", alive: { gate: 0, hard: 0, last: 0 }, kouranen: "down", wakeAt: Infinity, lastAt: Infinity, lateAt: Infinity };
   if (start === "awake") {
-    return { phase: "awake", alive: { ...alive, gate: 0, hard: CAMP_GROUPS.hard.length }, kouranen: "alive", wakeAt: Infinity, lastAt: Infinity };
+    return { phase: "awake", alive: { ...alive, gate: 0, hard: CAMP_GROUPS.hard.length }, kouranen: "alive", wakeAt: Infinity, lastAt: Infinity, lateAt: Infinity };
   }
-  return { phase: "waiting", alive: { ...alive, gate: CAMP_GROUPS.gate.length }, kouranen: "home", wakeAt: Infinity, lastAt: Infinity };
+  return { phase: "waiting", alive: { ...alive, gate: CAMP_GROUPS.gate.length }, kouranen: "home", wakeAt: Infinity, lastAt: Infinity, lateAt: Infinity };
 }
 
 const warriors = (state: CampState) => (state.alive.gate ?? 0) + (state.alive.hard ?? 0) + (state.alive.last ?? 0);
@@ -111,9 +121,10 @@ export function stepCamp(state: CampState, event: CampEvent): { state: CampState
       effects: [{ kind: "wake" }],
     };
   }
+  if (state.phase === "awake" && now >= state.lateAt) return { state: { ...state, lateAt: Infinity }, effects: [{ kind: "late" }] };
   if (state.phase === "awake" && now >= state.lastAt) {
     return {
-      state: { ...state, lastAt: Infinity, alive: { ...state.alive, last: CAMP_GROUPS.last.length } },
+      state: { ...state, lastAt: Infinity, lateAt: now + FINAL_CAMP.lateAfter, alive: { ...state.alive, last: CAMP_GROUPS.last.length } },
       effects: [{ kind: "last" }],
     };
   }

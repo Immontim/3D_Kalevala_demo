@@ -4,7 +4,7 @@ import { TOTAL_ENEMIES } from "../finalCamp";
 import type { CampaignState } from "./campaign";
 import { totalDays } from "./uiState";
 
-export type EndingSideStoryId = "rumor" | "louhi" | "archer" | "sword";
+export type EndingSideStoryId = "rumor" | "louhi" | "archer" | "sword" | "kouranen" | "sister";
 
 export interface EndingSummary {
   /** Matkaan kuluneet pelipäivät voitettaessa. */
@@ -51,6 +51,9 @@ export function endingSummary(state: CampaignState): EndingSummary | null {
       { id: "louhi", done: flags["louhi.banished"] === true },
       { id: "archer", done: flags["archer.healed"] === true },
       { id: "sword", done: flags["archer.gaveSword"] === true },
+      // Vanha voitto aaltotaistelun ajalta ei sisällä kumpaakaan.
+      { id: "kouranen", done: flags["camp.cleared"] === true },
+      { id: "sister", done: flags["camp.cleared"] === true },
     ],
   };
 }
