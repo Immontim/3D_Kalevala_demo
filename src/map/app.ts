@@ -16,7 +16,7 @@ import femaleSatietyFacesUrl from "../../assets/map/satiety-faces.png?url";
 import maleSatietyFacesUrl from "../../assets/map/satiety-faces-male.png?url";
 import { VERSION } from "../version";
 import { audioControls } from "../ui/audioControls";
-import { getLanguage, setLanguage, t } from "../i18n";
+import { getLanguage, setLanguage, t, type TextKey } from "../i18n";
 import { mapUrl, sceneKind, sceneUrl, type SceneId } from "../app/route";
 import { activateWeaponQuickSlot, setPlayerGender, type CampaignState, type PlayerGender } from "./campaign";
 import { advanceHuntGrounds, isHuntInstance, removeHuntGround } from "./huntGrounds";
@@ -44,6 +44,7 @@ import {
   ambushMapStep,
 } from "../ambush";
 import { ambushSiteId, ambushWaterSide, rollAmbushTerrain, rollPathEncounter, sideWaterAt } from "../ambushTerrain";
+import { STRENGTHS, WEAPONS, type BattleTally } from "./battleTally";
 import { endingSummary, isWon, shouldShowEnding } from "./ending";
 import { counterValue, flagValue, withFlag } from "../world/state";
 import { recordAmbushEncounter } from "../world/progress";
@@ -462,12 +463,25 @@ let endingOpen = false;
 let intro: JourneyIntro | null = null;
 let backgroundChoice: BackgroundChoice | null = null;
 
+/** Luettelo nollasta poikkeavista luvuista, esim. "miekka 4 · jousi 1". */
+const listed = (parts: [TextKey, number][]) => parts.filter(([, n]) => n > 0).map(([key, count]) => t(key, { count })).join(" · ");
+
+/** Kaadot yhteensä, voiman mukaan ja aseen mukaan. Ennen laskuria voitetulla matkalla lukuja ei ole, joten rivit puuttuvat. */
+function defeatRows({ total, strength, weapon }: BattleTally) {
+  return total === 0 ? [] : [
+    t("ending.enemies", { count: total }),
+    { text: listed(STRENGTHS.map((id) => [`ending.foe.${id}`, strength[id]])), sub: true },
+    { text: listed(WEAPONS.map((id) => [`ending.foe.${id}`, weapon[id]])), sub: true },
+  ];
+}
+
 /** Loppuruutu: voitetun kampanjan tilasto kartan ilmeellä. Sulkeminen merkitsee sen nähdyksi. */
 function openEnding() {
   const summary = endingSummary(campaign);
   if (!summary) return;
   mapPan.release();
-  const stats: string[] = [
+  type Row = { text: string; done?: boolean; sub?: boolean };
+  const stats: (string | Row)[] = [
     t(summary.days === 1 ? "ending.daysOne" : "ending.daysMany", { days: summary.days }),
   ];
   if (summary.moons > 0) stats.push(t("ending.moons", { moons: summary.moons }));
@@ -475,20 +489,25 @@ function openEnding() {
     t("ending.progression", { level: heroLevel(campaign.player), xp: campaign.player.xp }),
     t("ending.explored", { percent: summary.explored }),
     t("ending.songs", { count: summary.songsKnown, total: summary.songsTotal }),
-    t("ending.enemies", { count: summary.enemiesDefeated }),
+    ...defeatRows(summary.battles),
     summary.deaths === 0 ? t("ending.noDeaths") : t("ending.deaths", { count: summary.deaths }),
     summary.thefts === 0 ? t("ending.noThefts") : t("ending.thefts", { count: summary.thefts }),
   );
-  const fill = (id: string, rows: { text: string; done?: boolean }[]) => {
+  const fill = (id: string, rows: Row[]) => {
     const list = document.getElementById(id)!;
     list.replaceChildren(...rows.map((row) => {
-      const li = h("li", row.done === undefined ? "" : row.done ? "done" : "undone", row.text);
+      const li = h("li", row.sub ? "sub" : row.done === undefined ? "" : row.done ? "done" : "undone", row.text);
       if (row.done !== undefined) li.prepend(h("b", "", row.done ? "✓" : "–"));
       return li;
     }));
   };
-  fill("endingStats", stats.map((text) => ({ text })));
-  fill("endingSide", summary.sideStories.map((story) => ({ text: t(`ending.side.${story.id}`), done: story.done })));
+  fill("endingStats", stats.map((row) => typeof row === "string" ? { text: row } : row));
+  const { total, traders, travellers } = summary.battles;
+  fill("endingSide", [
+    ...summary.sideStories.map((story) => ({ text: t(`ending.side.${story.id}`), done: story.done })),
+    traders + travellers > 0 ? { text: t("ending.rescued", { list: listed([["ending.traders", traders], ["ending.travellers", travellers]]) }), done: true }
+      : { text: t("ending.rescuedNone"), done: false },
+  ].slice(0, total + traders + travellers > 0 ? undefined : -1));
   const root = document.getElementById("mapRoot")!;
   root.querySelectorAll<HTMLElement>(".map-header, .map-layout, .map-footer").forEach((element) => { element.inert = true; });
   document.getElementById("mapEnding")!.classList.remove("hidden");

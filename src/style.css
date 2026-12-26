@@ -444,6 +444,7 @@ body.mode-scene > #mapRoot { display: none !important; }
 .ending-columns h3 { margin: 0 0 8px; color: #8f2f18; font-weight: normal; text-align: center; letter-spacing: 0.05em; }
 .ending-list { margin: 0; padding: 0; list-style: none; display: grid; gap: 6px; font-size: 15px; color: #2a2119; }
 .ending-list li b { display: inline-block; width: 1.4em; color: #8f2f18; }
+.ending-list li.sub { margin-top: -4px; padding-left: 1.4em; color: #5c4633; font-size: 13.5px; }
 .ending-list li.undone { color: #7d6a55; }
 .ending-actions { display: flex; flex-wrap: wrap; justify-content: center; gap: 12px; margin: 6px 0 4px; }
 .ending-actions button { min-width: 190px; font-size: 16px; }

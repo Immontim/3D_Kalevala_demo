@@ -41,9 +41,6 @@ export const CAMP_GROUPS: Record<CampGroup, readonly WaveEnemy[]> = {
 /** Viimeisistä heti tulevat; loput tulevat myöhästyjinä. */
 export const LAST_FIRST = 2;
 
-/** Soturit ja Kouranen (loppuruudun tilasto). */
-export const TOTAL_ENEMIES = Object.values(CAMP_GROUPS).reduce((sum, group) => sum + group.length, 0) + 1;
-
 /**
  * waiting = vahdit portilla, gate = torvi on soinut, awake = kodeista on tultu, duel = Kouranen yksin,
  * silent = kaikki ovat kaatuneet ja sisko odottaa.

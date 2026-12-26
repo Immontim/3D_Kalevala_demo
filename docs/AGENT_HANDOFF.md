@@ -4,8 +4,8 @@ Pelikoodi ja integraatio. Mallit [Blender-handoffissa](BLENDER_HANDOFF.md).
 
 ## Nykytila
 
-2026-12-26 · pohja `origin/main` `6fbae42` · `claude/lopputaistelu-vaikeus`, commit `git log -1 -- src/version.ts`.
-Tarkista merge päivityksen jälkeen komennolla `git merge-base --is-ancestor claude/lopputaistelu-vaikeus origin/main`.
+2026-12-26 · pohja `origin/main` `1e9967f` · `claude/kaatolaskuri`, commit `git log -1 -- src/version.ts`.
+Tarkista merge päivityksen jälkeen komennolla `git merge-base --is-ancestor claude/kaatolaskuri origin/main`.
 
 - **Three.js 0.188 (v10.32.01).** `ambientReflection.ts` poistaa `HemisphereLight`in heijastuksen sävyttimestä, jotta valaistus
   pysyy ennallaan; testi kaatuu, jos kirjasto muuttaa kohtaa. `updateWorldMatrix` palauttaa nyt muutostiedon ja laskee vain
@@ -93,6 +93,7 @@ Tarkista merge päivityksen jälkeen komennolla `git merge-base --is-ancestor cl
     osuma kääntää. Kauppiaalla läheisyys (2,8 m) kääntää yhä. Nainen vetäytyy (`retreat`) ja palaa voiton jälkeen. Puheet `*_DIALOGUE`. XP +20 kummastakin pelastetusta.
     - `engine/trader.ts`, `allyCombat.ts`, `merchantLook.ts`, `traderDialogue.ts`. Ei jousta.
     `STAFF_GUARD` ei kulu, `windupHandicap` +0,23 s. Kaatuneen kontti 1/3 (100). Pelastus +40 XP.
+  - Kaadot ja pelastetut: `map/battleTally.ts` (`defeated.*`, `rescued.*`), kirjaus `enemyDown`issa. `Encounter.bystander` = ei sankarin ansiota.
   - Debug `__game.couple`, `__game.trader`,
     `?scene=ambush&site=couple-7-n` (puolustus), `couple-2-n` (pako), `trader-19-n`.
 - **Kesäsää.** `world/summer.ts` johtaa sään, märkyyden ja kellon kampanjasta. `summerLighting.ts` ja
