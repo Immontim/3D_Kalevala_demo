@@ -4,10 +4,14 @@ Pelikoodi ja integraatio. Mallit [Blender-handoffissa](BLENDER_HANDOFF.md).
 
 ## Nykytila
 
-2026-12-25 · pohja `origin/main` `7a163ba` · `claude/paaleiri`, commit `git log -1 -- src/version.ts`.
-Tarkista merge päivityksen jälkeen komennolla `git merge-base --is-ancestor claude/paaleiri origin/main`.
+2026-12-26 · pohja `origin/main` `0ddd002` · `claude/three-188`, commit `git log -1 -- src/version.ts`.
+Tarkista merge päivityksen jälkeen komennolla `git merge-base --is-ancestor claude/three-188 origin/main`.
 
-- **Pääleiri, Kouranen, Vihan Vimma ja siskon pelastus v10.32.00.** Koodi valmis, ei deployattu, omistaja ei ole testannut.
+- **Three.js 0.188 (v10.32.01).** `ambientReflection.ts` poistaa `HemisphereLight`in heijastuksen sävyttimestä, jotta valaistus
+  pysyy ennallaan; testi kaatuu, jos kirjasto muuttaa kohtaa. `updateWorldMatrix` palauttaa nyt muutostiedon ja laskee vain
+  muuttuneet: korvaava metodi välittää `force`n ja palautusarvon (`HalfBone`).
+
+- **Pääleiri, Kouranen, Vihan Vimma ja siskon pelastus v10.32.00.** Mainissa, omistaja ei ole testannut.
   Suunnitelma ja päätökset [FINAL_CAMP.md](FINAL_CAMP.md). Kohtaus `raidercamp` (`raiderCampLayout.ts`), kulku `finalCamp.ts`
   (puhdas tilakone) + `engine/finalCamp.ts`, tietäjä `kouranenFire.ts`, `kouranenSong.ts`, `engine/kouranen.ts`, `fireRun.ts`,
   loppu `map/homecoming.ts` + `engine/homecoming.ts`, tekstit `finalCampText.ts`. Liput `camp.awake`, `camp.cleared`,
@@ -164,8 +168,7 @@ Tarkista merge päivityksen jälkeen komennolla `git merge-base --is-ancestor cl
   nääntyneenä 40 % ennen pitkävaikutuksia. Paluukuorma
   `laulun-miekka.scene-return.v3` kulutetaan kerran. Valikko, polunsuu ja voitto välittävät
   `revealedSiteIds`-listan käynnin tunnetuista uusista paikoista. `rewards` on tyhjä varaus.
-- **Riippuvuustarkistus:** 2026-12-25: `bun audit` puhdas. Odottaa omistajan lupaa: Vite 8.4.6 (rajojen sisällä).
-  Rajojen ulkopuolella: three ja @types/three 0.188 (vaatii oman renderöintitestin).
+- **Riippuvuustarkistus:** 2026-12-26: Vite 8.4.6, three ja @types/three 0.188 päivitetty, `bun audit` puhdas, ei odottavia.
 - Debug: kartalla `window.__map` (tila, `move`, `enterSite`, paluukuorma),
   3D:ssä `window.__game`. Selainpaneelin fokus voi pysäyttää 3D-pelin.
 

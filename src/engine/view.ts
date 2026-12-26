@@ -5,6 +5,7 @@ import { OutputPass } from "three/examples/jsm/postprocessing/OutputPass.js";
 import { RenderPass } from "three/examples/jsm/postprocessing/RenderPass.js";
 import { ShaderPass } from "three/examples/jsm/postprocessing/ShaderPass.js";
 import { UnrealBloomPass } from "three/examples/jsm/postprocessing/UnrealBloomPass.js";
+import { disableAmbientReflection } from "../ambientReflection";
 import { setCharacterEnv } from "../fighter";
 import { buildWorld } from "../world";
 import { loadCampaign } from "../map/storage";
@@ -12,6 +13,7 @@ import { summerPreview } from "../summerLighting";
 import { siteEnvironment, summerEnvironment } from "../world/summer";
 import { parseAppRoute } from "../app/route";
 
+disableAmbientReflection();
 export const canvas = document.getElementById("c") as HTMLCanvasElement;
 export const renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
 renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
