@@ -32,9 +32,9 @@ class HalfBone extends THREE.Bone {
     super.updateMatrixWorld(force);
   }
 
-  override updateWorldMatrix(parents: boolean, children: boolean) {
+  override updateWorldMatrix(parents: boolean, children: boolean, force?: boolean): boolean {
     this.follow();
-    super.updateWorldMatrix(parents, children);
+    return super.updateWorldMatrix(parents, children, force);
   }
 }
 
