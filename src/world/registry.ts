@@ -133,6 +133,16 @@ export const COUNTERS: Record<string, CounterDef> = {
   "sagehome.bronzePieces": { label: "metsän tietäjälle annetut pronssin palat, joiden laulua ei ole vielä aloitettu", max: 4 },
   "lakefarm.hidesTaken": { label: "Koivurannan suolapalkkiosta noudetut hirvenvuodat", max: 3 },
   "thefts.noticed": { label: "huomatut varkaudet", max: 999 },
+  /** Kaadetut viholliset (`map/battleTally.ts`): sama kaato kasvattaa yhtä voimalaskuria ja yhtä aselaskuria. */
+  "defeated.weak": { label: "kaadetut heikot viholliset", max: 9999 },
+  "defeated.mid": { label: "kaadetut keskitason viholliset", max: 9999 },
+  "defeated.hard": { label: "kaadetut kovat viholliset", max: 9999 },
+  "defeated.sword": { label: "kaadetut miekkamiehet", max: 9999 },
+  "defeated.spear": { label: "kaadetut keihäsmiehet", max: 9999 },
+  "defeated.axe": { label: "kaadetut kirvesmiehet", max: 9999 },
+  "defeated.bow": { label: "kaadetut jousimiehet", max: 9999 },
+  "rescued.traders": { label: "poluilla pelastetut kauppiaat", max: 9999 },
+  "rescued.travellers": { label: "poluilla pelastetut matkalaiset", max: 9999 },
   "player.deaths": { label: "sankarin kaatumiset taistelussa", max: 999 },
   /** Loppuruudun tilastot kirjataan voiton hetkellä (`recordVictory`), jotta myöhempi vaeltaminen ei muuta niitä. */
   "market.tuskSold": { label: "markkina, jolla nuori nainen viimeksi osti torahampaan", max: 9999 },

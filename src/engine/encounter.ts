@@ -14,6 +14,8 @@ export interface Encounter {
   update(dt: number, realDt?: number): void;
   /** Vastustaja kaatui. Se on jo poistettu elävien listalta (g.enemies). */
   onEnemyDown(e: Actor): void;
+  /** Sankari ei ole koskenut taisteluun: kaato ei ole hänen (pelastuskohtaus, jota hän vain katsoo). */
+  bystander?: boolean;
   /** Liittolainen (g.ally) kaatui. */
   onAllyDown?(a: Actor): void;
   /** Louhen suolaulun kulunut aika (s): rummutus soi sen tahdissa. null = ei laulua. */

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { WARRIOR_CLASSES } from "./ambush";
-import { CAMP_GROUPS, FINAL_CAMP, TOTAL_ENEMIES, createCampState, stepCamp, type CampEffect, type CampEvent, type CampState } from "./finalCamp";
+import { CAMP_GROUPS, FINAL_CAMP, createCampState, stepCamp, type CampEffect, type CampEvent, type CampState } from "./finalCamp";
 
 const far = 100;
 function play(start: CampState, events: CampEvent[]) {
@@ -18,7 +18,7 @@ const down = (who: "gate" | "hard" | "last" | "kouranen", now: number): CampEven
 
 describe("pääleirin herääminen", () => {
   it("seitsemän soturia ja Kouranen, vahdit keskitasoa ja muut kovia", () => {
-    expect(TOTAL_ENEMIES).toBe(8);
+    expect(Object.values(CAMP_GROUPS).flat()).toHaveLength(7);
     expect(CAMP_GROUPS.gate.map((e) => e.rank)).toEqual([2, 3]);
     expect(CAMP_GROUPS.hard.map((e) => e.rank)).toEqual([4, 5]);
     expect(CAMP_GROUPS.last.map((e) => e.rank)).toEqual([5, 3, 4]);

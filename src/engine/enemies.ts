@@ -9,6 +9,7 @@ import { Encounter } from "./encounter";
 import { giveEnemyBow } from "./enemyBow";
 import { withPohjaGloves } from "../enemyRoster";
 import { WARRIOR_CLASSES, warriorXp } from "../ambush";
+import { recordDefeat, type Foe } from "../map/battleTally";
 import { gainXp } from "../progression";
 import { campaignStore, isCampaignVisit } from "./store";
 import { aim, g } from "./state";
@@ -29,7 +30,8 @@ export interface EnemyDef {
   bowArrows?: number;
 }
 
-const storyXp = new WeakMap<Actor, number>();
+/** Kampanjan vihollinen: tiedot kaatolaskuriin ja juonitaistelun XP (muualla 0). */
+const foes = new WeakMap<Actor, { foe: Foe; xp: number }>();
 
 /** Tuo vastustajan kentälle annettuun paikkaan. */
 export function addEnemy(def: EnemyDef, pos: THREE.Vector3): Actor {
@@ -51,8 +53,9 @@ export function addEnemy(def: EnemyDef, pos: THREE.Vector3): Actor {
     a.hp = a.stats.maxHp;
     a.stamina = a.stats.maxStamina;
   }
-  if (def.story && def.rank !== undefined && isCampaignVisit()) {
-    storyXp.set(a, warriorXp({ ...def.look, bowArrows: def.bowArrows, rank: def.rank }));
+  if (def.rank !== undefined && isCampaignVisit()) {
+    const foe = { ...def.look, bowArrows: def.bowArrows, rank: def.rank };
+    foes.set(a, { foe, xp: def.story ? warriorXp(foe) : 0 });
   }
   a.ai = newAi();
   if (def.bowArrows) a.ai.bow = giveEnemyBow(a, def.bowArrows);
@@ -64,11 +67,13 @@ export function addEnemy(def: EnemyDef, pos: THREE.Vector3): Actor {
 export function enemyDown(e: Actor) {
   const i = g.enemies.indexOf(e);
   if (i >= 0) g.enemies.splice(i, 1);
-  const xp = storyXp.get(e);
-  if (xp !== undefined) {
-    storyXp.delete(e);
-    const result = campaignStore().update(state => gainXp(state, xp));
-    if (!result.ok) console.warn("Juonitaistelu: kokemuksen tallennus epäonnistui");
+  const known = foes.get(e);
+  if (known) {
+    foes.delete(e);
+    if (!g.encounter.bystander) {
+      const result = campaignStore().update(state => recordDefeat(gainXp(state, known.xp), known.foe));
+      if (!result.ok) console.warn("Kaadon tallennus epäonnistui");
+    }
   }
   const bow = e.ai?.bow;
   if (bow) {

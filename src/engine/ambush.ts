@@ -21,6 +21,7 @@ import { isWideAmbushTerrain, parseAmbushSite, type AmbushVariant } from "../amb
 import { WIDE_LURK_RADIUS, wideLand } from "../ambushWide";
 import type { ItemStack } from "../map/campaign";
 import { carriedStolenGear } from "../map/defeat";
+import { recordRescue } from "../map/battleTally";
 import { gainXp, heroLevel } from "../progression";
 import type { MapDir, SceneExit } from "../sceneLayout";
 import { t } from "../i18n";
@@ -175,6 +176,7 @@ export const ambush: Encounter = {
   keepCorpses: true,
   /** Väijyjien kaaduttua kohtaus rauhoittuu: ase huotraan, polun voi kulkea rauhassa. */
   get peaceful() { return ambushState.cleared; },
+  get bystander() { return !!rescue && !g.playerEngaged; },
   start() {
     ambushState.cleared = false;
     g.playerEngaged = false;
@@ -195,8 +197,10 @@ export const ambush: Encounter = {
       corpse.fallen = true;
       if (!corpse.stolen) corpse.loot = lootAfterFall(corpse.loot, !!enemy.shield);
       if (corpse.xp && (!rescue || g.playerEngaged)) {
-        const bonus = rescue && !g.enemies.length && g.player.hp > 0 ? rescueXp(traderCanThank(), coupleSurvivors()) : 0;
-        const result = campaignStore().update((state) => gainXp(state, corpse.xp + bonus));
+        const saved = !!rescue && !g.enemies.length && g.player.hp > 0;
+        const traders = saved && traderCanThank() ? 1 : 0, travellers = saved ? coupleSurvivors() : 0;
+        const bonus = saved ? rescueXp(traders > 0, travellers) : 0;
+        const result = campaignStore().update((state) => recordRescue(gainXp(state, corpse.xp + bonus), traders, travellers));
         if (!result.ok) console.warn("Väijytys: kokemuksen tallennus epäonnistui");
         else if (bonus) $("xpGain").textContent += " · " + t("hero.rescue", { bonus });
       }

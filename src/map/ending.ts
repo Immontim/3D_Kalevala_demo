@@ -1,6 +1,6 @@
 // Loppuruudun sisältö: voittaneen kampanjan tilastot tallennuksen lipuista ja laskureista. Puhdas moduuli.
 import { SONGS, songSlots } from "../songLogic";
-import { TOTAL_ENEMIES } from "../finalCamp";
+import { battleTally, type BattleTally } from "./battleTally";
 import type { CampaignState } from "./campaign";
 import { totalDays } from "./uiState";
 
@@ -15,7 +15,8 @@ export interface EndingSummary {
   explored: number;
   songsKnown: number;
   songsTotal: number;
-  enemiesDefeated: number;
+  /** Koko matkan kaadot ja pelastetut. */
+  battles: BattleTally;
   deaths: number;
   thefts: number;
   /** Matkan varrella tehdyt sivupolut: tehty vai ei. */
@@ -43,7 +44,7 @@ export function endingSummary(state: CampaignState): EndingSummary | null {
     explored: counters["win.explored"] ?? 0,
     songsKnown: songSlots(flags).filter((id) => id !== null).length,
     songsTotal: Object.keys(SONGS).length,
-    enemiesDefeated: TOTAL_ENEMIES,
+    battles: battleTally(state),
     deaths: counters["player.deaths"] ?? 0,
     thefts: counters["thefts.noticed"] ?? 0,
     sideStories: [
