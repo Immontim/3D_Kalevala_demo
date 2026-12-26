@@ -2,7 +2,7 @@
 // vapautus. Kulku on puhtaassa tilakoneessa (src/finalCamp.ts), tietäjän tuli ja laulu engine/kouranen.ts:ssä.
 import * as THREE from "three";
 import { angleBetween, WAVES } from "../combat";
-import { CAMP_GROUPS, FINAL_CAMP, createCampState, stepCamp, type CampEffect, type CampEvent, type CampFighter, type CampGroup, type CampState } from "../finalCamp";
+import { CAMP_GROUPS, FINAL_CAMP, LAST_FIRST, createCampState, stepCamp, type CampEffect, type CampEvent, type CampFighter, type CampGroup, type CampState } from "../finalCamp";
 import { clipVillager } from "../folk";
 import { t, type TextKey } from "../i18n";
 import type { CampaignState } from "../map/campaign";
@@ -93,10 +93,13 @@ function warriorName(group: CampGroup, index: number): TextKey {
   return w.bowArrows ? "enemy.pohjaBow" : w.loadout === "spear" ? "enemy.pohjaSpear" : w.loadout === "sword_shield" ? "enemy.pohjaShield" : "enemy.pohja";
 }
 
-function spawnGroup(group: CampGroup, spots: readonly Point[], lurk = 0) {
-  CAMP_GROUPS[group].forEach((member, i) => {
+/** Ryhmän soturit paikoilleen; `from` = ensimmäinen tuleva jäsen, ja paikkoja on yhtä monta kuin tulijoita. */
+function spawnGroup(group: CampGroup, spots: readonly Point[], lurk = 0, from = 0) {
+  spots.forEach((spot, n) => {
+    const i = from + n, member = CAMP_GROUPS[group][i];
+    if (!member) return;
     const { bowArrows, rank, ...look } = member;
-    const e = addEnemy({ name: t(warriorName(group, i)), look: { helmet: true, ringMail: true, greaves: true, ...look }, level: 0, rank, story: true, bowArrows }, place(spots[i]));
+    const e = addEnemy({ name: t(warriorName(group, i)), look: { helmet: true, ringMail: true, greaves: true, ...look }, level: 0, rank, story: true, bowArrows }, place(spot));
     e.ai!.guide = guide;
     e.ai!.lurk = lurk;
     // Leirissä kilpisoturi hyökkää heti eikä jää odottamaan toisen kodan jousimiestä.
@@ -150,6 +153,10 @@ function apply(effects: readonly CampEffect[]) {
         spawnGroup("last", [doorOf(2), doorOf(3)]);
         sfx.horn();
         showMsg(t("camp.last"), t("camp.lastSub"), 3);
+        break;
+      case "late":
+        spawnGroup("last", [doorOf(0)], 0, LAST_FIRST);
+        showMsg(t("camp.late"), "", 2);
         break;
       case "breather":
         breather();

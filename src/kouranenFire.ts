@@ -15,9 +15,10 @@ export const FIRE_RUN = {
   pit: 0.9,
   /** Liekit jäävät hetkeksi palamaan juovaan. */
   burn: 0.9,
-  /** Vahinko sankariin ja soturiin; nostettu kilpi puolittaa. Haarniska ei auta tuleen. */
+  /** Vahinko sankariin ja soturiin; nostettu kilpi puolittaa. Haarniska ei auta tuleen. Soturin vahinko puolitettiin (45):
+   * heitä sai juoksutettua tuleen liian helposti (omistaja 2026-12-26). */
   heroDamage: 30,
-  warriorDamage: 45,
+  warriorDamage: 22.5,
   shield: 0.5,
   /** Käytetty nuotio hiipuu ja syttyy uudelleen tässä ajassa. */
   pitRest: 8,

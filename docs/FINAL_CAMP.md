@@ -20,14 +20,14 @@ mallien tila: [BLENDER_HANDOFF](BLENDER_HANDOFF.md). Hiivintä ja yövalaistus e
 | --- | --- | --- |
 | Portti | Kaksi soturia (luokat 2 ja 3) murroksen aukossa, torvi soi | Pelaaja tulee 16 m:n päähän tai ampuu |
 | Heräävä leiri | Kaksi kovaa soturia (4 ja 5) kodistaan, Kouranen omastaan | 75 s portin alusta tai 6 s vahtien kaatumisesta |
-| Viimeiset | Kilpisoturi ja jousimies (4 ja 4) | 10 s edellisen parin kaatumisesta |
+| Viimeiset | Kova kilpisoturi (5) ja kevyt jousimies (3); 8 s myöhemmin kirvesmies (4) | 10 s edellisen parin kaatumisesta |
 | Kaksintaistelu | Kouranen yksin, kirves ja sauva | Kaikki soturit kaatuneet |
 | Hiljaisuus | Siskon vapautus Käytä-toiminnolla | Kouranen kaatunut |
 
 ## Kouranen
 
 - **Tulijuova:** kohti sankarin paikkaa valitusta nuotiosta. Varoitus 1,5 s (savu, mustuva maa, ääni), sitten liekki.
-  Kilpi puolittaa vahingon. Osuu myös sotureihin, jotka väistävät myöhässä. Käytetty nuotio hiipuu hetkeksi.
+  Kilpi puolittaa vahingon. Osuu myös sotureihin, jotka väistävät myöhässä: 22,5 vahinkoa, sankariin 30 (omistaja 2026-12-26). Käytetty nuotio hiipuu hetkeksi.
 - **Vastariimut** kaikkiin lauluihin, paitsi jos häneen on juuri osuttu tai hän on suossa.
 - **Nuolet** palavat, kun hän on soturiensa takana ja ampuja on kaukana. Kaksintaistelussa ne osuvat.
 - **Hiilloksen loitsu**, kun elämää on kolmannes: Vihan Vimma avaa kaksinlaulun, muuten loitsun voi katkaista iskulla.

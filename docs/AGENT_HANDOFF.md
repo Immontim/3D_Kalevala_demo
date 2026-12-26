@@ -4,21 +4,21 @@ Pelikoodi ja integraatio. Mallit [Blender-handoffissa](BLENDER_HANDOFF.md).
 
 ## Nykytila
 
-2026-12-26 · pohja `origin/main` `0ddd002` · `claude/three-188`, commit `git log -1 -- src/version.ts`.
-Tarkista merge päivityksen jälkeen komennolla `git merge-base --is-ancestor claude/three-188 origin/main`.
+2026-12-26 · pohja `origin/main` `6fbae42` · `claude/lopputaistelu-vaikeus`, commit `git log -1 -- src/version.ts`.
+Tarkista merge päivityksen jälkeen komennolla `git merge-base --is-ancestor claude/lopputaistelu-vaikeus origin/main`.
 
 - **Three.js 0.188 (v10.32.01).** `ambientReflection.ts` poistaa `HemisphereLight`in heijastuksen sävyttimestä, jotta valaistus
   pysyy ennallaan; testi kaatuu, jos kirjasto muuttaa kohtaa. `updateWorldMatrix` palauttaa nyt muutostiedon ja laskee vain
   muuttuneet: korvaava metodi välittää `force`n ja palautusarvon (`HalfBone`).
 
-- **Pääleiri, Kouranen, Vihan Vimma ja siskon pelastus v10.32.00.** Mainissa, omistaja ei ole testannut.
+- **Pääleiri, Kouranen, Vihan Vimma ja siskon pelastus v10.32.00.** Omistaja pelasi läpi 2026-12-26: hyvä pohja,
+  mutta helpompi kuin Louhi. v10.33.00 kovensi loppuryhmää ja puolitti soturien tulivahingon; uutta vaikeutta ei ole pelattu.
   Suunnitelma ja päätökset [FINAL_CAMP.md](FINAL_CAMP.md). Kohtaus `raidercamp` (`raiderCampLayout.ts`), kulku `finalCamp.ts`
   (puhdas tilakone) + `engine/finalCamp.ts`, tietäjä `kouranenFire.ts`, `kouranenSong.ts`, `engine/kouranen.ts`, `fireRun.ts`,
   loppu `map/homecoming.ts` + `engine/homecoming.ts`, tekstit `finalCampText.ts`. Liput `camp.awake`, `camp.cleared`,
   `final.homecoming`. Vihjeleirit ovat yhä `clearing`. `ai.guide` = reitti esteiden ohi, `ai.caster` = oma toiminta,
   `ai.flee` = väistö. Älä vaihda nuotion `light.visible`-arvoa (varjostimet käännetään uudelleen): käytä `campFireStrength`iä.
-  Debug `__game.camp` (`state`, `down("gate")`, `fire()`, `long()`). Selaimessa ajettu alusta loppuruutuun ja häviö
-  debug-kaadoilla, ei oikeana pelinä: **vaikeustaso ja 75 s:n rytmi ovat kokeilematta**, samoin naissankari ja englanti.
+  Debug `__game.camp` (`state`, `down("gate")`, `fire()`, `long()`). Katsomatta: naissankari ja englanti.
 - **Kirousten poisto v10.31.00.** Omistaja ei ole testannut. `world/curseDialogue.ts`, `engine/curseRite.ts`, `staffTap.ts`.
   Katsomatta: laituri, englanti, tukossa oleva kivi.
 - **Kaatuminen ja herääminen v10.30.00.** Omistaja ei ole testannut. Säännöt `map/defeat.ts` (`applyDefeat` = yksi tallennus),
@@ -209,7 +209,7 @@ Tarkista merge päivityksen jälkeen komennolla `git merge-base --is-ancestor cl
 
 ## Seuraava tehtävä
 
-Omistajan pelitesti pääleiristä: onko portin ja heräämisen rytmi sopiva, ehtiikö tulijuovan väistää ja voittaako Kourasen ilman Vihan Vimmaa?
+Omistajan uusi pelitesti pääleiristä (v10.33.00): onko se nyt vähintään Louhen karkotuksen tasoinen?
 
 ## Ei vielä aloiteta
 

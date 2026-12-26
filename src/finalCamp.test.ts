@@ -17,12 +17,13 @@ const tick = (now: number, gateDistance = far, provoked = false): CampEvent => (
 const down = (who: "gate" | "hard" | "last" | "kouranen", now: number): CampEvent => ({ type: "down", who, now });
 
 describe("pääleirin herääminen", () => {
-  it("kuusi soturia ja Kouranen, vahdit keskitasoa ja muut kovia", () => {
-    expect(TOTAL_ENEMIES).toBe(7);
+  it("seitsemän soturia ja Kouranen, vahdit keskitasoa ja muut kovia", () => {
+    expect(TOTAL_ENEMIES).toBe(8);
     expect(CAMP_GROUPS.gate.map((e) => e.rank)).toEqual([2, 3]);
     expect(CAMP_GROUPS.hard.map((e) => e.rank)).toEqual([4, 5]);
-    expect(CAMP_GROUPS.last.map((e) => e.rank)).toEqual([4, 4]);
-    expect(CAMP_GROUPS.last.some((e) => e.bowArrows)).toBe(true);
+    expect(CAMP_GROUPS.last.map((e) => e.rank)).toEqual([5, 3, 4]);
+    expect(CAMP_GROUPS.last[0].loadout).toBe("sword_shield");
+    expect(CAMP_GROUPS.last.map((e) => !!e.bowArrows)).toEqual([false, true, false]);
     for (const e of Object.values(CAMP_GROUPS).flat()) expect(WARRIOR_CLASSES[e.rank]).toBeDefined();
   });
 
@@ -50,22 +51,22 @@ describe("pääleirin herääminen", () => {
       tick(0, 10), tick(75), down("hard", 90), down("hard", 100), tick(109.9), tick(110),
     ]);
     expect(kinds).toEqual(["alarm", "wake", "breather", "last"]);
-    expect(state.alive).toEqual({ gate: 2, hard: 0, last: 2 });
+    expect(state.alive).toEqual({ gate: 2, hard: 0, last: 3 });
   });
 
   it("kaksintaistelu alkaa, kun soturit ovat kaatuneet, ja hiljaisuus Kourasen kaaduttua", () => {
     const { state, kinds } = play(createCampState("awake"), [
-      down("hard", 10), down("hard", 12), tick(22), down("last", 30), down("last", 40), tick(41), down("kouranen", 60), tick(61),
+      down("hard", 10), down("hard", 12), tick(22), down("last", 25), down("last", 27), tick(29.9), tick(30), down("last", 40), tick(41), down("kouranen", 60), tick(61),
     ]);
-    expect(kinds).toEqual(["breather", "last", "breather", "duel", "silence"]);
+    expect(kinds).toEqual(["breather", "last", "late", "breather", "duel", "silence"]);
     expect(state.phase).toBe("silent");
   });
 
   it("aiemmin kaatunut Kouranen ei jätä kaksintaistelua: hiljaisuus tulee viimeisestä soturista", () => {
     const early = play(createCampState("awake"), [down("kouranen", 5), down("hard", 10), down("hard", 12)]);
     expect(early.kinds).toEqual(["breather"]);
-    const { kinds } = play(early.state, [tick(12 + FINAL_CAMP.lastAfter), down("last", 30), down("last", 40)]);
-    expect(kinds).toEqual(["last", "breather", "silence"]);
+    const { kinds } = play(early.state, [tick(12 + FINAL_CAMP.lastAfter), down("last", 24), down("last", 26), tick(30), down("last", 40)]);
+    expect(kinds).toEqual(["last", "late", "breather", "silence"]);
   });
 
   it("uudella yrityksellä vahteja ei ole, ja raivattu leiri on hiljaa", () => {

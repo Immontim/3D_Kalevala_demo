@@ -69,10 +69,13 @@ describe("voitto ja loppuruutu (V7)", () => {
     }));
     state = postEvent(state, WIN, GAME_WORLD).state;
     const summary = endingSummary(state)!;
-    expect(summary).toMatchObject({ days: 1, moons: 0, songsKnown: 3, songsTotal: 5, enemiesDefeated: 7, deaths: 0, thefts: 2 });
+    expect(summary).toMatchObject({ days: 1, moons: 0, songsKnown: 3, songsTotal: 5, enemiesDefeated: 8, deaths: 0, thefts: 2 });
     expect(summary.sideStories).toEqual([
       { id: "rumor", done: true }, { id: "louhi", done: true }, { id: "archer", done: true }, { id: "sword", done: false },
+      { id: "kouranen", done: false }, { id: "sister", done: false },
     ]);
+    const freed = { ...state, engine: { ...state.engine, flags: { ...state.engine.flags, "camp.cleared": true } } };
+    expect(endingSummary(freed)!.sideStories.filter(({ id }) => id === "kouranen" || id === "sister").every(({ done }) => done)).toBe(true);
   });
 
   it("kuunkierrot lasketaan 28 päivän jaksoista", () => {
