@@ -59,6 +59,8 @@ skripteillä `tools/fetch-*.ps1`.
 
 - `audio/louhi-spell-1.mp3` ja `audio/louhi-spell-2.mp3` — Louhen lausahdukset, Timo (Immontim), luotu ElevenLabsilla (ääni *Sanna Hartfield*, 25.12.2026). Käyttö [ElevenLabsin EU-ehtojen](https://elevenlabs.io/terms-of-use-eu) mukaisesti.
 
+- `audio/war-horn.mp3` — pääleirin sotatorvi, Timon toimittama ElevenLabs-ääni ("HORNTrad-Warhorn blast! A lou", 28.12.2026). Käyttö [ElevenLabsin EU-ehtojen](https://elevenlabs.io/terms-of-use-eu) mukaisesti.
+
 - `audio/louhi-drum-beat.mp3` — Timon toimittama rummunisku ("MAGElem-Fire_of_the_ancestor single drum beat", 25.12.2026). **Lähde ja lisenssi vahvistamatta.**
 
 - `audio/song-drum-beat.mp3` — Timon toimittama rummunlyönti ("DSGNImpt-A_huge_skin_shaman_ one beat for songs", 28.12.2026). Peli soittaa alusta 0,8 s. **Lähde ja lisenssi vahvistamatta.**

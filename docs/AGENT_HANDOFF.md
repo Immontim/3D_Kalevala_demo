@@ -6,6 +6,8 @@ Pelikoodi ja integraatio. Mallit [Blender-handoffissa](BLENDER_HANDOFF.md).
 
 2026-12-28 · pohja `origin/main` `77bb0dd` · `claude/laulun-rumpu`, commit `git log -1 -- src/version.ts`.
 Tarkista merge päivityksen jälkeen komennolla `git merge-base --is-ancestor claude/laulun-rumpu origin/main`.
+2026-12-26 · pohja `origin/main` `77bb0dd` · `claude/halytystorvi`, commit `git log -1 -- src/version.ts`.
+Tarkista merge päivityksen jälkeen komennolla `git merge-base --is-ancestor claude/halytystorvi origin/main`.
 
 - **Three.js 0.188 (v10.32.01).** `ambientReflection.ts` poistaa `HemisphereLight`in heijastuksen sävyttimestä, jotta valaistus
   pysyy ennallaan (testi vahtii). `updateWorldMatrix`in korvaava metodi välittää `force`n ja palautusarvon (`HalfBone`).
