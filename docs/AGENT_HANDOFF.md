@@ -4,10 +4,13 @@ Pelikoodi ja integraatio. Mallit [Blender-handoffissa](BLENDER_HANDOFF.md).
 
 ## Nykytila
 
-2026-12-28 · pohja `origin/main` `77bb0dd` · `claude/laulun-rumpu`, commit `git log -1 -- src/version.ts`.
-Tarkista merge päivityksen jälkeen komennolla `git merge-base --is-ancestor claude/laulun-rumpu origin/main`.
-2026-12-26 · pohja `origin/main` `77bb0dd` · `claude/halytystorvi`, commit `git log -1 -- src/version.ts`.
-Tarkista merge päivityksen jälkeen komennolla `git merge-base --is-ancestor claude/halytystorvi origin/main`.
+2026-12-28 · pohja `origin/main` `c735640` · `codex/path-wildlife`, commit `git log -1 -- src/version.ts`.
+Tarkista merge: `git merge-base --is-ancestor codex/path-wildlife origin/main`.
+
+- **Polkujen eläimet v10.36.00** Koodi valmis, ei deployattu. @Browser metsäpolku 60 FPS myös pakotetulla
+  kolmen lajin arvonnalla. `bun install --frozen-lockfile`, `bun run test --maxWorkers=4` (1292), `bunx tsc --noEmit`,
+  `bun run lint`, `bun run build` OK. `engine/pathWildlife.ts`, `hunt.ts`, `boars.ts`, `herbBog.ts`.
+  Poistuminen ja saaliin keruu vielä käsin testaamatta. Polun kyy ei muuta suon tehtävälippuja.
 
 - **Three.js 0.188 (v10.32.01).** `ambientReflection.ts` poistaa `HemisphereLight`in heijastuksen sävyttimestä, jotta valaistus
   pysyy ennallaan (testi vahtii). `updateWorldMatrix`in korvaava metodi välittää `force`n ja palautusarvon (`HalfBone`).
@@ -211,7 +214,7 @@ Tarkista merge päivityksen jälkeen komennolla `git merge-base --is-ancestor cl
 
 ## Seuraava tehtävä
 
-Omistajan uusi pelitesti pääleiristä (v10.33.00): onko se nyt vähintään Louhen karkotuksen tasoinen?
+Pelitestaa polun riistan pako ja saaliin keruu kannaksella kesken taistelun.
 
 ## Ei vielä aloiteta
 

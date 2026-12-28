@@ -1,3 +1,4 @@
+import { battleNear, escapeStep, escaped } from "./pathWildlife";
 import { gainXp } from "../progression";
 // Villisiat metsästyskohtauksessa: malli ja animaatiot (assets/animals/villisika.glb), arvonta 0–2 sikaa,
 // rynnäkön osuma sankariin, sankarin iskut ja nuolet sikaan, verijälki ja ruhon poiminta. Käyttäytyminen
@@ -215,7 +216,7 @@ function chargeHitsHero(dirX: number, dirZ: number) {
 }
 
 /** Sankarin isku osuu sikaan, jos sika on iskun kaaressa (melee.ts kutsuu). */
-function heroStrikesBoar(att: Actor): boolean {
+export function heroStrikesBoar(att: Actor): boolean {
   let best: { v: BoarView; d: number; point: THREE.Vector3 } | null = null;
   for (const v of views) {
     const b = v.boar;
@@ -294,16 +295,34 @@ export function updateBoars(dt: number, sounds: readonly BoarSound[]) {
   const hero = { x: p.pos.x, z: p.pos.z, alive, hittable: alive && p.state !== "dodge", sneaking: isPlayerSneaking() };
   const env = {
     rng: Math.random,
-    depth: (x: number, z: number) => walkableDepth(layout, x, z),
+    depth: ARENA === "ambush" ? undefined : (x: number, z: number) => walkableDepth(layout, x, z),
     move: (x: number, z: number, dx: number, dz: number, radius: number) => {
       const m = world.collision.moveDisc(x, z, dx, dz, radius, "slide");
       return clampToWalkable(layout, m.x, m.z, radius);
     },
   };
   let danger = false;
-  for (const v of views) {
-    const b = v.boar;
-    const events = updateBoar(b, dt, hero, sounds, env);
+  for (let i = views.length - 1; i >= 0; i--) {
+    const v = views[i], b = v.boar;
+    if (ARENA === "ambush" && b.state !== "dead") {
+      const noise = battleNear(b);
+      if (noise && (b.state === "root" || b.state === "walk" || b.state === "alert")) {
+        b.state = "flee";
+        b.stateTime = 0;
+        b.threat = { x: noise.x, z: noise.z };
+        b.travelled = 0;
+      }
+      if (b.state === "flee") {
+        b.fleeGoal = Infinity;
+        if (escaped(b)) {
+          v.root.removeFromParent();
+          views.splice(i, 1);
+          continue;
+        }
+      }
+    }
+    const fleeing = ARENA === "ambush" && b.state === "flee";
+    const events = updateBoar(b, dt, hero, sounds, fleeing ? { ...env, move: (x: number, z: number, dx: number, dz: number, r: number) => escapeStep({ x, z }, dx, dz, r) } : env);
     for (const e of events) handleEvent(v, e);
     if (alive && (b.state === "root" || b.state === "walk") && (v.oinkTimer -= dt) <= 0) {
       const distance = Math.hypot(b.x - p.pos.x, b.z - p.pos.z);
