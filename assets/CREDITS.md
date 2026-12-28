@@ -63,6 +63,8 @@ skripteillä `tools/fetch-*.ps1`.
 
 - `audio/louhi-drum-beat.mp3` — Timon toimittama rummunisku ("MAGElem-Fire_of_the_ancestor single drum beat", 25.12.2026). **Lähde ja lisenssi vahvistamatta.**
 
+- `audio/song-drum-beat.mp3` — Timon toimittama rummunlyönti ("DSGNImpt-A_huge_skin_shaman_ one beat for songs", 28.12.2026). Peli soittaa alusta 0,8 s. **Lähde ja lisenssi vahvistamatta.**
+
 - `audio/shaman-drum.mp3` — Timon toimittama noitarummutus ("Shaman drumming with increasing tempo", 23.12.2026). Luotu ElevenLabsilla (tiedoston C2PA-merkintä). Käyttö [ElevenLabsin EU-ehtojen](https://elevenlabs.io/terms-of-use-eu) mukaisesti. Muokkaus: ensimmäinen kolmen sekunnin kierto toistetaan, jolloin kesto on 18 s.
 
 - `audio/shield-hit.mp3`, `audio/shield-crack-1.mp3` ja `audio/shield-crack-2.mp3` — Timon peliä varten toimittamat ElevenLabs Sound Effects -äänet. Käyttö [ElevenLabsin EU-ehtojen](https://elevenlabs.io/terms-of-use-eu) mukaisesti.

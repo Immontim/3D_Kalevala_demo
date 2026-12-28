@@ -52,6 +52,8 @@ export interface SongState {
   results: (boolean | null)[];
   /** Yhden osuman paino: vaikutukset on säädetty kahdeksan riimun laululle. */
   hitWeight: number;
+  /** Montako riimua on jo ilmestynyt radalle (rummunlyönti). */
+  appeared: number;
   runes: HTMLDivElement[];
   zones: HTMLDivElement[];
   /** Kun kaikki riimut on arvioitu: hetki, jolloin loitsu laukeaa. */
@@ -222,7 +224,7 @@ export function startSong(id: SongId, lesson: SongLesson | null = null) {
   const runes = notes.map((n) => add("rune", n, n.kind === "own" ? RUNES[n.order % RUNES.length] : KIND_RUNES[n.kind]));
   const ownCount = notes.filter((n) => n.kind === "own").length;
   const effect = lesson ? 1 : heroStats(campaignStore().get().player).songEffectMultiplier;
-  songState = { id, effect, lesson, verseShown: -1, healed: 0, restored: 0, start: g.realTime, playAt, shown: false, notes, results: notes.map(() => null), hitWeight: BASE_RUNES / ownCount, runes, zones, endAt: -1 };
+  songState = { id, effect, lesson, verseShown: -1, healed: 0, restored: 0, start: g.realTime, playAt, shown: false, notes, results: notes.map(() => null), hitWeight: BASE_RUNES / ownCount, appeared: 0, runes, zones, endAt: -1 };
   $("verse").textContent = "";
   beginSongArcs(id, verses);
   // Käräjäkivillä haalistus on kevyempi, jotta kivestä nouseva savu näkyy sinisenä.
@@ -242,6 +244,8 @@ export function startSong(id: SongId, lesson: SongLesson | null = null) {
 
 /** Aika radan yläreunasta osumaviivalle nauhan nopeudella 1 (s): riimu näkyy yhtä kauan ikkunan koosta riippumatta. */
 const LANE_LEAD = 1.67;
+/** Riimun korkeuden puolikas (px, `.rune`): näin paljon ennen radan yläreunaa riimu alkaa näkyä. */
+const RUNE_HALF = 20;
 
 export let lastTick = -1;
 export function updateSong() {
@@ -255,6 +259,7 @@ export function updateSong() {
     if (songState !== s) return;
     const y = lineY - (n.at - g.realTime) * pxPerSec;
     const h = 2 * n.half * pxPerSec;
+    if (i >= s.appeared && y >= -RUNE_HALF) { s.appeared = i + 1; sfx.songDrumBeat(); }
     s.runes[i].style.top = `${y}px`;
     s.zones[i].style.top = `${y - h / 2}px`;
     s.zones[i].style.height = `${h}px`;

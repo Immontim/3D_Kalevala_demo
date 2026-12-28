@@ -23,6 +23,7 @@ import louhiSpell1Url from "../assets/audio/louhi-spell-1.mp3?url";
 import louhiSpell2Url from "../assets/audio/louhi-spell-2.mp3?url";
 import louhiDrumBeatUrl from "../assets/audio/louhi-drum-beat.mp3?url";
 import shamanDrumUrl from "../assets/audio/shaman-drum.mp3?url";
+import songDrumBeatUrl from "../assets/audio/song-drum-beat.mp3?url";
 import woodBlock1Url from "../assets/audio/wood-block-1.mp3?url";
 import woodBlock2Url from "../assets/audio/wood-block-2.mp3?url";
 import woodBlock3Url from "../assets/audio/wood-block-3.mp3?url";
@@ -46,6 +47,7 @@ import { audioSettings, type AudioSettings } from "./audioSettings";
 import { ambientSoundLevel } from "./ambience";
 import type { ProjectileSurface } from "./collision";
 import type { WeaponId } from "./combat";
+import { SONG } from "./songLogic";
 import { blockSound, hitSound, swingSound, type AttackKind, type HitSound } from "./combatSounds";
 
 type CombatSample = { url: string; offset: number; duration?: number };
@@ -107,6 +109,7 @@ const COMBAT_SAMPLES = {
   mooseHit: { url: mooseHitUrl, offset: 0, duration: 0.84 },
   boarHit1: { url: boarHit1Url, offset: 0, duration: 0.92 },
   boarHit2: { url: boarHit2Url, offset: 0.035, duration: 0.42 },
+  songDrumBeat: { url: songDrumBeatUrl, offset: 0, duration: SONG.drumLength },
   // Johdettu yllä olevista äänitteistä: tools/combat-sounds.py.
   woodBlock1: { url: woodBlock1Url, offset: 0 },
   woodBlock2: { url: woodBlock2Url, offset: 0 },
@@ -570,6 +573,19 @@ export class Sfx {
     const buffer = this.buffers.get("louhiDrumBeat");
     if (this.ctx && buffer) this.playClip(buffer, { volume: 0.9 * volume, rate: 1, offset: 0 });
     else this.drum(volume);
+  }
+
+  private songDrumEnd = 0;
+
+  /** Rummun lyönti, kun riimu ilmestyy radalle. Edellisen vielä soidessa uutta lyöntiä ei aloiteta. */
+  songDrumBeat() {
+    const ctx = this.ctx;
+    if (!ctx || ctx.currentTime < this.songDrumEnd) return;
+    this.songDrumEnd = ctx.currentTime + SONG.drumLength;
+    const buffer = this.buffers.get("songDrumBeat");
+    // Äänitteen pitkä jälkikaiku häivytetään, jotta lyönti ehtii loppua ennen seuraavaa riimuparia.
+    if (buffer) this.playClip(buffer, { ...COMBAT_SAMPLES.songDrumBeat, volume: 0.6, rate: 1, fadeOut: 0.35 });
+    else this.drum(0.6);
   }
 
   private manaDrone: { gain: GainNode; oscs: OscillatorNode[] } | null = null;
