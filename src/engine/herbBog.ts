@@ -1,3 +1,4 @@
+import { battleNear, escapeStep, escaped } from "./pathWildlife";
 // Yrttisuo 3D-maailmassa: kalman kyyn malli, isku ja kuolema sekä kaksi poimittavaa, jotka muori pyytää.
 // Kyyn käyttäytyminen on puhtaassa moduulissa hunt/viper.ts ja maasto tiedostossa herbBogLayout.ts.
 import * as THREE from "three";
@@ -10,7 +11,7 @@ import type { ArrowBody } from "../hunt/archery";
 import { VIPER, killViper, spawnViper, updateViper, viperDangerous, type Viper } from "../hunt/viper";
 import { t } from "../i18n";
 import { taggedItemCount } from "../map/campaign";
-import { groundHeight } from "../world";
+import { ARENA, groundHeight } from "../world";
 import { FRESH_PLANT_FLAG, PLANT_FLAG, VIPER_FLAG, BROTH_MEAT, herbNeeds } from "../world/herbNeeds";
 import { withFlag } from "../world/state";
 import type { Actor } from "./actor";
@@ -44,19 +45,27 @@ const setFlags = (...flags: string[]) => campaignStore().update((state) => ({
 })).ok;
 const event = (text: string) => { g.events.push(text); while (g.events.length > 30) g.events.shift(); };
 
-function start() {
-  setCreatureStrike(heroStrikesViper);
+
+const pathScene = () => ARENA === "ambush";
+let fleeing = false;
+export function startPathViper(at: { x: number; z: number }) {
+  start(at);
+}
+
+function start(at?: { x: number; z: number }) {
+  fleeing = false;
+  if (!at) setCreatureStrike(heroStrikesViper);
   root?.removeFromParent();
   root = null;
   body = eyes = null;
   viper = null;
   hissTimer = 0;
   // Kaadettu kyy on yhä suolla vain, jos muori odottaa sitä.
-  if (needs().viper || !has(VIPER_SLAIN_FLAG)) {
-    viper = spawnViper(VIPER_DEN);
-    if (has(VIPER_SLAIN_FLAG)) killViper(viper);
+  if (at || needs().viper || !has(VIPER_SLAIN_FLAG)) {
+    viper = spawnViper(at ?? VIPER_DEN);
+    if (!at && has(VIPER_SLAIN_FLAG)) killViper(viper);
     const group = root = new THREE.Group();
-    group.name = "kalman_kyy";
+    group.name = at ? "kyy" : "kalman_kyy";
     group.position.set(viper.x, groundHeight(viper.x, viper.z) + 0.02, viper.z);
     group.rotation.y = viper.yaw;
     scene.add(group);
@@ -72,12 +81,12 @@ function start() {
         mesh.frustumCulled = false;
         if ((mesh.material as THREE.Material).name === "KyySilma") eyes = mesh; else body = mesh;
       });
-      model.scale.setScalar(VIPER_SCALE);
+      model.scale.setScalar(at ? 1 : VIPER_SCALE);
       group.add(model);
       pose(1);
     }).catch((err) => console.warn("Kyyn malli ei latautunut:", err));
   }
-  if (!plant && (needs().plant.length > 0 || !(has(PLANT_FLAG) || has(FRESH_PLANT_FLAG)))) {
+  if (!at && !plant && (needs().plant.length > 0 || !(has(PLANT_FLAG) || has(FRESH_PLANT_FLAG)))) {
     const holder = plant = new THREE.Group();
     holder.position.set(HERB_PLANT.x, groundHeight(HERB_PLANT.x, HERB_PLANT.z) - 0.02, HERB_PLANT.z);
     scene.add(holder);
@@ -129,6 +138,35 @@ function bite() {
   showMsg(t("herbbog.bite"), "", 1.1);
 }
 
+export function updatePathViper(dt: number) {
+  const v = viper;
+  if (!v || !root || v.state === "dead") return;
+  const noise = battleNear(v);
+  if (!fleeing && noise && v.state !== "strike") {
+    fleeing = true;
+    v.state = "rest";
+    v.yaw = Math.atan2(v.x - noise.x, v.z - noise.z);
+  }
+  if (!fleeing) {
+    const danger = g.danger;
+    update(dt);
+    g.danger ||= danger;
+    return;
+  }
+  const next = escapeStep(v, Math.sin(v.yaw) * dt * 1.8, Math.cos(v.yaw) * dt * 1.8, 0.12);
+  if (Math.hypot(next.x - v.x, next.z - v.z) < dt * 0.4) v.yaw += 1.2;
+  Object.assign(v, { x: next.x, z: next.z });
+  root.position.set(v.x, groundHeight(v.x, v.z) + 0.02, v.z);
+  v.time += dt;
+  root.rotation.y = v.yaw + Math.sin(v.time * 12) * 0.14;
+  pose(1 - Math.exp(-9 * dt));
+  if (escaped(v)) {
+    root.removeFromParent();
+    root = null;
+    viper = null;
+  }
+}
+
 function update(dt: number) {
   const v = viper, p = g.player;
   g.danger = !!v && viperDangerous(v) && p.state !== "dead";
@@ -150,15 +188,15 @@ function update(dt: number) {
 
 function slay(point: { x: number; y: number; z: number }) {
   if (!viper || !killViper(viper)) return false;
-  g.danger = false;
+  if (!pathScene()) g.danger = false;
   emitBlood(new THREE.Vector3(point.x, point.y, point.z), 10, 1.6);
-  setFlags(VIPER_SLAIN_FLAG);
+  if (!pathScene()) setFlags(VIPER_SLAIN_FLAG);
   event("pelaaja:kyy:dead");
-  showMsg(t("herbbog.slain"), needs().viper ? t("herbbog.slainSub") : "", 2.8);
+  if (!pathScene()) showMsg(t("herbbog.slain"), needs().viper ? t("herbbog.slainSub") : "", 2.8);
   return true;
 }
 
-function heroStrikesViper(att: Actor): boolean {
+export function heroStrikesViper(att: Actor): boolean {
   const v = viper;
   if (!v || v.state === "dead") return false;
   const distance = Math.max(0, Math.hypot(v.x - att.stepFrom.x, v.z - att.stepFrom.z) - VIPER.hitRadius);

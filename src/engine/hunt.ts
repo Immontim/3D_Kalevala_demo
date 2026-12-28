@@ -1,3 +1,5 @@
+import { pathSpot, escapeStep, escaped } from "./pathWildlife";
+import { setCreatureStrike } from "./melee";
 import { gainXp } from "../progression";
 // Pelaajan jousi, nuolten elinkaari ja metsästyksen riista. Puhdas laskenta on kansiossa src/hunt/.
 import * as THREE from "three";
@@ -13,7 +15,7 @@ import { loadGltf } from "../folk";
 import { ARROW_LEN, buildArrow, buildBow, type BowModel } from "../hunt/models";
 import { SPECIES, type Prey, type Stimulus, killPrey, meatToTake, spawnPrey, updatePrey } from "../hunt/prey";
 import { pickEskerHareSpots, pickHareSpots, rollHuntRoster } from "../hunt/spawns";
-import { boarArrowHit, boarBodies, boarPickables, boarRoot, initBoars, isBoarBody, updateBoars } from "./boars";
+import { addBoar, heroStrikesBoar, boarArrowHit, boarBodies, boarPickables, boarRoot, initBoars, isBoarBody, updateBoars } from "./boars";
 import { bearArrowHit, bearBodies, bearRoot, initBear, isBearBody, updateBearScene } from "./bear";
 import { initMoose, isMooseBody, mooseArrowHit, mooseArrowHost, mooseBodies, mooseDebug, moosePickables, updateMoose } from "./moose";
 import { ITEMS, addUpTo, itemCount, tryAddItem, tryRemoveItem } from "../map/campaign";
@@ -27,7 +29,7 @@ import { showMsg } from "./hud";
 import { bindings, strikeHeld } from "./input";
 import { choosing, songState } from "./song";
 import { traceProjectile, type ProjectileContact } from "./projectileTrace";
-import { isViperBody, viperArrowHit, viperBodies, viperRoot } from "./herbBog";
+import { heroStrikesViper, startPathViper, updatePathViper, isViperBody, viperArrowHit, viperBodies, viperRoot } from "./herbBog";
 import type { Pickable } from "./sceneItems";
 import { DEG, aim, g, inputs, sfx } from "./state";
 import { isPlayerSneaking } from "./playerSneak";
@@ -37,6 +39,7 @@ import { camera, scene, world } from "./view";
 
 /** Metsästyskohtaukset: jänisapajan erämaa ja hirviapajan harju. Rotkon karhu käyttää samaa nuoli- ja kuolemapolkua. */
 export const HUNTING = ARENA === "wilds" || ARENA === "esker" || ARENA === "rotko";
+const wildlife = HUNTING || ARENA === "ambush";
 const ROTKO_BEAR = ARENA === "rotko";
 
 /** Kuoleman otsikko metsästyskohtauksessa: rotkossa karhu, muualla villisika. */
@@ -259,6 +262,28 @@ export function initHunt() {
   nocked = buildArrow();
   nocked.visible = false;
   scene.add(nocked);
+  if (ARENA === "ambush") {
+    const occupied: { x: number; z: number }[] = [];
+    const hare = Math.random() < 0.25, boar = Math.random() < 0.1;
+    const viper = world.environment.weather === "clear" && world.environment.phase !== "night" && !world.environment.mist && Math.random() < 0.1;
+    if (boar) {
+      const spot = pathSpot(1, 17, occupied);
+      if (spot) {
+        initBoars(0);
+        addBoar(spot.x, spot.z, rng() * Math.PI * 2);
+      }
+    }
+    if (viper) {
+      const spot = pathSpot(0.4, 8, occupied);
+      if (spot) startPathViper(spot);
+    }
+    if (hare) {
+      const spot = pathSpot(0.4, 13, occupied);
+      if (spot) addHare(0, spot.x, spot.z);
+    }
+    setCreatureStrike(att => heroStrikesViper(att) || heroStrikesBoar(att));
+    return;
+  }
   if (!HUNTING) return;
   if (ROTKO_BEAR) { initBear(); return; }
   const esker = ARENA === "esker";
@@ -278,13 +303,17 @@ export function initHunt() {
     : pickHareSpots({ ...placement, ...WILDS_ZONES, anywhere: HARE_ANYWHERE });
   for (const [i, { x: x0, z: z0 }] of spots.entries()) {
     const free = world.collision.depenetrateDisc(x0, z0, 0.4);
-    const p = spawnPrey(`hare-${i + 1}`, "hare", free.x, free.z, rng() * Math.PI * 2);
-    const view = buildHareView();
-    scene.add(view.root);
-    game.push({ prey: p, view, lastState: p.state });
+    addHare(i, free.x, free.z);
   }
   initMoose(roster.moose);
   initBoars(roster.boars);
+}
+
+function addHare(i: number, x: number, z: number) {
+  const p = spawnPrey(`hare-${i + 1}`, "hare", x, z, rng() * Math.PI * 2);
+  const view = buildHareView();
+  scene.add(view.root);
+  game.push({ prey: p, view, lastState: p.state });
 }
 
 /** Sankari on luotu uudelleen (uusi yritys tai varustevaihto): jousi uudelle hahmolle. */
@@ -297,7 +326,7 @@ export function rebindHeroBow() {
 
 /** Ampuminen apajilla ja taistelussa. Rauhallisen kohtauksen muuttuessa vaaralliseksi jousi on heti käytössä. */
 function bowAllowed() {
-  return HUNTING || g.danger || !g.encounter.peaceful || g.enemies.length > 0;
+  return wildlife || g.danger || !g.encounter.peaceful || g.enemies.length > 0;
 }
 
 export function bowActive() {
@@ -357,7 +386,7 @@ function endAim() {
 }
 
 function preyBodies() {
-  return [...game.map((e) => {
+  const bodies = [...game.map((e) => {
     const def = SPECIES[e.prey.species];
     const dead = e.prey.state === "dead";
     // Kuolinleike kaataa jäniksen kyljelleen oman +x:n puolelle.
@@ -365,6 +394,8 @@ function preyBodies() {
     const x = e.prey.x + Math.cos(yaw) * side, z = e.prey.z - Math.sin(yaw) * side;
     return { id: e.prey.id, x, y: groundHeight(x, z) + (dead ? 0.1 : def.hitHeight), z, radius: dead ? 0.18 : def.hitRadius };
   }), ...boarBodies(true), ...mooseBodies(true), ...bearBodies(), ...viperBodies()];
+  // Rajan takaa ei saa syntya saalista, jota ei voi poimia.
+  return ARENA === "ambush" ? bodies.filter(b => walkableDepth(layout, b.x, b.z) >= -0.5) : bodies;
 }
 
 /**
@@ -372,7 +403,7 @@ function preyBodies() {
  * `alsoFine` hyväksyy linjalla myös muun taistelijan (vihollisen jousimiehelle kaikki liittolaiset käyvät).
  */
 export function isClearArrowLane(shooter: Actor, target: Actor, from: Vec3, to: Vec3, alsoFine?: (a: Actor) => boolean) {
-  const hit = traceProjectile(from, to, shooter, HUNTING ? preyBodies() : []);
+  const hit = traceProjectile(from, to, shooter, wildlife ? preyBodies() : []);
   return !hit || (hit.kind === "actor" && (hit.hit.actor === target || !!alsoFine?.(hit.hit.actor)));
 }
 
@@ -384,7 +415,7 @@ function aimPoint(): Vec3 {
   const along = Math.max(0, v3.copy(hero).sub(camera.position).dot(dir));
   const from = { x: camera.position.x + dir.x * along, y: camera.position.y + dir.y * along, z: camera.position.z + dir.z * along };
   const to = { x: from.x + dir.x * 200, y: from.y + dir.y * 200, z: from.z + dir.z * 200 };
-  const hit = traceProjectile(from, to, g.player, HUNTING ? preyBodies() : []);
+  const hit = traceProjectile(from, to, g.player, wildlife ? preyBodies() : []);
   return hit ? { x: hit.x, y: hit.y, z: hit.z } : to;
 }
 
@@ -399,6 +430,7 @@ function placeArrow(mesh: THREE.Object3D, tip: Vec3, v: Vec3) {
 }
 
 export function launchArrow({ shooter, origin, velocity, draw, nock }: ArrowLaunch) {
+  if (ARENA === "ambush") sounds.push({ kind: "sound", x: origin.x, z: origin.z, loudness: 16 });
   const mesh = buildArrow();
   placeArrow(mesh, origin, velocity);
   scene.add(mesh);
@@ -593,7 +625,7 @@ function settleArrow(f: FlyingArrow, hit: ProjectileContact) {
     g.events.push(`pelaaja:saalis:${e.prey.id}`);
   } else {
     // Ohi mennyt nuoli kuuluu: lähellä oleva riista säikähtää.
-    if (HUNTING) sounds.push({ kind: "sound", x: hit.x, z: hit.z, loudness: ARCHERY.impactLoudness });
+    if (wildlife) sounds.push({ kind: "sound", x: hit.x, z: hit.z, loudness: ARCHERY.impactLoudness });
     const side = f.shooter === g.player ? "pelaaja" : "vihollinen";
     g.events.push(`${side}:nuoli:${hit.kind}${hit.id ? `:${hit.id}` : ""}`);
   }
@@ -602,7 +634,7 @@ function settleArrow(f: FlyingArrow, hit: ProjectileContact) {
 
 function updateArrows(dt: number) {
   if (dt <= 0 || flying.length === 0) return;
-  let prey = HUNTING ? preyBodies() : [];
+  let prey = wildlife ? preyBodies() : [];
   for (let i = flying.length - 1; i >= 0; i--) {
     const f = flying[i];
     // Kärki saattoi jo jännittäessä työntyä lähellä olevaan puuhun tai vastustajaan.
@@ -646,10 +678,16 @@ function updateArrows(dt: number) {
 
 function updateGame(dt: number) {
   const hero = g.player.pos;
+  if (ARENA === "ambush") {
+    for (const a of [g.player, ...g.allies, ...g.enemies]) {
+      if (a.state === "release" || a.state === "stagger") sounds.push({ kind: "sound", x: a.pos.x, z: a.pos.z, loudness: 16 });
+    }
+  }
   const stimuli: Stimulus[] = [{ kind: "sight", x: hero.x, z: hero.z, sneaking: isPlayerSneaking() }, ...sounds];
   const heard = sounds.flatMap((s) => (s.kind === "sound" ? [{ x: s.x, z: s.z, loudness: s.loudness }] : []));
   updateBoars(dt, heard);
-  updateMoose(dt, heard);
+  if (ARENA === "ambush") updatePathViper(dt);
+  else updateMoose(dt, heard);
   if (ROTKO_BEAR) updateBearScene(dt, heard);
   sounds = [];
   const env = {
@@ -659,9 +697,17 @@ function updateGame(dt: number) {
       return clampToWalkable(layout, m.x, m.z, radius);
     },
   };
-  for (const e of game) {
-    updatePrey(e.prey, dt, stimuli, env);
-    const p = e.prey, v = e.view;
+  for (let i = game.length - 1; i >= 0; i--) {
+    const e = game[i], p = e.prey, v = e.view;
+    if (ARENA === "ambush" && p.state === "flee") {
+      p.timer = Infinity;
+      updatePrey(p, dt, stimuli, { rng, move: (x, z, dx, dz, r) => escapeStep({ x, z }, dx, dz, r) });
+      if (escaped(p)) {
+        v.root.removeFromParent();
+        game.splice(i, 1);
+        continue;
+      }
+    } else updatePrey(p, dt, stimuli, env);
     const entered = p.state !== e.lastState;
     e.lastState = p.state;
     // Kaukana (sumussa) oleva eläin ei piirry eikä animoidu: säästää piirtokutsuja, varjoja ja luurankoja.
@@ -737,7 +783,7 @@ export function updateHunt(dt: number) {
     }
   }
   updateArrows(dt);
-  if (HUNTING) {
+  if (wildlife) {
     updateGame(dt);
     breakBuriedArrows();
   }

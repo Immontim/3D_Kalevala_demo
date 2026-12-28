@@ -361,7 +361,7 @@ const AMBUSH_VARIANT = ambushVariantForSite(arenaRoute.mode === "scene" ? arenaR
 const PATH_SCENERY: AmbushScenery | null = AMBUSH ? AMBUSH_SCENERY[AMBUSH_VARIANT.terrain]
   : HERB_BOG ? { bogMix: herbBogMix, props: HERB_PROPS } : null;
 /** Laaja polkukohtaaminen veden äärellä: rantapolku tai kannasharju (oma maasto ja sijoittelu). */
-const WIDE_LAND = AMBUSH && isWideAmbushTerrain(AMBUSH_VARIANT.terrain) ? wideLand(AMBUSH_VARIANT.terrain, AMBUSH_VARIANT.side) : null;
+export const WIDE_LAND = AMBUSH && isWideAmbushTerrain(AMBUSH_VARIANT.terrain) ? wideLand(AMBUSH_VARIANT.terrain, AMBUSH_VARIANT.side) : null;
 const WIDE = WIDE_LAND !== null;
 /** Suopolulla on laajennettu länsiraja ja sen suonsilmät, yrttisuolla omansa. */
 const BOG_POOLS = HERB_BOG || (AMBUSH && AMBUSH_VARIANT.terrain === "bog");
