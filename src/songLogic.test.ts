@@ -180,6 +180,12 @@ describe("riimuradat", () => {
       }
     }
   });
+  it("rumpu lyö kerran riimuparia kohti: lyönti kestää parin yli mutta loppuu ennen seuraavaa", () => {
+    expect(SONG.drumLength).toBeGreaterThan(beatGap());
+    const shortest = songBeats(3, 0, () => 0);
+    expect(SONG.drumLength).toBeLessThan(shortest[2] - shortest[0]);
+  });
+
   it("radat vaihtelevat laulusta toiseen", () => {
     const patterns = new Set(Array.from({ length: 40 }, (_, s) => songNotes({}, 0, seeded(s + 1)).map((n) => n.lane).join("")));
     expect(patterns.size).toBeGreaterThan(20);

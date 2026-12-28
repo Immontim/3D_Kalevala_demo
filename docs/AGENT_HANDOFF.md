@@ -4,15 +4,14 @@ Pelikoodi ja integraatio. Mallit [Blender-handoffissa](BLENDER_HANDOFF.md).
 
 ## Nykytila
 
-2026-12-26 · pohja `origin/main` `1e9967f` · `claude/kaatolaskuri`, commit `git log -1 -- src/version.ts`.
-Tarkista merge päivityksen jälkeen komennolla `git merge-base --is-ancestor claude/kaatolaskuri origin/main`.
+2026-12-28 · pohja `origin/main` `77bb0dd` · `claude/laulun-rumpu`, commit `git log -1 -- src/version.ts`.
+Tarkista merge päivityksen jälkeen komennolla `git merge-base --is-ancestor claude/laulun-rumpu origin/main`.
 
 - **Three.js 0.188 (v10.32.01).** `ambientReflection.ts` poistaa `HemisphereLight`in heijastuksen sävyttimestä, jotta valaistus
-  pysyy ennallaan; testi kaatuu, jos kirjasto muuttaa kohtaa. `updateWorldMatrix` palauttaa nyt muutostiedon ja laskee vain
-  muuttuneet: korvaava metodi välittää `force`n ja palautusarvon (`HalfBone`).
+  pysyy ennallaan (testi vahtii). `updateWorldMatrix`in korvaava metodi välittää `force`n ja palautusarvon (`HalfBone`).
 
-- **Pääleiri, Kouranen, Vihan Vimma ja siskon pelastus v10.32.00.** Omistaja pelasi läpi 2026-12-26: hyvä pohja,
-  mutta helpompi kuin Louhi. v10.33.00 kovensi loppuryhmää ja puolitti soturien tulivahingon; uutta vaikeutta ei ole pelattu.
+- **Pääleiri, Kouranen, Vihan Vimma ja siskon pelastus v10.32.00.** Omistajasta helpompi kuin Louhi;
+  v10.33.00:n kovennettua vaikeutta ei ole pelattu.
   Suunnitelma ja päätökset [FINAL_CAMP.md](FINAL_CAMP.md). Kohtaus `raidercamp` (`raiderCampLayout.ts`), kulku `finalCamp.ts`
   (puhdas tilakone) + `engine/finalCamp.ts`, tietäjä `kouranenFire.ts`, `kouranenSong.ts`, `engine/kouranen.ts`, `fireRun.ts`,
   loppu `map/homecoming.ts` + `engine/homecoming.ts`, tekstit `finalCampText.ts`. Liput `camp.awake`, `camp.cleared`,
@@ -45,8 +44,9 @@ Tarkista merge päivityksen jälkeen komennolla `git merge-base --is-ancestor cl
     `__game.view(...)`; taustapaneelissa `autoPause(false)` ja `tick(n)`. `louhi.banished` jää tallennukseen: nollaa ennen uutta koetta.
   - Suolaulun rummutus ja riimuvitjan lausahdus soivat pelin tilan tahdissa (`audio.ts` `follow`, `loop.ts`). `shaman-drum.mp3`
     on `bogCastSeconds`in mittainen, `chantSeconds` = lausahdusten kesto iskuun: vaihda äänite ja luku yhdessä.
-    Lausahdus kulkee reaaliajassa, isku ja vitja pelin ajassa. Rummuniskun lisenssi vahvistamatta (`CREDITS.md`).
-- **Laulun pystyradat v10.27.00.** Omistaja ei ole testannut. `songLogic.ts`, `engine/song.ts`.
+    Lausahdus kulkee reaaliajassa, isku ja vitja pelin ajassa. Rummuniskun ja laulurummun lisenssit vahvistamatta (`CREDITS.md`).
+- **Laulun pystyradat v10.27.00 ja rumpu v10.35.00.** Omistaja ei ole testannut. `songLogic.ts`, `engine/song.ts`.
+  Rumpu `sfx.songDrumBeat` riimun ilmestyessä; `SONG.drumLength` pidetään riimuvälin ja parien välin välissä (testi).
   Rata 0 = vasen, 1 = oikea; `inputs.beatsQueued`. Paikka `songArcs.ts` `place` (`--song-x`, `--song-side`), `HERO_SHIFT` seuraa
   laulukameraa. Kokeilu `__game.songPattern({ own, rival, bonus })`.
 - **Taistelun äänet v10.13.00.** Kuuntelutesti avoinna. `combatSounds.ts`, `audio.ts`, `tools/combat-sounds.py <ffmpeg>`.
@@ -205,8 +205,7 @@ Tarkista merge päivityksen jälkeen komennolla `git merge-base --is-ancestor cl
 - Metsästys: nuolet puissa yli 2,2 m:ssä ja maassa menetetään kohtauksesta poistuttaessa. 3D-sivun uudelleenlataus
   toistaa apajan; tiheällä kartalla apaja voi jäädä syntymättä. Kivien kallistus ja juurakoiden muoto ovat nuolille
   karkeita (lieriö tai laatikko). Ruoanlaittoa ei ole.
-- Markkinakaupan hinnat ja tavaramäärät odottavat pelitestiä. Tavarat uusiutuvat nyt noin 50 päivän välein, joten
-  suojavarusteita on koko matkalla tarjolla aiempaa enemmän. Ennen ensimmäisiä markkinoita suolaa ei saa mistään.
+- Markkinakaupan hinnat ja tavaramäärät odottavat pelitestiä. Tavarat uusiutuvat noin 50 päivän välein. Ennen ensimmäisiä markkinoita suolaa ei saa mistään.
 
 ## Seuraava tehtävä
 

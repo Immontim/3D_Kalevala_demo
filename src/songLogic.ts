@@ -26,6 +26,11 @@ export const SONG = {
   pairPause: 0.75,
   /** Montako riimua tulee peräkkäin ennen taukoa (2 = säepari, kuten Kalevalan kerrossa). */
   pairSize: 2,
+  /**
+   * Riimun ilmestyessä soivan rummunlyönnin kesto (s). Pidempi kuin riimuväli ja lyhyempi kuin riimuparien
+   * väli, joten rumpu lyö kerran paria kohti.
+   */
+  drumLength: 0.8,
   /** Aika viimeisestä riimusta loitsun laukeamiseen. */
   outro: 0.45,
   /** Ensimmäisen osuma-alueen puolikas nauhan nopeudella 1. */
