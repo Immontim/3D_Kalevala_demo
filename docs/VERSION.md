@@ -4,6 +4,7 @@ Uusin ylimpänä. Rinnakkaisissa brancheissa tehdyillä töillä voi olla sama n
 
 | Versio | Päivä | Muutos |
 | --- | --- | --- |
+| v10.34.01 | 2026-12-28 | **Pääleirin hälytystorvi on jämäkämpi.** Omistajan toimittama sotatorvi korvaa syntetisoidun äänen portin hälytyksessä ja viimeisten soturien tullessa. |
 | v10.34.00 | 2026-12-26 | **Lopputaulu laskee koko matkan taistelut.** Kukistetut vastustajat ovat nyt oikea laskuri kaikista väijytyksistä, leireistä ja Louhen sotureista, eriteltynä voiman (heikot, keskitasoiset, kovat) ja aseen (miekka, keihäs, kirves, jousi) mukaan. Myös poluilla pelastetut kauppiaat ja matkalaiset lasketaan. Aiempia kaatoja ei ole tallennettu, joten vanha matka laskee vasta tästä eteenpäin. |
 | v10.33.00 | 2026-12-26 | **Lopputaistelu on kovempi, ja lopputaulu kertoo pelastuksesta.** Viimeisiä sotureita on kolme: kova kilpisoturi, kevyesti varustettu jousimies ja 8 sekuntia myöhemmin kova kirvesmies. Tuli tekee Pohjan sotureihin puolet entisestä vahingosta (45 → 22,5), joten heitä ei saa enää kaadettua juoksuttamalla. Lopputaulun kohdassa ”Matkan varrella” näkyvät Kourasen voittaminen ja siskon pelastus. |
 | v10.32.01 | 2026-12-26 | **Three.js 0.188 ja Vite 8.4.6.** Pelin ulkoasu pysyy ennallaan: Three.js:n uusi taivaan perusvalon heijastus on kytketty pois, koska se haalisti kasvillisuuden ja vaalensi vedet. Vaatteiden apuluut seuraavat vartaloa myös uudella matriisien päivitystavalla. |

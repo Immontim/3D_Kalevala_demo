@@ -4,8 +4,8 @@ Pelikoodi ja integraatio. Mallit [Blender-handoffissa](BLENDER_HANDOFF.md).
 
 ## Nykytila
 
-2026-12-26 · pohja `origin/main` `1e9967f` · `claude/kaatolaskuri`, commit `git log -1 -- src/version.ts`.
-Tarkista merge päivityksen jälkeen komennolla `git merge-base --is-ancestor claude/kaatolaskuri origin/main`.
+2026-12-26 · pohja `origin/main` `77bb0dd` · `claude/halytystorvi`, commit `git log -1 -- src/version.ts`.
+Tarkista merge päivityksen jälkeen komennolla `git merge-base --is-ancestor claude/halytystorvi origin/main`.
 
 - **Three.js 0.188 (v10.32.01).** `ambientReflection.ts` poistaa `HemisphereLight`in heijastuksen sävyttimestä, jotta valaistus
   pysyy ennallaan; testi kaatuu, jos kirjasto muuttaa kohtaa. `updateWorldMatrix` palauttaa nyt muutostiedon ja laskee vain

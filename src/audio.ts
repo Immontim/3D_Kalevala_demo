@@ -18,6 +18,7 @@ import pigOinkUrl from "../assets/audio/pig-oink.mp3?url";
 import shieldHitUrl from "../assets/audio/shield-hit.mp3?url";
 import shieldCrack1Url from "../assets/audio/shield-crack-1.mp3?url";
 import shieldCrack2Url from "../assets/audio/shield-crack-2.mp3?url";
+import warHornUrl from "../assets/audio/war-horn.mp3?url";
 import louhiSpell1Url from "../assets/audio/louhi-spell-1.mp3?url";
 import louhiSpell2Url from "../assets/audio/louhi-spell-2.mp3?url";
 import louhiDrumBeatUrl from "../assets/audio/louhi-drum-beat.mp3?url";
@@ -160,7 +161,7 @@ export class Sfx {
   private speech: { source: AudioBufferSourceNode; gain: GainNode } | null = null;
   private speechToken = 0;
 
-  start(ambience: { shore: boolean; songbirds: boolean; rain?: boolean; louhi?: boolean }) {
+  start(ambience: { shore: boolean; songbirds: boolean; rain?: boolean; louhi?: boolean; camp?: boolean }) {
     if (this.ctx) return;
     this.ctx = new AudioContext();
     const master = this.ctx.createGain();
@@ -182,6 +183,7 @@ export class Sfx {
     void this.loadSample(this.ctx, "pigOink", pigOinkUrl);
     if (ambience.shore) void this.loadSample(this.ctx, "shore", shoreSplashesUrl);
     if (ambience.songbirds) void this.loadSample(this.ctx, "bird", distantBirdsUrl);
+    if (ambience.camp) void this.loadSample(this.ctx, "warHorn", warHornUrl);
     if (ambience.louhi) {
       const samples = {
         shamanDrum: shamanDrumUrl, louhiSpell1: louhiSpell1Url, louhiSpell2: louhiSpell2Url, louhiDrumBeat: louhiDrumBeatUrl,
@@ -858,32 +860,10 @@ export class Sfx {
     o.stop(now + 1.0);
   }
 
-  /** Pääleirin torvi: karhea kaksiääninen tuohitorvi. */
+  /** Pääleirin sotatorvi: soi portin hälytyksessä ja viimeisten soturien tullessa. */
   horn() {
-    if (!this.ctx) return;
-    const ctx = this.ctx, now = ctx.currentTime;
-    for (const [at, freq, len] of [[0, 174, 0.7], [0.75, 233, 1.5]] as const) {
-      const f = ctx.createBiquadFilter();
-      f.type = "lowpass";
-      f.frequency.setValueAtTime(500, now + at);
-      f.frequency.linearRampToValueAtTime(1500, now + at + 0.2);
-      const g = ctx.createGain();
-      g.gain.setValueAtTime(0.0001, now + at);
-      g.gain.exponentialRampToValueAtTime(0.2, now + at + 0.09);
-      g.gain.setValueAtTime(0.2, now + at + len * 0.7);
-      g.gain.exponentialRampToValueAtTime(0.0001, now + at + len);
-      for (const detune of [-7, 6]) {
-        const o = ctx.createOscillator();
-        o.type = "sawtooth";
-        o.detune.value = detune;
-        o.frequency.setValueAtTime(freq * 0.94, now + at);
-        o.frequency.exponentialRampToValueAtTime(freq, now + at + 0.12);
-        o.connect(f);
-        o.start(now + at);
-        o.stop(now + at + len + 0.05);
-      }
-      f.connect(g).connect(this.channels.effects);
-    }
+    const buffer = this.buffers.get("warHorn");
+    if (this.ctx && buffer) this.playClip(buffer, { volume: 0.95, rate: 1, offset: 0 });
   }
 
   /** Kouranen kutsuu tulta: voimistuva kohina ja rätinä varoituksen ajan. */

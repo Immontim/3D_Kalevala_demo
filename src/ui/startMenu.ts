@@ -92,7 +92,7 @@ export function initStartMenu(options: { returnToMap?: boolean; scene?: SceneId;
   $("startBtn").addEventListener("click", () => {
     $("start").classList.add("hidden");
     const raining = world.environment.weather === "rain";
-    sfx.start({ shore: LAKE, songbirds: HUNT_LAND && !raining, rain: raining, louhi: ARENA === "cairnfield" });
+    sfx.start({ shore: LAKE, songbirds: HUNT_LAND && !raining, rain: raining, louhi: ARENA === "cairnfield", camp: ARENA === "raidercamp" });
     g.running = true;
     g.encounter.start();
     const { scene, site } = options;
