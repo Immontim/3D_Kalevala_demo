@@ -59,6 +59,8 @@ skripteillä `tools/fetch-*.ps1`.
 
 - `audio/louhi-spell-1.mp3` ja `audio/louhi-spell-2.mp3` — Louhen lausahdukset, Timo (Immontim), luotu ElevenLabsilla (ääni *Sanna Hartfield*, 25.12.2026). Käyttö [ElevenLabsin EU-ehtojen](https://elevenlabs.io/terms-of-use-eu) mukaisesti.
 
+- `audio/war-horn.mp3` — pääleirin sotatorvi, Timon toimittama ElevenLabs-ääni ("HORNTrad-Warhorn blast! A lou", 28.12.2026). Käyttö [ElevenLabsin EU-ehtojen](https://elevenlabs.io/terms-of-use-eu) mukaisesti.
+
 - `audio/louhi-drum-beat.mp3` — Timon toimittama rummunisku ("MAGElem-Fire_of_the_ancestor single drum beat", 25.12.2026). **Lähde ja lisenssi vahvistamatta.**
 
 - `audio/shaman-drum.mp3` — Timon toimittama noitarummutus ("Shaman drumming with increasing tempo", 23.12.2026). Luotu ElevenLabsilla (tiedoston C2PA-merkintä). Käyttö [ElevenLabsin EU-ehtojen](https://elevenlabs.io/terms-of-use-eu) mukaisesti. Muokkaus: ensimmäinen kolmen sekunnin kierto toistetaan, jolloin kesto on 18 s.
