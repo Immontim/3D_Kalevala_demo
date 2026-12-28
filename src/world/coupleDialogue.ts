@@ -3,6 +3,7 @@
 import type { TextKey } from "../i18n";
 import { MARKET_SITE_ID } from "../map/sites";
 import { marketNewsIs, marketNewsNodes, marketQuestion } from "./marketNews";
+import { askRaiders, raidWarningNode } from "./raidWarning";
 import type { Condition, Dialogue, DialogueChoice, Rule } from "./types";
 
 type CoupleLine = Extract<TextKey, `dialogue.couple.${string}`>;
@@ -28,6 +29,7 @@ const REST: DialogueChoice[] = [
   LEAVE,
 ];
 const TOPICS: DialogueChoice[] = [
+  askRaiders(),
   ...marketQuestion({
     id: "ask-market", text: lines("dialogue.couple.askMarket"), source: "couple",
     open: [tip("ask-market", "dialogue.couple.askMarket", MARKET_SITE_ID, "market", KNOWS_MARKET)],
@@ -66,6 +68,7 @@ export const COUPLE_DIALOGUE: Dialogue = {
     market: { text: lines("dialogue.couple.market"), choices: TOPICS },
     smithy: { text: lines("dialogue.couple.smithy"), choices: TOPICS },
     ...marketNewsNodes("couple", REST),
+    ...raidWarningNode("couple", REST),
     farewell: { text: lines("dialogue.couple.goodbye"), choices: [LEAVE] },
   },
 };
@@ -107,6 +110,7 @@ const MAN_REST: DialogueChoice[] = [
   MAN_LEAVE,
 ];
 const MAN_TOPICS: DialogueChoice[] = [
+  askRaiders([THANKED]),
   ...marketQuestion({
     id: "ask-market", text: manLines("dialogue.coupleMan.askMarket"), source: "couple", always: [THANKED],
     open: [manTip("ask-market", "dialogue.coupleMan.askMarket", MARKET_SITE_ID, "market", KNOWS_MARKET)],
@@ -130,6 +134,7 @@ export const COUPLE_MAN_DIALOGUE: Dialogue = {
     market: { text: manLines("dialogue.coupleMan.market"), choices: MAN_TOPICS },
     smithy: { text: manLines("dialogue.coupleMan.smithy"), choices: MAN_TOPICS },
     ...marketNewsNodes("couple", MAN_REST),
+    ...raidWarningNode("man", MAN_REST),
     farewell: { text: manLines("dialogue.coupleMan.goodbye"), choices: [MAN_LEAVE] },
   },
 };

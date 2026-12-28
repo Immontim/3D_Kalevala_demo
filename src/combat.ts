@@ -168,6 +168,8 @@ export const CHARACTERS: Record<string, CharacterDef> = {
   hero: { hp: 100, stamina: 100, staminaRegen: 1, power: 20, moveSpeed: 3.4, turnSpeed: 600, reaction: 0 },
   urho: { hp: 70, stamina: 60, staminaRegen: 1, power: 14, moveSpeed: 2.4, turnSpeed: 95, reaction: 0.5 },
   pohja: { hp: 80, stamina: 80, staminaRegen: 1, power: 14, moveSpeed: 2.4, turnSpeed: 140, reaction: 0.3 },
+  // Vanha isäntä on voimakas ja kestävä mutta verkkainen; hän pysyy paikallaan ja pitää viholliset keihään päässä.
+  isanta: { hp: 85, stamina: 80, staminaRegen: 1.2, power: 14, moveSpeed: 1.9, turnSpeed: 170, reaction: 0 },
   // Väijytetty kauppias on nuoren urhon tasoa (omistaja 2026-12-16), mutta kääntyy ja hengähtää ripeämmin:
   // yksin hän kestää kahta soturia vastaan tavallisesti noin 40 sekuntia.
   kulkukauppias: { hp: 70, stamina: 60, staminaRegen: 1.5, power: 14, moveSpeed: 2.0, turnSpeed: 260, reaction: 0 },

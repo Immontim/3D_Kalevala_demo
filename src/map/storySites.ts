@@ -6,6 +6,7 @@ import { chebyshev, rngStream } from "./placement";
 import { journeyFeature } from "./journeyFeature";
 import { removeSiteInstance } from "./huntGrounds";
 import { revealSiteOnMap } from "./reveal";
+import { totalDays } from "./uiState";
 import { COUNTERS } from "../world/registry";
 import { counterValue, withCounterSet, withFlag } from "../world/state";
 
@@ -38,6 +39,8 @@ export function walkingDistances(map: WorldMapDefinition, from: MapPosition): nu
 
 function secondSpeaker(state: CampaignState): RaiderTipNpc {
   if (!state.engine.flags["raiders.firstFromArcher"]) return "emanta";
+  // Urho kertoo havainnosta vain omalla pihallaan: talon palettua tai hänen kaaduttuaan sen tietää emäntä.
+  if (state.engine.flags["urho.dead"] || state.engine.flags["farmRaid.lost"]) return "emanta_b";
   return rngStream(state.world.worldSeed, "raider-second-speaker")() < 0.5 ? "emanta_b" : "urho";
 }
 
@@ -120,7 +123,8 @@ export function markRaiderCampVisited(state: CampaignState, siteId: string): Cam
 }
 
 export function markRaiderCampDefeated(state: CampaignState): CampaignState {
-  const engine = withFlag(state.engine, "raiders.defeated", true);
+  let engine = withFlag(state.engine, "raiders.defeated", true);
+  if (engine !== state.engine) engine = withCounterSet(engine, "raiders.defeatedDay", totalDays(state.world.worldMinutes), COUNTERS["raiders.defeatedDay"].max);
   return engine === state.engine ? state : { ...state, engine };
 }
 

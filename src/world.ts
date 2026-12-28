@@ -16,6 +16,9 @@ import muorinkotaUrl from "../assets/muorinkota.glb?url";
 import paaleiriUrl from "../assets/paaleiri.glb?url";
 import siskoUrl from "../assets/sisko.glb?url";
 import lakeruinUrl from "../assets/lakeruin.glb?url";
+import farmruinUrl from "../assets/farmruin.glb?url";
+import isantaUrl from "../assets/isanta.glb?url";
+import type { FarmRaidPhase } from "./map/farmRaid";
 import cairnfieldUrl from "../assets/cairnfield.glb?url";
 import smithyUrl from "../assets/smithy.glb?url";
 import smithfolkUrl from "../assets/smithfolk.glb?url";
@@ -191,16 +194,23 @@ export function setSiteInstance(next: { id: string; archer: boolean }) {
  * Pihan pysyvä tila `scene3d.ts`:ltä: terve ja parannettu jousineito seisovat, haavoittunut makaa
  * vuoteella ja kuollutta ei enää ole pihassa. Parannettu/kuollut menevät haavoittumislipun edelle.
  */
-export const yardState = { archerHealed: false, archerDead: false, archerWounded: false, urhoSwordGiven: false };
+export const yardState = { archerHealed: false, archerDead: false, archerWounded: false, urhoSwordGiven: false,
+  /** Maatilan hyökkäys (`map/farmRaid.ts`): vain urhon talossa muu kuin "peace". */
+  raid: "peace" as FarmRaidPhase, urhoDead: false, isantaDead: false,
+  /** Savutesti `&isanta=1`: isäntä on varmasti kotona. */
+  isantaHome: false,
+  /** Poltetun talon emäntä asuu nyt tässä (jousineidon) talossa. */
+  neighborHere: false };
 
 /** Tämän markkinan satunnaiset kävijät `scene3d.ts`:ltä (`map/marketSeason.ts`). */
-export const marketState: { guests: MarketGuests } = {
+export const marketState: { guests: MarketGuests; urho: boolean } = {
+  urho: true,
   guests: { peddlers: 0, apprentice: true, man: false, woman: false, lookSeed: 0 },
 };
 
 /** Vihjeleiri käyttää nuotioaukiota, mutta sen nuotio sammuu tyhjänä ja voiton jälkeen. */
 export const raiderCampState = { active: false, occupied: false, defeated: false };
-const raidFireOut = () => raiderCampState.active && (!raiderCampState.occupied || raiderCampState.defeated);
+const raidFireOut = () => yardState.raid === "lost" || raiderCampState.active && (!raiderCampState.occupied || raiderCampState.defeated);
 
 /** Makaavan jousineidon jalkojen kohta vuoteella (vartalo ulottuu juuresta pielukseen päin, +X). */
 const archerLyingAt = () => { const [x, z] = fromLocal(BED, -0.8, 0); return { x, z, yaw: BED.yaw - Math.PI / 2 }; };
@@ -2375,21 +2385,28 @@ function populate(
     }
     for (const s of [-1, 1]) put("portinpieli@near", Math.sin(s * GATE_HALF) * FENCE_R, Math.cos(s * GATE_HALF) * FENCE_R, 1, s, 0);
   } else {
-    place("talo@near", HOUSE);
+    const { raid } = yardState, lost = raid === "lost";
+    place(lost ? "talo_palanut@near" : "talo@near", HOUSE);
     if (ARENA === "homestead") place("kuoppatalo@near", PITHOUSE, 0);
-    else place("sikolatti@near", STY, 0.02);
-    place("aitta@near", STOREHOUSE);
+    else place(lost ? "sikolatti_rikki@near" : "sikolatti@near", STY, 0.02);
+    // Aitta palaa taistelun ajan ja on poissa jokaisella myöhemmällä käynnillä.
+    place(lost || raid === "won" ? "aitta_palanut@near" : "aitta@near", STOREHOUSE);
     place("katos@near", SHED);
-    place("haasia@near", RACK);
+    place(lost ? "haasia_kaatunut@near" : "haasia@near", RACK);
     // Punosaita kehänä rakennusten väleissä; portti etelässä.
     const step = 2.0 / FENCE_R;
     for (let a = GATE_HALF + step / 2; a < Math.PI * 2 - GATE_HALF - step / 2 + 1e-6; a += step) {
       const rr = FENCE_R + Math.sin(a * 3.1) * 0.25;
       const x = Math.sin(a) * rr, z = Math.cos(a) * rr;
       if (blocked(x, z, 0.9)) continue;
-      put("aita@near", x, z, 1, a + Math.sin(a * 7) * 0.06, 0.02);
+      // Poltetulla pihalla aita on enimmäkseen rikki; hyökkäyksen jälki näkyy portin lähellä myös pelastetulla.
+      const wear = Math.abs(Math.sin(a * 47.3) * 91.7) % 1, nearGate = Math.min(a, Math.PI * 2 - a) < 0.75;
+      const model = lost ? (wear < 0.38 ? "aita_palanut" : wear < 0.75 ? "aita_rikki" : "aita") : raid !== "peace" && nearGate && wear < 0.5 ? "aita_rikki" : "aita";
+      put(`${model}@near`, x, z, 1, a + Math.sin(a * 7) * 0.06, 0.02);
     }
     for (const s of [-1, 1]) put("portinpieli@near", Math.sin(s * GATE_HALF) * FENCE_R, Math.cos(s * GATE_HALF) * FENCE_R, 1, s, 0);
+    // Hyökkääjät ovat jo käyneet pöydässä: ruokaa ei ole taistelun aikana eikä raunioilla.
+    const served = raid === "peace" || raid === "won";
     // Pihan tavarat: ruukut keittotulella, hakkuupölkky katoksen edessä, halkopino talon päädyssä.
     put("ruukku@near", FIRE.x + 0.95, FIRE.z - 0.5, 1, 0.3, 0.01);
     put("ruukku@near", FIRE.x - 0.7, FIRE.z - 1.0, 0.8, 2.1, 0.01);
@@ -2406,22 +2423,29 @@ function populate(
         const [x, z] = tablePoint(lx, blenderY);
         put(`${key}@near`, x, z, 1, TABLE.yaw + yaw, 0, 0, { y: tableTopY + height });
       };
-      tableProp("kulho", -0.62, 0.05, 0, 0.4);
-      tableProp("nauriit", -0.62, 0.05, 0.035, 1.0);
-      tableProp("lautanen", 0.42, 0.08);
-      tableProp("kuppi", -0.95, -0.2, 0, 0.3);
-      tableProp("kuppi", 0.1, 0.24, 0, 2.0);
-      tableProp("kuppi", 0.9, -0.16, 0, 4.0);
-      tableProp("kauha", -0.3, 0.22, 0, 1.2);
+      if (lost) {
+        // Ryöstetty pöytä: astiat maassa ja verta vaatteella peitetyn isännän alla.
+        put("kulho@near", TABLE.x + 1.3, TABLE.z + 1.1, 1, 0.4, 0);
+        put("kuppi@near", TABLE.x + 0.4, TABLE.z + 1.5, 1, 2.0, 0);
+        put("verilammikko_pieni@near", 2.2, -9.1, 1, 0.3, -0.03);
+      } else {
+        tableProp("kulho", -0.62, 0.05, 0, 0.4);
+        tableProp("nauriit", -0.62, 0.05, 0.035, 1.0);
+        tableProp("lautanen", 0.42, 0.08);
+        tableProp("kuppi", -0.95, -0.2, 0, 0.3);
+        tableProp("kuppi", 0.1, 0.24, 0, 2.0);
+        tableProp("kuppi", 0.9, -0.16, 0, 4.0);
+        tableProp("kauha", -0.3, 0.22, 0, 1.2);
+      }
       const [breadX, breadZ] = tablePoint(-0.12, -0.08);
-      putSceneItem({
+      if (served) putSceneItem({
         id: `${siteInstance.id}.table-flatbread`, siteId: siteInstance.id, itemId: "barley_flatbread", model: "rieska", quantity: 3,
         takeMode: "theft", ownerId: yardHousewifeId(),
         x: breadX, y: tableTopY, z: breadZ, yaw: TABLE.yaw,
         focusY: 0.05, focusRadius: 0.28,
       });
       const [fishX, fishZ] = tablePoint(0.42, 0.08);
-      putSceneItem({
+      if (served) putSceneItem({
         id: `${siteInstance.id}.table-dried-fish`, siteId: siteInstance.id, itemId: "dried_fish", model: "kuivakalat", quantity: 3,
         takeMode: "theft", ownerId: yardHousewifeId(),
         x: fishX, y: tableTopY + 0.012, z: fishZ, yaw: TABLE.yaw + 0.5,
@@ -3378,11 +3402,43 @@ function populateSmithyLife(scene: THREE.Scene, collision: CollisionWorld, plan 
 /** Kanakopin orsi (kyljessä 0,6 m) ja olkikaton keskikohta (yard.py `build_coop`): sivulle, eteen, korkeus. */
 const COOP_ROOST = { perch: { lx: 1.15, lz: 0, y: 0.6 }, roof: { lx: -0.1, lz: 0, y: 1.44 } } as const;
 
+/** Isäntä on pihalla puolella käynneistä, ennen hyökkäystä ja sen jälkeen (omistaja 2026-12-28). */
+const ISANTA_HOME_CHANCE = 0.5;
+
 /**
  * Rauhallisen pihan väki: emäntä, jousineito vuoteella nuotion ääressä (tai urho), possu lätissä.
  * Emännän, parannetun neidon, urhon, kanojen (2–4 + kukko) ja koiran paikat arvotaan joka käynnillä (`yardLife.ts`).
  */
+/** Puolustajien ja haavoittuneen urhon paikat hyökkäyksessä. Aitan liekit ja nuotio ovat Kourasen tulen lähteet. */
+export const FARM_RAID_SPOTS = {
+  isanta: { x: 2.4, z: -7.2 }, urho: { x: -1.6, z: -6.4 }, wounded: { x: 0.2, z: -9.4 },
+  gate: { x: 0, z: FENCE_R - 0.4 }, road: { x: 0, z: FENCE_R + 7 },
+  pits: [{ id: "campfire", x: SITE.fire.x, z: SITE.fire.z }, { id: "storehouse", x: STOREHOUSE.x, z: STOREHOUSE.z }],
+} as const;
+
+/** Hyökkäyksen aikana pihan muu väki on paennut metsään. Miekaton urho makaa haavoittuneena talon edessä. */
+function populateFarmRaid(scene: THREE.Scene): Promise<void> {
+  if (yardState.urhoSwordGiven) return Promise.resolve();
+  const { x, z } = FARM_RAID_SPOTS.wounded;
+  return spawnVillager(scene, { id: "urho", url: charactersUrl, character: "urho", x, y: groundHeight(x, z), z, yaw: 0.5, lying: true });
+}
+
+/** Poltettu piha: vaatteella peitetyt vainajat ja raunioille jäänyt urho. */
+function populateFarmRuins(scene: THREE.Scene, collision: CollisionWorld): Promise<void> {
+  buildCoveredBody(scene, { x: 2.6, z: -8.4, yaw: 0.5 }, groundHeight);
+  if (yardState.urhoDead) { buildCoveredBody(scene, { x: 4.2, z: -7.8, yaw: 0.35 }, groundHeight); return Promise.resolve(); }
+  const x = 0.9, z = -8.6;
+  collision.add({ id: "folk:urho", kind: "circle", x, z, radius: 0.4, blocksMovement: true, blocksMelee: false });
+  addTalkable({ id: "urho", x, z, name: folkName("urho") });
+  return spawnVillager(scene, {
+    id: "urho", url: charactersUrl, character: "urho", sheathedSword: true, x, y: groundHeight(x, z), z, yaw: 1.3,
+    armL: { upper: [0.14, -1, 0.04], fore: [0.1, -0.8, 0.45] }, armR: { upper: [0.14, -1, 0.04], fore: [0.1, -0.8, 0.45] },
+  });
+}
+
 function populateYardLife(scene: THREE.Scene, collision: CollisionWorld) {
+  if (yardState.raid === "attack") return populateFarmRaid(scene);
+  if (yardState.raid === "lost") return populateFarmRuins(scene, collision);
   const tb = { ...TABLE, hx: 0, front: 0, back: 0 };
   const facing = (x: number, z: number, tx: number, tz: number) => Math.atan2(tx - x, tz - z);
   const solid = (id: string, x: number, z: number, radius: number) => {
@@ -3431,9 +3487,48 @@ function populateYardLife(scene: THREE.Scene, collision: CollisionWorld) {
   avoid.push({ x: ex, z: ez, r: 0.5 });
   people.push(housewife);
 
+  // Poltetun talon emäntä tekee töitä naapurin pihassa.
+  if (yardState.neighborHere) {
+    const spots = [
+      spot("coop", 0.4, fromLocal(COOP, 0.9, 2.1), COOP.x, COOP.z),
+      spot("fire", 0.35, [FIRE.x + 1.6, FIRE.z - 1.8], FIRE.x, FIRE.z),
+      spot("sty", 0.25, fromLocal(STY, -0.9, 3.4), STY.x, STY.z),
+    ];
+    const guest = pickSpot(spots, Math.random, apart);
+    jobs.push(spawnVillager(scene, {
+      id: "emanta_b", url: marketfolkFUrl, character: "emanta_markkina", x: guest.x, y: groundHeight(guest.x, guest.z), z: guest.z, yaw: guest.yaw, scale: 0.95,
+      armL: { upper: [0.1, -1, 0.1], fore: [-0.25, -0.75, 0.6] }, armR: { upper: [0.1, -1, 0.1], fore: [-0.25, -0.75, 0.6] },
+      routine: new Routine(spots.map((s) => stationAt(s.key, s.x, s.z, s.yaw, { weight: s.weight, dwell: [18, 40] })), guest.key),
+      ground: groundHeight, follow: walkerPresence(collision, "emanta_b", "emanta_b", guest.x, guest.z, 0.35, folkName("emanta_b")),
+    }));
+    avoid.push({ x: guest.x, z: guest.z, r: 0.5 });
+    people.push(guest);
+  }
+
+  // Vanha isäntä on kotona joka toisella käynnillä.
+  if (!siteInstance.archer && !yardState.isantaDead && (yardState.isantaHome || Math.random() < ISANTA_HOME_CHANCE)) {
+    const spots = listed("isanta", [
+      spot("door", 0.35, [2.2, -10.6], 0, 3),
+      spot("rack", 0.2, fromLocal(RACK, 0, 2.2), RACK.x, RACK.z),
+      spot("gate", 0.25, [2.8, FENCE_R - 3.1], 0, FENCE_R + 4),
+      spot("fire", 0.2, [FIRE.x - 2.3, FIRE.z + 1.0], FIRE.x, FIRE.z),
+    ]);
+    const old = pickSpot(spots, Math.random, apart);
+    jobs.push(spawnVillager(scene, {
+      id: "isanta", url: isantaUrl, character: "isanta", x: old.x, y: groundHeight(old.x, old.z), z: old.z, yaw: old.yaw,
+      armL: { upper: [0.2, -1, 0.04], fore: [0.12, -0.8, 0.4] }, armR: { upper: [0.2, -1, 0.04], fore: [0.12, -0.8, 0.4] },
+      // Vanha mies kävelee verkkaan ja viipyy paikoillaan pitkään.
+      routine: new Routine(spots.map((s) => stationAt(s.key, s.x, s.z, s.yaw, { weight: s.weight, dwell: [25, 55] })), old.key), pace: 0.8,
+      ground: groundHeight, follow: walkerPresence(collision, "isanta", "isanta", old.x, old.z, 0.42, folkName("isanta")),
+    }));
+    avoid.push({ x: old.x, z: old.z, r: 0.6 });
+    people.push(old);
+    yardDebug.people.isanta = old.key;
+  }
+
   // Tietäjä asuu vain rannalla (MVP:ssä yksi tietäjä). Pihassa, jossa ei ole jousineitoa, seisoo
   // nuori urho (aseeton, rauhassa) tulella, hakkuupölkyllä, portinpielessä tai sikolätin luona.
-  if (!siteInstance.archer) {
+  if (!siteInstance.archer && !yardState.urhoDead) {
     const [blockX, blockZ] = fromLocal(SHED, 2.2, 2.6);
     const urhoSpots = listed("urho", [
       spot("fire", 0.35, [FIRE.x + 2.5, FIRE.z - 1.5], FIRE.x - 2, FIRE.z + 4),
@@ -3858,7 +3953,7 @@ function populateMarketLife(scene: THREE.Scene, collision: CollisionWorld) {
     kulkukauppias: kulkukauppiasUrl, matkamies: matkamiesUrl, matkanainen: matkanainenUrl } as const;
   const { guests } = marketState;
   const here: Record<string, boolean> = {
-    salli_markkina: guests.apprentice, markkinakauppias: guests.peddlers > 0, markkinakauppias_b: guests.peddlers > 1,
+    urho: marketState.urho, salli_markkina: guests.apprentice, markkinakauppias: guests.peddlers > 0, markkinakauppias_b: guests.peddlers > 1,
     markkinamies: guests.man, markkinanainen: guests.woman,
   };
   // Kahdella kauppiaalla on aina eri asu.
@@ -4519,6 +4614,7 @@ export function buildWorld(scene: THREE.Scene, renderer: THREE.WebGLRenderer, en
   const fire = buildFire(scene);
   // Emännän keittotuli padan alla palaa osalla käynneistä (arvotaan kuten pihaväen paikat).
   const cookfire = ARENA === "yard" && Math.random() < YARD_COOKFIRE_CHANCE ? makeFire(scene, {
+    out: () => yardState.raid === "attack" || yardState.raid === "lost",
     x: YARD_POT.x, z: YARD_POT.z, scale: 0.45, w: 1.9, h: 0.48, light: 3.2, range: 7, embers: 24, emberRing: 0.24, smoke: false,
     steamY: 0.48,
   }) : null;
@@ -4551,6 +4647,34 @@ export function buildWorld(scene: THREE.Scene, renderer: THREE.WebGLRenderer, en
 
   // Talon savu nousee päädyn savuaukosta (pihapiiri) tai mökin kattoluukusta (ranta).
   let houseSmoke: ((dt: number) => void) | null = null;
+  let houseSmokeGroup: THREE.Group | null = null;
+  let farmFires: ReturnType<typeof makeFire>[] = [];
+  /**
+   * Maatilan palo ja sen savut. Maailma rakentuu jo moduulien latauksessa, mutta hyökkäyksen tila luetaan
+   * kampanjasta vasta initScene3d:ssä: siksi nämä luodaan mallien latauduttua.
+   */
+  const buildFarmFires = () => {
+    const { raid } = yardState;
+    const smokeAt = (at: { x: number; z: number }) => {
+      const group = new THREE.Group();
+      group.position.set(at.x, groundHeight(at.x, at.z), at.z);
+      scene.add(group);
+      return group;
+    };
+    const smokes: ((dt: number) => void)[] = [];
+    if (raid === "lost") {
+      if (houseSmokeGroup) scene.remove(houseSmokeGroup);
+      smokes.push(makeSmoke(smokeAt(HOUSE), 24, 11, 0.8, 3.4, 0.2, [0.3, 0.29, 0.28]));
+    } else if (houseSmoke) smokes.push(houseSmoke);
+    smokes.push(raid === "attack" ? makeSmoke(smokeAt(STOREHOUSE), 46, 11, 3.6, 5.2, 0.5, [0.1, 0.095, 0.09])
+      : makeSmoke(smokeAt(STOREHOUSE), 14, 9, 0.8, 2.2, 0.13, [0.32, 0.31, 0.3]));
+    houseSmoke = (dt) => { for (const smoke of smokes) smoke(dt); };
+    // Hyökkäyksessä aitan katto on tulessa; samat liekit ovat Kourasen loitsun lähde.
+    if (raid === "attack") farmFires = ([[-0.5, 1.5, 2.3, 1.15, 13], [0.8, 0.6, 1.7, 1.75, 4], [-1.0, 2.0, 1.5, 0.6, 3]] as const).map(([lx, lz, scale, lift, light]) => {
+      const [x, z] = fromLocal(STOREHOUSE, lx, lz);
+      return makeFire(scene, { x, z, scale, lift, w: 1.25, h: 1.1, light, range: 24, embers: 60 });
+    });
+  };
   if (LAKESIDE) {
     const [sx, sz] = RUIN ? fromLocal(CABIN, HOME ? -1.2 : 0.4, 0.3) : fromLocal(CABIN, -0.9, -0.44);
     const g = new THREE.Group();
@@ -4574,6 +4698,7 @@ export function buildWorld(scene: THREE.Scene, renderer: THREE.WebGLRenderer, en
     g.position.set(sx, groundHeight(sx, sz), sz);
     scene.add(g);
     houseSmoke = makeSmoke(g, 16, 8, 4.5, 2.6, 0.1);
+    houseSmokeGroup = g;
   }
 
   const loader = new GLTFLoader();
@@ -4589,7 +4714,12 @@ export function buildWorld(scene: THREE.Scene, renderer: THREE.WebGLRenderer, en
     : LAKESIDE ? [forestUrl, homesteadUrl, householdUrl, lakesideUrl, ...(RUIN ? [lakeruinUrl] : []), ...(HOME ? [kotitaloUrl] : [])]
       : HAS_YARD ? [forestUrl, homesteadUrl]
       : WIDE_LAND?.terrain === "shore" ? [forestUrl, shoreUrl] : [forestUrl]), ...(FIRE_PIT ? [firesUrl] : [])];
-  const ready = Promise.all(files.map((u) => loader.loadAsync(u))).then((gltfs) => {
+  const ready = Promise.all(files.map((u) => loader.loadAsync(u))).then(async (gltfs) => {
+    if (ARENA === "yard" && yardState.raid !== "peace") {
+      const ruins = yardState.raid === "lost" ? [farmruinUrl, lakeruinUrl] : [farmruinUrl];
+      gltfs.push(...await Promise.all(ruins.map((u) => loader.loadAsync(u))));
+      buildFarmFires();
+    }
     for (const gltf of gltfs) {
       for (const child of gltf.scene.children) {
         const parts: Proto = [];
@@ -4679,6 +4809,7 @@ export function buildWorld(scene: THREE.Scene, renderer: THREE.WebGLRenderer, en
       sky.position.copy(camera.position);
       fire.update(dt, camera);
       cookfire?.update(dt, camera);
+      for (const farmFire of farmFires) farmFire.update(dt, camera);
       for (const campFire of campFires) campFire.update(dt, camera);
       // Työväki päivitetään ensin: palkeet ja kipinät lukevat saman ruudun hahmokelloa.
       updateFolk(dt, focus ?? null);

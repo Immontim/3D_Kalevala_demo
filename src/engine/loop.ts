@@ -30,6 +30,7 @@ import { updateCurseRite } from "./curseRite";
 import { updateMerchantDialogue } from "./merchant";
 import { updateCoupleDialogue } from "./couple";
 import { updateTraderDialogue } from "./trader";
+import { updateDefenderDialogue } from "./farmRaid";
 import { closeLoot, lootOpen } from "./loot";
 import { beginDefeat, defeatPending, showRetry, syncEscapeButton, updateDefeat } from "./defeat";
 import { updateExit } from "./exit";
@@ -131,6 +132,7 @@ export function simulate(realDt: number) {
       updateMerchantDialogue(realDt);
       updateCoupleDialogue(realDt);
       updateTraderDialogue(realDt);
+      updateDefenderDialogue(realDt);
     }
   } else if (advanceWorld) {
     g.gameTime += dt;

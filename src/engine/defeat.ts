@@ -4,7 +4,7 @@ import { sceneUrl } from "../app/route";
 import { t, type TextKey } from "../i18n";
 import { applyDefeat, wakeScene } from "../map/defeat";
 import type { DefeatCause } from "../map/wake";
-import { ARENA, raiderCampState } from "../world";
+import { ARENA, raiderCampState, yardState } from "../world";
 import { withFlag } from "../world/state";
 import { coupleSurvivors } from "./couple";
 import { $, isTouch } from "./dom";
@@ -30,13 +30,14 @@ export function defeatPending() { return leave !== null; }
 function defeatCause(): DefeatCause {
   if (ARENA === "ambush") return "path";
   if (raiderCampState.active) return "camp";
+  if (ARENA === "yard" && yardState.raid === "attack") return "farm";
   if (ARENA === "cairnfield") return "louhi";
   if (ARENA === "herbbog") return "viper";
   return ARENA === "raidercamp" || ARENA === "clearing" || ARENA === "homestead" ? "final" : "beast";
 }
 
 const TITLES: Record<Exclude<DefeatCause, "beast">, TextKey> = {
-  path: "ambush.deathTitle", camp: "raiderCamp.deathTitle", louhi: "wake.louhiDown", final: "wake.finalDown", viper: "wake.viperDown",
+  path: "ambush.deathTitle", camp: "raiderCamp.deathTitle", louhi: "wake.louhiDown", final: "wake.finalDown", viper: "wake.viperDown", farm: "farmRaid.deathTitle",
 };
 
 /**

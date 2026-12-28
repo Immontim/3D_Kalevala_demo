@@ -6,6 +6,7 @@ import villagersFUrl from "../assets/villagers_f.glb?url";
 import pohjaTanakkaUrl from "../assets/pohja_tanakka.glb?url";
 import kouranenUrl from "../assets/kouranen.glb?url";
 import pohjaHoikkaUrl from "../assets/pohja_hoikka.glb?url";
+import isantaUrl from "../assets/isanta.glb?url";
 import pohjaDressUrl from "../assets/pohja_dress.glb?url";
 import kirveetUrl from "../assets/kirveet.glb?url";
 import tikariUrl from "../assets/tikari.glb?url";
@@ -322,7 +323,7 @@ function mirrorArms(p: Pose): Pose {
   return o;
 }
 
-export type CharacterId = "hero" | "urho" | "pohja" | "kulkukauppias" | "matkamies" | "matkanainen";
+export type CharacterId = "hero" | "urho" | "pohja" | "isanta" | "kulkukauppias" | "matkamies" | "matkanainen";
 /** Matkaväen hahmo (docs/TRAVELLERS_INTEGRATION.md) taistelijana: oma malli, jonka osat ja värit valitsee `dress`. */
 export interface TravellerBody {
   url: string;
@@ -420,6 +421,16 @@ const characterAssets = new GLTFLoader().loadAsync(charactersUrl);
 /** Valmistuu, kun hahmomallit on ladattu. */
 export const charactersReady: Promise<void> = characterAssets.then(() => undefined);
 charactersReady.catch((e) => console.error("Hahmomallien lataus epäonnistui", e));
+
+let elderSkin: THREE.MeshStandardMaterial | null = null;
+/** Vanhan isännän nyrkkien iho: sama päivetys kuin käsillä isanta.glb:ssä (isanta.py, tint(hands)). Jaettu, ei vapauteta. */
+function weathered(skin: THREE.MeshStandardMaterial) {
+  if (!elderSkin) {
+    elderSkin = skin.clone();
+    elderSkin.color.setRGB(0.6, 0.43, 0.365);
+  }
+  return elderSkin;
+}
 
 interface HeroClothing {
   face?: THREE.Object3D;
@@ -916,7 +927,7 @@ export class Fighter {
     this.bladeTip.position.z = staff ? STAFF_TIP : spear ? 1.52 + SPEAR_SLIDE : axe ? 0.69 : dagger ? DAGGER_BLADE[1] : 0.8;
     this.weapon.add(this.bladeBase, this.bladeTip);
     // Vartalo voi tulla omasta tiedostostaan (naissankari, Pohjan tanakka ja hoikka).
-    const bodyUrl = look.traveller?.url ?? (look.female ? villagersFUrl : look.character === "pohja" && look.build ? POHJA_URLS[look.build] : null);
+    const bodyUrl = look.traveller?.url ?? (look.female ? villagersFUrl : look.character === "pohja" && look.build ? POHJA_URLS[look.build] : look.character === "isanta" ? isantaUrl : null);
     // Sankarin nahkakengät tulevat omasta tiedostostaan (shoes.glb: kengat_hero / kengat_f).
     const shoes = look.character === "hero" && look.shoes !== false;
     // Kirveet ja tikari tulevat omista tiedostoistaan samaan kohtaan (yhden käden aseen malli).
@@ -927,7 +938,8 @@ export class Fighter {
       look.gloves ? loadGltf(glovesUrl) : null, shoes ? loadGltf(shoesUrl).catch(() => null) : null,
       pilot ? loadGltf(heroShieldUrl).catch(() => null) : null,
       look.heroGear2 && maleHero ? loadHeroGear() : undefined,
-      (look.heroBody2 || look.heroFace2) && maleHero ? loadHeroClothing(look) : undefined,
+      (look.heroBody2 || look.heroFace2) && maleHero ? loadHeroClothing(look)
+        : look.character === "isanta" ? loadGltf(heroGripShieldUrl).then(({ scene }): HeroClothing => ({ gripShield: scene })).catch(() => undefined) : undefined,
       look.character === "pohja" && !look.traveller && look.build !== "kouranen" ? loadGltf(pohjaDressUrl).catch(() => loadGltf(pohjaDressUrl)).catch((e) => {
         console.warn("Pohjan soturien vaatteet eivät latautuneet, käytetään vanhoja.", e);
       }) : undefined,
@@ -964,7 +976,9 @@ export class Fighter {
     const female = !!(this.look.female && bodySource);
     const build = !female && this.look.character === "pohja" && this.look.build && bodySource ? this.look.build : null;
     const traveller = bodySource ? this.look.traveller : undefined;
-    const separate = female || build !== null || !!traveller;
+    // Vanhan isännän vartalo on samassa luurangossa kuin sankarin (isanta.glb), keihäs tulee miehen tiedostosta.
+    const elder = this.look.character === "isanta" && !!bodySource;
+    const separate = female || build !== null || !!traveller || elder;
     const clone = SkeletonUtils.clone(separate ? bodySource! : source);
     if (traveller) this.travellerDress = traveller.dress(clone);
     const gear = separate ? SkeletonUtils.clone(source) : clone;
@@ -1024,6 +1038,7 @@ export class Fighter {
     // Uuden helman alla reisi mahtuu liikkumaan, joten kilpitorjunnan koko askel on käytössä.
     if (pohjaDress && build !== "kouranen" && dressPohja(clone, pohjaDress, build ?? "pohja", bodyName, this.look)) this.braceK = 1;
     if (folkDress && dressFolk(clone, folkDress, bodyName)) this.braceK = 1;
+    if (elder) this.braceK = 1;
     const hasTunic = clothes && useModular && dressHero(clone, bodyName, clothes);
     if (hasTunic) this.braceK = 1;
     // Peukalolla ei ole luuta. Miekkakäsi tarvitsee oman, kahvan ympärille veistetyn ihon.
@@ -1035,6 +1050,14 @@ export class Fighter {
         if (clothes.gripShield && attachPart(clone, clothes.gripShield, "hero_grip_shield", bodyName)) {
           this.swordSkin.both = clone.getObjectByName("hero_grip_shield")!;
         }
+        this.syncSwordSkin();
+      }
+    }
+    // Vanhan isännän keihäsote: molemmat nyrkit ovat sankarin suljetut nyrkit samassa luurangossa.
+    if (elder && clothes?.gripShield) {
+      const free = clone.getObjectByName(bodyName)?.children.find(o => o instanceof THREE.Mesh && o.material.name.startsWith("C_Skin"));
+      if (free && attachPart(clone, clothes.gripShield, "hero_grip_shield", bodyName, weathered)) {
+        this.swordSkin = { free, closed: clone.getObjectByName("hero_grip_shield")! };
         this.syncSwordSkin();
       }
     }
@@ -2488,7 +2511,7 @@ export class Fighter {
     }
     if (dt > 1e-6) this.strideVel += ((this.pose.stride - strideWas) / dt - this.strideVel) * (1 - Math.exp(-30 * dt));
     if (this.look.loadout === "spear") {
-      const st = (this.look.traveller && STAFF_HOLD.get(spearTarget)) || SPEAR_HOLD.get(spearTarget);
+      const st = (this.look.traveller && STAFF_HOLD.get(spearTarget)) || (this.look.character === "isanta" && ELDER_HOLD.get(spearTarget)) || SPEAR_HOLD.get(spearTarget);
       this.spearW += ((st && spearHeld ? 1 : 0) - this.spearW) * k;
       // Kun keihäs ei ole kädessä, vasenkaan käsi ei hae otetta näkymättömästä varresta.
       this.spearLeftW += ((!spearHeld || spearTarget === POSES.restSpear || this.bowMode ? 0 : 1) - this.spearLeftW) * k;
@@ -2964,6 +2987,12 @@ export const STAFF_HOLD = new Map<Pose, SpearHoldDef>([
   [POSES.thrustWindup, { grip: [-0.3, 0.98, -0.08], yaw: 0.12, pitch: 0.12, front: 0.42, poleR: [-0.5, -0.6, -1], poleL: [-0.3, -1, 0] }],
   [POSES.thrustStrike, { grip: [-0.12, 1.1, 0.3], yaw: 0.05, pitch: 0.12, front: 0.4, poleR: [-0.8, -0.5, -0.6], poleL: [-0.3, -1, 0] }],
   [POSES.block, STAFF_BLOCK], [POSES.blockSide, STAFF_BLOCK], [POSES.blockThrust, STAFF_BLOCK],
+]);
+/** Vanhan isännän turkisliivi on paksu: kädet kulkevat ulompana ja kyynärpäät ulkona, eivät liivin sisällä. */
+const ELDER_HOLD = new Map<Pose, SpearHoldDef>([
+  [POSES.guard, { ...SPEAR_HOLD_GUARD, grip: [-0.29, 1.0, 0.1], yaw: 0.2, poleR: [-0.6, -1, -0.6], poleL: [0.7, -1, 0.1] }],
+  [POSES.thrustWindup, { grip: [-0.33, 1.06, -0.2], yaw: 0.22, pitch: 0.3, front: 0.58, poleR: [-0.5, -1, -0.6], poleL: [0.9, -1, 0.1] }],
+  [POSES.thrustStrike, { grip: [-0.21, 1.15, 0.36], yaw: 0.12, pitch: 0.1, front: 0.34, poleR: [-0.9, -0.5, -0.4], poleL: [0.5, -1, 0] }],
 ]);
 function spearHold(d: SpearHoldDef) {
   return {

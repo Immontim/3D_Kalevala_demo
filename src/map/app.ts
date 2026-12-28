@@ -27,6 +27,7 @@ import { applyBackground, needsBackground } from "./background";
 import { mountBackgroundChoice, type BackgroundChoice } from "./backgroundChoice";
 import { mountJourneyIntro, shouldShowIntro, type JourneyIntro } from "./journeyIntro";
 import { advanceMarket } from "./marketSite";
+import { advanceFarmRaid, farmRaidPhase, raidFarm } from "./farmRaid";
 import { marketAt } from "./marketSeason";
 import { type MapFeatureKind, type MapFeaturePartId, type MapFeaturePlacement } from "./features";
 import { yardMeadowMap } from "./yardMeadows";
@@ -281,7 +282,7 @@ function renderMapReviewPreview() {
   }
   for (const site of campaign.world.siteInstances) {
     const px = site.x * TILE, py = site.y * TILE;
-    if (site.kind === "yard" || site.kind === "lakefarm") sprite(ctx, [2, 1], px, py);
+    if (site.kind === "yard" || site.kind === "lakefarm") drawFarm(ctx, site.id, px, py);
     else if (site.kind === "smithy") imageTile(ctx, smithySite, px, py);
     else if (site.kind === "lakeside") sprite(ctx, [3, 1], px, py);
     else if (site.kind === "camp" || site.kind === "raiderCamp") drawRedHand(ctx, px, py);
@@ -380,12 +381,14 @@ function move(direction: MapDirection, returnStep = false) {
   // Aika kului: 20 päivän välein uusi (piilossa oleva) metsästysapaja, ja markkina voi alkaa tai päättyä.
   const { start } = generateMap(campaign.world.worldSeed);
   campaign = advanceMarket(advanceHuntGrounds(campaign, journeyMap, start), journeyMap, start);
+  const raidNews = stepFarmRaid();
   refreshMapFeature();
   const targetSite = siteIdAt(journeyMap, campaign.world.siteInstances, result.state.x, result.state.y);
   const step = ambushMapStep(campaign.engine, targetSite, returnStep, Math.random, ambushChanceOverride ?? undefined);
   // Tallenna rauhallisen askeleen kertymä heti. Kohtaamisen tauko tallentuu vasta kohtaamisen avauksessa.
   if (!step.encounter && step.engine !== campaign.engine) campaign = { ...campaign, engine: step.engine };
   setMessage(!targetSite && onCaveFeature(result.state.x, result.state.y) ? t("map.rotkoFound") : siteMessage(targetSite, ""));
+  if (raidNews) setMessage(raidNews);
   persistAndRender();
   if (step.encounter) {
     const seed = Math.floor(Math.random() * 4294967296);
@@ -406,10 +409,39 @@ function move(direction: MapDirection, returnStep = false) {
   }
 }
 
+/** Maatilan hyökkäys etenee ajan mukana. Palauttaa ilmoituksen, jos se alkoi tai päättyi juuri nyt. */
+function stepFarmRaid(): string | null {
+  const before = farmRaidPhase(campaign);
+  campaign = advanceFarmRaid(campaign);
+  const phase = farmRaidPhase(campaign);
+  return phase === before ? null : phase === "attack" ? t("map.farmBurning") : phase === "lost" ? t("map.farmLost") : null;
+}
+
+/** Pihan merkki. Urhon talo savuaa hyökkäyksen ajan ja on sen jälkeen hiiltynyt, jos sitä ei pelastettu. */
+function drawFarm(ctx: CanvasRenderingContext2D, siteId: string | undefined, px: number, py: number) {
+  const phase = siteId !== undefined && raidFarm(campaign)?.id === siteId ? farmRaidPhase(campaign) : "peace";
+  ctx.save();
+  if (phase === "lost") ctx.filter = "grayscale(1) brightness(0.42)";
+  sprite(ctx, [2, 1], px, py);
+  ctx.restore();
+  if (phase !== "attack") return;
+  ctx.save();
+  // Liekki katolla ja tuuleen kallistuva savupatsas.
+  ctx.fillStyle = "#e8642a";
+  ctx.beginPath(); ctx.ellipse(px + TILE * 0.52, py + TILE * 0.42, TILE * 0.09, TILE * 0.14, 0, 0, Math.PI * 2); ctx.fill();
+  ctx.fillStyle = "#ffc05a";
+  ctx.beginPath(); ctx.ellipse(px + TILE * 0.52, py + TILE * 0.46, TILE * 0.045, TILE * 0.08, 0, 0, Math.PI * 2); ctx.fill();
+  for (let i = 0; i < 6; i++) {
+    ctx.fillStyle = `rgba(28, 25, 24, ${0.78 - i * 0.09})`;
+    ctx.beginPath(); ctx.arc(px + TILE * (0.54 + i * 0.07), py + TILE * (0.28 - i * 0.13), TILE * (0.08 + i * 0.025), 0, Math.PI * 2); ctx.fill();
+  }
+  ctx.restore();
+}
+
 /** Paikan ilmoitus kartan alareunassa; kaikki pihainstanssit ovat "pihapiiri". */
 function siteMessage(siteId: string | undefined, fallback: string) {
   const scene = sceneForMapSite(siteId, campaign.world.siteInstances, campaign.engine.flags);
-  if (scene === "yard") return t("map.yardFound");
+  if (scene === "yard") return t(farmRaidPhase(campaign) === "lost" && raidFarm(campaign)?.id === siteId ? "map.farmRuins" : "map.yardFound");
   if (scene === "smithy") return t("map.smithyFound");
   if (scene === "lakeside") return t("map.lakesideFound");
   if (scene === "clearing" || scene === "raidercamp") return t("map.campfireFound");
@@ -931,7 +963,7 @@ function renderMap() {
       }, campaign.world.siteInstances, campaign.engine.flags);
       if (siteDisplay !== "hidden") {
         const sceneId = mapSiteDefinition(siteId, campaign.world.siteInstances)?.sceneId;
-        if (sceneId === "yard" || sceneId === "lakefarm") sprite(ctx, [2, 1], px, py);
+        if (sceneId === "yard" || sceneId === "lakefarm") drawFarm(ctx, siteId, px, py);
         if (sceneId === "smithy") imageTile(ctx, smithySite, px, py);
         if (sceneId === "lakeside") sprite(ctx, [3, 1], px, py);
         if (sceneId === "clearing" || sceneId === "raidercamp") drawRedHand(ctx, px, py);
@@ -1034,12 +1066,13 @@ export function initMap() {
   campaign = withoutHomecoming(withoutWake(campaign));
   const generated = rebuildJourneyMap();
   campaign = advanceMarket(advanceHuntGrounds(campaign, journeyMap, generated.start), journeyMap, generated.start);
+  const raidNews = stepFarmRaid();
   refreshMapFeature();
   ensureRevealed();
   saveCampaign(campaign);
   buildUi(root);
   // Hylätty tallennus kerrotaan pelaajalle: hiljainen uusi matka peittäisi tallennusvirheen.
-  setMessage(loaded.rejected ? t("map.saveRejected") : currentSiteMessage());
+  setMessage(loaded.rejected ? t("map.saveRejected") : raidNews ?? currentSiteMessage());
   renderMap();
   renderUi();
   // Poistuttiin polunsuusta: sankari astuu yhden ruudun polun suuntaan. Tukittu suunta ei tee mitään.

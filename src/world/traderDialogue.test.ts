@@ -72,10 +72,10 @@ describe("väijytyksestä pelastettu kauppias", () => {
   it("neuvoo markkinat vain, jos niitä ei tunneta", () => {
     const { store, talk, choose } = setup();
     const gifted = choose(talk(), "take-bread");
-    expect(ids(gifted)).toEqual(["ask-market", "farewell", "leave"]);
+    expect(ids(gifted)).toEqual(["ask-raiders", "ask-market", "farewell", "leave"]);
     const market = choose(gifted, "ask-market");
     expect(store.get().world.knownSiteIds).toContain("market");
-    expect(ids(market)).toEqual(["farewell", "leave"]);
+    expect(ids(market)).toEqual(["ask-raiders", "farewell", "leave"]);
     expect(ids(choose(setup(["market"]).talk(), "take-bread"))).toContain("farewell");
   });
 

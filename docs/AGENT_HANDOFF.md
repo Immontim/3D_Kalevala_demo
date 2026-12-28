@@ -4,13 +4,19 @@ Pelikoodi ja integraatio. Mallit [Blender-handoffissa](BLENDER_HANDOFF.md).
 
 ## Nykytila
 
-2026-12-28 · pohja `origin/main` `c735640` · `codex/path-wildlife`, commit `git log -1 -- src/version.ts`.
-Tarkista merge: `git merge-base --is-ancestor codex/path-wildlife origin/main`.
+2026-12-29 · pohja `origin/main` `1fb94db` · `claude/maatilan-hyokkays`, commit `git log -1 -- src/version.ts`.
+Tarkista merge: `git merge-base --is-ancestor claude/maatilan-hyokkays origin/main`.
 
-- **Polkujen eläimet v10.36.00** Koodi valmis, ei deployattu. @Browser metsäpolku 60 FPS myös pakotetulla
-  kolmen lajin arvonnalla. `bun install --frozen-lockfile`, `bun run test --maxWorkers=4` (1292), `bunx tsc --noEmit`,
-  `bun run lint`, `bun run build` OK. `engine/pathWildlife.ts`, `hunt.ts`, `boars.ts`, `herbBog.ts`.
-  Poistuminen ja saaliin keruu vielä käsin testaamatta. Polun kyy ei muuta suon tehtävälippuja.
+- **Maatilan hyökkäys v10.37.00.** Koodi valmis, ei deployattu, omistaja ei ole testannut. `bun run test --maxWorkers=4` (1309),
+  `bunx tsc --noEmit`, `bun run lint`, `bun run build` OK. Selaimessa kokeiltu: savu, voitto, pako, kaatuminen ja herääminen.
+  `__game.renderBench` 1024 × 768: 5 vihollista 117 FPS, rauhan piha 123. Katsomatta: naissankari, englanti.
+  - Aikataulu ja arpa `map/farmRaid.ts` (puhdas; `FARM_RAID`, `farmRaidPhase`, `advanceFarmRaid`), arpa vasta kun `farm.visited`.
+    Liput `farmRaid.*`, `isanta.dead`, `urho.dead`. Tekstit `farmRaidText.ts`, varoitukset `world/raidWarning.ts`.
+  - Taistelu ja Kourasen käynti `engine/farmRaid.ts` (`DEFENCE`). Pelaajan jäädessä sivuun puolustajat häviävät noin 8/10.
+    Lähtö kesken = tila menetetty. Kouraseen ei voi osua. Palo rakennetaan `buildFarmFires()`issa mallien latauduttua,
+    koska `world.ts` ajetaan ennen tallennuksen lukua. Isännän keihäsotteet `ELDER_HOLD` (paksu liivi).
+  - Savutesti `?scene=yard&raid=attack|won|lost&sword=1&raiders=N&isanta=1`, `__game.farmRaid`.
+- **Polkujen eläimet v10.36.00.** `engine/pathWildlife.ts`. Pako ja saaliin keruu käsin testaamatta. Polun kyy ei muuta suon lippuja.
 
 - **Three.js 0.188 (v10.32.01).** `ambientReflection.ts` poistaa `HemisphereLight`in heijastuksen sävyttimestä, jotta valaistus
   pysyy ennallaan (testi vahtii). `updateWorldMatrix`in korvaava metodi välittää `force`n ja palautusarvon (`HalfBone`).
@@ -23,12 +29,11 @@ Tarkista merge: `git merge-base --is-ancestor codex/path-wildlife origin/main`.
   `final.homecoming`. Vihjeleirit ovat yhä `clearing`. `ai.guide` = reitti esteiden ohi, `ai.caster` = oma toiminta,
   `ai.flee` = väistö. Älä vaihda nuotion `light.visible`-arvoa (varjostimet käännetään uudelleen): käytä `campFireStrength`iä.
   Debug `__game.camp` (`state`, `down("gate")`, `fire()`, `long()`). Katsomatta: naissankari ja englanti.
-- **Kirousten poisto v10.31.00.** Omistaja ei ole testannut. `world/curseDialogue.ts`, `engine/curseRite.ts`, `staffTap.ts`.
-  Katsomatta: laituri, englanti, tukossa oleva kivi.
+- **Kirousten poisto** `world/curseDialogue.ts`, `engine/curseRite.ts`. Omistaja ei ole testannut.
 - **Kaatuminen ja herääminen v10.30.00.** Omistaja ei ole testannut. Säännöt `map/defeat.ts` (`applyDefeat` = yksi tallennus),
   tila `CampaignState.wake` ja `stolenGear`, 3D `engine/defeat.ts` ja `engine/wake.ts`, puhe `world/wakeDialogue.ts`.
   Suora avaus ilman `return=map&site=` jää uusintayritykseen (R). Katsomatta: pelastettujen tuonti, Koivuranta, englanti.
-- **Hiivintä v10.26.00** Omistajan testi puuttuu. `fighter.ts` LOW_SNEAK, bowArms. Rinteet, naishahmon helma ja vanha huotra testaamatta.
+- **Hiivintä v10.26.00** Omistajan testi puuttuu. Rinteet ja naishahmon helma katsomatta.
 - **Taistelu** Omistajan testi puuttuu. [Iskut](HERO_2_HANDOFF.md#pisto-ja-sivuisku) ja
   [taisteluaskel](HERO_2_HANDOFF.md#taisteluaskel). `foeDistance` ei huomioi karhua, sikaa eikä Louhea.
 - **Muorin sydänliemi ja Karvakorvan kaveri v10.21.00.** Omistaja ei ole testannut.
@@ -54,7 +59,7 @@ Tarkista merge: `git merge-base --is-ancestor codex/path-wildlife origin/main`.
   Rumpu `sfx.songDrumBeat` riimun ilmestyessä; `SONG.drumLength` pidetään riimuvälin ja parien välin välissä (testi).
   Rata 0 = vasen, 1 = oikea; `inputs.beatsQueued`. Paikka `songArcs.ts` `place` (`--song-x`, `--song-side`), `HERO_SHIFT` seuraa
   laulukameraa. Kokeilu `__game.songPattern({ own, rival, bonus })`.
-- **Taistelun äänet v10.13.00.** Kuuntelutesti avoinna. `combatSounds.ts`, `audio.ts`, `tools/combat-sounds.py <ffmpeg>`.
+- **Taistelun äänet** `combatSounds.ts`, `tools/combat-sounds.py <ffmpeg>`. Kuuntelutesti avoinna.
 - **Uuden matkan alku, vaiheet 1–4 (v10.09–v10.12).** Omistaja ei ole testannut. Paikat
   `home`, `muori` ja `herbbog` vain uudella matkalla (`placement.ts`, `withHome`). `generator.start` on yhä sijoittelun
   ankkuri, mutta sankari aloittaa kotirannasta. Kartalla ensin `map/backgroundChoice.ts`, sitten `map/journeyIntro.ts`.
@@ -65,11 +70,9 @@ Tarkista merge: `git merge-base --is-ancestor codex/path-wildlife origin/main`.
     muorin kodalla on kaksi estettä (`MUORI_HOUSE`, `MUORI_PORCH`).
   - Taustat `map/background.ts`, tekstit `backgroundText.ts`.
   - [Suomenkielinen alkuvideo](../assets/video/intro-fi.mp4) käytössä taustavalinnan jälkeen ([maksulliset otokset](OPENING_MEDIA.md) vain omistajan luvalla). Englanniksi tekstialustus.
-    EN-polku ja tuotantohostin latausaika testaamatta.
   - Suolaulu: `song.bog.unknown` = ei osata; puuttuva lippu = osataan (vanhat matkat). Oppiminen asettaa sen epätodeksi.
   - Yrttisuo `?scene=herbbog`: `herbBogLayout.ts`, väijytyssuon maasto (`PATH_SCENERY`, `POOLS`). Kyy `hunt/viper.ts` +
     `engine/herbBog.ts`, debug `__game.viper`. Rohdot ovat lippuja `herbs.*`, eivät tavaroita.
-    Kyyn ampuminen, kilven torjunta ja englanninkielinen käyttöliittymä ovat selaimessa kokeilematta.
 - [Hero 2.0 ja kilpitorjunta](HERO_2_HANDOFF.md). `hero=1` alkuperäinen. Säilytä otteiden C_Skin-raja
   y < 1,2 m ja kypärän Hero_scalp-piilotus. Kilpi jää metsästyksessä pois.
 - **Markkina** `map/marketSeason.ts` arpoo aukiolon, viiveet ja vieraat siemenestä.
@@ -110,8 +113,7 @@ Tarkista merge: `git merge-base --is-ancestor codex/path-wildlife origin/main`.
   huomioi viereiset vedet (ei jokia). `Ai.lurk` 24 m tai sankarin osuma/laukaus.
   Polku ja penkka (`banks`) jatkuvat `WIDE_TRAIL_END`iin (126 m, polkumaskin raja 128 m), kulkualue 58 m:iin.
   `?scene=ambush&site=ambush-1-n-shore-r` (myös `-isthmus-l`, `-bog`), `__game.placePlayer(x, z)`.
-- **Apajat** (`hunt/spawns.ts`, `hunt/boar.ts`). Koko jahtia ei pelattu.
-  Metsä-GLB:n muuttuessa tarkista `birds.ts`:n runkopisteet (`__world.birds.list`).
+- **Apajat** (`hunt/spawns.ts`). Metsä-GLB:n muuttuessa tarkista `birds.ts`:n runkopisteet (`__world.birds.list`).
 - **Tehtäväloki** (`world/questJournal.ts`, `docs/QUEST_JOURNAL.md`). Juoniketjut odottavat pelitestiä.
   3D:n kohdepainike käyttää tavallista lähtösääntöä. Se voi tappaa parantamatta jätetyn jousineidon.
 - **Jousiryhmän yhteistyö.** `archerSupport.ts`: 3 laukausta, enintään 10 s, purku lähitaistelijalle 5,2 m:stä.
@@ -136,8 +138,7 @@ Tarkista merge: `git merge-base --is-ancestor codex/path-wildlife origin/main`.
 - **Uusi kohtaus tarvitsee `world.ts`:n kohtausketjuun oman haaran** (muuten pihan aita tulee mukaan).
 - **Sepän paja (`smithyLayout.ts`, `smithyLife.ts`).** Käynti arpoo kokoonpanon. Paljemorphit ja kisällin IK lukevat
   samaa `actionTime`-kelloa.
-- **Villisika (`hunt/boar.ts` + `engine/boars.ts`).** Luvut `BOAR`-vakiossa; lyönnit
-  `melee.setCreatureStrike`. `g.danger` kumoaa `heroAtPeace`n. Lukitus ei tunne sikaa.
+- **Villisika** `hunt/boar.ts`, `engine/boars.ts`, luvut `BOAR`. `g.danger` kumoaa `heroAtPeace`n. Lukitus ei tunne sikaa.
 - **Piha (`content.ts`, `world.ts`, `yardLife.ts`).** Neito terveenä/parannettuna seisoo, haavoittuneena
   makaa vuoteella. `housewifeDialogue(npc)` (`emanta`, `emanta_b`): huhu, kuukausittainen
   apaja, tervehdykset `meetingRules`; ruoka `householdFood`/`theftRule` (`world/instances.ts`).
@@ -162,11 +163,9 @@ Tarkista merge: `git merge-base --is-ancestor codex/path-wildlife origin/main`.
 - **Rauhan kävely ja eleet** (`fighter.ts`, `interact.ts`, `engine/{hero,melee,animate}.ts`): rauhassa
   (`heroAtPeace`) iskunappi = `talk`, torjuntanappi = `use`; eleet ovat `gesturePose()`-avainkehyksiä ja
   vaikutus ratkeaa `gestureEffect`issä (`TALK_ZONE` 2,3 m / ±60°). Puhuteltava väki `world.ts`:n `solid()`ista.
-- **Naissankari 3D:ssä.** `PLAYER_LOOK.female`; vartalo `villagers_f.glb`:stä, varusteet `attachFemaleGear`.
 - **lakeside / lakeruin** Syvä vesi estää kulun. Tietäjä padalla, ovella tai laiturilla, koira yleensä lähellä.
   Repliikit eivät saa olettaa tulta. Debug `__world.lake`.
 - **Savutesti:** 3D alkaa painikkeesta `#startBtn`. Piilotetun paneelin mittaus `__game.renderBench(n)`.
-- **Laulun tahmaus heikolla koneella:** poista ensin säekaarten `verseGlow`.
 - **Kartta:** `generateMap` välimuistittaa 16 siementä. `?scene=<id>&return=map` lataa `scene3d.ts`:n.
 - **Kampanjatallennus** (`campaign.ts`, `storage.ts`): `campaign.v14` hyväksyy vain
   `kalevala-generated-30-v2`-kartan. Vanhat ohitetaan hiljaa. Viallinen v14 kopioidaan `campaign.rejected`-avaimeen.
@@ -180,11 +179,10 @@ Tarkista merge: `git merge-base --is-ancestor codex/path-wildlife origin/main`.
 
 ## Tunnetut rajoitteet ja riskit
 
-- Kilpiä saa sepältä ja saaliina. Kulumisvaiheet 1–2 ovat kaukaa hienovaraisia. Hajoava kypärä lentää päästä
-  kuten ehjä (`__game.breakHelmet()`). Hajoamista ja taistelua nuotion ääressä ei ole pelattu.
+- Hajoava kypärä lentää päästä kuten ehjä (`__game.breakHelmet()`). Taistelua nuotion ääressä ei ole pelattu.
 - Kävely: kävelijät eivät väistä toisiaan eivätkä kanoja (odottavat 2 s ja kulkevat läpi); koira väistää
   itse eikä laukkaa. Vasarapäivänä seppä ojentaa vasemman kätensä.
-- Paperinukke ei kerrostu vaatekappaleittain. Iso kontti ei näy selässä. Rauhassa kypärä on tarkoituksella pois.
+- Iso kontti ei näy selässä. Rauhassa kypärä on tarkoituksella pois.
 - Jousineito: vain polunsuu ja valikon paluu ovat "lähtö" (`npc.leftBehind`); sivun lataus ei. Kuollut neito
   jää vuoteelle silmät auki. `COOP_ROOST` ei seuraa kaltevaa kattoa.
 - Emäntien pöytäruoka ei uusiudu (`takenInstanceIds` pysyvä), joten ruokaa saa kerran taloa kohden.
@@ -195,26 +193,19 @@ Tarkista merge: `git merge-base --is-ancestor codex/path-wildlife origin/main`.
   id- tai järjestyspohjaista vuoroa: omistaja haluaa tilannepohjaisen hyökkäyskaton.
 - Louhen kilpisoturit ovat tarkoituksella vaarallisia; laulun keskeytys ja tasapaino odottavat omistajan
   testiä. Louhi pysyy 8 m:ssä, joten Pohjolan uni kesken taistelun vaatii pelaajalta lähestymistä 6 m:iin.
-- Noitasäe: vartijat jäävät usein väliin, joten moni säe parantaa soturia. Louhi kääntyy
-  paikallaan ilman askelleikettä ja aloittaa kuljettavan alueen reunan takaa; askel sallitaan alueelle päin.
+- Louhi kääntyy paikallaan ilman askelleikettä.
 - Lähitaistelutorjunta ratkeaa tilan (`block`) eikä asennon mukaan: hetken vielä nouseva asento torjuu.
   `BLOCK_RAISE.spear` koskee myös keihästä kantavaa sankaria.
-- Vihollisten kulkua syvän veden reunalla ja kannaksen jyrkillä rinteillä
-  ei ole pelattu; rinteillä ei ole kulkurajaa.
-- **FPS:** vanhalta peliläppäriltä ei ole tarkkaa mittausta. Laatuasetusta ei ole. Instanssinippuja ei rajata
-  näkökentän mukaan. Aukioiden varvut ja heinät ovat kiinteitä kehiä origon ympärillä.
-- Polunsuun käytävä ei katso kohtauksen omia esteitä (esim. pihan aita portin vieressä); polku on
-  piirretty vain maaston väriin. Aloitus on aina ensimmäisellä polunsuulla, ei sillä, jonka suunnasta
-  kartalta tultiin. Metsästä tuleva vihollinen voi juuttua runkoon (12 s:n jälkeen hyppäys aukiolle).
-  Viholliset eivät pakene polunsuista; sankarin pako ei muuta kampanjaa (aallot alkavat alusta). Sivun lataus kesken taistelun on hyväksytty porsaanreikä.
-- Metsästys: nuolet puissa yli 2,2 m:ssä ja maassa menetetään kohtauksesta poistuttaessa. 3D-sivun uudelleenlataus
-  toistaa apajan; tiheällä kartalla apaja voi jäädä syntymättä. Kivien kallistus ja juurakoiden muoto ovat nuolille
-  karkeita (lieriö tai laatikko). Ruoanlaittoa ei ole.
+- Vihollisten kulkua veden reunalla ja jyrkillä rinteillä ei ole pelattu.
+- **FPS:** vanhalta peliläppäriltä ei ole tarkkaa mittausta. Laatuasetusta ei ole.
+- Polunsuun käytävä ei katso kohtauksen omia esteitä. Aloitus on aina ensimmäisellä polunsuulla. Metsästä tuleva
+  vihollinen voi juuttua runkoon (12 s:n jälkeen hyppäys aukiolle). Sivun lataus kesken taistelun on hyväksytty porsaanreikä.
+- Metsästys: nuolet puissa yli 2,2 m:ssä ja maassa menetetään lähtiessä. Sivun uudelleenlataus toistaa apajan.
 - Markkinakaupan hinnat ja tavaramäärät odottavat pelitestiä. Tavarat uusiutuvat noin 50 päivän välein. Ennen ensimmäisiä markkinoita suolaa ei saa mistään.
 
 ## Seuraava tehtävä
 
-Pelitestaa polun riistan pako ja saaliin keruu kannaksella kesken taistelun.
+Omistajan pelitesti maatilan hyökkäyksestä: vaikeus (`DEFENCE`, `raiderCount`) ja ajoitus palautteen mukaan.
 
 ## Ei vielä aloiteta
 
@@ -242,7 +233,9 @@ Pelitestaa polun riistan pako ja saaliin keruu kannaksella kesken taistelun.
   Hajonnut kilpi menetetään. Kilpiä voi kantaa useita, eivätkä ne pinoudu.
 - Pääleiri (omistaja 2026-12-25): porttivahdit pysyvät poissa ja leiri on hereillä uudella yrityksellä; ryöstö vie vain ruoan ja pronssin.
   Kouranen on tietäjäsuvusta, ja nokimerkki on suvun merkki. Ei yötä eikä hiivintää leirissä.
-- Häviö (omistaja 2026-12-25): sankari herää 3 päivän päästä muorin pihalta, tai löydetyssä talossa, jos muoria ei ole tavattu.
+- Maatilan hyökkäys (omistaja 2026-12-29): leiri voitettu 8. päivään mennessä → 40 %, alku pv 13–16, 3 soturia; 9.–12. → 65 %,
+  12–15, 4; muuten 90 %, 13–15, 4–5. Kesto 4 pv. Isäntä kotona 50 %. Pelastus voi onnistua osittain. Voitossakin aitta palaa.
+- Häviö (omistaja 2026-12-25): sankari herää 3 päivän päästä muorin pihalta, tai löydetyssä pystyssä olevassa talossa, jos muoria ei ole tavattu.
   Soturit vievät ruoat, pronssin, kilven kädestä ja yhden arvotun aseen tai suojan; viety varuste on seuraavien väijyjien
   saaliina. Jousi, nuolet, kontti, kengät, noitakalu, suola, kätkö, laulut ja kokemus säilyvät. Eläin ei ryöstä. Kylläisyys ≥ 60.
   Aseeton saa Taaton neulan (vahinko +15 %, ei nopeutta): sitä ei ryöstetä, myydä eikä jätetä kätköön. Talossa viimeistä

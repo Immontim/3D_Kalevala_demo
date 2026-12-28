@@ -3,15 +3,15 @@
 // eikä jättää heräämistä väliin.
 import type { ItemId } from "./campaign";
 
-/** Missä sankari kaatui: polku, vainolaisten vihjeleiri, Louhen kalmisto, lopputaistelu, eläin tai kalman kyy. */
-export type DefeatCause = "path" | "camp" | "louhi" | "final" | "beast" | "viper";
+/** Missä sankari kaatui: polku, vainolaisten vihjeleiri, Louhen kalmisto, lopputaistelu, eläin, kalman kyy tai palava maatila. */
+export type DefeatCause = "path" | "camp" | "louhi" | "final" | "beast" | "viper" | "farm";
 /** Kuka sankarin toi. `trader` ja `couple` ovat pelastuskohtauksesta selvinneet matkalaiset. */
 export type Rescuer = "merchant" | "hunters" | "urho" | "archer" | "trader" | "couple" | "muori";
 
 /** Heräämisen kertomukset: sama tunniste on dialogin solmu ja tekstiavaimen osa (`wake.story.<id>`). */
 export const WAKE_STORIES = [
   "pathMerchant", "pathHunters", "pathUrho", "pathArcher", "pathTrader", "pathCouple",
-  "campHunters", "campUrho", "campArcher", "louhiHunters", "louhiArcher", "finalHunters", "beastHunters", "viperMuori",
+  "campHunters", "campUrho", "campArcher", "louhiHunters", "louhiArcher", "finalHunters", "beastHunters", "viperMuori", "farmHunters",
 ] as const;
 export type WakeStory = typeof WAKE_STORIES[number];
 

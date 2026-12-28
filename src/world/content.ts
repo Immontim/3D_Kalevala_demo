@@ -758,6 +758,22 @@ function housewifeDialogue(npc: HousewifeId): Dialogue {
   const met: Condition = { kind: "flag", flag: `${npc}.met` };
   const firstCamp = raiderTipChoice(npc, false);
   const secondCamp = raiderTipChoice(npc, true);
+  /** Tyhjän leirin jälkeen vihjeen antaja neuvoo kysymään toisen talon väeltä. */
+  const emptyCampChoice = (id: string, next: string, also: [flag: string, value: boolean][]): DialogueChoice => ({
+    id, text: lines("dialogue.raiders.askEmpty"), next,
+    when: {
+      kind: "all", of: [
+        { kind: "flag", flag: "raiders.emptyVisited" },
+        { kind: "flag", flag: "raiders.secondGiven", value: false },
+        { kind: "flag", flag: "raiders.firstFromArcher", value: archerHouse },
+        ...also.map(([flag, value]): Condition => ({ kind: "flag", flag, value })),
+      ],
+    },
+    effects: [
+      { kind: "revealSite", siteId: archerHouse ? "@otherYard" : "@archerYard" },
+      { kind: "setFlag", flag: "raiders.neighborSent" },
+    ],
+  });
   const food = householdFood(npc, [
     {
       id: "ask-news",
@@ -768,21 +784,11 @@ function housewifeDialogue(npc: HousewifeId): Dialogue {
     },
     raiderTipChoice(npc, false, true),
     secondCamp,
-    {
-      id: "ask-empty-camp", text: lines("dialogue.raiders.askEmpty"),
-      when: {
-        kind: "all", of: [
-          { kind: "flag", flag: "raiders.emptyVisited" },
-          { kind: "flag", flag: "raiders.secondGiven", value: false },
-          { kind: "flag", flag: "raiders.firstFromArcher", value: archerHouse },
-        ],
-      },
-      effects: [
-        { kind: "revealSite", siteId: archerHouse ? "@otherYard" : "@archerYard" },
-        { kind: "setFlag", flag: "raiders.neighborSent" },
-      ],
-      next: "emptyCamp",
-    },
+    ...(archerHouse
+      ? [emptyCampChoice("ask-empty-camp", "emptyCamp", [["farmRaid.lost", false], ["urho.dead", false]]),
+        emptyCampChoice("ask-empty-camp-refugee", "neighborHere", [["farmRaid.lost", true]]),
+        emptyCampChoice("ask-empty-camp-alone", "neighborAlone", [["farmRaid.lost", false], ["urho.dead", true]])]
+      : [emptyCampChoice("ask-empty-camp", "emptyCamp", [])]),
     {
       id: "show-charm", text: lines("dialogue.emanta.showCharm"),
       when: HAS_CHARM,
@@ -814,6 +820,10 @@ function housewifeDialogue(npc: HousewifeId): Dialogue {
     ] : []),
     { id: "leave", text: "dialogue.sage.leave" },
   ]);
+  /** Toisen talon emäntä hyökkäyksen jälkeen: pelastetulla pihalla tai pakolaisena jousineidon talossa. */
+  const LOST: Condition = { kind: "flag", flag: "farmRaid.lost" };
+  const WON: Condition = { kind: "flag", flag: "farmRaid.won" };
+  const refugeeChoices = food.greet.filter(({ id }) => !id.startsWith("ask-food") && !id.startsWith("ask-news"));
   const leave: DialogueChoice[] = [{ id: "leave", text: "dialogue.sage.leave" }];
   return {
     id: `${npc}.yard`,
@@ -822,6 +832,11 @@ function housewifeDialogue(npc: HousewifeId): Dialogue {
     intent: "Emäntä kertoo vainolaishuhun ja neuvoo leirille, jos hänellä on tuore havainto. Noitakalun näyttäminen avaa tien tietäjälle. Jousineidon kotitalon emäntä neuvoo tietäjälle myös haavan vuoksi.",
     entries: [
       food.entry,
+      ...(archerHouse ? [] : [
+        { when: LOST, node: "refugee" },
+        { when: { kind: "all", of: [WON, { kind: "any", of: [{ kind: "flag", flag: "urho.dead" }, { kind: "flag", flag: "isanta.dead" }] }] } as Condition, node: "raidMourned" },
+        { when: WON, node: "raidSaved" },
+      ]),
       ...(archerHouse ? [{ when: { kind: "all", of: [met, { kind: "flag", flag: "archer.healed" }] } as Condition, node: "greetHealer" }] : []),
       ...(archerHouse ? [{ when: ARCHER_CAN_BE_HEALED, node: "greetUrgent" }] : []),
       ...(archerHouse ? [{ when: ARCHER_WOUNDED, node: "greetWounded" }] : []),
@@ -837,7 +852,23 @@ function housewifeDialogue(npc: HousewifeId): Dialogue {
         greetHealer: { text: lines("dialogue.emanta.greetHealer"), choices: food.greet },
         maidenDied: { text: lines("dialogue.emanta.maidenDied"), choices: leave },
         healer: { text: lines("dialogue.emanta.healer"), choices: leave },
-      } : {}),
+        // Naapuritaloon neuvotaan sen mukaan, onko taloa tai urhoa enää.
+        neighborHere: { text: lines("dialogue.raiders.neighborHere"), choices: leave },
+        neighborAlone: { text: lines("dialogue.raiders.neighborAlone"), choices: leave },
+      } : {
+        refugee: {
+          text: lines("dialogue.emanta.refugee"),
+          choices: [
+            { id: "ask-raid-urho", text: lines("dialogue.emanta.askRaid"), when: { kind: "flag", flag: "urho.dead", value: false }, next: "raidUrhoLives" },
+            { id: "ask-raid", text: lines("dialogue.emanta.askRaid"), when: { kind: "flag", flag: "urho.dead" }, next: "raidBothDied" },
+            ...refugeeChoices,
+          ],
+        },
+        raidUrhoLives: { text: lines("dialogue.emanta.raidUrhoLives"), choices: refugeeChoices },
+        raidBothDied: { text: lines("dialogue.emanta.raidBothDied"), choices: refugeeChoices },
+        raidSaved: { text: lines("dialogue.emanta.raidSaved"), choices: food.greet },
+        raidMourned: { text: lines("dialogue.emanta.raidMourned"), choices: food.greet },
+      }),
       ...food.nodes,
       rumor: { text: lines("dialogue.emanta.rumor"), choices: [firstCamp, secondCamp, LEAVE] },
       firstCamp: { text: lines("dialogue.raiders.firstCamp"), choices: leave },
@@ -865,6 +896,35 @@ export const YOUNG_WARRIOR_DIALOGUE: Dialogue = withUrhoGift({
     secondCamp: { text: lines("dialogue.raiders.urhoCamp"), choices: [LEAVE] },
   },
 });
+
+/** Vanha isäntä on pihalla joka toisella käynnillä ja puolustaa taloa keihäällään (`engine/farmRaid.ts`). */
+const ISANTA_LEAVE: DialogueChoice = { id: "leave", text: lines("dialogue.isanta.leave") };
+const ISANTA_TOPICS: DialogueChoice[] = [
+  { id: "ask-farm", text: lines("dialogue.isanta.askFarm"), next: "farm" },
+  { id: "ask-raiders", text: lines("dialogue.isanta.askRaiders"), when: { kind: "flag", flag: "urho.swordGiven", value: false }, next: "raiders" },
+  { id: "ask-raiders-armed", text: lines("dialogue.isanta.askRaiders"), when: { kind: "flag", flag: "urho.swordGiven" }, next: "raidersArmed" },
+  ISANTA_LEAVE,
+];
+const ISANTA_SAVED: DialogueChoice[] = [ISANTA_TOPICS[0], ISANTA_LEAVE];
+export const OLD_FARMER_DIALOGUE: Dialogue = {
+  id: "isanta.yard",
+  sceneId: "yard",
+  npcId: "isanta",
+  intent: "Vanha isäntä kertoo talostaan ja vainolaisista. Hän vihjaa, että miekka nuoren urhon kädessä auttaisi puolustamaan pihaa. Pelastetun talon isäntä kiittää tai suree urhoa.",
+  entries: [
+    { when: { kind: "all", of: [{ kind: "flag", flag: "farmRaid.won" }, { kind: "flag", flag: "urho.dead" }] }, node: "mourning" },
+    { when: { kind: "flag", flag: "farmRaid.won" }, node: "saved" },
+    { node: "greet" },
+  ],
+  nodes: {
+    greet: { text: lines("dialogue.isanta.greet"), choices: ISANTA_TOPICS },
+    farm: { text: lines("dialogue.isanta.farm"), choices: [ISANTA_LEAVE] },
+    raiders: { text: lines("dialogue.isanta.raiders"), choices: [ISANTA_LEAVE] },
+    raidersArmed: { text: lines("dialogue.isanta.raidersArmed"), choices: [ISANTA_LEAVE] },
+    saved: { text: lines("dialogue.isanta.saved"), choices: ISANTA_SAVED },
+    mourning: { text: lines("dialogue.isanta.mourning"), choices: ISANTA_SAVED },
+  },
+};
 
 const SMITHY_SOLD_OUT: Condition = { kind: "itemTaken", instanceId: SMITHY_SPEAR };
 const SPEAR_FOR_SALE: Condition = {
@@ -1286,7 +1346,7 @@ export const GAME_WORLD: WorldData = {
   counters: COUNTERS,
   rules: [...RULES, SMITHY_EXCHANGE_OFFERED, COUPLE_NEW_MEETING, TRADER_NEW_MEETING, ...LAKE_FARM_RULES, ...HOME_RULES],
   dialogues: [
-    SAGE_DIALOGUE, ARCHER_DIALOGUE, HOUSEWIFE_DIALOGUE, HOUSEWIFE_B_DIALOGUE, YOUNG_WARRIOR_DIALOGUE,
+    SAGE_DIALOGUE, ARCHER_DIALOGUE, HOUSEWIFE_DIALOGUE, HOUSEWIFE_B_DIALOGUE, YOUNG_WARRIOR_DIALOGUE, OLD_FARMER_DIALOGUE,
     SMITH_DIALOGUE, SMITHY_CHILD_DIALOGUE, SMITHY_CHILD_DOG_DIALOGUE, SMITHY_CHILD_DOG_AWAY_DIALOGUE, SMITHY_APPRENTICE_DIALOGUE,
     LOUHI_DIALOGUE, CUPSTONE_DIALOGUE, OFFERING_STONE_DIALOGUE, COLD_CAMPFIRE_DIALOGUE, SAGE_HOME_DIALOGUE, SAGE_LEADING_DIALOGUE, SAGE_STONES_DIALOGUE,
     ...MARKET_DIALOGUES,

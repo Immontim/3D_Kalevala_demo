@@ -90,6 +90,8 @@ Koivurannan suolatehtävä on vapaaehtoinen ja tulee lokiin, kun emännälle on 
 
 Toisen pihan nuorelle urholle voi antaa kerran ylimääräisen tavallisen miekan, kun sankarille jää toinen lähitaisteluase. Hän neuvoo vastalahjaksi yhden tuntemattoman paikan järjestyksessä käräjäkivien tietäjä, rantamarkkinat (vain kun ne ovat auki ja sana on kiirinyt), sepän paja. Jos kaikki ovat jo tiedossa, hän kiittää. Lahjamiekka säilyy huotrassa hänen kupeellaan myös myöhemmillä käynneillä.
 
+Urhon maatilalle voidaan hyökätä kerran matkan aikana (`map/farmRaid.ts`), kun sankari on käynyt siellä. Hyökkäyksen aikana loki kehottaa kiirehtimään savun luo. Jos tila menetetään, pääjuoni jatkuu: emäntä muuttaa jousineidon taloon ja kertoo siellä saman kuin kotonaan. Ilman lahjamiekkaa urho kuolee poltetussa talossa, miekan kanssa hän jää henkiin.
+
 Terve jousineito voi neuvoa pajan ja hirviapajan. Kisälli voi neuvoa jousineidon kotitalon. Kalevalan seppä vaihtaa kahdeksan lihaa keihääseen, joka noudetaan pajan telineestä. Säärisuojia myy markkinoiden vierasmaalainen seppä. Jos vanhassa tallennuksessa keihäs on jo haettu ja toinen vaihto maksettu, säärisuojat saa puhumalla Kalevalan sepälle. Kumman tahansa kalmiston kuppikivellä voi muistaa Ukkoa kerran kuussa yhteensä. Nämä reitit ovat vapaaehtoisia.
 
 Dialogit ja laulusäännöt ovat tiedostossa [world/content.ts](../src/world/content.ts). Vihjeleirien arvonta ja poistuminen löytyvät tiedostosta [map/storySites.ts](../src/map/storySites.ts). Haavoittumisen laskee [world/progress.ts](../src/world/progress.ts).
