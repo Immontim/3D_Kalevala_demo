@@ -5,6 +5,8 @@ import weaponBlockUrl from "../assets/audio/weapon-block.mp3?url";
 import spruceWindUrl from "../assets/audio/spruce-wind.mp3?url";
 import shoreSplashesUrl from "../assets/audio/shore-splashes.mp3?url";
 import distantBirdsUrl from "../assets/audio/distant-birds.mp3?url";
+import fog1Url from "../assets/audio/fog-1.mp3?url";
+import fog2Url from "../assets/audio/fog-2.mp3?url";
 import bowDrawUrl from "../assets/audio/bow-draw.mp3?url";
 import bowRelease1Url from "../assets/audio/bow-release-1.mp3?url";
 import bowRelease2Url from "../assets/audio/bow-release-2.mp3?url";
@@ -44,7 +46,7 @@ import boarGruntUrl from "../assets/audio/boar-grunt.mp3?url";
 import bearGrowl1Url from "../assets/audio/bear-growl-1.mp3?url";
 import bearGrowl2Url from "../assets/audio/bear-growl-2.mp3?url";
 import { audioSettings, type AudioSettings } from "./audioSettings";
-import { ambientSoundLevel } from "./ambience";
+import { FOG_SOUNDS, FOG_VOLUME, ambientSoundLevel, nextFogSound, windVolume } from "./ambience";
 import type { ProjectileSurface } from "./collision";
 import type { WeaponId } from "./combat";
 import { SONG } from "./songLogic";
@@ -149,6 +151,8 @@ export class Sfx {
   private windEnd = 0;
   private shoreTimer = 1.5;
   private songbirdTimer = 2;
+  private fogTimer = 1;
+  private mist = false;
   private nextBirdCall = 0;
   private nextSplash = 0;
   private nextPain: "pain1" | "pain2" = "pain1";
@@ -164,8 +168,9 @@ export class Sfx {
   private speech: { source: AudioBufferSourceNode; gain: GainNode } | null = null;
   private speechToken = 0;
 
-  start(ambience: { shore: boolean; songbirds: boolean; rain?: boolean; louhi?: boolean; camp?: boolean }) {
+  start(ambience: { shore: boolean; songbirds: boolean; rain?: boolean; mist?: boolean; louhi?: boolean; camp?: boolean }) {
     if (this.ctx) return;
+    this.mist = ambience.mist ?? false;
     this.ctx = new AudioContext();
     const master = this.ctx.createGain();
     master.connect(this.ctx.destination);
@@ -186,6 +191,10 @@ export class Sfx {
     void this.loadSample(this.ctx, "pigOink", pigOinkUrl);
     if (ambience.shore) void this.loadSample(this.ctx, "shore", shoreSplashesUrl);
     if (ambience.songbirds) void this.loadSample(this.ctx, "bird", distantBirdsUrl);
+    if (this.mist) {
+      const urls = { fog1: fog1Url, fog2: fog2Url };
+      for (const name of FOG_SOUNDS) void this.loadSample(this.ctx, name, urls[name]);
+    }
     if (ambience.camp) void this.loadSample(this.ctx, "warHorn", warHornUrl);
     if (ambience.louhi) {
       const samples = {
@@ -328,7 +337,7 @@ export class Sfx {
     const rate = 0.97 + Math.random() * 0.06;
     this.windEnd = start + wind.duration / rate;
     this.playClip(wind, {
-      channel: "ambient", volume: 1.7, rate, offset: 0, duration: wind.duration, start, fadeIn: WIND_CROSSFADE, fadeOut: WIND_CROSSFADE,
+      channel: "ambient", volume: windVolume(this.mist), rate, offset: 0, duration: wind.duration, start, fadeIn: WIND_CROSSFADE, fadeOut: WIND_CROSSFADE,
     });
   }
 
@@ -375,6 +384,17 @@ export class Sfx {
           fadeIn: 0.05, fadeOut: 0.12,
         });
         this.nextBirdCall = (this.nextBirdCall + 1) % BIRD_CALLS.length;
+      }
+    }
+
+    if (this.mist && (this.fogTimer -= dt) <= 0) {
+      const next = nextFogSound(Math.random);
+      const fog = this.buffers.get(next.sound);
+      this.fogTimer = fog ? fog.duration / next.rate + next.pause : 1;
+      if (fog) {
+        this.playClip(fog, {
+          channel: "ambient", volume: FOG_VOLUME, rate: next.rate, offset: 0, duration: fog.duration, fadeIn: 1.5, fadeOut: 2,
+        });
       }
     }
 
