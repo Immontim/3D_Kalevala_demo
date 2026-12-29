@@ -119,7 +119,7 @@ export function helmetBreaks(roll: number): boolean {
 
 export interface Armour {
   ringMail: boolean;
-  /** Hieno rengaspaita (rotkon kätkö); `ringMail` on silloinkin tosi, koska 3D-malli on sama. */
+  /** Hieno rengaspaita (rotkon kätkö); `ringMail` on silloinkin tosi, koska paita on sama ja kaulus sen päällä. */
   fineMail?: boolean;
   greaves: boolean;
   gloves: boolean;

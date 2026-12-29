@@ -6,13 +6,17 @@ Kanoninen Blender-mallien ja asset-putkien nykytila. Pidä tämä alle noin
 
 ## Nykytila
 
-Päivitetty 2026-12-29 (Claude, `claude/naissankari-2`, tarkista merge-tila).
+Päivitetty 2026-12-29 (Claude, `claude/sankarien-rengaspaidat`, tarkista merge-tila).
+
+- **Sankarien rengaspaidat** (pelissä v10.40). `hero_mail.py -- m|f` → `hero_mail.glb` (1,1 Mt), `hero_f_mail.glb` (1,0 Mt), noin 20 s. Osat `_shirt` (5 560),
+  `_low` (vaatteen näkyvä osa, materiaali pelistä), `_mantle` (2 720), `_strap`, `_strap_fine`. Kudos `pohja_dress.py`:stä. Aja uudelleen, jos tunika,
+  vyö tai mekko muuttuu. [Viat](HERO_2_HANDOFF.md#rengaspaidat).
 
 - **Naissankari 2.0** (pelissä v10.39). Aja `hero_f_grip.py`, `hero_f_dress.py` ja sitten `hero_f_face.py` (letti lepää vaatteilla), kukin alle minuutti.
   `hero_f_dress.glb` (2,6 Mt: `_dress`, `_trousers`, `_wraps`, `_belt`, `_cape`, `_strap`), `hero_f_face.glb` (2,0 Mt: `_face`, `_hair`, `_cap`),
-  `hero_f_grip.glb` ja `hero_f_grip_shield.glb`. Koko hahmo kilven kanssa 68 000 kolmiota kuten miehellä. Pohjana hero-, `folk_dress`- ja `pohja_dress`-skriptit
+  `hero_f_grip.glb` ja `hero_f_grip_shield.glb`. Pohjana hero-, `folk_dress`- ja `pohja_dress`-skriptit
   korvauksilla, joten niiden muutos voi pysäyttää ajon. Painot on sovitettu 121 pelin asentoon (`hero_f_poses.json`); `hero_f_dress.py -- mittaa`
-  kertoo housujen läpimenon helmasta (enintään 4 mm). `hero_f_view.py` renderöi asennot. [Viat](HERO_2_HANDOFF.md#naissankari).
+  kertoo housujen läpimenon helmasta (enintään 4 mm). [Viat](HERO_2_HANDOFF.md#naissankari).
 
 - **Vanha isäntä** (pelissä v10.37). `isanta.py` → `isanta.glb` (6,2 Mt, 105 000 kolmiota, noin 10 s; vertailu
   `isanta_preview.py -- isanta|hero [näkymä] [eteen|ylös|sivulle]`). Pää, tukka ja tunika tulevat hero-skripteistä nimetyillä
@@ -145,7 +149,7 @@ Päivitetty 2026-12-29 (Claude, `claude/naissankari-2`, tarkista merge-tila).
   kokonaisen hahmon, joten `characters.glb` on 7,1 Mt ja `villagers_f.glb` 5,0 Mt. Base = asu ilman rengaspaitaa ja
   kenkiä (paljas jalkaterä `foot_skin_parts`, vyön `flange` estää leijumisen); naisen rengashelma on jokaisella
   säteellä ≥ 1,2 cm tunikan helman ulkopuolella. Tarkistus `char_modular_check.py`.
-- **Naissankarin vanha helma** (`jousi_skirt.py`, näkyy rengaspaidan kanssa, pelkkä Python ja numpy, noin 2 min; asennot `jousi_poses.json`): painottaa valmiin
+- **Naissankarin vanha helma** (`jousi_skirt.py`, näkyy vain `hero=1`:ssä ja NPC:llä, pelkkä Python ja numpy, noin 2 min; asennot `jousi_poses.json`): painottaa valmiin
   `villagers_f.glb`:n `_base`- ja `_mail`-helmat pelin asennoista ja tekee lahkeen alaosan uudelleen. Pohja commitista `66005e6`:
   **jos `char_folk.py` vie tiedoston uudelleen, vaihda pohja ja aja tämä perään.** Reisi ≤ 0,6 cm helmasta läpi (juoksu).
 - **Pihapiiri** (`homestead.py` → `build_homestead()`). Kuoppatalon kulkukuilun mitat myös `src/world.ts`:ssä.
@@ -186,7 +190,6 @@ Päivitetty 2026-12-29 (Claude, `claude/naissankari-2`, tarkista merge-tila).
   joten se ei näy edestä pelissä (pajan ja markkinoiden telineet). Käännä pinnat `char_build.py`:ssä.
 - Hahmojen kasvot ovat ilman tekstuuria, hiukset sileitä ja peukalo ei
   kierry kahvan ympärille. Helmat voivat venyä haara-asennossa.
-  Rengaspanssari on varjossa lähes musta.
 - Eläinten tyyli ei ole yhtenäinen. Koiran 191 luuta sopii yhdelle koiralle, ei laumalle.
 - Villisian jalat ovat hoikat ja kuolema jäykkä.
 - Miehen huotra on litteä laatikko ja seuraa vain lantiota, joten se menee

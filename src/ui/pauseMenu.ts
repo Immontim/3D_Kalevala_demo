@@ -234,6 +234,7 @@ export function initPauseMenu() {
       PLAYER_LOOK.female = state.player.gender === "female";
       PLAYER_LOOK.helmet = state.player.equipment.head === "iron_helmet";
       PLAYER_LOOK.ringMail = state.player.equipment.torso !== null;
+      PLAYER_LOOK.fineMail = state.player.equipment.torso === "fine_ring_mail";
       PLAYER_LOOK.greaves = state.player.equipment.legs === "iron_greaves";
       PLAYER_LOOK.shoes = state.player.equipment.feet !== null;
       PLAYER_LOOK.gloves = gloveColour(state.player.equipment);
