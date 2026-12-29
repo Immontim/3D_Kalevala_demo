@@ -1,5 +1,6 @@
 // Kotirannan jäljet koodilla: viitan alla makaava isä, nuolet hirressä, noki- ja puumerkit sekä nokiset jalanjäljet ovella.
 import * as THREE from "three";
+import { mergeVertices } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 
 type Ground = (x: number, z: number) => number;
 
@@ -32,8 +33,228 @@ function bodyHeight(u: number, v: number): number {
   return 1.3 * Math.max(head, chest, hips, arms, legs, feet);
 }
 
-/** Isä viittansa alla; `yaw` on suunta jaloista päähän. */
-export function buildCoveredBody(scene: THREE.Scene, at: { x: number; z: number; yaw: number }, ground: Ground) {
+type Pose = { x: number; z: number; yaw: number };
+/** Piste kehon omissa koordinaateissa: u = leveys, v = pituus (pää = +v). */
+const local = (at: Pose, u: number, v: number) => ({ x: at.x + u * Math.cos(at.yaw) + v * Math.sin(at.yaw), z: at.z - u * Math.sin(at.yaw) + v * Math.cos(at.yaw) });
+
+/** Viitan villa: karkea kudos ja vaalea reunus. */
+const cloakTexture = () => canvasTexture(256, 256, (g) => {
+  // Karkea villa: poikittaiset ja pystyt langat, vaalea reunus viitan reunoilla.
+  g.fillStyle = "#4b5560";
+  g.fillRect(0, 0, 256, 256);
+  for (let i = 0; i < 256; i += 2) {
+    g.fillStyle = `rgba(${hash(i) > 0.5 ? "150,160,165" : "18,22,28"},${0.03 + hash(i, 1) * 0.05})`;
+    g.fillRect(0, i, 256, 1);
+    g.fillRect(i, 0, 1, 256);
+  }
+  for (const [a, w, color] of [[8, 6, "#9a4a33"], [18, 2, "#c9b48a"]] as const) {
+    g.strokeStyle = color;
+    g.lineWidth = w;
+    g.strokeRect(a, a, 256 - 2 * a, 256 - 2 * a);
+  }
+});
+
+/** Kivet, joilla äiti painoi viitan reunat: paikallaan ja metsän väen jäljiltä vierineinä. */
+const CLOAK_STONES = [[-0.54, 0.86], [0.55, 0.78], [-0.56, 0.05], [0.56, -0.2], [-0.52, -0.72], [0.52, -0.75]] as const;
+const FALLEN_STONES = [[-1.35, 1.2], [0.75, 0.5], [-0.6, -0.15], [1.5, -0.35], [-1.0, -1.5], [0.35, -1.05]] as const;
+
+export function buildCloakStones(parent: THREE.Object3D, at: Pose, ground: Ground, scattered: boolean) {
+  const stone = new THREE.MeshStandardMaterial({ color: 0x77736b, roughness: 0.95 });
+  (scattered ? FALLEN_STONES : CLOAK_STONES).forEach(([u, v], i) => {
+    const rock = new THREE.Mesh(new THREE.DodecahedronGeometry(0.075 + 0.03 * hash(i, 4), 1), stone);
+    const { x, z } = local(at, u, v);
+    rock.position.set(x, ground(x, z) + 0.045, z);
+    rock.scale.set(1.25, 0.75, 1);
+    rock.rotation.y = i * 1.7;
+    rock.castShadow = rock.receiveShadow = true;
+    parent.add(rock);
+  });
+}
+
+/** Viitan riekaleet: revittyjä kankaanpaloja maassa. */
+export function buildCloakRags(parent: THREE.Object3D, at: Pose, ground: Ground) {
+  const wool = cloakTexture().image as HTMLCanvasElement;
+  ([[-0.35, 0.55, 0.85, 0.4], [0.42, -0.1, 0.6, 2.1], [-0.15, -0.75, 0.68, 1.2], [1.1, 0.75, 0.4, 3.0], [-1.15, 0.1, 0.5, 5.2], [0.8, -1.35, 0.36, 4.0]] as const).forEach(([u, v, size, turn], n) => {
+    const map = canvasTexture(128, 128, (g) => {
+      // Repeytynyt kaistale: pitkät sivut melkein suorat, päät rispaantuneet. Joka toisessa on viitan reunus.
+      const h = 34 + hash(n, 51) * 34, top = 64 - h / 2;
+      g.beginPath();
+      for (let i = 0; i <= 14; i++) g.lineTo(14 + i * 7.1, top + hash(i, n + 50) * 4);
+      for (let i = 0; i <= 9; i++) g.lineTo(114 + (i % 2 ? 11 : -7) * (0.4 + hash(i, n + 60)), top + (i / 9) * h);
+      for (let i = 14; i >= 0; i--) g.lineTo(14 + i * 7.1, top + h - hash(i, n + 70) * 9);
+      for (let i = 7; i >= 0; i--) g.lineTo(14 + (i % 2 ? -10 : 8) * (0.4 + hash(i, n + 80)), top + (i / 7) * h);
+      g.closePath();
+      g.clip();
+      g.drawImage(wool, 60, n % 2 ? 60 : 0, 128, 128, 0, top - 4, 128, 128);
+    });
+    const geo = new THREE.PlaneGeometry(size, size, 10, 10);
+    geo.rotateX(-Math.PI / 2);
+    geo.rotateY(turn);
+    const pos = geo.attributes.position as THREE.BufferAttribute;
+    const { x, z } = local(at, u, v), base = ground(x, z);
+    for (let i = 0; i < pos.count; i++) {
+      const px = pos.getX(i), pz = pos.getZ(i);
+      pos.setY(i, ground(x + px, z + pz) - base + 0.03 + Math.max(0, Math.sin(px * 17 + n) * Math.cos(pz * 14 + n * 2)) * 0.06);
+    }
+    geo.computeVertexNormals();
+    const rag = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ map, alphaTest: 0.5, roughness: 1, side: THREE.DoubleSide }));
+    rag.position.set(x, base, z);
+    rag.castShadow = rag.receiveShadow = true;
+    parent.add(rag);
+  });
+}
+
+/** Rovion yläpinnan korkeus maasta (m). */
+export const PYRE_TOP = 0.74;
+
+/** Ristiin ladottu rovio isän alla: neljä kerrosta kuorellisia halkoja ja tuohta raoissa. */
+export function buildPyre(parent: THREE.Object3D, at: Pose, ground: Ground) {
+  const logs: { u: number; v: number; y: number; along: boolean; r: number }[] = [];
+  const r = PYRE_TOP / 8;
+  for (let layer = 0; layer < 4; layer++) {
+    const along = layer % 2 === 1, n = along ? 7 : 9;
+    for (let i = 0; i < n; i++) {
+      const k = (i / (n - 1) - 0.5) + (hash(i, layer + 60) - 0.5) * 0.03;
+      logs.push({ u: along ? k * 1.24 : 0, v: along ? 0 : k * 2.0, y: r * (2 * layer + 1), along, r: r * (0.86 + 0.24 * hash(i, layer + 61)) });
+    }
+  }
+  const base = ground(at.x, at.z) - 0.03;
+  const wood = canvasTexture(64, 256, (g) => {
+    g.fillStyle = "#6d5a45";
+    g.fillRect(0, 0, 64, 256);
+    for (let i = 0; i < 190; i++) {
+      g.fillStyle = hash(i, 62) > 0.5 ? `rgba(28,20,14,${0.15 + hash(i, 63) * 0.3})` : `rgba(170,150,120,${0.08 + hash(i, 63) * 0.2})`;
+      g.fillRect(hash(i, 64) * 64, hash(i, 65) * 256, 1 + hash(i, 66) * 2.5, 12 + hash(i, 67) * 60);
+    }
+  });
+  const side = new THREE.MeshStandardMaterial({ map: wood, roughness: 0.95 });
+  const end = new THREE.MeshStandardMaterial({ color: 0xb48f5e, roughness: 0.9 });
+  const mesh = new THREE.InstancedMesh(new THREE.CylinderGeometry(1, 1, 1, 9), [side, end, end], logs.length);
+  const m = new THREE.Matrix4(), q = new THREE.Quaternion(), tint = new THREE.Color();
+  logs.forEach(({ u, v, y, along, r: radius }, i) => {
+    const { x, z } = local(at, u, v);
+    const yaw = at.yaw + (along ? 0 : Math.PI / 2) + (hash(i, 68) - 0.5) * 0.07;
+    q.setFromEuler(new THREE.Euler(Math.PI / 2, yaw, 0, "YXZ"));
+    m.compose(new THREE.Vector3(x, base + y, z), q, new THREE.Vector3(radius, (along ? 2.3 : 1.5) + (hash(i, 69) - 0.5) * 0.18, radius));
+    mesh.setMatrixAt(i, m);
+    mesh.setColorAt(i, tint.setScalar(0.75 + hash(i, 70) * 0.4));
+  });
+  mesh.castShadow = mesh.receiveShadow = true;
+  parent.add(mesh);
+  // Tuohta sytykkeeksi alakerrosten rakoihin.
+  const bark = new THREE.MeshStandardMaterial({ color: 0xd9cdb8, roughness: 0.85, side: THREE.DoubleSide });
+  for (let i = 0; i < 12; i++) {
+    const s = i % 2 ? 1 : -1, { x, z } = local(at, s * 0.72, (i / 11 - 0.5) * 1.9);
+    const curl = new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.055, 0.24, 10, 1, true, 0, 4.4), bark);
+    curl.position.set(x, base + 0.14 + 0.16 * hash(i, 71), z);
+    curl.rotation.set(1.3, at.yaw + hash(i, 72) * 2, 0.4);
+    curl.castShadow = true;
+    parent.add(curl);
+  }
+}
+
+/** Matala hautakiveys: nokinen maa, kivikehä, sen sisällä laakeita kiviä ja päädyssä puumerkkikivi. */
+export function buildGrave(parent: THREE.Object3D, at: Pose, ground: Ground) {
+  const soot = canvasTexture(128, 128, (g) => {
+    const fill = g.createRadialGradient(64, 64, 8, 64, 64, 64);
+    fill.addColorStop(0, "rgba(20,18,16,0.95)");
+    fill.addColorStop(0.62, "rgba(34,31,28,0.8)");
+    fill.addColorStop(1, "rgba(40,36,32,0)");
+    g.fillStyle = fill;
+    g.fillRect(0, 0, 128, 128);
+  });
+  const geo = new THREE.PlaneGeometry(2.7, 3.5, 12, 16);
+  geo.rotateX(-Math.PI / 2);
+  const pos = geo.attributes.position as THREE.BufferAttribute;
+  for (let i = 0; i < pos.count; i++) {
+    const { x, z } = local(at, pos.getX(i), -pos.getZ(i));
+    pos.setXYZ(i, x, ground(x, z) + 0.02, z);
+  }
+  geo.computeVertexNormals();
+  const ash = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({
+    map: soot, transparent: true, depthWrite: false, roughness: 1, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2,
+  }));
+  ash.receiveShadow = true;
+  parent.add(ash);
+
+  const stones: { u: number; v: number; size: number; lift: number }[] = [];
+  for (let i = 0; i < 24; i++) {
+    const a = (i / 24) * Math.PI * 2 + (hash(i, 80) - 0.5) * 0.08;
+    stones.push({ u: Math.cos(a) * 0.76, v: Math.sin(a) * 1.2, size: 0.15 + hash(i, 81) * 0.06, lift: 0.05 });
+  }
+  for (let i = 0; i < 40; i++) {
+    const a = i * 2.39996, d = Math.sqrt((i + 0.5) / 40) * 0.93;
+    stones.push({ u: Math.cos(a) * d * 0.68, v: Math.sin(a) * d * 1.1, size: 0.1 + hash(i, 82) * 0.07, lift: 0.03 + 0.11 * (1 - d) });
+  }
+  // Epäsäännöllinen kivi: särmikäs perusmuoto, jonka kärkiä on siirretty.
+  const base = new THREE.IcosahedronGeometry(1, 3);
+  base.deleteAttribute("normal");
+  base.deleteAttribute("uv");
+  const rock = mergeVertices(base);
+  const rp = rock.attributes.position as THREE.BufferAttribute;
+  for (let i = 0; i < rp.count; i++) {
+    const x = rp.getX(i), y = rp.getY(i), z = rp.getZ(i);
+    const k = 1 + 0.11 * Math.sin(x * 3.1 + y * 2.3) + 0.09 * Math.sin(z * 4.3 - x * 1.7) + 0.05 * Math.sin(y * 7 + z * 5);
+    rp.setXYZ(i, x * k, y * k, z * k);
+  }
+  rock.computeVertexNormals();
+  const mesh = new THREE.InstancedMesh(rock, new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.95 }), stones.length);
+  const m = new THREE.Matrix4(), q = new THREE.Quaternion(), tint = new THREE.Color();
+  stones.forEach(({ u, v, size, lift }, i) => {
+    const { x, z } = local(at, u, v);
+    q.setFromEuler(new THREE.Euler((hash(i, 83) - 0.5) * 0.4, hash(i, 84) * 6.28, (hash(i, 85) - 0.5) * 0.4));
+    m.compose(new THREE.Vector3(x, ground(x, z) + lift, z), q, new THREE.Vector3(size * 1.2, size * 0.62, size));
+    mesh.setMatrixAt(i, m);
+    const g = 0.2 + hash(i, 86) * 0.13;
+    mesh.setColorAt(i, tint.setRGB(g * 1.12, g, g * (0.74 + hash(i, 87) * 0.14)));
+  });
+  mesh.castShadow = mesh.receiveShadow = true;
+  parent.add(mesh);
+
+  // Päätykivi: laakea paasi pystyssä rannan puoleisessa päässä, puumerkki pihalle päin.
+  const head = local(at, 0, -1.46), yaw = at.yaw - 1.1, y = ground(head.x, head.z);
+  const slab = new THREE.Mesh(rock, new THREE.MeshStandardMaterial({ color: 0x6e6555, roughness: 0.95 }));
+  slab.position.set(head.x, y + 0.24, head.z);
+  slab.rotation.set(-0.08, yaw, 0, "YXZ");
+  slab.scale.set(0.3, 0.42, 0.11);
+  slab.castShadow = slab.receiveShadow = true;
+  parent.add(slab);
+  buildMark(parent, "house", { x: head.x + Math.sin(yaw) * 0.13, y: y + 0.34, z: head.z + Math.cos(yaw) * 0.13, yaw }, 0.3);
+}
+
+/** Tuohikäärö ja rantakivikasa, jotka pelaaja kokoaa roviota varten. */
+export function buildBarkBundle(parent: THREE.Object3D, x: number, z: number, ground: Ground) {
+  const bark = new THREE.MeshStandardMaterial({ color: 0xd9cdb8, roughness: 0.85, side: THREE.DoubleSide });
+  const inner = new THREE.MeshStandardMaterial({ color: 0xb07f4e, roughness: 0.9 });
+  [[0, 0.09, 0], [0.17, 0.08, 0.03], [0.08, 0.23, 0.01], [-0.16, 0.07, -0.02]].forEach(([dx, dy, dz], i) => {
+    const roll = new THREE.Mesh(new THREE.CylinderGeometry(0.085, 0.085, 0.5, 14, 1, true), bark);
+    const core = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.05, 0.49, 10), inner);
+    for (const part of [roll, core]) {
+      part.rotation.set(Math.PI / 2, 0.5 + i * 0.12, 0, "YXZ");
+      part.position.set(x + dx, ground(x + dx, z + dz) + dy, z + dz);
+      part.castShadow = part.receiveShadow = true;
+      parent.add(part);
+    }
+  });
+}
+
+export function buildStonePile(parent: THREE.Object3D, x: number, z: number, ground: Ground) {
+  const stone = new THREE.MeshStandardMaterial({ color: 0x86827a, roughness: 0.8 });
+  for (let i = 0; i < 11; i++) {
+    const a = i * 2.4, d = i < 8 ? 0.1 + 0.035 * i : 0.08, px = x + Math.cos(a) * d, pz = z + Math.sin(a) * d;
+    const rock = new THREE.Mesh(new THREE.DodecahedronGeometry(0.09 + 0.04 * hash(i, 90), 1), stone);
+    rock.position.set(px, ground(px, pz) + (i < 8 ? 0.06 : 0.17), pz);
+    rock.scale.set(1.2, 0.72, 1);
+    rock.rotation.y = i * 1.3;
+    rock.castShadow = rock.receiveShadow = true;
+    parent.add(rock);
+  }
+}
+
+/** Isä viittansa alla ilman reunakiviä; `yaw` on suunta jaloista päähän. `lift` nostaa hänet rovion päälle. */
+export function buildCoveredBody(scene: THREE.Object3D, at: Pose, terrain: Ground, lift = 0) {
+  const flat = terrain(at.x, at.z) + lift;
+  const ground: Ground = lift > 0 ? () => flat : terrain;
   // Viitta ylettyy päästä nilkkoihin: saappaat jäävät näkyviin.
   const W = 1.16, L = 1.98;
   const geo = new THREE.PlaneGeometry(W, L, 44, 80);
@@ -54,21 +275,7 @@ export function buildCoveredBody(scene: THREE.Scene, at: { x: number; z: number;
     pos.setXYZ(i, x - at.x, y, z - at.z);
   }
   geo.computeVertexNormals();
-  const map = canvasTexture(256, 256, (g) => {
-    // Karkea villa: poikittaiset ja pystyt langat, vaalea reunus viitan reunoilla.
-    g.fillStyle = "#4b5560";
-    g.fillRect(0, 0, 256, 256);
-    for (let i = 0; i < 256; i += 2) {
-      g.fillStyle = `rgba(${hash(i) > 0.5 ? "150,160,165" : "18,22,28"},${0.03 + hash(i, 1) * 0.05})`;
-      g.fillRect(0, i, 256, 1);
-      g.fillRect(i, 0, 1, 256);
-    }
-    for (const [a, w, color] of [[8, 6, "#9a4a33"], [18, 2, "#c9b48a"]] as const) {
-      g.strokeStyle = color;
-      g.lineWidth = w;
-      g.strokeRect(a, a, 256 - 2 * a, 256 - 2 * a);
-    }
-  });
+  const map = cloakTexture();
   const cloak = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ map, roughness: 1, side: THREE.DoubleSide }));
   cloak.position.set(at.x, base, at.z);
   cloak.castShadow = cloak.receiveShadow = true;
@@ -90,17 +297,6 @@ export function buildCoveredBody(scene: THREE.Scene, at: { x: number; z: number;
     boot.traverse((o) => { o.castShadow = o.receiveShadow = true; });
     scene.add(boot);
   }
-  // Kivet, joilla äiti painoi viitan reunat.
-  const stone = new THREE.MeshStandardMaterial({ color: 0x77736b, roughness: 0.95 });
-  [[-0.54, 0.86], [0.55, 0.78], [-0.56, 0.05], [0.56, -0.2], [-0.52, -0.72], [0.52, -0.75]].forEach(([u, v], i) => {
-    const rock = new THREE.Mesh(new THREE.DodecahedronGeometry(0.075 + 0.03 * hash(i, 4), 1), stone);
-    const x = at.x + u * c + v * s, z = at.z - u * s + v * c;
-    rock.position.set(x, ground(x, z) + 0.045, z);
-    rock.scale.set(1.25, 0.75, 1);
-    rock.rotation.y = i * 1.7;
-    rock.castShadow = rock.receiveShadow = true;
-    scene.add(rock);
-  });
 }
 
 /** Seinään osunut nuoli: kärki pisteessä, varsi osoittaa suuntaan `yaw` ja hieman ylös (`pitch`). */
@@ -186,7 +382,7 @@ function drawMark(g: CanvasRenderingContext2D, kind: MarkKind) {
 }
 
 /** Merkki pystypinnalla. `yaw` on pinnan ulospäin osoittava suunta. */
-export function buildMark(scene: THREE.Scene, kind: MarkKind, at: { x: number; y: number; z: number; yaw: number }, size: number) {
+export function buildMark(scene: THREE.Object3D, kind: MarkKind, at: { x: number; y: number; z: number; yaw: number }, size: number) {
   const map = canvasTexture(128, 128, (g) => drawMark(g, kind));
   const mesh = new THREE.Mesh(new THREE.PlaneGeometry(size, size), new THREE.MeshStandardMaterial({
     map, transparent: true, depthWrite: false, roughness: 1, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3,

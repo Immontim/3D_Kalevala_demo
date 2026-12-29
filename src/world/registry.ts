@@ -23,6 +23,11 @@ export const FLAGS: Record<string, FlagDef> = {
   "home.markSeen": { label: "pelaaja on tutkinut kotirannan nokimerkin" },
   "home.tracksSeen": { label: "pelaaja on seurannut äidin ja siskon jäljet veneelle" },
   "home.cacheFound": { label: "pelaaja on löytänyt isän kätkön lovetun kuusen juurelta" },
+  "home.fatherBuried": { label: "sankari on polttanut isän rovion ja peittänyt luut kivillä" },
+  "home.fatherGone": { label: "metsä on vienyt hautaamattoman isän, ja sankari on käynyt pihassa sen jälkeen" },
+  "home.takenSeen": { label: "pelaaja on tutkinut isän viitan riekaleet" },
+  "muori.burialUrged": { label: "muori on kehottanut saattamaan isän ja antanut hänelle eväät" },
+  "muori.burialTold": { label: "muori on kuullut, miten isän kävi" },
   "home.cacheTaken": { label: "vanha tallennus: isän kätkö on tyhjennetty ennen kuin siitä tuli säilö" },
   "escape.hinted": { label: "vihje polunsuusta pakenemisesta on näytetty" },
   "muori.met": { label: "pelaaja on puhunut muorin kanssa" },
@@ -165,6 +170,8 @@ export const COUNTERS: Record<string, CounterDef> = {
   "emanta.huntTipMoon": { label: "kuunkierto, jolla jompikumpi emäntä viimeksi neuvoi metsästysapajan", max: 9999 },
   /** Kuunkierto + 1, jolla Ukkoa viimeksi muistettiin kummalla tahansa kuppikivellä (0 = ei koskaan). */
   "ukko.rememberedMoon": { label: "kuunkierto, jolla pelaaja viimeksi muisti Ukkoa kuppikivellä", max: 9999 },
+  /** Kodista lähdön aikaleima: siitä lasketaan, kuinka kauan isä odottaa (`map/homeFather.ts`). */
+  "home.leftAt": { label: "sankarin ensimmäinen lähtö kotirannasta", max: 999_999_999_999 },
   "muori.brothMoon": { label: "kuunkierto, jolla muori viimeksi keitti sydänlientä", max: 9999 },
   /** Väijytyksen jälkeiset suojatut karttasiirrot. */
   "ambush.cooldown": { label: "karttasiirrot, joilla väijytystä ei vielä voi tulla edellisen väijytyksen jälkeen", max: 4 },

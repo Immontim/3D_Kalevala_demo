@@ -39,6 +39,7 @@ export function describeCondition(cond: Condition, data: WorldData): string {
       return `${label}: ${ops[cond.op]} ${cond.value}`;
     }
     case "elapsedWorldMinutes": return `${data.counters[cond.counter]?.label ?? cond.counter} -aikaleimasta on kulunut vähintään ${cond.minutes} minuuttia`;
+    case "effectRoom": return `efektille ${cond.effectId} on vapaa paikka`;
     case "moonPhase": return `kuu on vaiheessa: ${moonPhaseNames(cond.phases)}`;
     case "itemTaken": return `${itemLabel(cond.instanceId)} on otettu`;
     case "sameMoon": return `${data.counters[cond.counter]?.label ?? cond.counter} on tämä kuunkierto`;

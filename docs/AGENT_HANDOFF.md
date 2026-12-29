@@ -13,11 +13,17 @@ Seuraavaksi tarkista pitkien repliikkien mahtuminen peliin. Uutta animaatiota ei
 2026-12-29 · pohja `origin/main` `1fb94db` · `claude/maatilan-hyokkays`, commit `git log -1 -- src/version.ts`.
 Tarkista merge: `git merge-base --is-ancestor claude/maatilan-hyokkays origin/main`.
 
-- **Maatilan hyökkäys v10.37.00.** Koodi valmis, ei deployattu, omistaja ei ole testannut. `bun run test --maxWorkers=4` (1309),
-  `bunx tsc --noEmit`, `bun run lint`, `bun run build` OK. Selaimessa kokeiltu: savu, voitto, pako, kaatuminen ja herääminen.
-  `__game.renderBench` 1024 × 768: 5 vihollista 117 FPS, rauhan piha 123. Katsomatta: naissankari, englanti.
-  - Aikataulu ja arpa `map/farmRaid.ts` (puhdas; `FARM_RAID`, `farmRaidPhase`, `advanceFarmRaid`), arpa vasta kun `farm.visited`.
-    Liput `farmRaid.*`, `isanta.dead`, `urho.dead`. Tekstit `farmRaidText.ts`, varoitukset `world/raidWarning.ts`.
+- **Isän saatto v10.38.00.** Koodi valmis, ei deployattu, omistaja ei ole testannut. `bun run test --maxWorkers=4` (1316),
+  `bunx tsc --noEmit`, `bun run lint`, `bun run build` OK. Selaimessa ajettu koko saatto ja katsottu pihan tilat.
+  `__game.renderBench` 1024 × 768: piha 126 FPS, palava rovio 120+. Katsomatta: naissankari, englanti, muorin puhe 3D:ssä.
+  - Tila `map/homeFather.ts` (`fatherState`: covered/taken/scattered/buried), säännöt `world/homeDialogue.ts`, tekstit `burialText.ts`.
+    Kello alkaa kodista lähdöstä (`home.leftAt`); vanhassa tallennuksessa seuraavasta 3D-käynnistä. Riekaleet poistaa vasta lähtö.
+  - Kulku `engine/burial.ts`: mitään ei tallenneta ennen aamua. `homeBurial` (`world.ts`) rakennetaan latauksessa vain, kun
+    saatto on tarjolla, jotta valojen määrä ei muutu. Rovion liekit (`pyre`) peittävät taustan, muut tulet ovat additiivisia.
+  - Laulu `burial` on `SONGS`issa mutta ei laulupaikoissa. `SongLesson.done` = laulu ilman opettajaa.
+  - Savutesti `?scene=home&father=covered|taken|scattered|buried` (ei tallenna), `__game.burial()`.
+- **Maatilan hyökkäys v10.37.00.** Omistaja ei ole testannut. Katsomatta: naissankari, englanti.
+  - Aikataulu ja arpa `map/farmRaid.ts`, arpa vasta kun `farm.visited`. Varoitukset `world/raidWarning.ts`.
   - Taistelu ja Kourasen käynti `engine/farmRaid.ts` (`DEFENCE`). Pelaajan jäädessä sivuun puolustajat häviävät noin 8/10.
     Lähtö kesken = tila menetetty. Kouraseen ei voi osua. Palo rakennetaan `buildFarmFires()`issa mallien latauduttua,
     koska `world.ts` ajetaan ennen tallennuksen lukua. Isännän keihäsotteet `ELDER_HOLD` (paksu liivi).
@@ -38,13 +44,12 @@ Tarkista merge: `git merge-base --is-ancestor claude/maatilan-hyokkays origin/ma
 - **Kirousten poisto** `world/curseDialogue.ts`, `engine/curseRite.ts`. Omistaja ei ole testannut.
 - **Kaatuminen ja herääminen v10.30.00.** Omistaja ei ole testannut. Säännöt `map/defeat.ts` (`applyDefeat` = yksi tallennus),
   tila `CampaignState.wake` ja `stolenGear`, 3D `engine/defeat.ts` ja `engine/wake.ts`, puhe `world/wakeDialogue.ts`.
-  Suora avaus ilman `return=map&site=` jää uusintayritykseen (R). Katsomatta: pelastettujen tuonti, Koivuranta, englanti.
+  Suora avaus ilman `return=map&site=` jää uusintayritykseen (R).
 - **Hiivintä v10.26.00** Omistajan testi puuttuu. Rinteet ja naishahmon helma katsomatta.
 - **Taistelu** Omistajan testi puuttuu. [Iskut](HERO_2_HANDOFF.md#pisto-ja-sivuisku) ja
   [taisteluaskel](HERO_2_HANDOFF.md#taisteluaskel). `foeDistance` ei huomioi karhua, sikaa eikä Louhea.
-- **Muorin sydänliemi ja Karvakorvan kaveri v10.21.00.** Omistaja ei ole testannut.
-  `homeDialogue.ts`, `brothText.ts`, `herbNeeds.ts` (`herbs.freshTea` on eri lippu kuin suolaulun `herbs.marshTea`),
-  `map/drink.ts`, `engine/dogFriend.ts`. Kyyn voi poimia vain, kun muori odottaa sitä.
+- **Muorin sydänliemi ja Karvakorvan kaveri.** Omistaja ei ole testannut. `herbs.freshTea` on eri lippu kuin suolaulun
+  `herbs.marshTea` (`herbNeeds.ts`). Kyyn voi poimia vain, kun muori odottaa sitä.
 - **Vaatteet** Omistajan testi puuttuu. [Kylä ja matkaväki](VILLAGE_DRESS_GOAL.md#tulokset),
   [Pohja](POHJA_WARRIORS.md#vaatteet-v101700). Naiset eivät saa laulaa kädet levällään.
 
@@ -62,8 +67,7 @@ Tarkista merge: `git merge-base --is-ancestor claude/maatilan-hyokkays origin/ma
     on `bogCastSeconds`in mittainen, `chantSeconds` = lausahdusten kesto iskuun: vaihda äänite ja luku yhdessä.
     Lausahdus kulkee reaaliajassa, isku ja vitja pelin ajassa. Rummuniskun ja laulurummun lisenssit vahvistamatta (`CREDITS.md`).
 - **Laulun pystyradat v10.27.00 ja rumpu v10.35.00.** Omistaja ei ole testannut. `songLogic.ts`, `engine/song.ts`.
-  Rumpu `sfx.songDrumBeat` riimun ilmestyessä; `SONG.drumLength` pidetään riimuvälin ja parien välin välissä (testi).
-  Rata 0 = vasen, 1 = oikea; `inputs.beatsQueued`. Paikka `songArcs.ts` `place` (`--song-x`, `--song-side`), `HERO_SHIFT` seuraa
+  `SONG.drumLength` pidetään riimuvälin ja parien välin välissä (testi). Rata 0 = vasen, 1 = oikea. `HERO_SHIFT` seuraa
   laulukameraa. Kokeilu `__game.songPattern({ own, rival, bonus })`.
 - **Taistelun äänet** `combatSounds.ts`, `tools/combat-sounds.py <ffmpeg>`. Kuuntelutesti avoinna.
 - **Uuden matkan alku, vaiheet 1–4 (v10.09–v10.12).** Omistaja ei ole testannut. Paikat
@@ -71,7 +75,7 @@ Tarkista merge: `git merge-base --is-ancestor claude/maatilan-hyokkays origin/ma
   ankkuri, mutta sankari aloittaa kotirannasta. Kartalla ensin `map/backgroundChoice.ts`, sitten `map/journeyIntro.ts`.
   - `home` = `RUIN` + `HOME`-erot (`homeProps.ts`), saapuminen veneellä. Jäljet ovat dialogeja (`world/homeDialogue.ts`)
     ja katsekohteita (`engine/homeVisit.ts`). Veneen ura `shoreMarks.ts`, merkki kuusessa `HOME_TREE`.
-    Kätkö v10.29 on 6 paikan säilö (`map/homeCache.ts`, `CampaignState.homeCache`, ikkuna `engine/loot.ts`). `npc.leftBehind isa` paljastaa muorin. Muori ei nimeä nokimerkin tekijää.
+    Kätkö on 6 paikan säilö (`map/homeCache.ts`). `npc.leftBehind isa` paljastaa muorin. Muori ei nimeä nokimerkin tekijää.
     `@nearestYard` = muoria lähin vanha talo. `CABIN` on kotona leveämpi (`koti_palanut`),
     muorin kodalla on kaksi estettä (`MUORI_HOUSE`, `MUORI_PORCH`).
   - Taustat `map/background.ts`, tekstit `backgroundText.ts`.
@@ -102,9 +106,8 @@ Tarkista merge: `git merge-base --is-ancestor claude/maatilan-hyokkays origin/ma
 - **Pelastuskohtaamiset** v10.08.00. 35 % vihamielisistä, pari ja kauppias tasan. `engine/rescueScene.ts`,
   aina kaksi soturia. Havainto 20 m (laaja 34 m), vähintään 2,2 s. `engine/allies.ts`, `AllyMind`,
   `shouldFightAlly`, `onAllyDown`. Sankarin iskut ja nuolet eivät osu autettaviin.
-  - `engine/couple.ts`, `coupleCombat.ts`. Puolustus tai pako siemenestä 50/50. Mies torjuu 95 %,
-    arvaa suunnan 90 %, ei lyö kahden puristuksessa. Hän sitoo soturit (`holdsFoes`, alle 5 m): vain sankarin
-    osuma kääntää. Kauppiaalla läheisyys (2,8 m) kääntää yhä. Nainen vetäytyy (`retreat`) ja palaa voiton jälkeen. Puheet `*_DIALOGUE`. XP +20 kummastakin pelastetusta.
+  - `engine/couple.ts`, `coupleCombat.ts`. Puolustus tai pako siemenestä 50/50. Mies sitoo soturit (`holdsFoes`, alle 5 m):
+    vain sankarin osuma kääntää. Kauppiaalla läheisyys (2,8 m) kääntää yhä. XP +20 kummastakin pelastetusta.
     - `engine/trader.ts`, `allyCombat.ts`, `merchantLook.ts`, `traderDialogue.ts`. Ei jousta.
     `STAFF_GUARD` ei kulu, `windupHandicap` +0,23 s. Kaatuneen kontti 1/3 (100). Pelastus +40 XP.
   - Kaadot ja pelastetut: `map/battleTally.ts` (`defeated.*`, `rescued.*`), kirjaus `enemyDown`issa. `Encounter.bystander` = ei sankarin ansiota.
@@ -211,7 +214,7 @@ Tarkista merge: `git merge-base --is-ancestor claude/maatilan-hyokkays origin/ma
 
 ## Seuraava tehtävä
 
-Omistajan pelitesti maatilan hyökkäyksestä: vaikeus (`DEFENCE`, `raiderCount`) ja ajoitus palautteen mukaan.
+Omistajan pelitesti isän saatosta ja maatilan hyökkäyksestä: tekstit, pituus ja vaikeus palautteen mukaan.
 
 ## Ei vielä aloiteta
 
@@ -294,6 +297,8 @@ Omistajan pelitesti maatilan hyökkäyksestä: vaikeus (`DEFENCE`, `raiderCount`
   kuunkierrossa, 2026-11-22); eivät toisen 3D-paikan viereen. Jäniksiä 7–9, joista 1–3 suolla ja 1–3
   paloaukealla (2026-11-21).
 - Muorin sydänliemi: +2/s elämään ja kestävyyteen 1 päivä, kerran kuunkierrossa. Koiran siunaus: +10 elämää 3 päivää (2026-12-24).
+- Isän saatto (omistaja 2026-12-29): vapaaehtoinen, 4 matkapäivää aikaa. Muori ei tule mukaan (maahisten raja, siksi vainolaisetkaan
+  eivät löydä häntä). Kaksi pysyvää kotipihaa: hauta tai hajalleen jääneet kivet. Tuonen rauha +15 elämää 10 päivää, kerran.
 - Ukon siunaus (2026-11-22): +20 kestävyyden yläraja 15 päivää, kerran kuussa yhteensä molemmilla
   kalmistoilla; uhri (pala 3) vain avaa laulunopetuksen eikä anna buffia.
 - Tietäjän mökki ja kaksi kalmistoa arvotaan uudella matkalla rannoille (2026-11-22). Kalmistot vain

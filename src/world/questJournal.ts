@@ -1,6 +1,7 @@
 import type { Language } from "../i18n";
 import { itemCount, taggedItemCount, type CampaignState, type SiteInstance } from "../map/campaign";
 import { homeCacheStacks } from "../map/homeCache";
+import { fatherState } from "../map/homeFather";
 import { HEALING_ESKER_ID } from "../map/huntGrounds";
 import { HOME_SITE_ID, LAKE_FARM_SITE_ID, LOUHI_CAIRN_ID, MUORI_SITE_ID, HERB_BOG_SITE_ID, OFFERING_CAIRN_ID, SAGE_SITE_ID, instanceSiteDefinition, siteUnlocked } from "../map/sites";
 import { FIRST_RAIDER_CAMP_ID, SECOND_RAIDER_CAMP_ID, raiderCharmTaken } from "../map/storySites";
@@ -126,6 +127,15 @@ const QUESTS: Readonly<Record<string, (context: QuestContext) => QuestStep | und
       fi: "Muori opettaa Suolaulun, jos tuot hänelle läheiseltä suolta kalman kyyn ja suonsilmän suopursun.",
       en: "The old woman will teach you the Swamp Song if you bring her a grave viper and marsh tea from the nearby bog.",
       siteId: HERB_BOG_SITE_ID,
+    };
+  },
+  // Vapaaehtoinen: rivi katoaa, kun isä on saatettu tai neljä yötä on kulunut.
+  "father-rest": ({ state, has }) => {
+    if (!has("muori.burialUrged") || fatherState(state) !== "covered") return;
+    return {
+      fi: "Muori antoi eväät isälle. Saata hänet roviolla kotirannassa ennen kuin neljä yötä on kulunut kotoa lähdöstä.",
+      en: "The old woman gave you food for your father. Burn his pyre on the home shore before four nights have passed since you left.",
+      siteId: HOME_SITE_ID,
     };
   },
   "heart-broth": ({ state, has }) => {

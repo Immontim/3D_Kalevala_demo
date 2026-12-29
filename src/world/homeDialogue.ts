@@ -2,6 +2,7 @@
 // leirin nuotiota. Muori on vapaaehtoinen: pääjuoni alkaa emännästä, vaikka hänen luonaan ei kävisi.
 import type { TextKey } from "../i18n";
 import type { CampaignState } from "../map/campaign";
+import { FATHER_WAITS_MINUTES } from "../map/homeFather";
 import { HERB_BOG_SITE_ID, MUORI_SITE_ID } from "../map/sites";
 import { BROTH_MEAT, FRESH_PLANT_FLAG } from "./herbNeeds";
 import { withHomecoming } from "./finalDialogue";
@@ -34,15 +35,45 @@ function examined(npcId: HomeClue, intent: string, seen: string, texts: { at: Te
 export const homeCacheFound = (state: CampaignState) =>
   state.engine.flags["home.cacheFound"] === true || state.engine.flags["home.cacheTaken"] === true;
 
+const all = (...of: Condition[]): Condition => ({ kind: "all", of });
+const not = (of: Condition): Condition => ({ kind: "not", of });
+
+/** Isän saatto. Tilat ovat samat kuin `map/homeFather.ts`:n `fatherState`. */
+const BURIED: Condition = { kind: "flag", flag: "home.fatherBuried" };
+const GONE: Condition = { kind: "flag", flag: "home.fatherGone" };
+const WAITED: Condition = { kind: "elapsedWorldMinutes", counter: "home.leftAt", minutes: FATHER_WAITS_MINUTES };
+const URGED: Condition = { kind: "flag", flag: "muori.burialUrged" };
+/** Isä makaa yhä viittansa alla, ja sankari on jo käynyt poissa kotoa. */
+const WAITING: Condition = all({ kind: "flag", flag: "home.left" }, not(BURIED), not(GONE), not(WAITED));
+const LIGHT: DialogueChoice[] = [
+  { id: "light", text: "dialogue.rovio.light", effects: [{ kind: "startEncounter", encounterId: "burial-fire" }] },
+  { id: "wait", text: "dialogue.rovio.wait" },
+];
+const PYRE_DIALOGUE: Dialogue = {
+  id: "rovio.home", sceneId: "home", npcId: "rovio",
+  intent: "Valmis rovio: pelaaja sytyttää sen, kun on valmis. Jos siunauspaikat ovat täynnä, siitä kerrotaan ennen sytytystä.",
+  entries: [{ when: { kind: "effectRoom", effectId: "tuoni_peace" }, node: "at" }, { node: "crowded" }],
+  nodes: { at: { text: "dialogue.rovio", choices: LIGHT }, crowded: { text: "dialogue.rovio.crowded", choices: LIGHT } },
+};
+
 const CLUE_DIALOGUES: readonly Dialogue[] = [
-  clue("isa", "Kaatunut isä viittansa alla: haavat ovat edessä ja äiti on ehtinyt peittää hänet. Pelaaja voi sanoa hyvästit.", {
+  clue("isa", "Kaatunut isä viittansa alla: haavat ovat edessä ja äiti on ehtinyt peittää hänet. Pelaaja voi sanoa hyvästit ja muorin kehotuksesta koota rovion. Saatettuna paikalla on hauta; neljän yön jälkeen vain riekaleet ja kivet, ja metsän väki on vienyt isän.", {
     at: { text: "dialogue.home.father", choices: [
+      { id: "burial", text: "dialogue.home.burialBegin", when: URGED, effects: [{ kind: "startEncounter", encounterId: "burial" }] },
       { id: "examine", text: "dialogue.home.fatherLook", next: "wounds" },
       { id: "farewell", text: "dialogue.home.fatherFarewell", next: "farewell" }, TURN_AWAY,
     ] },
     wounds: { text: "dialogue.home.fatherWounds", choices: [{ id: "farewell", text: "dialogue.home.fatherFarewell", next: "farewell" }, TURN_AWAY] },
     farewell: { text: "dialogue.home.farewell", choices: [TURN_AWAY] },
-  }),
+    grave: { text: "dialogue.home.grave", choices: [{ id: "touch", text: "dialogue.home.graveTouch", next: "graveRest" }, TURN_AWAY] },
+    graveRest: { text: "dialogue.home.graveRest", choices: [TURN_AWAY] },
+    taken: { text: "dialogue.home.taken", choices: [
+      { id: "examine", text: "dialogue.home.takenLook", effects: [flag("home.takenSeen")], next: "takenFound" }, TURN_AWAY,
+    ] },
+    takenFound: { text: "dialogue.home.takenFound", choices: [{ id: "farewell", text: "dialogue.home.fatherFarewell", next: "takenFarewell" }, TURN_AWAY] },
+    takenFarewell: { text: "dialogue.home.takenFarewell", choices: [TURN_AWAY] },
+    scattered: { text: "dialogue.home.scattered", choices: [TURN_AWAY] },
+  }, [{ when: BURIED, node: "grave" }, { when: GONE, node: "scattered" }, { when: WAITED, node: "taken" }, { node: "at" }]),
   examined("nuolet", "Seinän nuolet on sidottu hylkeen jänteellä: ne eivät ole täältä päin. Tutkittuaan ne pelaaja voi kysyä niistä muorilta.", "home.arrowsSeen",
     { at: "dialogue.home.arrows", look: "dialogue.home.arrowsLook", found: "dialogue.home.arrowsNorth" }),
   examined("nokimerkki", "Ovenpielen nokimerkki on piirretty palon jälkeen. Sen tekijää ei kerrota. Tutkittuaan sen pelaaja voi kysyä siitä muorilta.", "home.markSeen",
@@ -63,14 +94,15 @@ const SONG_UNKNOWN: Condition = { kind: "flag", flag: "song.bog.unknown" };
 const HERBS_ASKED: Condition = { kind: "flag", flag: "muori.herbsAsked" };
 const HERBS_GIVEN: Condition = { kind: "flag", flag: "muori.herbsGiven" };
 const HERBS_FOUND: Condition = { kind: "all", of: [{ kind: "flag", flag: "herbs.viper" }, { kind: "flag", flag: "herbs.marshTea" }] };
-const all = (...of: Condition[]): Condition => ({ kind: "all", of });
-const not = (of: Condition): Condition => ({ kind: "not", of });
 const DEFEATED: Condition = { kind: "flag", flag: "raiders.defeated" };
 /** Ensimmäisen käynnin lähtö: muori pyytää palaamaan, jos sankari joutuu taistelemaan Pohjan sotureita vastaan. */
 const URGE: Condition = all({ kind: "flag", flag: "muori.returnUrged", value: false }, not(DEFEATED));
+/** Hautaamaton isä menee muun edelle: ensimmäinen lähtö pysähtyy muorin kehotukseen, jos siitä ei ole vielä puhuttu. */
+const UNSPOKEN: Condition = all(WAITING, not(URGED));
 const LEAVE: DialogueChoice[] = [
-  { id: "farewell", text: lines("dialogue.muori.leave"), when: URGE, effects: [flag("muori.returnUrged")], next: "urge" },
-  { id: "leave", text: lines("dialogue.muori.leave"), when: not(URGE) },
+  { id: "farewell-father", text: lines("dialogue.muori.leave"), when: UNSPOKEN, effects: [flag("muori.burialUrged")], next: "burialUrge" },
+  { id: "farewell", text: lines("dialogue.muori.leave"), when: all(URGE, not(UNSPOKEN)), effects: [flag("muori.returnUrged")], next: "urge" },
+  { id: "leave", text: lines("dialogue.muori.leave"), when: all(not(URGE), not(UNSPOKEN)) },
 ];
 /** Sydänliemi: tuore suopursu ja kaksi lihaa kerran kuunkierrossa, kun vihjeleirin soturit on voitettu. */
 const BROTH_ASKED: Condition = { kind: "flag", flag: "muori.brothAsked" };
@@ -106,9 +138,21 @@ const ASK_SONG: DialogueChoice[] = [
     effects: [flag("muori.herbsAsked"), { kind: "revealSite", siteId: HERB_BOG_SITE_ID }], next: "song" },
   { id: "ask-herbs", text: lines("dialogue.muori.askHerbs"), when: all(SONG_UNKNOWN, HERBS_ASKED, not(HERBS_FOUND), not(HERBS_GIVEN)), next: "herbs" },
 ];
+const FATHER_TOPICS: DialogueChoice[] = [
+  { id: "ask-father", text: lines("dialogue.muori.askFather"), when: UNSPOKEN, effects: [flag("muori.burialUrged")], next: "burial" },
+  { id: "ask-burial", text: lines("dialogue.muori.askBurial"), when: all(WAITING, URGED), next: "burial" },
+  { id: "ask-late", text: lines("dialogue.muori.askFather"), next: "burialLate",
+    when: all(WAITED, not(BURIED), not(GONE), { kind: "flag", flag: "home.takenSeen", value: false }) },
+  { id: "tell-buried", text: lines("dialogue.muori.tellBuried"), when: all(BURIED, { kind: "flag", flag: "muori.burialTold", value: false }),
+    effects: [flag("muori.burialTold")], next: "buriedHeard" },
+  { id: "tell-gone", text: lines("dialogue.muori.tellGone"), next: "goneHeard", effects: [flag("muori.burialTold")],
+    when: all({ kind: "any", of: [GONE, { kind: "flag", flag: "home.takenSeen" }] }, not(BURIED), { kind: "flag", flag: "muori.burialTold", value: false }) },
+];
+const ASK_COME: DialogueChoice = { id: "ask-come", text: lines("dialogue.muori.askCome"), next: "refuse" };
 const TOPICS: DialogueChoice[] = [
   ...SONG_TOPICS,
   ...BROTH_TOPICS,
+  ...FATHER_TOPICS,
   { id: "ask-family", text: lines("dialogue.muori.askFamily"), when: { kind: "flag", flag: "muori.familyAsked", value: false },
     effects: [flag("muori.familyAsked")], next: "family" },
   { id: "ask-arrows", text: lines("dialogue.muori.askArrows"), next: "arrows",
@@ -122,12 +166,14 @@ const TOPICS: DialogueChoice[] = [
   ...ASK_SONG,
 ];
 const answer = (key: string): DialogueNode => ({ text: lines(key), choices: [...TOPICS, ...LEAVE] });
+/** Kehotuksesta voi pyytää muorin mukaan; samaa ohjetta ei tarjota heti uudelleen. */
+const urging = (key: string): DialogueNode => ({ text: lines(key), choices: [ASK_COME, ...TOPICS.filter(({ id }) => id !== "ask-burial"), ...LEAVE] });
 
 export const MUORI_DIALOGUE: Dialogue = withHomecoming(withWake({
   id: "muori.muori",
   sceneId: "muori",
   npcId: "muori",
-  intent: "Äidin täti, erakkona elävä rohtomuori. Tunnistaa nuolet pohjoisiksi, pelästyy nokimerkkiä nimeämättä sen tekijää ja neuvoo lähimpään taloon. Pyytää palaamaan Tuonen töiden jälkeen ja keittää silloin kerran kuussa sydänliemen tuoreesta suopursusta ja kahdesta lihasta.",
+  intent: "Äidin täti, erakkona elävä rohtomuori. Tunnistaa nuolet pohjoisiksi, pelästyy nokimerkkiä nimeämättä sen tekijää ja neuvoo lähimpään taloon. Pyytää palaamaan Tuonen töiden jälkeen ja keittää silloin kerran kuussa sydänliemen tuoreesta suopursusta ja kahdesta lihasta. Kehottaa saattamaan isän roviolla neljän yön kuluessa mutta ei pakota; itse hän ei lähde, koska on sopinut maahisten kanssa rajasta, joka pitää vainolaiset poissa.",
   entries: [
     { when: BROTH_OFFERED, node: "brothOffer" },
     { when: all(SONG_UNKNOWN, HERBS_GIVEN, { kind: "flag", flag: "muori.lessonFailed" }), node: "again" },
@@ -147,6 +193,12 @@ export const MUORI_DIALOGUE: Dialogue = withHomecoming(withWake({
     brothMade: answer("dialogue.muori.brothMade"),
     brothTooSoon: answer("dialogue.muori.brothTooSoon"),
     family: answer("dialogue.muori.family"),
+    burial: urging("dialogue.muori.burial"),
+    burialUrge: urging("dialogue.muori.burialUrge"),
+    refuse: answer("dialogue.muori.refuse"),
+    burialLate: answer("dialogue.muori.burialLate"),
+    buriedHeard: answer("dialogue.muori.buriedHeard"),
+    goneHeard: answer("dialogue.muori.goneHeard"),
     arrows: answer("dialogue.muori.arrows"),
     mark: answer("dialogue.muori.mark"),
     where: answer("dialogue.muori.where"),
@@ -159,7 +211,7 @@ export const MUORI_DIALOGUE: Dialogue = withHomecoming(withWake({
   },
 }));
 
-export const HOME_DIALOGUES: readonly Dialogue[] = [...CLUE_DIALOGUES, MUORI_DIALOGUE];
+export const HOME_DIALOGUES: readonly Dialogue[] = [...CLUE_DIALOGUES, PYRE_DIALOGUE, MUORI_DIALOGUE];
 
 export const HOME_RULES: readonly Rule[] = [
   {
@@ -190,6 +242,33 @@ export const HOME_RULES: readonly Rule[] = [
     intent: "Kun sankari lähtee kotirannasta ensimmäisen kerran, hän muistaa äidin tädin, ja muorin asumus paljastuu kartalle.",
     on: { type: "npc.leftBehind", npcId: "isa", sceneId: "home" },
     when: { kind: "flag", flag: "home.left", value: false },
-    then: [{ kind: "revealSite", siteId: MUORI_SITE_ID }, flag("home.left")],
+    then: [{ kind: "revealSite", siteId: MUORI_SITE_ID }, flag("home.left"), { kind: "markWorldTime", counter: "home.leftAt" }],
+  },
+  {
+    id: "home-father-clock",
+    intent: "Vanhassa tallennuksessa kodista lähdön aikaa ei ole: isän neljä yötä alkavat seuraavasta 3D-paikasta, jossa sankari käy.",
+    on: { type: "scene.entered" },
+    when: all({ kind: "flag", flag: "home.left" }, { kind: "counter", counter: "home.leftAt", op: "=", value: 0 }),
+    then: [{ kind: "markWorldTime", counter: "home.leftAt" }],
+  },
+  {
+    id: "home-father-gone",
+    intent: "Viitan riekaleet näkyvät vain ensimmäisellä käynnillä isän katoamisen jälkeen; siitä lähtien pihassa ovat pelkät kivet.",
+    on: { type: "npc.leftBehind", npcId: "isa", sceneId: "home" },
+    when: all(WAITED, not(BURIED)),
+    then: [flag("home.fatherGone")],
+  },
+  {
+    id: "home-father-buried",
+    intent: "Kun saattolaulu on laulettu roviolla, isä on haudattu pysyvästi. Osumien määrä ei vaikuta.",
+    on: { type: "song.performed", songId: "burial", sceneId: "home" },
+    when: not(BURIED),
+    then: [flag("home.fatherBuried"), { kind: "message", text: "burial.morning", sub: "burial.morningSub" }],
+  },
+  {
+    id: "home-father-peace",
+    intent: "Isän saatosta sankari saa kerran matkassa Tuonen rauhan (elämän yläraja +15, 10 päivää), jos siunauspaikoissa on tilaa.",
+    on: { type: "song.performed", songId: "burial", sceneId: "home" },
+    then: [{ kind: "addLongEffect", effectId: "tuoni_peace" }, { kind: "message", text: "effect.tuoniPeace", sub: "burial.peaceSub" }],
   },
 ];

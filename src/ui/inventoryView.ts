@@ -8,6 +8,7 @@ import ukkoBlessingUrl from "../../assets/map/effect-ukko-blessing.png?url";
 import pohjaBreathUrl from "../../assets/map/effect-pohja-breath.png?url";
 import heartBrothUrl from "../../assets/map/effect-heart-broth.png?url";
 import dogFriendUrl from "../../assets/map/effect-dog-friend.png?url";
+import tuoniPeaceUrl from "../../assets/map/effect-tuoni-peace.png?url";
 import { getLanguage, t, type TextKey } from "../i18n";
 import { allocatePoints } from "../progression";
 import { progressPanel } from "./heroProgress";
@@ -43,7 +44,7 @@ import { drinkBlessing } from "../map/drink";
 import { LONG_EFFECTS, LONG_EFFECT_SLOTS, activeLongEffects, longEffectDaysLeft, type LongEffectId } from "../map/longEffects";
 
 const EFFECT_ICONS: Record<LongEffectId, string> = {
-  ukko_blessing: ukkoBlessingUrl, pohja_breath: pohjaBreathUrl, heart_broth: heartBrothUrl, dog_friend: dogFriendUrl,
+  ukko_blessing: ukkoBlessingUrl, pohja_breath: pohjaBreathUrl, heart_broth: heartBrothUrl, dog_friend: dogFriendUrl, tuoni_peace: tuoniPeaceUrl,
 };
 
 const EQUIPMENT_SLOTS: readonly EquipmentSlot[] = [

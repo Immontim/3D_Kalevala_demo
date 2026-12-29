@@ -26,6 +26,7 @@ import { camera, canvas, composer, updateSongLook, world } from "./view";
 import { worldRuntime } from "./store";
 import { updateSceneItemFocus } from "./sceneItems";
 import { closeDialogue, dialogueOpen } from "./dialogue";
+import { burialBusy } from "./burial";
 import { updateCurseRite } from "./curseRite";
 import { updateMerchantDialogue } from "./merchant";
 import { updateCoupleDialogue } from "./couple";
@@ -233,7 +234,7 @@ export let pausedAt = 0;
 export let pointerLockWorked = false;
 
 export function pause(tab: PauseTab = "binds") {
-  if (!g.running || paused || lootOpen || g.gameOver || wakeBusy() || homecomingBusy()) return;
+  if (!g.running || paused || lootOpen || g.gameOver || wakeBusy() || homecomingBusy() || burialBusy()) return;
   paused = true;
   pausedAt = performance.now();
   clearInputs();

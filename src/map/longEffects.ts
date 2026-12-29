@@ -7,7 +7,7 @@ import type { Modifier, StatName } from "../stats";
 import type { CampaignState } from "./campaign";
 import { WORLD_MINUTES_PER_DAY } from "./uiState";
 
-export type LongEffectId = "ukko_blessing" | "pohja_breath" | "heart_broth" | "dog_friend";
+export type LongEffectId = "ukko_blessing" | "pohja_breath" | "heart_broth" | "dog_friend" | "tuoni_peace";
 export type LongEffectKind = "blessing" | "curse";
 
 export interface LongEffectDefinition {
@@ -42,6 +42,10 @@ export const DOG_FRIEND_CHANCE = 0.5;
 export const DOG_FRIEND_HP = 10;
 export const DOG_FRIEND_DAYS = 3;
 
+/** Tuonen rauha: isän saatto roviolla, kerran matkassa. Elämän yläraja +15, 10 pelipäivää (omistaja 2026-12-29). */
+export const TUONI_PEACE_HP = 15;
+export const TUONI_PEACE_DAYS = 10;
+
 export const LONG_EFFECTS: Record<LongEffectId, LongEffectDefinition> = {
   ukko_blessing: {
     id: "ukko_blessing",
@@ -74,6 +78,14 @@ export const LONG_EFFECTS: Record<LongEffectId, LongEffectDefinition> = {
     descKey: "effect.dogFriend.desc",
     durationDays: DOG_FRIEND_DAYS,
     modifiers: [{ stat: "maxHp", add: DOG_FRIEND_HP }],
+  },
+  tuoni_peace: {
+    id: "tuoni_peace",
+    kind: "blessing",
+    nameKey: "effect.tuoniPeace",
+    descKey: "effect.tuoniPeace.desc",
+    durationDays: TUONI_PEACE_DAYS,
+    modifiers: [{ stat: "maxHp", add: TUONI_PEACE_HP }],
   },
 };
 
