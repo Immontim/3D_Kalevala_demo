@@ -4,6 +4,12 @@ Pelikoodi ja integraatio. Mallit [Blender-handoffissa](BLENDER_HANDOFF.md).
 
 ## Nykytila
 
+2026-12-29 · pohja d090e65 · codex/veren-sanat (commit: git log -1 -- src/healingText.ts).
+Tarkista merge: git merge-base --is-ancestor codex/veren-sanat origin/main.
+Suomen dialogi valmis, ei deployattu eikä käsin testattu. Raja piirretään vain tekstissä.
+bun run test --maxWorkers=4 (1309), bunx tsc --noEmit, bun run lint ja bun run build OK.
+Seuraavaksi tarkista pitkien repliikkien mahtuminen peliin. Uutta animaatiota ei aloiteta.
+
 2026-12-29 · pohja `origin/main` `1fb94db` · `claude/maatilan-hyokkays`, commit `git log -1 -- src/version.ts`.
 Tarkista merge: `git merge-base --is-ancestor claude/maatilan-hyokkays origin/main`.
 
