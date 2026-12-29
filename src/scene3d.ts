@@ -47,13 +47,17 @@ import { configureRaiderCamp, raiderCamp, raiderCampPickables } from "./engine/r
 import { configureMerchant, merchantEncounter } from "./engine/merchant";
 import { createMerchantTrade } from "./merchantTrade";
 import { farmRaid, farmRuinsVisit } from "./engine/farmRaid";
+import { FATHER_STATES, withFatherState } from "./map/homeFather";
 import { farmRaidPhase, markFarmVisited } from "./map/farmRaid";
 
 export function initScene3d(route: Extract<AppRoute, { mode: "scene" }>) {
   document.body.classList.add("mode-scene");
   document.body.classList.toggle("from-map", route.returnToMap);
   $("ver").textContent = VERSION;
-  const campaign = arrivalCampaign;
+  // Savutesti `?scene=home&father=covered|taken|scattered|buried`: kotiranta halutussa tilassa, mitään ei tallenneta.
+  const father = route.scene === "home" && !route.returnToMap
+    ? FATHER_STATES.find((id) => id === new URLSearchParams(location.search).get("father")) : undefined;
+  const campaign = father ? withFatherState(arrivalCampaign, father) : arrivalCampaign;
   const wakeUrl = pendingWakeUrl(campaign, route);
   if (wakeUrl) { location.replace(wakeUrl); return; }
   configureWake(campaign, route);
@@ -128,9 +132,9 @@ export function initScene3d(route: Extract<AppRoute, { mode: "scene" }>) {
     setExitMapDir(ambushExitMapDir);
   }
   if (merchant) configureMerchant(route.site);
-  if (route.scene === "home") configureHome(campaign.engine.flags["home.arrived"] === true);
+  if (route.scene === "home") configureHome(campaign);
   initView();
-  initCampaignStore(campaign, saveCampaign, route.returnToMap && !!route.site);
+  initCampaignStore(campaign, father ? () => true : saveCampaign, route.returnToMap && !!route.site);
   if (route.scene === "market" || route.scene === "smithy") {
     const refreshMarketDisplay = (state: CampaignState) => setMarketDisplayStock({
       smith: sellerStock(state, "smith"),

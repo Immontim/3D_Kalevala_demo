@@ -14,6 +14,7 @@ import { $ } from "./dom";
 import { showMsg, showWorldMessages } from "./hud";
 import { clearInputs, lockPointer } from "./input";
 import { paused, toStartMenu } from "./loop";
+import { burialTalk, startBurial } from "./burial";
 import { beginCurseRite, curseRiteBusy } from "./curseRite";
 import { beginLesson } from "./sageLesson";
 import { SONGS, type SongId } from "../songLogic";
@@ -159,6 +160,7 @@ export function talkTo(npcId: string, name: string, runtime: WorldRuntime = worl
   // Pronssia vievää tai kiven yllä seisovaa tietäjää ei keskeytetä.
   const rite = npcId === "runolaulaja" ? sageRite() : null;
   if (rite?.busy || curseRiteBusy()) { showMsg(name, t("sagehome.riteBusy"), 1.4); return true; }
+  if (burialTalk(npcId)) return true;
   if (npcId === "lovipuu" && homeCacheFound(campaignStore().get())) { openHomeCache(); return true; }
   // Selän takaa puhuteltu kyläläinen kääntyy puhujaan; dialogin aikana kyläläiset elävät reaaliajassa.
   if (g.player) turnVillagerToward(npcId, g.player.pos.x, g.player.pos.z);
@@ -236,7 +238,7 @@ function choose(index: number) {
   for (const action of outcome.actions) {
     if (action.kind === "startEncounter") {
       if (action.encounterId === "louhi") provokeLouhi();
-      else console.warn("Tuntematon kohtaaminen:", action.encounterId);
+      else if (!startBurial(action.encounterId)) console.warn("Tuntematon kohtaaminen:", action.encounterId);
     } else if (action.kind === "npcState") world.setNpcState(action.npcId, action.state);
     else if (action.kind === "merchantPoint") pointMerchantToward(action.dx, action.dz);
     else if (action.kind === "returnToMap") toStartMenu();

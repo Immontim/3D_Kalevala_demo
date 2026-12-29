@@ -6,7 +6,7 @@ import { huntTipAvailable, nearestUnknownHuntGround } from "../map/huntGrounds";
 import { bronzeRingPieces, halfRingPieces } from "../bronzeRing";
 import { raiderTipAvailable } from "../map/storySites";
 import { marketDaysLeft, marketMark, marketNews, marketRoll } from "../map/marketSeason";
-import { curseCount } from "../map/longEffects";
+import { curseCount, tryAddLongEffect } from "../map/longEffects";
 import { mapCalendarTime } from "../map/uiState";
 import { counterValue, flagValue } from "./state";
 import { resolveInstanceId, resolveSiteId } from "./instances";
@@ -102,6 +102,10 @@ export function evaluate(cond: Condition, state: CampaignState, data: WorldData)
         pass,
         reason: `${counterLabel(data, cond.counter)} on ${value}; vaadittiin ${OP_TEXT[cond.op]} ${cond.value}${pass ? "" : " (ei täyty)"}`,
       };
+    }
+    case "effectRoom": {
+      const pass = tryAddLongEffect(state, cond.effectId) !== null;
+      return { pass, reason: pass ? "efektille on paikka" : "kaikki efektipaikat ovat täynnä" };
     }
     case "elapsedWorldMinutes": {
       const mark = counterValue(state.engine, cond.counter);
@@ -283,6 +287,7 @@ export function conditionRefs(cond: Condition, out: { flags: string[]; counters:
     case "hasBronzeRing":
     case "hasHalfBronzeRing":
     case "cursed":
+    case "effectRoom":
     case "moonChance":
     case "marketNews":
     case "marketChance":

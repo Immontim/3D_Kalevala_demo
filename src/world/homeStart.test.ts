@@ -76,12 +76,12 @@ describe("uuden matkan alku kotirannassa", () => {
   it("muorilta voi kysyä vain nähdyistä jäljistä, ja hän neuvoo lähimpään vanhaan taloon", () => {
     const { store, world, choose, leave, known, quests } = journey();
     leave("home", "isa");
-    expect(choices(world.startDialogue("muori", "muori"))).toEqual(["ask-family", "ask-where", "farewell"]);
+    expect(choices(world.startDialogue("muori", "muori"))).toEqual(["ask-father", "ask-family", "ask-where", "farewell-father"]);
     choose(world.startDialogue("home", "nuolet"), "examine");
     choose(world.startDialogue("home", "nokimerkki"), "examine");
     let talk: ActiveDialogue | null = world.startDialogue("muori", "muori");
     for (const id of ["ask-family", "ask-arrows", "ask-mark"]) talk = choose(talk, id);
-    expect(choices(talk)).toEqual(["ask-where", "farewell"]);
+    expect(choices(talk)).toEqual(["ask-father", "ask-where", "farewell-father"]);
     const yard = resolveSiteId(store.get(), "@nearestYard")!;
     expect(store.get().world.siteInstances.find(({ id }) => id === yard)!.kind).toBe("yard");
     choose(talk, "ask-where");

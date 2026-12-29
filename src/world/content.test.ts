@@ -773,7 +773,7 @@ describe("repliikkien muunnelmat", () => {
       // Tyhjän leirin nuotio ei ole hahmo: kerran nähtävä teksti on omistajan antama (2026-12-07).
       if (d.npcId === "leirinuotio") continue;
       // Kotirannan jäljet ovat esineitä, joita tutkitaan yleensä kerran.
-      if ((HOME_CLUES as readonly string[]).includes(d.npcId)) continue;
+      if ((HOME_CLUES as readonly string[]).includes(d.npcId) || d.npcId === "rovio") continue;
       for (const [id, node] of Object.entries(d.nodes)) {
         if (id.startsWith("final.")) continue;   // loppukohtaus nähdään kerran matkassa
         const variants = nodeVariants(node);

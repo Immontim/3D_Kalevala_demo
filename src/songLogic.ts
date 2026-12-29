@@ -57,7 +57,7 @@ export const SONG = {
   sleepSlowScale: 0.5,
   sleepSlowSeconds: 6,
   /** Säekaarten hiipumisaika laulun päätyttyä, laulukohtaisesti (sekunteja, reaaliaikaa). */
-  fade: { bog: 3, heal: 3, sleep: 3, strength: 3, fury: 3 },
+  fade: { bog: 3, heal: 3, sleep: 3, strength: 3, fury: 3, burial: 3 },
   /** Vihan Vimma: tehdyn vahingon kerroin ja kesto jokaista osumaa kohti (pelin sekunteja). */
   furyDamage: 1.25,
   furySecondsPerHit: 1.25,
@@ -315,7 +315,22 @@ export const FURY_VERSES: readonly VerbatimText[] = [
   verbatim("ilkeät iki asetan,", "fi", "Kalevala, runo 45"),
 ];
 
-export type SongId = "bog" | "heal" | "sleep" | "strength" | "fury";
+/**
+ * Isän saattolaulu: Kullervon suru ja hautausohje äidilleen (36. runo, 1849, vapaa käyttää). Kolme peräkkäisten
+ * säkeiden kohtaa samasta puheesta.
+ */
+export const BURIAL_VERSES: readonly VerbatimText[] = [
+  verbatim("enk' ollut luona luopuessa,", "fi", "Kalevala, runo 36"),
+  verbatim("läsnä hengen lähtiessä!", "fi", "Kalevala, runo 36"),
+  verbatim("silkkihin si'eltäköhön,", "fi", "Kalevala, runo 36"),
+  verbatim("palttinoihin pantakohon!", "fi", "Kalevala, runo 36"),
+  verbatim("Siitä maahan vietäköhön,", "fi", "Kalevala, runo 36"),
+  verbatim("kalmahan katettakohon,", "fi", "Kalevala, runo 36"),
+  verbatim("itkuvirsin vietäköhön,", "fi", "Kalevala, runo 36"),
+  verbatim("laulaen lasettakohon!", "fi", "Kalevala, runo 36"),
+];
+
+export type SongId = "bog" | "heal" | "sleep" | "strength" | "fury" | "burial";
 export interface SongDef {
   id: SongId;
   name: string;
@@ -342,6 +357,8 @@ export const SONGS: Record<SongId, SongDef> = {
   },
   strength: { id: "strength", name: t("song.strength.name"), rune: "ᚢ", verses: STRENGTH_VERSES, needsEnemy: false },
   fury: { id: "fury", name: t("song.fury.name"), rune: "ᛏ", verses: FURY_VERSES, needsEnemy: true },
+  // Lauletaan vain isän roviolla (engine/burial.ts): ei koskaan laulupaikoissa.
+  burial: { id: "burial", name: t("song.burial.name"), rune: "ᛣ", verses: BURIAL_VERSES, needsEnemy: false },
 };
 
 /** Laulu, joka avautuu laulupaikkaan vasta, kun moottorin lippu on asetettu (opeteltu). */

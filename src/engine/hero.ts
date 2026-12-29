@@ -9,6 +9,7 @@ import { lockTarget } from "./enemies";
 import { strikeHeld } from "./input";
 import { lerpAngle, moveActor, startAttack, startGesture } from "./melee";
 import { showMsg } from "./hud";
+import { burialBusy } from "./burial";
 import { canSingAtPeace, knowsSongs, openChoice, songState } from "./song";
 import { DEG, aim, g, inputs, keys, sfx } from "./state";
 import { t } from "../i18n";
@@ -287,7 +288,7 @@ export function updatePlayer(dt: number) {
   if (keys.has("KeyD")) move.add(right);
   if (keys.has("KeyA")) move.sub(right);
 
-  if (songState) { p.moveSpeed = 0; return; }
+  if (songState || burialBusy()) { p.moveSpeed = 0; return; }
 
   // Rauha päättyi kesken eleen.
   if (!calm && (p.state === "talk" || p.state === "use")) setState(p, "idle");

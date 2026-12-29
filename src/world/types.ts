@@ -42,6 +42,8 @@ export type Condition =
   | { kind: "hasHalfBronzeRing" }
   /** Pelaajalla on ainakin yksi voimassa oleva kirous. */
   | { kind: "cursed" }
+  /** Efekti mahtuu paperinuken paikkoihin (tai on jo voimassa ja vain uusiutuu). */
+  | { kind: "effectRoom"; effectId: LongEffectId }
   /**
    * Kuunkierron arpa: pitää todennäköisyydellä `chance`, ja tulos pysyy samana koko kuunkierron
    * (siemen, kuunkierto ja `salt`). Esim. "kalaa on tällä kuulla noussut hyvin".

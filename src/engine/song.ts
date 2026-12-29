@@ -25,7 +25,12 @@ import { camera, setSongLook, world } from "./view";
 // 3) rytmipeli kahdella radalla: hiiren vasen nappi vasemmalle radalle, oikea oikealle, 4) loitsu laukeaa tai ei.
 // Jos hidastettu vastustaja ehtii osua, laulu katkeaa heti.
 /** Tietäjän opetus: sama rytmipeli, mutta maailma ei hidastu ja säe näytetään etukäteen. */
-export interface SongLesson { npcId: string; name: string }
+export interface SongLesson {
+  npcId: string;
+  name: string;
+  /** Laulu ilman opettajaa (isän saatto): kutsuja hoitaa seuraukset eikä dialogi avaudu. */
+  done?: () => void;
+}
 
 export function gainSongPower(amount: number) {
   const { songGainMultiplier } = heroStats(campaignStore().get().player);
@@ -227,13 +232,13 @@ export function startSong(id: SongId, lesson: SongLesson | null = null) {
   songState = { id, effect, lesson, verseShown: -1, healed: 0, restored: 0, start: g.realTime, playAt, shown: false, notes, results: notes.map(() => null), hitWeight: BASE_RUNES / ownCount, appeared: 0, runes, zones, endAt: -1 };
   $("verse").textContent = "";
   beginSongArcs(id, verses);
-  // Käräjäkivillä haalistus on kevyempi, jotta kivestä nouseva savu näkyy sinisenä.
-  setSongLook(true, lesson && id === "strength" ? 0.4 : 1);
+  // Käräjäkivillä ja roviolla haalistus on kevyempi, jotta sininen savu ja tuli näkyvät väreissään.
+  setSongLook(true, lesson && (id === "strength" || id === "burial") ? 0.4 : 1);
   $("song").classList.toggle("heal", id === "heal");
   $("song").classList.toggle("strength", id === "strength");
   $("song").classList.toggle("fury", id === "fury");
   $("songHint").textContent = [
-    t(lesson ? "song.lesson.hint" : "song.rhythmHint"),
+    t(id === "burial" ? "burial.songHint" : lesson ? "song.lesson.hint" : "song.rhythmHint"),
     notes.some((n) => n.kind === "rival") ? t("song.rivalHint") : "",
     notes.some((n) => n.kind === "bonus") ? t("song.bonusHint") : "",
   ].filter(Boolean).join(" ");
@@ -354,6 +359,7 @@ export function closeSong(instant = false) {
  */
 export function endLesson(id: SongId, lesson: SongLesson, success: boolean, hits: number) {
   closeSong();
+  if (lesson.done) { lesson.done(); return; }
   g.encounter.onLessonEnd?.(id);
   const posted = worldRuntime().post({ type: "song.performed", songId: id, context: "lesson", success, hits, sceneId: ARENA });
   const messages = posted.result.messages;

@@ -18,6 +18,7 @@ import siskoUrl from "../assets/sisko.glb?url";
 import lakeruinUrl from "../assets/lakeruin.glb?url";
 import farmruinUrl from "../assets/farmruin.glb?url";
 import isantaUrl from "../assets/isanta.glb?url";
+import type { FatherState } from "./map/homeFather";
 import type { FarmRaidPhase } from "./map/farmRaid";
 import cairnfieldUrl from "../assets/cairnfield.glb?url";
 import smithyUrl from "../assets/smithy.glb?url";
@@ -106,7 +107,7 @@ import {
 import { HERB_POOLS, HERB_PROPS, HERB_PLANT, VIPER_DEN, herbBogMix, herbHummock, herbRim } from "./herbBogLayout";
 import { MUORI_FIRE, MUORI_HOMECOMING, MUORI_HOUSE, MUORI_PORCH, MUORI_RACK, MUORI_SEAT, MUORI_SPOTS, MUORI_WAKE_SPOTS, MUORI_TABLE, MUORI_TREES } from "./muoriLayout";
 import { BARRICADES, CAMP_ARENA, CAMP_FIRES, CAMP_HOUSES, CAMP_PROPS, CAMP_STONE, CAMP_TREES, PRISON } from "./raiderCampLayout";
-import { buildCoveredBody, buildMark, buildSootPrints, buildTrunkMark, buildWallArrows } from "./homeProps";
+import { PYRE_TOP, buildBarkBundle, buildCloakRags, buildCloakStones, buildCoveredBody, buildGrave, buildMark, buildPyre, buildStonePile, buildSootPrints, buildTrunkMark, buildWallArrows } from "./homeProps";
 import { buildShoreMarks } from "./shoreMarks";
 import type { HomeClue } from "./world/homeDialogue";
 import { FishDrying, PigFeeding, buildNet, buildTrough, withoutFirewood } from "./lakeFarmProps";
@@ -553,7 +554,39 @@ const HOME_SOOT_PRINTS = [
   { lx: 0.02, lz: 3.45, turn: -0.05, length: 0.21, soot: 0.6 }, { lx: -0.2, lz: 4.0, turn: -0.4, length: 0.21, soot: 0.4 },
 ];
 /** Saapuminen: ensimmäisellä kerralla veneellä laiturille, myöhemmin polkua pitkin. */
-export const homeState = { byBoat: false, tree: { x: HOME_TREE.x, z: HOME_TREE.z } };
+export const homeState = {
+  byBoat: false, tree: { x: HOME_TREE.x, z: HOME_TREE.z },
+  /** Miten isän kävi, ja voiko hänet nyt saattaa roviolla (`map/homeFather.ts`, `engine/burial.ts`). */
+  father: "covered" as FatherState, rite: false,
+};
+export type HomeGatherId = "wood" | "bark" | "stones";
+/** Saaton vaihdettavat osat. Tehdään latauksessa, jotta valojen määrä ei muutu kesken kohtauksen; null = saatto ei ole tarjolla. */
+export let homeBurial: {
+  /** Liekkien voima 0..1. */
+  fire: number;
+  setStage(stage: "body" | "pyre" | "grave"): void;
+  showGather(on: boolean): void;
+  takeGather(id: HomeGatherId): void;
+} | null = null;
+/** Isän paikka: kehon keskikohta ja suunta jaloista päähän. Rovio ja hauta ovat samassa kohdassa. */
+const homeFatherPose = () => {
+  const f = ruinSagePos();
+  return { x: f.x + RUIN_BODY.x, z: f.z + RUIN_BODY.z, yaw: Math.atan2(RUIN_BODY.x, RUIN_BODY.z) };
+};
+/** Sankarin paikka rovion vierellä: talon puolella, katse roviolle ja järvelle. */
+export function homeRiteSpot() {
+  const { x, z } = homeFatherPose(), d = 2.5;
+  return { x: x - RUIN_BODY.z * d, z: z + RUIN_BODY.x * d, yaw: Math.atan2(RUIN_BODY.z, -RUIN_BODY.x) };
+}
+const homeGatherAt = () => {
+  const [wx, wz] = fromLocal(CABIN, -4.2, 0.1);
+  return { wood: { x: wx, z: wz }, bark: { x: RACK_LAKE.x + 1.5, z: RACK_LAKE.z + 0.6 }, stones: { x: 6.6, z: waterlineZ(6.6) - 0.9 } };
+};
+export function homeGatherSpots(): Record<HomeGatherId, { x: number; y: number; z: number; radius: number }> {
+  const at = homeGatherAt();
+  const spot = ({ x, z }: { x: number; z: number }, y: number, radius: number) => ({ x, z, y: groundHeight(x, z) + y, radius });
+  return { wood: spot(at.wood, 0.6, 0.75), bark: spot(at.bark, 0.12, 0.4), stones: spot(at.stones, 0.1, 0.45) };
+}
 export function arriveHomeByBoat() {
   homeState.byBoat = true;
   Object.assign(SPAWN, { x: JETTY_AT.x, z: JETTY_AT.z + 2.2, yaw: Math.PI });
@@ -567,7 +600,7 @@ export function homeClueSpots(): Record<HomeClue, { x: number; y: number; z: num
     return { x, y, z, radius };
   };
   return {
-    isa: at(f.x + RUIN_BODY.x, f.z + RUIN_BODY.z, 0.2, 0.7),
+    isa: at(f.x + RUIN_BODY.x, f.z + RUIN_BODY.z, 0.2, homeState.father === "covered" ? 0.7 : 1),
     nuolet: wall(HOME_WALL.arrows, 0.4),
     nokimerkki: wall(HOME_WALL.soot, 0.34),
     jaljet: at(shore.x, shore.z - 1.0, 0, 0.8),
@@ -1765,6 +1798,9 @@ interface FireOptions {
   /** Padan suun korkeus maasta, jos padasta nousee höyryä. */
   steamY?: number;
   smoke?: boolean;
+  /** Rovio: alkaa sytyttämättömänä (nollavoimalla ei savua, hehkua eikä tuhkaa), ja liekit peittävät taustan, jotta ne
+   *  näkyvät oransseina kirkasta järveä vasten. */
+  pyre?: boolean;
   embers?: number;
   /** Kipinät nousevat tämän säteen kehältä (padan reunoilta) eivätkä keskeltä. */
   emberRing?: number;
@@ -1794,9 +1830,11 @@ function makeFire(scene: THREE.Scene, o: FireOptions) {
     const m = new THREE.ShaderMaterial({
       uniforms: { uTime: { value: 0 }, uSeed: { value: seed + o.x } },
       vertexShader: "varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }",
-      fragmentShader: FLAME_FRAG, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide,
+      fragmentShader: o.pyre ? FLAME_FRAG.replace("col * a * 0.8", "col * a * 1.5") : FLAME_FRAG,
+      transparent: true, depthWrite: false, blending: o.pyre ? THREE.NormalBlending : THREE.AdditiveBlending, side: THREE.DoubleSide,
     });
     const q = new THREE.Mesh(new THREE.PlaneGeometry(w * fw, h * fh), m);
+    if (o.pyre) q.renderOrder = 2;   // järven pinta piirretään ennen liekkejä
     q.position.set(0, (h * fh) / 2 + 0.08, zoff);
     billboard.add(q);
     flames.push(m);
@@ -1821,7 +1859,7 @@ function makeFire(scene: THREE.Scene, o: FireOptions) {
   const light = new THREE.PointLight(0xff8a3c, lightMax, o.range ?? 16, 1.5);
   const ly = fy + (0.9 * fh + lift) * fs;
   light.position.set(o.x, ly, o.z);
-  scene.add(light);
+  if (lightMax > 0) scene.add(light);
 
   // Kipinät
   const emberCount = o.embers ?? 70;
@@ -1838,7 +1876,9 @@ function makeFire(scene: THREE.Scene, o: FireOptions) {
   embers.frustumCulled = false;
   group.add(embers);
 
-  const smoke = o.smoke === false ? null : makeSmoke(group, 22, 7, 1.2 * fh + lift, 2.2, 0.16);
+  const haze = new THREE.Group();
+  group.add(haze);
+  const smoke = o.smoke === false ? null : makeSmoke(haze, 22, 7, 1.2 * fh + lift, 2.2, 0.16);
   // Keittotulella padasta nousee ohut höyry.
   const steam = o.steamY !== undefined ? makeSmoke(group, 9, 3.4, o.steamY / fs, 0.5, 0.11) : null;
 
@@ -1857,6 +1897,7 @@ function makeFire(scene: THREE.Scene, o: FireOptions) {
       billboard.scale.setScalar(0.25 + 0.75 * power);
       billboard.visible = power > 0.08;
       embers.visible = power > 0.3;
+      if (o.pyre) { ash.visible = haze.visible = power > 0.02; glow.visible = ash.visible && lightMax > 0; }
       const flick = 0.78 + 0.14 * Math.sin(ft * 11 + o.x) * Math.sin(ft * 6.3 + 1) + 0.08 * Math.sin(ft * 23.7);
       light.intensity = lightMax * flick * power;
       light.position.x = o.x + Math.sin(ft * 7.1) * 0.06;
@@ -2309,8 +2350,7 @@ function populate(
       focusY: 0.22, focusRadius: 0.34,
     });
     if (HOME) {
-      const f = ruinSagePos(), dir = Math.atan2(RUIN_BODY.x, RUIN_BODY.z);
-      buildCoveredBody(scene, { x: f.x + RUIN_BODY.x, z: f.z + RUIN_BODY.z, yaw: dir }, groundHeight);
+      buildHomeFather(scene);
       buildSootPrints(scene, HOME_SOOT_PRINTS.map(({ lx, lz, turn, length, soot }, i) => {
         const [x, z] = fromLocal(CABIN, lx, lz);
         return { x, z, yaw: CABIN.yaw + turn, length, soot, left: i % 2 === 0 };
@@ -3851,6 +3891,58 @@ export const lakeDebug: { people: Record<string, string>; spots: Record<string, 
  * laiturilla sauvaansa nojaten (omistaja 2026-11-22); koira on useimmiten hänen lähellään, muuten
  * tulen, oven, laiturin tyven tai kuivaustelineen luona.
  */
+let homeBlockPyre = () => { /* asetetaan, kun törmäykset ovat valmiit */ };
+const homeFires: ReturnType<typeof makeFire>[] = [];
+
+/** Isän paikka pihassa kampanjan tilan mukaan (`homeState.father`). */
+function buildHomeFather(scene: THREE.Scene) {
+  const at = homeFatherPose();
+  const group = (visible: boolean) => {
+    const made = new THREE.Group();
+    made.visible = visible;
+    scene.add(made);
+    return made;
+  };
+  if (homeState.father === "buried") { buildGrave(scene, at, groundHeight); return; }
+  if (homeState.father !== "covered") {
+    buildCloakStones(scene, at, groundHeight, true);
+    if (homeState.father === "taken") buildCloakRags(scene, at, groundHeight);
+    return;
+  }
+  const body = group(true);
+  buildCoveredBody(body, at, groundHeight);
+  buildCloakStones(body, at, groundHeight, false);
+  if (!homeState.rite) return;
+  const pyre = group(false), grave = group(false);
+  buildPyre(pyre, at, groundHeight);
+  buildCoveredBody(pyre, at, groundHeight, PYRE_TOP);
+  buildGrave(grave, at, groundHeight);
+  const spots = homeGatherAt(), bark = group(false), stones = group(false);
+  buildBarkBundle(bark, spots.bark.x, spots.bark.z, groundHeight);
+  buildStonePile(stones, spots.stones.x, spots.stones.z, groundHeight);
+  const rite = {
+    fire: 0,
+    setStage(stage: "body" | "pyre" | "grave") {
+      body.visible = stage === "body";
+      pyre.visible = stage === "pyre";
+      grave.visible = stage === "grave";
+      if (stage === "pyre") { homeBlockPyre(); homeBlockPyre = () => { /* este on jo paikallaan */ }; }
+    },
+    showGather(on: boolean) { bark.visible = stones.visible = on; },
+    takeGather(id: HomeGatherId) { if (id === "bark") bark.visible = false; else if (id === "stones") stones.visible = false; },
+  };
+  homeBurial = rite;
+  // Liekit nousevat pihan puolelta halkojen raoista ja rovion päältä; valo on yksi.
+  ([
+    [-0.6, -0.8, 1.2, 0.05, 0], [-0.68, -0.2, 1.5, 0, 26], [-0.66, 0.35, 1.35, 0.05, 0], [-0.58, 0.85, 1.15, 0, 0],
+    [0.05, -0.65, 1.5, 0.42, 0], [0, 0, 1.75, 0.38, 0], [0.05, 0.65, 1.55, 0.42, 0],
+  ] as const).forEach(([u, v, scale, lift, light], i) => homeFires.push(makeFire(scene, {
+    x: at.x + Math.cos(at.yaw) * u + Math.sin(at.yaw) * v, z: at.z - Math.sin(at.yaw) * u + Math.cos(at.yaw) * v,
+    scale, w: 1.25, h: 1.05, lift, light, range: 20, embers: 26, pyre: true, smoke: i > 3,
+    strength: () => rite.fire,
+  })));
+}
+
 function populateLakeLife(scene: THREE.Scene, collision: CollisionWorld) {
   const facing = (x: number, z: number, tx: number, tz: number) => Math.atan2(tx - x, tz - z);
   const solid = (id: string, x: number, z: number, radius: number) => {
@@ -3862,10 +3954,15 @@ function populateLakeLife(scene: THREE.Scene, collision: CollisionWorld) {
 
   if (HOME) {
     const { x, z } = ruinSagePos();
-    [0.3, 1.0, 1.7].forEach((k) => collision.add({
-      id: `home:body${k}`, kind: "circle", x: x + RUIN_BODY.x * k, z: z + RUIN_BODY.z * k, radius: 0.36, blocksMovement: true, blocksMelee: false,
+    const { father } = homeState;
+    // Hauta ja rovio ovat ruumista leveämmät; hajalleen jääneiden kivien yli kävellään.
+    const block = (radius: number) => [0.3, 1.0, 1.7].forEach((k) => collision.add({
+      id: `home:body${radius}/${k}`, kind: "circle", x: x + RUIN_BODY.x * k, z: z + RUIN_BODY.z * k, radius, blocksMovement: true, blocksMelee: false,
     }));
-    for (const [id, spot] of Object.entries(homeClueSpots())) addTalkable({ id, x: spot.x, z: spot.z, name: folkName(id) });
+    if (father === "covered") block(0.36);
+    else if (father === "buried") block(0.72);
+    homeBlockPyre = () => block(0.72);
+    for (const [id, spot] of Object.entries(homeClueSpots())) addTalkable({ id, x: spot.x, z: spot.z, name: id === "isa" && father !== "covered" ? t(`folk.isa.${father}`) : folkName(id) });
     return Promise.resolve();
   }
   if (RUIN) {
@@ -4810,6 +4907,7 @@ export function buildWorld(scene: THREE.Scene, renderer: THREE.WebGLRenderer, en
       fire.update(dt, camera);
       cookfire?.update(dt, camera);
       for (const farmFire of farmFires) farmFire.update(dt, camera);
+      for (const homeFire of homeFires) homeFire.update(dt, camera);
       for (const campFire of campFires) campFire.update(dt, camera);
       // Työväki päivitetään ensin: palkeet ja kipinät lukevat saman ruudun hahmokelloa.
       updateFolk(dt, focus ?? null);
