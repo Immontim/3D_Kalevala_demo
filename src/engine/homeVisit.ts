@@ -38,6 +38,7 @@ export const homeVisit: Encounter = {
   ...peace,
   start() {
     peace.start();
+    if (homeState.rite) { showMsg(t("burial.gather"), t("burial.gatherSub"), 9); return; }
     showMsg(t("home.title"), t(homeState.byBoat ? "home.sub"
       : homeState.father === "taken" ? "home.takenSub" : homeState.father === "buried" ? "home.buriedSub" : "home.returnSub"), homeState.byBoat ? 5 : 3);
   },

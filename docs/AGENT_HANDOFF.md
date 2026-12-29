@@ -13,12 +13,12 @@ Seuraavaksi tarkista pitkien repliikkien mahtuminen peliin. Uutta animaatiota ei
 2026-12-29 · pohja `origin/main` `1fb94db` · `claude/maatilan-hyokkays`, commit `git log -1 -- src/version.ts`.
 Tarkista merge: `git merge-base --is-ancestor claude/maatilan-hyokkays origin/main`.
 
-- **Isän saatto v10.38.00.** Koodi valmis, ei deployattu, omistaja ei ole testannut. `bun run test --maxWorkers=4` (1316),
+- **Isän saatto v10.38.01.** Koodi valmis, ei deployattu, omistaja ei ole testannut. `bun run test --maxWorkers=4` (1316),
   `bunx tsc --noEmit`, `bun run lint`, `bun run build` OK. Selaimessa ajettu koko saatto ja katsottu pihan tilat.
   `__game.renderBench` 1024 × 768: piha 126 FPS, palava rovio 120+. Katsomatta: naissankari, englanti, muorin puhe 3D:ssä.
   - Tila `map/homeFather.ts` (`fatherState`: covered/taken/scattered/buried), säännöt `world/homeDialogue.ts`, tekstit `burialText.ts`.
     Kello alkaa kodista lähdöstä (`home.leftAt`); vanhassa tallennuksessa seuraavasta 3D-käynnistä. Riekaleet poistaa vasta lähtö.
-  - Kulku `engine/burial.ts`: mitään ei tallenneta ennen aamua. `homeBurial` (`world.ts`) rakennetaan latauksessa vain, kun
+  - Kulku `engine/burial.ts`: keräily alkaa itsestään kotiin tultua (`homeState.rite`), mitään ei tallenneta ennen aamua. `homeBurial` (`world.ts`) rakennetaan latauksessa vain, kun
     saatto on tarjolla, jotta valojen määrä ei muutu. Rovion liekit (`pyre`) peittävät taustan, muut tulet ovat additiivisia.
   - Laulu `burial` on `SONGS`issa mutta ei laulupaikoissa. `SongLesson.done` = laulu ilman opettajaa.
   - Savutesti `?scene=home&father=covered|taken|scattered|buried` (ei tallenna), `__game.burial()`.
