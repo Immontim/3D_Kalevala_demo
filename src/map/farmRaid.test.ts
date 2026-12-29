@@ -46,6 +46,7 @@ const attacked = (sword = false) => {
 };
 
 describe("maatilan hyökkäyksen aikataulu", () => {
+  // Ensimmäinen rivi luo 250 karttaa välimuistiin, mikä voi kestää CI:ssä yli viisi sekuntia.
   it.each([[5, 0], [8, 0], [9, 1], [12, 1], [null, 2]] as const)("leiri voitettu päivänä %s: rivi %i", (cleared, row) => {
     const tier = FARM_RAID.tiers[row];
     let count = 0;
@@ -62,7 +63,7 @@ describe("maatilan hyökkäyksen aikataulu", () => {
     }
     expect(Math.abs(count / n - tier.chance)).toBeLessThan(0.1);
     expect(sizes.size).toBe(tier.raiders[1] - tier.raiders[0] + 1);
-  });
+  }, 30_000);
 
   it("kestää neljä päivää ja polttaa sitten talon", () => {
     let state = attacked();

@@ -371,8 +371,8 @@ const QUESTS: Readonly<Record<string, (context: QuestContext) => QuestStep | und
       siteId: "smithy",
     };
   },
-  "sage-pack": ({ has, taken }) => {
-    if (has("sage.permission") && !taken("lakeside.sage-pack")) return {
+  "sage-pack": ({ state, has, taken }) => {
+    if (!state.player.inventory.backpack && has("sage.permission") && !taken("lakeside.sage-pack")) return {
       fi: "Rannan tietäjä antoi luvan ottaa tuohikontin mökistä.",
       en: "The lakeside sage gave me permission to take the birch-bark pack from the cottage.",
       siteId: SAGE_SITE_ID,

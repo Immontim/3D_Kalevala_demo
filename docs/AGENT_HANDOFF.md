@@ -4,22 +4,11 @@ Pelikoodi ja integraatio. Mallit [Blender-handoffissa](BLENDER_HANDOFF.md).
 
 ## Nykytila
 
-2026-12-29 · pohja 6d8868f · codex/framed-video (commit: git log -1 -- src/playVideo.ts).
-Tarkista merge: git merge-base --is-ancestor codex/framed-video origin/main.
-Yhteinen playVideo valmis, ei deployattu. @Browser erillinen alkuvideotesti 3429×848 ja 1280×720 OK,
-ohitus toimii. FPS mittaamatta. bun install --frozen-lockfile, bun run test --maxWorkers=4 (1316),
-bun run lint, bunx tsc --noEmit ja bun run build OK. Seuraavaksi tarkista siirtymä kotirantaan koko pelissä.
-Uusia videoita ei tilata ilman omistajan lupaa.
-
-2026-12-29 · pohja d090e65 · codex/veren-sanat (commit: git log -1 -- src/healingText.ts).
-Tarkista merge: git merge-base --is-ancestor codex/veren-sanat origin/main.
-Suomen dialogi valmis, ei deployattu eikä käsin testattu. Raja piirretään vain tekstissä.
-bun run test --maxWorkers=4 (1309), bunx tsc --noEmit, bun run lint ja bun run build OK.
-Seuraavaksi tarkista pitkien repliikkien mahtuminen peliin. Uutta animaatiota ei aloiteta.
-
-2026-12-29 · pohja `origin/main` `1fb94db` · `claude/maatilan-hyokkays`, commit `git log -1 -- src/version.ts`.
-Tarkista merge: `git merge-base --is-ancestor claude/maatilan-hyokkays origin/main`.
-
+2026-12-29 · pohja 7cd8ba9 · codex/kontti (commit: git log -1 -- src/map/farmRaid.test.ts).
+Tarkista merge: git merge-base --is-ancestor codex/kontti origin/main.
+Rannan tietäjän reppuehto ja maatilan testiaikaraja valmiit. Ei deployattu eikä käsin testattu.
+bun run test --maxWorkers=4 (1318), bun run lint, bunx tsc --noEmit ja bun run build OK.
+Seuraavaksi tarkista Pages-ajon maatilatesti. Älä nosta yleistä aikarajaa.
 - **Isän saatto v10.38.01.** Koodi valmis, ei deployattu, omistaja ei ole testannut. `bun run test --maxWorkers=4` (1316),
   `bunx tsc --noEmit`, `bun run lint`, `bun run build` OK. Selaimessa ajettu koko saatto ja katsottu pihan tilat.
   `__game.renderBench` 1024 × 768: piha 126 FPS, palava rovio 120+. Katsomatta: naissankari, englanti, muorin puhe 3D:ssä.
