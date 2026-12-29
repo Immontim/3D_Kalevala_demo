@@ -532,6 +532,8 @@ const RUIN_SAGE = { dx: 3.1, dz: 0.8, yaw: 1.26 };
 const RUIN_BODY = { x: -Math.sin(RUIN_SAGE.yaw), z: -Math.cos(RUIN_SAGE.yaw) };
 /** Kotirannan jäljet. Seinän ja oven pisteet ovat mökin omissa koordinaateissa (lz = etuseinän ulkopinta). */
 const HOME_PINE = { x: 7.8, z: -5.4, yaw: 1.1 };
+/** Halkopino on kaukana talosta, joten se säästyi palolta. */
+const HOME_WOODPILE = { x: 10.4, z: -3.2, yaw: -1.1 };
 /** Merkkipuu: mökin takana kasvava kuusi, joka on lähinnä tätä kohtaa. Lovi on tyvessä alaoksien alla: sen näkee vain mökin takaa oikeasta kulmasta. */
 const HOME_TREE = { x: -2.7, z: -11.5, height: 0.42, yaw: 0.36 };
 /** Pinnat, joilla merkit ovat: rinnan korkeus ja ulospäin osoittava suunta. */
@@ -579,8 +581,7 @@ export function homeRiteSpot() {
   return { x: x - RUIN_BODY.z * d, z: z + RUIN_BODY.x * d, yaw: Math.atan2(RUIN_BODY.z, -RUIN_BODY.x) };
 }
 const homeGatherAt = () => {
-  const [wx, wz] = fromLocal(CABIN, -4.2, 0.1);
-  return { wood: { x: wx, z: wz }, bark: { x: RACK_LAKE.x + 1.5, z: RACK_LAKE.z + 0.6 }, stones: { x: 6.6, z: waterlineZ(6.6) - 0.9 } };
+  return { wood: HOME_WOODPILE, bark: { x: RACK_LAKE.x + 1.5, z: RACK_LAKE.z + 0.6 }, stones: { x: 6.6, z: waterlineZ(6.6) - 0.9 } };
 };
 export function homeGatherSpots(): Record<HomeGatherId, { x: number; y: number; z: number; radius: number }> {
   const at = homeGatherAt();
@@ -666,7 +667,7 @@ const SITES: Record<ArenaId, Site> = {
     fire: LAKE_FIRE, fireScale: 0.62, flat0: 20, flat1: 34, rough: 0.03,
     treeMin: 11, shrub0: 10, shrub1: 18, dirtR: 7, camMaxR: Infinity,
     footprints: [CABIN],
-    circles: [{ x: LAKE_FIRE.x, z: LAKE_FIRE.z, r: 1.8 }, { x: RACK_LAKE.x, z: RACK_LAKE.z, r: 2.2 }, { x: HOME_PINE.x, z: HOME_PINE.z, r: 1.6 }],
+    circles: [{ x: LAKE_FIRE.x, z: LAKE_FIRE.z, r: 1.8 }, { x: RACK_LAKE.x, z: RACK_LAKE.z, r: 2.2 }, { x: HOME_PINE.x, z: HOME_PINE.z, r: 1.6 }, { x: HOME_WOODPILE.x, z: HOME_WOODPILE.z, r: 1.8 }],
   },
   muori: {
     // Metsä tulee aukion reunaan asti; tallattua maata on tulen ja oven välissä.
@@ -2334,8 +2335,9 @@ function populate(
       put(k < 0.45 ? "ruoko_a@near" : k < 0.75 ? "ruoko_b@near" : "kaisla@near", x, zw + 0.1 + r() * 1.6, 0.8 + r() * 0.5, r() * 6.28, 0.02, 0.1, { wetOk: true });
     }
     const at = (lx: number, lz: number) => fromLocal(CABIN, lx, lz);
-    const [wx, wz] = at(HOME ? -4.2 : -3.3, 0.1);
-    put("pino@near", wx, wz, 1, CABIN.yaw + Math.PI / 2, 0.02);
+    const [wx, wz] = at(-3.3, 0.1);
+    if (HOME) put("pino@near", HOME_WOODPILE.x, HOME_WOODPILE.z, 1, HOME_WOODPILE.yaw, 0.02);
+    else put("pino@near", wx, wz, 1, CABIN.yaw + Math.PI / 2, 0.02);
     put(RUIN ? "haasia_kaatunut@near" : "haasia@near", RACK_LAKE.x, RACK_LAKE.z, 1, RACK_LAKE.yaw, 0.02);
     const [cx, cz] = at(2.3, 2.9);
     put("polkky@near", cx, cz, 1, 0.8, 0.02);

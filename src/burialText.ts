@@ -43,7 +43,7 @@ export const BURIAL_FI = {
 
   "dialogue.home.burialBegin": "Kokoa isälle rovio.",
   "burial.gather": "Kokoa rovio",
-  "burial.gatherSub": "Halkoja pinosta talon päädystä, tuohta kaatuneen haasian luota ja kiviä rannasta.",
+  "burial.gatherSub": "Hae halkoja pinosta pihamännyn luota, tuohta kaatuneen haasian vierestä ja kiviä rannasta.",
   "burial.wood": "Halot",
   "burial.bark": "Tuohet",
   "burial.stones": "Rantakivet",
@@ -121,7 +121,7 @@ export const BURIAL_EN: Record<keyof typeof BURIAL_FI, string> = {
 
   "dialogue.home.burialBegin": "Gather a pyre for Father.",
   "burial.gather": "Gather the pyre",
-  "burial.gatherSub": "Firewood from the stack at the end of the house, birch bark by the fallen rack and stones from the shore.",
+  "burial.gatherSub": "Fetch firewood from the stack near the yard pine, birch bark from beside the fallen rack and stones from the shore.",
   "burial.wood": "Firewood",
   "burial.bark": "Birch bark",
   "burial.stones": "Shore stones",

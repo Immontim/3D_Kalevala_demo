@@ -133,8 +133,8 @@ const QUESTS: Readonly<Record<string, (context: QuestContext) => QuestStep | und
   "father-rest": ({ state, has }) => {
     if (!has("muori.burialUrged") || fatherState(state) !== "covered") return;
     return {
-      fi: "Muori antoi eväät isälle. Saata hänet roviolla kotirannassa ennen kuin neljä yötä on kulunut kotoa lähdöstä.",
-      en: "The old woman gave you food for your father. Burn his pyre on the home shore before four nights have passed since you left.",
+      fi: "Muori antoi eväät isälle. Kokoa kotipihasta halot, tuohet ja rantakivet ja rakenna rovio isän luona, ennen kuin neljä yötä on kulunut kotoa lähdöstä.",
+      en: "The old woman gave you food for your father. Gather firewood, birch bark and shore stones in the home yard and build his pyre where he lies, before four nights have passed since you left.",
       siteId: HOME_SITE_ID,
     };
   },

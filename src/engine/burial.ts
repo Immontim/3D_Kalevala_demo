@@ -3,7 +3,7 @@
 import { t, type TextKey } from "../i18n";
 import { TALKABLES } from "../interact";
 import { fatherState } from "../map/homeFather";
-import { ARENA, groundHeight, homeBurial, homeGatherSpots, homeRiteSpot, type HomeGatherId } from "../world";
+import { ARENA, groundHeight, homeBurial, homeGatherSpots, homeRiteSpot, homeState, type HomeGatherId } from "../world";
 import { setState } from "./actor";
 import { talkTo } from "./dialogue";
 import { setOpacity } from "./exit";
@@ -33,11 +33,8 @@ const enter = (next: Phase) => { phase = next; clock = 0; swapped = false; };
 
 export function startBurial(encounterId: string): boolean {
   if (ARENA !== "home" || !homeBurial) return false;
-  if (encounterId === "burial" && phase === "off") {
-    gathered.clear();
-    enter("gather");
-    homeBurial.showGather(true);
-    showMsg(t("burial.gather"), t("burial.gatherSub"), 6);
+  if (encounterId === "burial" && phase === "gather") {
+    showMsg(t("burial.gather"), gathered.size ? t("burial.left", { items: missing() }) : t("burial.gatherSub"), 8);
     return true;
   }
   if (encounterId === "burial-fire" && phase === "pyre") { enter("approach"); return true; }
@@ -51,11 +48,7 @@ export function burialTalk(npcId: string): boolean {
   if (ARENA !== "home") return false;
   if (burialBusy() || phase === "song") return true;
   if (npcId !== "isa") return false;
-  if (phase === "gather") {
-    if (gathered.size < GATHER.length) showMsg(t("burial.gather"), t("burial.left", { items: missing() }), 3);
-    else enter("build");
-    return true;
-  }
+  if (phase === "gather" && gathered.size === GATHER.length) { enter("build"); return true; }
   return phase === "pyre" && talkTo("rovio", t("folk.rovio"));
 }
 
@@ -115,6 +108,7 @@ function commit() {
     showMsg(t("dialogue.saveFailed"), "", 3);
     return;
   }
+  homeState.rite = false;
   const talkable = TALKABLES.find(({ id }) => id === "isa");
   if (talkable) talkable.name = t("folk.isa.buried");
   enter("morning");
@@ -122,6 +116,8 @@ function commit() {
 }
 
 export function updateBurial(realDt: number) {
+  // Muorin eväiden kanssa kotiin tultua tarpeet voi koota heti, puhumatta ensin isän kohdalla.
+  if (phase === "off" && homeState.rite && homeBurial) { enter("gather"); homeBurial.showGather(true); }
   if (phase === "off" || phase === "gather" || phase === "pyre" || phase === "song" || !homeBurial) return;
   clock += realDt;
   clearInputs();
