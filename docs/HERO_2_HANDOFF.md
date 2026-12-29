@@ -113,7 +113,18 @@ v10.39.00, `claude/naissankari-2`. A = vanha jousineito, R = neljä `Finnish her
 - **Hylätyt** Miehekkäät kasvot, poskien viirut, kapea lakki, housut helman läpi juoksussa (26 mm), viitan läpi puhkeava hartia, avoin ote.
 - **Liike** Samat liikkeet kuin miehellä. Varoasento, torjunta, ylälyönti, sivuisku, pisto ja juoksu verrattu pysäytyskuvista. Normaalinopeutta ei ole arvioitu.
 - **Viat** Kasvot yhä hieman androgyynit, tumma läikkä vasemman sieraimen alla. Ylälyönnissä viitan etukulma jää terävänä rinnalle. Kauluksessa ohuita
-  mekon siivuja lähikuvassa. Keihäskädet jäävät auki. Rengaspaidan alla vanha asu.
+  mekon siivuja lähikuvassa. Keihäskädet jäävät auki.
+
+## Rengaspaidat
+
+v10.40.00, `claude/sankarien-rengaspaidat`. Vertailukohta vihollisten `Pohja_mail`, hienon paidan kaulus omistajan kuvasta (vain tyyli).
+
+- **Tulos** Erillinen agentti hyväksyi toisella kierroksella kaikki neljä arvosanalla 4 (vihollinen 4), hienot niukasti. Tavallisen kirkkaus
+  noin 0,65–0,85 vihollisesta. Sen jälkeen vielä leveämpi helmanauha ja vaaleampi hieno teräs, jotka katsoi vain pääagentti.
+- **Päätös** Hieno paita erotetaan hartiakauluksella ja pronssilla, ei levyolkapäillä: kaulus sopii rautakauteen ja taipuu käden mukana.
+- **Hylätyt** Apuluut olkapäässä (renkaat venyivät peltilevyksi kainalossa), täysi käsivarsipaino kaulukselle (irtokieleke), liian tumma teräs.
+- **Viat** Käsi pään yllä kauluksen reunasta jää pieni kärki olalle, ja kainalon renkaat kuroutuvat kuten vihollisilla. Miehen solki jää osin parran
+  alle. Liikettä normaalinopeudella ei ole arvioitu.
 
 ## Päätökset ja rajat
 

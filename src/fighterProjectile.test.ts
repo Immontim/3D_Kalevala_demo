@@ -1,4 +1,4 @@
-import { SkinnedMesh, Box3, Material, Matrix4, Mesh, Object3D, Quaternion, Raycaster, Vector3 } from "three";
+import { SkinnedMesh, Box3, Material, Matrix4, Mesh, MeshStandardMaterial, Object3D, Quaternion, Raycaster, Vector3 } from "three";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { bowPose, Fighter, POSES, type FighterLook } from "./fighter";
 import { buildBow } from "./hunt/models";
@@ -253,11 +253,10 @@ describe("naissankarin uusi asu", () => {
     expect([cap.visible, both.visible]).toEqual([true, false]);
   });
 
-  it("jättää suojien alle vaatteet, joiden mukaan suojat on muotoiltu", async () => {
+  it("pukee uuden rengaspaidan mekon päälle ja jättää säärisuojien alle vanhat housut", async () => {
     const mail = shown(await readyLook({ ...look, ringMail: true }));
-    expect(mail).toContain("C_Mail");
-    expect(mail).toContain("HeroF_skin");
-    expect(mail).not.toContain("HeroF_wool");
+    for (const n of ["Hero_mail", "HeroF_skin", "HeroF_wool", "HeroF_wraps"]) expect(mail).toContain(n);
+    for (const n of ["C_Mail", "C_Wool", "Hero_mail_leather"]) expect(mail).not.toContain(n);
     const greaves = await readyLook({ ...look, greaves: true });
     const worn = shown(greaves);
     for (const n of ["HeroF_wool", "HeroF_wraps", "C_Wool"]) expect(worn).toContain(n);
@@ -441,6 +440,44 @@ describe("Hero 2.0 -vaatetus", () => {
   });
 
 
+  it.each([false, true])("erottaa hienon rengaspaidan tavallisesta (nainen: %s)", async (female) => {
+    const look = { character: "hero", female, loadout: "sword_shield", heroBody2: true, heroFace2: true, heroGear2: true, ringMail: true } as const;
+    const prefix = female ? "hero_f" : "hero";
+    const mat = (f: Fighter, name: string) => {
+      let found: MeshStandardMaterial | undefined;
+      f.root.traverse((o) => { if (o instanceof Mesh && o.material.name === name) found = o.material; });
+      return found;
+    };
+    const plain = await readyLook(look), fine = await readyLook({ ...look, fineMail: true });
+    expect(mat(plain, "C_Mail")).toBeUndefined();
+    expect(mat(plain, "Hero_mail_leather")).toBeUndefined();
+    expect(mat(fine, "Hero_mail_leather")).toBeDefined();
+    expect(mat(plain, "Hero_mail_edge")!.color.getHex()).toBe(mat(plain, "Hero_mail")!.color.getHex());
+    expect(mat(fine, "Hero_mail_edge")!.color.getHex()).not.toBe(mat(fine, "Hero_mail")!.color.getHex());
+    for (const [f, name] of [[plain, `${prefix}_mail_strap`], [fine, `${prefix}_mail_strap_fine`]] as const) {
+      const strap = f.root.getObjectByName(name)!;
+      f.setEquipmentCarry(true, true, true);
+      expect(strap.visible).toBe(false);
+      f.setEquipmentCarry(false, false, false);
+      expect(strap.visible).toBe(true);
+    }
+  });
+
+  it.each([["hero_mail.glb", false], ["hero_f_mail.glb", true]] as const)("pitää vanhan paidan, jos %s ei lataudu", async (file, female) => {
+    vi.spyOn(console, "warn").mockImplementation(() => {});
+    broken.file = file;
+    vi.resetModules();
+    const fresh = await import("./fighter");
+    const f = new fresh.Fighter({ character: "hero", female, loadout: "sword", heroBody2: true, heroFace2: true, ringMail: true, fineMail: true });
+    fighters.push(f);
+    await vi.waitFor(() => expect(f.root.getObjectByName("projectile-chest")).toBeTruthy());
+    const names = new Set<string>();
+    f.root.traverseVisible((o) => { if (o instanceof Mesh) names.add((o.material as Material).name); });
+    expect(names).toContain("C_Mail");
+    expect([...names].some((n) => n.startsWith("Hero_mail") || n === "Hero_wool" || n === "HeroF_wool")).toBe(false);
+    broken.file = "";
+  });
+
   it("jakaa sankarin luut ja säilyttää alkuperäiset alusvaatteet panssarin alla", async () => {
     const look = { character: "hero", loadout: "sword_shield", heroGear2: true, heroBody2: true } as const;
     for (const options of [{}, { greaves: true }, { ringMail: true }, { heroBody2: false }]) {
@@ -448,12 +485,12 @@ describe("Hero 2.0 -vaatetus", () => {
       const fighter = await readyLook(current);
       const base = fighter.root.getObjectByName("char_hero_base")!;
       const surface = (name: string) => base.children.find(o => o instanceof Mesh && o.material.name === name);
-      const tunic = current.heroBody2 && !options.ringMail;
+      const tunic = current.heroBody2;
       const wraps = current.heroBody2 && !options.greaves;
       expect(surface("C_Linen")?.visible).toBe(!tunic);
       expect(surface("C_Trim_diamond")?.visible).toBe(!tunic);
       expect(surface("C_Jersey")?.visible).toBe(!wraps);
-      const strap = fighter.root.getObjectByName(tunic ? "hero_strap" : "char_hero_hihna")!;
+      const strap = fighter.root.getObjectByName("ringMail" in options ? "hero_mail_strap" : tunic ? "hero_strap" : "char_hero_hihna")!;
       expect(strap.visible).toBe(false);
       fighter.setEquipmentCarry(false, false, false);
       expect(strap.visible).toBe(true);

@@ -70,6 +70,10 @@ ja sivulla ennen hyväksyntää (`isanta_preview.py`). Paksu vaate voi vaatia pe
 alusvaate viitan alta viitan sävyyn, jolloin pieni läpimeno ei näy. Housujen yläosa tarvitsee helman painot. Kun pelin asentoja viedään
 sovitukseen, siirrä myös hahmon juurta, muuten askellus puuttuu.
 
+**Panssari valmiin vaatteen päälle** (`hero_mail.py`): jätä vaatteesta vain näkyvät reunat, jolloin mikään ei puhkea läpi, ja anna
+materiaalit pelistä. Mittaa alempi helma ilman hihoja (ne roikkuvat lepoasennossa säteiden tiellä) ja hae hihansuun painot vain
+saman käden hihasta, ei lähimmästä pinnasta. Rengaskudokseen ei apuluita: ne venyttävät kainalon renkaat sileäksi levyksi.
+
 ### Istuva helma
 
 Painot eivät yksin riitä: helma venyy reisien välissä. Toimiva tapa (`drape_sit`, `store_key`):

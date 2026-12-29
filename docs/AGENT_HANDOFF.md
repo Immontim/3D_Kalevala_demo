@@ -4,14 +4,15 @@ Pelikoodi ja integraatio. Mallit [Blender-handoffissa](BLENDER_HANDOFF.md).
 
 ## Nykytila
 
-2026-12-29 · pohja main `6504675` · branch `claude/naissankari-2` (tarkista merge: `git merge-base --is-ancestor`).
+2026-12-29 · pohja main `db4e0fe` · branch `claude/sankarien-rengaspaidat` (tarkista merge: `git merge-base --is-ancestor`).
 
-- **Naissankari 2.0, v10.39.00.** Koodi valmis, ei deployattu, omistaja ei ole testannut. `bun run test --maxWorkers=4` (1324),
-  `bunx tsc --noEmit`, `bun run lint`, `bun run build` OK. Selaimessa kotipiha ja nuotioaukio, ei konsolivirheitä.
-  `__game.renderBench` 1024 × 768: piha 244, aukio 199 FPS, ero mieheen ja `hero=1`:een mittaushajonnan sisällä. Lataus noin +5 Mt.
-  - `fighter.ts`: `loadHeroineClothing`, `dressHeroine`, `attachHeroineGear`. Jos pää tai asu ei lataudu, vanha hahmo jää kokonaan.
-    Rengaspaita pitää vanhan asun, säärisuojat vain vanhat housut. NPC-jousineito ja matkaajat ennallaan.
-  - [Mallit](BLENDER_HANDOFF.md), [vertailu ja viat](HERO_2_HANDOFF.md#naissankari).
+- **Sankarien rengaspaidat v10.40.00.** Koodi valmis, ei deployattu, omistaja ei ole testannut. `bun run test --maxWorkers=4` (1328),
+  `bunx tsc --noEmit`, `bun run lint`, `bun run build` OK. Selaimessa kotipiha (mies) ja nuotioaukio (nainen); koko taistelua ei pelattu.
+  Piha 1630 × 1309: hieno paita 10,3 ms, ilman paitaa 9,6 ms ruudulta. Lataus noin +1 Mt vain, kun paita on päällä.
+  - `fighter.ts`: `HERO_MAIL` (sävyt), `heroMailMaterial`, `dressHero`, `dressHeroine`. `FighterLook.fineMail` tulee varusteesta `fine_ring_mail`
+    (`scene3d.ts`, `loot.ts`, `pauseMenu.ts`). Jos paita ei lataudu, vanha paita jää vanhan asun päälle.
+- **Naissankari 2.0, v10.39.00.** Omistaja ei ole testannut. Jos pää tai asu ei lataudu, vanha hahmo jää kokonaan. Säärisuojat pitävät vanhat
+  housut. NPC-jousineito ja matkaajat ennallaan. [Mallit](BLENDER_HANDOFF.md), [vertailu ja viat](HERO_2_HANDOFF.md#naissankari).
 - Maatilan aikataulutestillä on 30 s aikaraja. Älä nosta yleistä aikarajaa.
 - **Isän saatto v10.38.01.** Koodi valmis, ei deployattu, omistaja ei ole testannut. Katsomatta: naissankari, englanti, muorin puhe 3D:ssä.
   - Tila `map/homeFather.ts` (`fatherState`: covered/taken/scattered/buried), säännöt `world/homeDialogue.ts`, tekstit `burialText.ts`.

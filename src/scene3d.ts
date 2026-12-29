@@ -83,6 +83,7 @@ export function initScene3d(route: Extract<AppRoute, { mode: "scene" }>) {
   Object.assign(PLAYER_LOOK, heroModelOptions(query));
   PLAYER_LOOK.helmet = campaign.player.equipment.head === "iron_helmet";
   PLAYER_LOOK.ringMail = campaign.player.equipment.torso !== null;
+  PLAYER_LOOK.fineMail = campaign.player.equipment.torso === "fine_ring_mail";
   PLAYER_LOOK.greaves = campaign.player.equipment.legs === "iron_greaves";
   PLAYER_LOOK.shoes = campaign.player.equipment.feet !== null;
   PLAYER_LOOK.gloves = gloveColour(campaign.player.equipment);

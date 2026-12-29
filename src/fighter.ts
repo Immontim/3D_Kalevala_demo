@@ -13,6 +13,8 @@ import tikariUrl from "../assets/tikari.glb?url";
 import glovesUrl from "../assets/gloves.glb?url";
 import shoesUrl from "../assets/shoes.glb?url";
 import heroTunicUrl from "../assets/hero_tunic.glb?url";
+import heroMailUrl from "../assets/hero_mail.glb?url";
+import heroineMailUrl from "../assets/hero_f_mail.glb?url";
 import heroWrapsUrl from "../assets/hero_wraps.glb?url";
 import heroSwordUrl from "../assets/hero_sword.glb?url";
 import heroFaceUrl from "../assets/hero_face.glb?url";
@@ -383,6 +385,8 @@ export interface FighterLook {
   /** Modulaariset varusteet. Rengaspaita ja säärisuojat vaikuttavat myös taistelulaskentaan. */
   helmet?: boolean;
   ringMail?: boolean;
+  /** Rotkon kätkön hieno rengaspaita: hartiakaulus ja pronssireunat (`ringMail` on silloinkin tosi). */
+  fineMail?: boolean;
   greaves?: boolean;
   shoes?: boolean;
   /** Nahkaiset taisteluhansikkaat (assets/gloves.glb) ja niiden väri. Vähentää vahinkoa kuten pelaajalla. */
@@ -441,6 +445,8 @@ interface HeroClothing {
   grip?: THREE.Object3D;
   gripShield?: THREE.Object3D;
   tunic?: THREE.Object3D;
+  /** Rengaspaita tunikan päällä (hero_mail.py). Ladataan vain tunikan kanssa. */
+  mail?: THREE.Object3D;
   wraps?: THREE.Object3D;
 }
 
@@ -460,27 +466,71 @@ const bareSwordFist = (look: FighterLook) => !(look.axe || look.dagger || look.u
 async function loadHeroClothing(look: FighterLook): Promise<HeroClothing> {
   const part = heroPart;
   const bareFist = bareSwordFist(look);
-  const [tunic, wraps, grip, gripShield, face] = await Promise.all([
-    look.ringMail ? undefined : part(heroTunicUrl),
+  const [tunic, mail, wraps, grip, gripShield, face] = await Promise.all([
+    part(heroTunicUrl),
+    look.ringMail ? part(heroMailUrl) : undefined,
     look.greaves ? undefined : part(heroWrapsUrl),
     bareFist ? part(heroGripUrl) : undefined,
     bareFist && look.loadout === "sword_shield" ? part(heroGripShieldUrl) : undefined,
     look.heroFace2 ? part(heroFaceUrl) : undefined,
   ]);
-  return { tunic, wraps, grip, gripShield, face };
+  // Ilman uutta paitaa vanha paita jää vanhojen vaatteiden päälle, joiden mukaan se on muotoiltu.
+  return { tunic: look.ringMail && !mail ? undefined : tunic, mail, wraps, grip, gripShield, face };
 }
 
-function dressHero(clone: THREE.Object3D, bodyName: string, clothes: HeroClothing) {
+/**
+ * Sankarien rengaspaidan sävyt. Teräs on tarkoituksella tummempi kuin vihollisilla (POHJA_DRESS.mail). Hienossa paidassa
+ * on vaaleampi teräs ja pronssirenkaiset reunat.
+ */
+const HERO_MAIL = {
+  steel: { color: 0xbaad9d, env: 0.57 },
+  fine: { color: 0xd2c8bb, env: 0.63 },
+  bronze: { color: 0xcf9558, env: 0.85 },
+  roughness: 0.75, normal: 1.3,
+};
+const heroMailMaterials = new Map<string, THREE.MeshStandardMaterial>();
+
+/** Paidan osien nimet: `hero_mail_*` tai `hero_f_mail_*`. */
+const heroMailParts = (prefix: string, look: FighterLook) =>
+  ["shirt", "low", ...(look.fineMail ? ["mantle"] : [])].map((n) => `${prefix}_mail_${n}`);
+const heroMailStrap = (prefix: string, look: FighterLook) => `${prefix}_mail_strap${look.fineMail ? "_fine" : ""}`;
+
+/** Renkaille pelin sävyt; paidan alta näkyvä vaate saa materiaalinsa alkuperäisestä vaatetiedostosta (sama nimi). */
+function heroMailMaterial(garment: THREE.Object3D, look: FighterLook) {
+  const cloth = new Map<string, THREE.MeshStandardMaterial>();
+  garment.traverse((o) => { if (o instanceof THREE.Mesh) cloth.set(o.material.name, o.material); });
+  return (src: THREE.MeshStandardMaterial) => {
+    if (!/^Hero_mail(_edge)?$/.test(src.name)) return cloth.get(src.name) ?? src;
+    const key = `${src.name}/${!!look.fineMail}`;
+    let mat = heroMailMaterials.get(key);
+    if (mat) return mat;
+    const tone = !look.fineMail ? HERO_MAIL.steel : src.name === "Hero_mail" ? HERO_MAIL.fine : HERO_MAIL.bronze;
+    mat = src.clone();
+    mat.color.setHex(tone.color);
+    mat.userData.env = tone.env;
+    mat.roughness = HERO_MAIL.roughness;
+    mat.normalScale.setScalar(HERO_MAIL.normal);
+    for (const tex of [mat.map, mat.normalMap, mat.roughnessMap]) if (tex) tex.anisotropy = 8;
+    heroMailMaterials.set(key, mat);
+    return mat;
+  };
+}
+
+function dressHero(clone: THREE.Object3D, bodyName: string, clothes: HeroClothing, look: FighterLook) {
   const parts = clone.getObjectByName(bodyName)?.children ?? [];
-  function replace(source: THREE.Object3D | undefined, part: string, names: string[]) {
+  function replace(source: THREE.Object3D | undefined, part: string | string[], names: string[], material?: Parameters<typeof attachPart>[4]) {
     if (!source) return;
     const originals = parts.filter(o => o instanceof THREE.Mesh && names.includes(o.material.name));
-    if (originals.length !== names.length || !attachPart(clone, source, part, bodyName)) return false;
+    if (originals.length !== names.length || !attachPart(clone, source, part, bodyName, material)) return false;
     for (const mesh of originals) mesh.visible = false;
     return true;
   }
   replace(clothes.wraps, "hero_wraps", ["C_Jersey"]);
-  return replace(clothes.tunic, "hero_tunic", ["C_Linen", "C_Trim_diamond"]);
+  const covered = ["C_Linen", "C_Trim_diamond"];
+  if (clothes.mail && clothes.tunic) {
+    return replace(clothes.mail, heroMailParts("hero", look), covered, heroMailMaterial(clothes.tunic, look));
+  }
+  return replace(clothes.tunic, "hero_tunic", covered);
 }
 
 // Molemmissa C_Skin-verkoissa käsivarsien ja kaulan välissä on tyhjä väli
@@ -539,6 +589,8 @@ function attachHeroFace(clone: THREE.Object3D, source: THREE.Object3D, bodyName:
 
 interface HeroineClothing {
   dress: THREE.Object3D;
+  /** Rengaspaita mekon päällä (hero_mail.py). */
+  mail?: THREE.Object3D;
   face: THREE.Object3D;
   grip?: THREE.Object3D;
   gripShield?: THREE.Object3D;
@@ -547,12 +599,12 @@ interface HeroineClothing {
 /** Naissankari 2.0 (hero_f_*.py). Asu ja pää kuuluvat yhteen: jos toinen puuttuu, vanha hahmo jää kokonaan. */
 async function loadHeroineClothing(look: FighterLook): Promise<HeroineClothing | undefined> {
   const bareFist = bareSwordFist(look);
-  const [dress, face, grip, gripShield] = await Promise.all([
-    heroPart(heroineDressUrl), heroPart(heroineFaceUrl),
+  const [dress, mail, face, grip, gripShield] = await Promise.all([
+    heroPart(heroineDressUrl), look.ringMail ? heroPart(heroineMailUrl) : undefined, heroPart(heroineFaceUrl),
     bareFist ? heroPart(heroineGripUrl) : undefined,
     bareFist && look.loadout === "sword_shield" ? heroPart(heroineGripShieldUrl) : undefined,
   ]);
-  return dress && face ? { dress, face, grip, gripShield } : undefined;
+  return dress && face ? { dress, mail, face, grip, gripShield } : undefined;
 }
 
 /** Vaihtaa naissankarin vanhat pinnat uusiin. Vanhasta vartalosta jäävät vain kädet. */
@@ -565,24 +617,30 @@ function dressHeroine(clone: THREE.Object3D, bodyName: string, clothes: HeroineC
     console.warn("Naissankarin ihoa ei voitu jakaa, säilytetään alkuperäinen hahmo.");
     return false;
   }
-  // Rengaspaita ja säärisuojat on muotoiltu vanhan asun mukaan, joten niiden alla näkyvät vanhat vaatteet (kuten miehellä).
-  const parts = look.ringMail ? [] : ["hero_f_dress", "hero_f_belt", "hero_f_cape", "hero_f_strap"];
-  if (!look.ringMail) parts.push("hero_f_wraps");
-  if (!look.ringMail && !look.greaves) parts.push("hero_f_trousers");
+  // Säärisuojat on muotoiltu vanhojen housujen mukaan. Jos uusi rengaspaita ei lataudu, vanha paita jää vanhan asun päälle.
+  const oldMail = !!look.ringMail && !clothes.mail;
+  const parts = oldMail ? [] : ["hero_f_belt", "hero_f_wraps", ...(look.ringMail ? [] : ["hero_f_dress", "hero_f_cape", "hero_f_strap"])];
+  if (!oldMail && !look.greaves) parts.push("hero_f_trousers");
   const parent = skin[0].parent!, before = new Set(parent.children);
+  const undo = () => { for (const o of [...parent.children]) if (!before.has(o)) o.removeFromParent(); };
   if (parts.length && !attachPart(clone, clothes.dress, parts, bodyName)) return false;
+  if (look.ringMail && clothes.mail && !attachPart(clone, clothes.mail, [...heroMailParts("hero_f", look), heroMailStrap("hero_f", look)],
+    bodyName, heroMailMaterial(clothes.dress, look))) {
+    undo();
+    return false;
+  }
   if (!attachPart(clone, clothes.face, ["hero_f_face", "hero_f_hair", "hero_f_cap"], bodyName)) {
-    for (const o of [...parent.children]) if (!before.has(o)) o.removeFromParent();
+    undo();
     return false;
   }
   // Kengät ja hansikkaat on liitetty jo aiemmin samaan vartaloon: vain vanhat vaatteet, hiukset ja varusteet piiloon.
-  const gone = look.ringMail ? /^C_(Hair|Hessian)$/ : look.greaves ? /^C_(Hair|Hessian|Leather|Trim_zigzag|Metal|Wood|Plain|Jersey)$/
+  const gone = oldMail ? /^C_(Hair|Hessian)$/ : look.greaves ? /^C_(Hair|Hessian|Leather|Trim_zigzag|Metal|Wood|Plain|Jersey)$/
     : /^C_(Hair|Hessian|Leather|Trim_zigzag|Metal|Wood|Plain|Wool|Jersey)$/;
   for (const m of old) {
     const name = (m.material as THREE.Material).name;
     if (gone.test(name)) m.visible = false;
     // Säärisuojien kanssa vanhasta villasta jäävät vain housut uuden helman alle.
-    else if (name === "C_Wool" && !look.ringMail) {
+    else if (name === "C_Wool" && !oldMail) {
       m.material = (m.material as THREE.MeshStandardMaterial).clone();
       (m.material as THREE.MeshStandardMaterial).color.multiply(HEROINE_BREECHES);
       m.geometry = withoutPieces(m.geometry, (b) => b.max.y > 0.75 || (b.min.x < -0.12 && b.max.x > 0.12));
@@ -1125,10 +1183,13 @@ export class Fighter {
     if (pohjaDress && build !== "kouranen" && dressPohja(clone, pohjaDress, build ?? "pohja", bodyName, this.look)) this.braceK = 1;
     if (folkDress && dressFolk(clone, folkDress, bodyName)) this.braceK = 1;
     if (elder) this.braceK = 1;
-    const hasTunic = clothes && useModular && dressHero(clone, bodyName, clothes);
+    const hasTunic = clothes && useModular && dressHero(clone, bodyName, clothes, this.look);
     if (hasTunic) this.braceK = 1;
+    const oldMail = `${bodyPrefix}_mail`;
+    if (hasTunic && clothes.mail) clone.getObjectByName(oldMail)?.removeFromParent();
     if (female && heroineClothes && useModular && dressHeroine(clone, bodyName, heroineClothes, this.look)) {
       this.braceK = 1;
+      if (heroineClothes.mail) clone.getObjectByName(oldMail)?.removeFromParent();
       this.scalp = clone.getObjectByName("hero_f_cap");
       const free = clone.getObjectByName(bodyName)!.children.find((o) => o instanceof THREE.Mesh && o.material.name === "C_Skin")!;
       // Nyrkit ovat samaa ihoa kuin kädet: sävytys kuten vapailla käsillä.
@@ -1179,7 +1240,7 @@ export class Fighter {
       // Vanhan rengaspaidan (C_Mail) metallisuus on tasan 0,5.
       if (mat.metalness >= 0.5) {
         envTargets.add(mat);
-        mat.envMapIntensity = mat.name === "Pohja_mail" ? POHJA_DRESS.mail.env : 0.45;
+        mat.envMapIntensity = mat.name === "Pohja_mail" ? POHJA_DRESS.mail.env : (mat.userData.env as number | undefined) ?? 0.45;
         if (envMap) mat.envMap = envMap;
       }
     });
@@ -1188,12 +1249,13 @@ export class Fighter {
     this.strap = rig.getObjectByName(strapName) ?? null;
     if (hasTunic && clothes.tunic && this.strap instanceof THREE.Mesh) {
       const leather = this.strap.material;
-      if (attachPart(clone, clothes.tunic, "hero_strap", bodyName, () => leather)) {
+      const name = clothes.mail ? heroMailStrap("hero", this.look) : "hero_strap";
+      if (attachPart(clone, clothes.mail ?? clothes.tunic, name, bodyName, () => leather)) {
         this.strap.removeFromParent();
-        this.strap = clone.getObjectByName("hero_strap") ?? null;
+        this.strap = clone.getObjectByName(name) ?? null;
       }
     }
-    const heroineStrap = clone.getObjectByName("hero_f_strap");
+    const heroineStrap = clone.getObjectByName("hero_f_strap") ?? clone.getObjectByName(heroMailStrap("hero_f", this.look));
     if (heroineStrap) {
       this.strap?.removeFromParent();
       this.strap = heroineStrap;

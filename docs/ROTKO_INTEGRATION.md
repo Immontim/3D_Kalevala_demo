@@ -12,7 +12,7 @@ kuljetaan karhun lippaluolalle. Tämä dokumentti kertoo linjauksen, luvut ja av
 - Puusto järeämpää ja tiheämpää kuin tavallinen kuusikko.
 - Karhu vartioi kätköä. Sen voi kaataa miekalla, keihäällä tai jousella, tai paeta.
 - Kätkössä on kaksi ehjää pronssirengasta ja tavallista parempi rengaspaita (20 % enemmän vahinkosuojaa). Paidalla on
-  oma hienompi 2D-ikoni, mutta 3D:ssä se on toistaiseksi tavallinen rengaspaita.
+  oma 2D-ikoni ja 3D-malli (`hero_mail.py`: hartiakaulus ja pronssireunat).
 
 ## Kohtaus (`src/rotkoLayout.ts`)
 
@@ -71,6 +71,6 @@ Malli `assets/animals/karhu.glb` (WildMesh_3D, CC-BY 4.0; tekijä on pelin tekij
 - Omistajan pelitesti: tasapaino (ensimmäinen taso kuolee noin viidestä osumasta), rynnäkön väistö ja pako.
 - Karhusta ei saa saalista. Otson synnyt laulettuna myöhemmin.
 - Keihäs on kampanjassa esine (sepän piha, keihäsmiesten saalis). Ilman keihästä vastaanottoa ei ole.
-- Puuttuvat mallit: havupesä ja luut, näkyvä kätkö, puronuoman kivet, maapuu ja kallohonka. Hieno rengaspaita 3D:ssä.
+- Puuttuvat mallit: havupesä ja luut, näkyvä kätkö, puronuoman kivet, maapuu ja kallohonka.
 - Kartan erikoisuus arvotaan noin 2 %:lle kartoista (10 % × yksi viidestä lajista). Omistaja päättää, yleistetäänkö.
 - FPS vanhalla peliläppärillä mittaamatta. Kohtauksessa on noin 0,92 milj. kolmiota ennen varjoja (erämaa 0,96).
