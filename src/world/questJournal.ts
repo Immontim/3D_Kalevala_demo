@@ -37,14 +37,14 @@ function healingLessonStep({ state, has, knows }: QuestContext, forest: boolean)
   const teacherEn = forest ? "The sage at the gathering stones" : "The lakeside sage";
   const siteId = forest ? "sagehome" : SAGE_SITE_ID;
   if (has(prefix + ".healPaid")) return {
-    fi: teacher + " sai pyytämänsä vastikkeen. Opettele häneltä verenseisautuslaulu.",
+    fi: teacher + " sai opetukseen tarvitsemansa tarvikkeet. Opettele häneltä verenseisautuslaulu.",
     en: teacherEn + " received the requested payment. Learn the blood-staunching song from them.",
     siteId,
   };
   if (!has(prefix + ".healAsked")) return;
   const salt = forest ? !has("healing.lakesideSalt") : has("healing.lakesideSalt");
   if (salt) return itemCount(state.player.inventory, "salt_pouch") ? {
-    fi: teacher + " pyysi nassakan suolaa verenseisautuslaulusta. Vie suola hänelle.",
+    fi: teacher + " tarvitsee nassakan suolaa opettaakseen minulle verenseisautuslaulun. Vie suola hänelle.",
     en: teacherEn + " asked for a pouch of salt for the blood-staunching song. Bring it to them.",
     siteId,
   } : {
@@ -53,7 +53,7 @@ function healingLessonStep({ state, has, knows }: QuestContext, forest: boolean)
     siteId: "market",
   };
   if (itemCount(state.player.inventory, "moose_antlers")) return {
-    fi: teacher + " pyysi hirvaansarvet verenseisautuslaulusta. Vie sarvet hänelle.",
+    fi: teacher + " tarvitsee hirvaansarvet opettaakseen minulle verenseisautuslaulun. Vie sarvet hänelle.",
     en: teacherEn + " asked for moose antlers for the blood-staunching song. Bring them the antlers.",
     siteId,
   };
