@@ -430,3 +430,9 @@ tyyliviite; sitä ei ole jäljennetty eikä käytetty tekstuurina. Ei uusia ulko
 Geometria tehty projektissa Blenderissä (`isanta.py`, `farmruin.py`). Isännän pää, tukka, tunika, vyö, kääreet, kengät ja kädet
 pohjautuvat projektin Hero 2.0 -osiin, joiden lähteet on kirjattu niiden omiin kohtiin. Raunioiden tekstuurit ovat samat kuin
 `homestead.glb`:ssä ja `household.glb`:ssä. Ei uusia ulkopuolisia lähteitä.
+
+## Naissankari 2.0 (`hero_f_dress.glb`, `hero_f_face.glb`, `hero_f_grip.glb`, `hero_f_grip_shield.glb`)
+
+Geometria, painot ja pinnat tehty projektissa Blenderissä (`hero_f_dress.py`, `hero_f_face.py`, `hero_f_grip.py`). Pohjana projektin
+Hero 2.0 -osat ja kylän vaatteet, joiden lähteet on kirjattu niiden omiin kohtiin. Omistajan neljä viitekuvaa olivat vain muodon ja
+tyylin viite; niitä ei ole käytetty tekstuurina eikä tallennettu Gitiin. Ei uusia ulkopuolisia lähteitä.

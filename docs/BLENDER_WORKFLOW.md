@@ -66,6 +66,10 @@ Suunta: Blenderissä Z ylös, kasvot −Y (pelissä +Z), hahmon vasen +X, origo 
 hyvältä mutta taisteluasento hajoaa. Leikkaa kädentie, sido vaate lähes kokonaan rintaluuhun ja kuvaa kädet edessä, ylhäällä
 ja sivulla ennen hyväksyntää (`isanta_preview.py`). Paksu vaate voi vaatia peliin omat käsien paikat (`ELDER_HOLD`).
 
+**Hartiaviitta:** aloita alla olevan mekon painoista ja sovita vasta sitten asentoihin; vapaa sovitus repesi ylälyönnissä. Värjää
+alusvaate viitan alta viitan sävyyn, jolloin pieni läpimeno ei näy. Housujen yläosa tarvitsee helman painot. Kun pelin asentoja viedään
+sovitukseen, siirrä myös hahmon juurta, muuten askellus puuttuu.
+
 ### Istuva helma
 
 Painot eivät yksin riitä: helma venyy reisien välissä. Toimiva tapa (`drape_sit`, `store_key`):

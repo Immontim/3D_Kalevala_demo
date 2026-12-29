@@ -1,4 +1,4 @@
-import { SkinnedMesh, Box3, Matrix4, Mesh, Object3D, Quaternion, Raycaster, Vector3 } from "three";
+import { SkinnedMesh, Box3, Material, Matrix4, Mesh, Object3D, Quaternion, Raycaster, Vector3 } from "three";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { bowPose, Fighter, POSES, type FighterLook } from "./fighter";
 import { buildBow } from "./hunt/models";
@@ -226,6 +226,62 @@ describe("Hero 2.0 -kasvot", () => {
         const positions = skin.geometry.getAttribute("position");
         expect(skin.geometry.index!.array.some(i => positions.getY(i) > 1.6)).toBe(true);
       }
+    }
+  });
+});
+
+describe("naissankarin uusi asu", () => {
+  const look = { character: "hero", female: true, loadout: "sword_shield", heroFace2: true, heroBody2: true, heroGear2: true, heroShield2: true } as const;
+  const shown = (f: Fighter) => {
+    const names = new Set<string>();
+    f.root.traverseVisible(o => { if (o instanceof Mesh) names.add((o.material as Material).name); });
+    return names;
+  };
+
+  it("korvaa vanhat vaatteet, hiukset ja varusteet kokonaan", async () => {
+    const names = shown(await readyLook({ ...look, helmet: false }));
+    for (const n of ["HeroF_skin", "HeroF_wool", "HeroF_wraps", "HeroF_bronze", "HeroF_braid", "HeroF_felt", "K_Nahka"]) expect(names).toContain(n);
+    for (const n of ["C_Hair", "C_Wool", "C_Hessian", "C_Jersey", "C_Trim_zigzag", "C_Plain", "C_Wood"]) expect(names).not.toContain(n);
+  });
+
+  it("näyttää lakin vain ilman kypärää ja nyrkit vain ase kädessä", async () => {
+    const f = await readyLook({ ...look, helmet: true });
+    const cap = f.root.getObjectByName("hero_f_cap")!, both = f.root.getObjectByName("hero_f_grip_shield")!;
+    f.setEquipmentCarry(true, true, true);
+    expect([cap.visible, both.visible]).toEqual([false, true]);
+    f.setEquipmentCarry(false, false, false);
+    expect([cap.visible, both.visible]).toEqual([true, false]);
+  });
+
+  it("jättää suojien alle vaatteet, joiden mukaan suojat on muotoiltu", async () => {
+    const mail = shown(await readyLook({ ...look, ringMail: true }));
+    expect(mail).toContain("C_Mail");
+    expect(mail).toContain("HeroF_skin");
+    expect(mail).not.toContain("HeroF_wool");
+    const greaves = await readyLook({ ...look, greaves: true });
+    const worn = shown(greaves);
+    for (const n of ["HeroF_wool", "HeroF_wraps", "C_Wool"]) expect(worn).toContain(n);
+    expect(worn).not.toContain("C_Jersey");
+  });
+
+  it("vertailulinkki näyttää alkuperäisen hahmon", async () => {
+    const names = shown(await readyLook({ character: "hero", female: true, loadout: "sword_shield" }));
+    expect(names).toContain("C_Hair");
+    expect([...names].some(n => n.startsWith("HeroF_"))).toBe(false);
+  });
+
+  it("pitää vanhan hahmon kokonaisena, jos pää tai asu ei lataudu", async () => {
+    vi.spyOn(console, "warn").mockImplementation(() => {});
+    for (const file of ["hero_f_face.glb", "hero_f_dress.glb"]) {
+      broken.file = file;
+      vi.resetModules();
+      const fresh = await import("./fighter");
+      const f = new fresh.Fighter(look);
+      fighters.push(f);
+      await vi.waitFor(() => expect(f.root.getObjectByName("projectile-chest")).toBeTruthy());
+      const names = shown(f);
+      for (const n of ["C_Hair", "C_Wool", "C_Skin"]) expect(names).toContain(n);
+      expect([...names].some(n => n.startsWith("HeroF_"))).toBe(false);
     }
   });
 });

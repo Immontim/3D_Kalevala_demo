@@ -36,7 +36,7 @@ ovat liikkeen verrokit. Kuvakulmat eivät ole mittapiirustuksia. Referenssejä e
   kengän läpi tuleva kääre ja väljä hihna. Metsätestin jälkeen vaalennettiin sinistä.
   Helma näkyi kilven läpi. Kantokiinnitys 23 mm ulos ja 0,065 rad kallistus. Testi seuraa 36 ruutua.
 - Pelkkä kahvan kohdistus jätti sormet koukkuun ja peukalon väistimeen. Uusi nyrkki vaihtuu
-  miekan mukana. Vanhat kädet jäävät vihollisille ja naissankarille. Terän särmä ja käsivarren
+  miekan mukana. Vanhat kädet jäävät vihollisille. Terän särmä ja käsivarren
   käänteiskinematiikka koskevat myös niitä. Ulottuvuuden raja voi muuttaa kärjen paikkaa.
 - Kasvojen verrokki on `Finnish Kalevala Warrior Portrait.png`. Hylättiin hämmästynyt ilme,
   nauhamaiset suortuvat ja korvaan ulottuva parta. Viimeinen takaviisto tarkistus paljasti
@@ -64,7 +64,7 @@ v10.14.00, `claude/shield-raise`. A = `d952cd4`, B = branch, sama syöte väijyt
   `SHIELD_BRACE.oldClothes` pienentää tuennan 30 %:iin ilman uutta tunikaa. Takakantapää painuu nyt maahan.
   Korjattua versiota agentti ei arvioinut uudelleen. Normaalinopeutta ei ole arvioitu videolta.
 - **Rajat** Kilpi peittää yhä silmät edestä, videossa ne näkyvät. Laskeminen heikentäisi pään nuolisuojaa.
-  Osuman reaktiota kilpeen ei ole. Vihollisilla ja naissankarilla on vanha nyrkki oikeassa asennossa.
+  Osuman reaktiota kilpeen ei ole. Vihollisilla on vanha nyrkki oikeassa asennossa.
 
 ## Taisteluaskel
 
@@ -101,9 +101,19 @@ v10.25.00, `claude/sword-strikes`. A = `d435bb9`. R = `ElevenLabs_video_seedance
 - **Arvio** Erillinen agentti hyväksyi molemmat iskut kolmannella kierroksella ja toinen naissankarin helman. Pään
   viimeistä korjausta katsoi vain pääagentti.
 - **Rajat** Normaalinopeutta ei ole arvioitu. Raskas pisto ulottuu 1,55 m eli vähemmän kuin kevyt. Juoksusta lyötäessä etujalka
-  ottaa vielä hitaan 11–19 cm:n korjausaskeleen. Torjunta kesken piston siirtää vapaata kättä 26 cm ruudussa. Naissankarin sormet jäävät
-  auki kahvan ympärillä (oma otekäsi puuttuu), ja helman etukulma on syvässä syöksyssä jäykkä. Keihäs, tikari, sauva ja
+  ottaa vielä hitaan 11–19 cm:n korjausaskeleen. Torjunta kesken piston siirtää vapaata kättä 26 cm ruudussa. Keihäs, tikari, sauva ja
   ylälyönti ennallaan.
+
+## Naissankari
+
+v10.39.00, `claude/naissankari-2`. A = vanha jousineito, R = neljä `Finnish heroine …` -kuvaa (paikallinen viitekansio), M = miessankari.
+
+- **Tulos** Erillinen agentti palautti kaksi kierrosta ja hyväksyi kolmannen, kasvoista varauksella: muoto 4, kasvot 3,5, hiukset ja lakki 4,5,
+  vaatteet 4, kosketukset 4, tunnuspiirteet 4,5, liike 4, pelietäisyys 4.
+- **Hylätyt** Miehekkäät kasvot, poskien viirut, kapea lakki, housut helman läpi juoksussa (26 mm), viitan läpi puhkeava hartia, avoin ote.
+- **Liike** Samat liikkeet kuin miehellä. Varoasento, torjunta, ylälyönti, sivuisku, pisto ja juoksu verrattu pysäytyskuvista. Normaalinopeutta ei ole arvioitu.
+- **Viat** Kasvot yhä hieman androgyynit, tumma läikkä vasemman sieraimen alla. Ylälyönnissä viitan etukulma jää terävänä rinnalle. Kauluksessa ohuita
+  mekon siivuja lähikuvassa. Keihäskädet jäävät auki. Rengaspaidan alla vanha asu.
 
 ## Päätökset ja rajat
 
