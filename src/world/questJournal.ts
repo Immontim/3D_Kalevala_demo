@@ -145,6 +145,14 @@ const QUESTS: Readonly<Record<string, (context: QuestContext) => QuestStep | und
       en: "You have the fresh marsh tea. The old woman's heart broth still needs two pieces of meat.",
     };
   },
+  "farm-raid": ({ has }) => {
+    if (!has("farmRaid.begun") || has("farmRaid.won") || has("farmRaid.lost")) return;
+    return {
+      fi: "Nuoren urhon maatilalta nousee savu. Vainolaiset ovat pihassa: ehdi sinne ennen kuin talo palaa.",
+      en: "Smoke rises from the young warrior’s farm. Raiders are in the yard: get there before the house burns.",
+      siteId: "@otherYard",
+    };
+  },
   "raider-trail": ({ state, has, knows }) => {
     if (!has("rumor.heard") || has("sage.charmSeen") || raiderCharmTaken(state)) return;
     if (has("raiders.defeated")) return {
@@ -168,6 +176,11 @@ const QUESTS: Readonly<Record<string, (context: QuestContext) => QuestStep | und
         fi: "Emännän neuvoma leiri oli tyhjä. Kysy häneltä tuoreempaa vihjettä.",
         en: "The camp the housewife pointed out was empty. Ask her for a fresher lead.",
         siteId: firstHouse,
+      };
+      if (fromArcher && has("farmRaid.lost")) return {
+        fi: "Poltetun talon emäntä on jousineidon talossa. Kysy häneltä vainolaisista.",
+        en: "The housewife of the burned farm is at the archer maiden’s house. Ask her about the raiders.",
+        siteId: "@archerYard",
       };
       return fromArcher ? {
         fi: "Jousineidon talon emäntä neuvoi kysymään vainolaisista naapuritalossa.",
@@ -393,7 +406,7 @@ const QUESTS: Readonly<Record<string, (context: QuestContext) => QuestStep | und
     if (has("emanta_b.robbed")) return {
       fi: "Toisen talon emäntä haluaa kaksi jänislihaa hyvitykseksi pöydältä viedystä ruoasta.",
       en: "The housewife at the other farm wants two portions of hare meat to make amends for the stolen food.",
-      siteId: "@otherYard",
+      siteId: has("farmRaid.lost") ? "@archerYard" : "@otherYard",
     };
   },
 };

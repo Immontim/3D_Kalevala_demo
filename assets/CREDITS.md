@@ -424,3 +424,9 @@ sankarin pikkusisko. Geometria, painot, leikkeet ja kuviot itse tehty Blenderiss
 `char_kouranen.py`, `char_sisko.py`, `camp_folk.py`); hahmojen vartalot, kasvot ja luusto tulevat pelin omista hahmoista. Nahan,
 kaarnan ja kankaan rakenne samoista Poly Havenin (CC0) tekstuureista kuin muissa malleissa. Omistajan jurttakuva oli vain
 tyyliviite; sitä ei ole jäljennetty eikä käytetty tekstuurina. Ei uusia ulkopuolisia lähteitä.
+
+## Vanha isäntä ja palanut maatila (`isanta.glb`, `farmruin.glb`)
+
+Geometria tehty projektissa Blenderissä (`isanta.py`, `farmruin.py`). Isännän pää, tukka, tunika, vyö, kääreet, kengät ja kädet
+pohjautuvat projektin Hero 2.0 -osiin, joiden lähteet on kirjattu niiden omiin kohtiin. Raunioiden tekstuurit ovat samat kuin
+`homestead.glb`:ssä ja `household.glb`:ssä. Ei uusia ulkopuolisia lähteitä.

@@ -17,7 +17,7 @@ import { rotkoPickables } from "./engine/bear";
 import { herbBogPickables, herbBogVisit } from "./engine/herbBog";
 import { configureHome, homePickables, homeVisit } from "./engine/homeVisit";
 import { sageHomeVisit } from "./engine/sageLesson";
-import { ARENA, ARENA_PEACEFUL, cairnState, marketState, raiderCampState, sceneLoadout, setMarketDisplayStock, setSiteInstance, yardState } from "./world";
+import { ARENA, ARENA_PEACEFUL, cairnState, marketState, raiderCampState, sceneLoadout, setMarketDisplayStock, setSiteInstance, siteInstance, yardState } from "./world";
 import { g } from "./engine/state";
 import { initStartMenu } from "./ui/startMenu";
 import { initDebug } from "./debug";
@@ -46,6 +46,8 @@ import { marketAt, marketGuests } from "./map/marketSeason";
 import { configureRaiderCamp, raiderCamp, raiderCampPickables } from "./engine/raiderCamp";
 import { configureMerchant, merchantEncounter } from "./engine/merchant";
 import { createMerchantTrade } from "./merchantTrade";
+import { farmRaid, farmRuinsVisit } from "./engine/farmRaid";
+import { farmRaidPhase, markFarmVisited } from "./map/farmRaid";
 
 export function initScene3d(route: Extract<AppRoute, { mode: "scene" }>) {
   document.body.classList.add("mode-scene");
@@ -94,6 +96,25 @@ export function initScene3d(route: Extract<AppRoute, { mode: "scene" }>) {
   yardState.archerDead = campaign.engine.flags["archer.dead"] === true;
   yardState.archerWounded = campaign.engine.flags["archer.wounded"] === true;
   yardState.urhoSwordGiven = campaign.engine.flags["urho.swordGiven"] === true;
+  yardState.urhoDead = campaign.engine.flags["urho.dead"] === true;
+  yardState.isantaDead = campaign.engine.flags["isanta.dead"] === true;
+  marketState.urho = !yardState.urhoDead;
+  if (route.scene === "yard") {
+    const phase = farmRaidPhase(campaign);
+    yardState.neighborHere = siteInstance.archer && phase === "lost";
+    if (!siteInstance.archer) yardState.raid = phase;
+    // Savutestit suoraan avatussa kohtauksessa: `&raid=attack|won|lost`, `&sword=1`, `&isanta=1`.
+    yardState.isantaHome = !route.returnToMap && query.get("isanta") === "1";
+    const raid = query.get("raid");
+    if (!route.returnToMap && (raid === "attack" || raid === "won" || raid === "lost")) {
+      setSiteInstance({ id: siteInstance.archer ? "yard-b" : siteInstance.id, archer: false });
+      yardState.neighborHere = false;
+      yardState.raid = raid;
+      yardState.urhoSwordGiven = query.get("sword") === "1";
+      yardState.isantaDead = raid === "lost";
+      yardState.urhoDead = raid === "lost" && !yardState.urhoSwordGiven;
+    }
+  }
   if (route.scene === "market") {
     const guests = marketGuests(campaign.world.worldSeed, marketAt(campaign.world.worldSeed, campaign.world.worldMinutes).round);
     // Savutestit: `&guests=all` tuo kaikki satunnaiset kävijät suoraan avattuun kohtaukseen.
@@ -137,6 +158,8 @@ export function initScene3d(route: Extract<AppRoute, { mode: "scene" }>) {
   setPickableSource(() => [...huntPickables(), ...ambushCorpsePickables(), ...raiderCampPickables(), ...(ARENA === "raidercamp" ? finalCampPickables() : ARENA === "rotko" ? rotkoPickables() : ARENA === "home" ? homePickables() : ARENA === "herbbog" ? herbBogPickables() : [])]);
   g.encounter = raiderCampState.active ? raiderCamp
     : merchant ? merchantEncounter
+    : ARENA === "yard" && yardState.raid === "attack" ? farmRaid
+    : ARENA === "yard" && yardState.raid === "lost" ? farmRuinsVisit
     : ARENA === "ambush" ? ambush
     : ARENA === "raidercamp" ? finalCamp
     : !ARENA_PEACEFUL ? skirmish
@@ -165,5 +188,6 @@ export function initScene3d(route: Extract<AppRoute, { mode: "scene" }>) {
   initDebug();
   initWorldConsole();
   worldRuntime().post({ type: "scene.entered", sceneId: ARENA });
+  if (route.returnToMap && ARENA === "yard" && !siteInstance.archer) campaignStore().update(markFarmVisited);
   requestAnimationFrame(frame);
 }

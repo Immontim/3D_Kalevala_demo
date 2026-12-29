@@ -7,6 +7,7 @@ import { COUPLE_EN, COUPLE_FI } from "./coupleText";
 import { TRADER_EN, TRADER_FI } from "./traderText";
 import { HEALING_EN, HEALING_FI } from "./healingText";
 import { URHO_EN, URHO_FI } from "./urhoText";
+import { FARM_RAID_EN, FARM_RAID_FI } from "./farmRaidText";
 import { BACKGROUND_EN, BACKGROUND_FI, HERB_EN, HERB_FI } from "./backgroundText";
 import { BROTH_EN, BROTH_FI } from "./brothText";
 import { HOME_EN, HOME_FI } from "./homeText";
@@ -26,6 +27,7 @@ const FI = {
   ...TRADER_FI,
   ...HEALING_FI,
   ...URHO_FI,
+  ...FARM_RAID_FI,
   ...BACKGROUND_FI,
   ...HERB_FI,
   ...HOME_FI, ...BROTH_FI, ...WAKE_FI, ...CURSE_FI, ...FINAL_FI,
@@ -1117,6 +1119,7 @@ const EN = {
   ...TRADER_EN,
   ...HEALING_EN,
   ...URHO_EN,
+  ...FARM_RAID_EN,
   ...BACKGROUND_EN,
   ...HERB_EN,
   ...HOME_EN, ...BROTH_EN, ...WAKE_EN, ...CURSE_EN, ...FINAL_EN,

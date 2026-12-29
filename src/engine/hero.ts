@@ -12,7 +12,7 @@ import { showMsg } from "./hud";
 import { canSingAtPeace, knowsSongs, openChoice, songState } from "./song";
 import { DEG, aim, g, inputs, keys, sfx } from "./state";
 import { t } from "../i18n";
-import { ARENA_PEACEFUL, SPAWN, groundHeight, sceneLoadout } from "../world";
+import { ARENA_PEACEFUL, SPAWN, groundHeight, sceneLoadout, yardState } from "../world";
 import { applyActiveMapTransition, applyCampaignStatModifiers, campaignArmour } from "../map/transition";
 import { campaignStore } from "./store";
 import { heroStats } from "../progression";
@@ -136,10 +136,11 @@ export function spawnHero() {
   g.songPower = Math.min(COMBAT.songMax, heroStats(campaignStore().get().player).initialSongPower);
   pendingWeaponSlot = inputs.weaponSlotQueued = null;
   inputs.bowQueued = false;
-  meleeReady = !ARENA_PEACEFUL;
+  const peaceful = ARENA_PEACEFUL && yardState.raid !== "attack";
+  meleeReady = !peaceful;
   activeMeleeSlot = meleeReady ? equippedMeleeSlot() : null;
   setBowOut(false, false);
-  syncEquipmentCarry(ARENA_PEACEFUL);
+  syncEquipmentCarry(peaceful);
   // Kampanjan kilpi tuo kuntonsa mukanaan. Keihään aikana kilpi on selässä ja metsällä leirissä,
   // mutta sen kunto kulkee silti mukana.
   campaignShieldEquipped = campaignStore().get().player.equipment.offHand === "round_shield";

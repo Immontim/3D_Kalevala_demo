@@ -35,6 +35,7 @@ import { ARENA, groundHeight } from "./world";
 import { coupleDebug } from "./engine/couple";
 import { merchantDebug } from "./engine/merchant";
 import { traderDebug } from "./engine/trader";
+import { farmRaidDebug } from "./engine/farmRaid";
 import { louhiEncounterState, provokeLouhi } from "./engine/louhi";
 import { verseDebug } from "./engine/witchVerse";
 import { freeCam, startFreeCam, stopFreeCam } from "./engine/freecam";
@@ -80,6 +81,7 @@ export function initDebug() {
     get merchant() { return merchantDebug(); },
     get couple() { return coupleDebug(); },
     get trader() { return traderDebug(); },
+    get farmRaid() { return farmRaidDebug(); },
     /** Villisiat (tila, elämä, paikka, leike), verijäljen tippojen määrä ja sian lisäys savutestiin. */
     get boars() { return { boars: boarDebug(), blood: bloodDrops(), danger: g.danger }; },
     spawnBoar(x: number, z: number, yaw = 0) { return addBoar(x, z, yaw).id; },

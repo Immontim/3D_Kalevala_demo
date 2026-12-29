@@ -6,7 +6,13 @@ Kanoninen Blender-mallien ja asset-putkien nykytila. Pidä tämä alle noin
 
 ## Nykytila
 
-Päivitetty 2026-12-25 (Claude, `claude/paaleiri`, tarkista merge-tila).
+Päivitetty 2026-12-29 (Claude, `claude/maatilan-hyokkays`, tarkista merge-tila).
+
+- **Vanha isäntä** (pelissä v10.37). `isanta.py` → `isanta.glb` (6,2 Mt, 105 000 kolmiota, noin 10 s; vertailu
+  `isanta_preview.py -- isanta|hero [näkymä] [eteen|ylös|sivulle]`). Pää, tukka ja tunika tulevat hero-skripteistä nimetyillä
+  korvauksilla (`variant`), joten muutos `hero_face.py`:hyn tai `hero_tunic.py`:hyn voi pysäyttää ajon. Taistelunyrkit lisää peli
+  (`hero_grip_shield`). Tarkastaja hyväksyi viidennellä kierroksella; hylkäyssyyt olivat liivin kädentie, avoin ote ja ranne liivin sisällä.
+- **Palanut maatila** `farmruin.py` → `farmruin.glb` (2,1 Mt): `talo_palanut`, `aitta_palanut`, `aita_rikki`, `aita_palanut`, `sikolatti_rikki`.
 
 - **Pääleiri** (pelissä v10.32). `paaleiri.py` → `paaleiri.glb` (4,7 Mt, taustalla noin 30 s; 15 solmua, mitat ja törmäykset
   skriptin alussa). `jurtta_kouranen` on 14 kolmion päässä rajasta. `char_kouranen.py` ja `char_sisko.py` (yhteiset apurit
@@ -179,22 +185,15 @@ Päivitetty 2026-12-25 (Claude, `claude/paaleiri`, tarkista merge-tila).
   joten se ei näy edestä pelissä (pajan ja markkinoiden telineet). Käännä pinnat `char_build.py`:ssä.
 - Hahmojen kasvot ovat ilman tekstuuria, hiukset sileitä ja peukalo ei
   kierry kahvan ympärille. Helmat voivat venyä haara-asennossa.
-  Rengaspanssari on varjossa lähes musta. Kypärän kupu on sileä ja
-  tekstuuri sama metallilevy kuin muissa osissa.
-- Eläinten tyyli ei ole yhtenäinen: kukko ja kanat ovat käsinmaalattuja,
-  koira sileä ja ihmishahmoja lelumaisempi. Possu on porsaan mittasuhteissa.
-  Koiran 191 luuta on yhdelle koiralle hyväksyttävä, ei laumalle.
-- Villisian jalat ovat yhä hieman hoikat, kuolema on jäykkä käsin avaimitettu kaatuminen ja vatsan
-  karvatupsut ovat lähellä sahalaitaisia. GLB on 0,5 Mt, koska jokainen luu on leivottu joka ruutuun.
+  Rengaspanssari on varjossa lähes musta.
+- Eläinten tyyli ei ole yhtenäinen. Koiran 191 luuta sopii yhdelle koiralle, ei laumalle.
+- Villisian jalat ovat hoikat ja kuolema jäykkä.
 - Miehen huotra on litteä laatikko ja seuraa vain lantiota, joten se menee
   kävellessä reiden ja helman läpi. Selässä kilven kädensija painuu hieman
   panssariin ja sankarin pitkät hiukset menevät kilven läpi. Kantohihna
   kulkee selässä kilven alla, ei kiinnity kilpeen.
 - Blender-skriptien polut on kovakoodattu (`C:\Data\3D Kalevala`), paitsi `forest_lod.py`.
-- Kaukopuiden kortit ovat valaisemattomia albedokuvia ilman itsevarjostusta; jos LOD-raja näkyy, tummenna
-  `bake_material`issa. Kortin suuntaisesti katsottuna puu näyttää hieman leveämmältä.
-- `forest_lod.glb` sisältää omat kopiot `M_Log`- ja dirt-tekstuureista (noin 0,8 Mt), koska tiedostot
-  eivät jaa materiaaleja.
+- Kaukopuiden kortit ovat valaisemattomia; jos LOD-raja näkyy, tummenna `bake_material`issa.
 
 ## Koodin väliaikaiset korvikkeet (odottavat malleja)
 
@@ -208,10 +207,8 @@ Päivitetty 2026-12-25 (Claude, `claude/paaleiri`, tarkista merge-tila).
 **Rotkon pesä ja kätkö** omistajan rotkotestin jälkeen: havupesä ja luita lipan alle, kätkön kivilaatta ja pronssiesineet
 näkyviksi, puronuoman kivet, maapuu ja kallohonka. Jousi ja
 nuoli (`src/hunt/models.ts`:n korvikkeet) odottavat.
-Jäniksen jatko (talviturkki, asennot) vasta pelipalautteen jälkeen.
 
 ## Ei vielä aloiteta
 
-- Isännän malli.
 - Kuvakortti-impostorit (useita kulmia) tai uudet LOD-tasot ennen kuin omistaja on mitannut FPS:n peliläppärillä.
 - Uudet kyläläisleikkeet ennen kuin ensimmäiset on kokeiltu pelissä (markkinat ja puhuteltu kyläläinen).

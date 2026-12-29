@@ -1,5 +1,6 @@
 import type { TextKey } from "../i18n";
 import { marketNewsIs, marketNewsNodes, marketQuestion } from "./marketNews";
+import { askRaiders, raidWarningNode } from "./raidWarning";
 import type { Condition, Dialogue, DialogueChoice } from "./types";
 
 type MerchantLine = Extract<TextKey, `dialogue.merchant.${string}`>;
@@ -43,6 +44,7 @@ function merchantDialogue(empty: boolean): Dialogue {
         choices: [
           { id: "greet", text: lines("dialogue.merchant.greet"), next: "greeting" },
           { id: "ask-news", text: lines("dialogue.merchant.askNews"), next: "news" },
+          askRaiders(),
           {
             id: "ask-farm", text: lines("dialogue.merchant.askFarm"),
             when: { kind: "merchantDirectionAvailable", destination: "farm" },
@@ -72,6 +74,7 @@ function merchantDialogue(empty: boolean): Dialogue {
       },
       greeting: { text: lines("dialogue.merchant.greeting"), choices: NEXT_TOPIC },
       news: { text: lines("dialogue.merchant.news"), choices: NEXT_TOPIC },
+      ...raidWarningNode("merchant", NEXT_TOPIC),
       farm: { text: lines("dialogue.merchant.farm"), choices: NEXT_TOPIC },
       market: {
         text: lines("dialogue.merchant.market"),

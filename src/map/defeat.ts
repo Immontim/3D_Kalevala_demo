@@ -5,6 +5,7 @@ import {
   isFood, isMainHand, ITEMS, MAIN_HANDS, STOLEN_GEAR_MAX, tryAddItem,
   type CampaignState, type EquipmentItemId, type EquipmentSlot, type ItemId, type ItemStack, type SiteInstance, type WeaponQuickSlots,
 } from "./campaign";
+import { farmStands, settleFoughtRaid } from "./farmRaid";
 import { revealSiteOnMap } from "./reveal";
 import { MUORI_SITE_ID, sceneForMapSite } from "./sites";
 import { WORLD_MINUTES_PER_DAY } from "./uiState";
@@ -90,13 +91,14 @@ export function robPouch(state: CampaignState): RobberyResult {
 /** Ketkä voivat olla tuojia. Pelastuskohtauksesta selvinnyt matkalainen tuo aina itse. */
 export function rescuers(state: CampaignState, cause: DefeatCause, companion: "trader" | "couple" | null = null): Rescuer[] {
   const { flags } = state.engine;
-  const urho: Rescuer[] = flags["urho.swordGiven"] ? ["urho"] : [];
+  const urho: Rescuer[] = flags["urho.swordGiven"] && !flags["urho.dead"] ? ["urho"] : [];
   const archer: Rescuer[] = flags["archer.healed"] && !flags["archer.dead"] ? ["archer"] : [];
   switch (cause) {
     case "path": return companion ? [companion] : ["merchant", "hunters", ...urho, ...archer];
     case "camp": return ["hunters", ...urho, ...archer];
     case "louhi": return ["hunters", ...archer];
     case "viper": return ["muori"];
+    case "farm":
     case "final":
     case "beast": return ["hunters"];
   }
@@ -106,7 +108,8 @@ const storyOf = (cause: DefeatCause, rescuer: Rescuer) => `${cause}${rescuer[0].
 
 /**
  * Heräämispaikka: muori, jos hänet on tavattu. Muuten lähin löydetty talo. Jos kumpaakaan ei ole, muori
- * (ensitapaaminen) tai vanhalla kartalla lähin talo, joka samalla paljastuu.
+ * (ensitapaaminen) tai vanhalla kartalla lähin talo, joka samalla paljastuu. Hyökkäyksen kohteeksi joutuneen
+ * tai poltetun urhon talon tilalla on jousineidon talo.
  */
 export function wakeSite(state: CampaignState): SiteInstance | null {
   const { world, engine } = state;
@@ -114,7 +117,9 @@ export function wakeSite(state: CampaignState): SiteInstance | null {
   if (muori && engine.flags["muori.met"]) return muori;
   const farms = world.siteInstances.filter(({ kind }) => kind === "yard" || kind === "lakefarm")
     .sort((a, b) => Math.hypot(a.x - world.x, a.y - world.y) - Math.hypot(b.x - world.x, b.y - world.y));
-  return farms.find(({ id }) => world.knownSiteIds.includes(id)) ?? muori ?? farms[0] ?? null;
+  const nearest = farms.find(({ id }) => world.knownSiteIds.includes(id));
+  if (nearest && !farmStands(state, nearest)) return farms.find(({ kind, archer }) => kind === "yard" && archer) ?? muori ?? null;
+  return nearest ?? muori ?? farms[0] ?? null;
 }
 
 export interface Defeat {
@@ -125,7 +130,8 @@ export interface Defeat {
 }
 
 /** Koko häviö yhtenä muutoksena: menetykset, siirto, aika, ruoka, liemi ja heräämisen tieto. null = ei paikkaa herätä. */
-export function applyDefeat(state: CampaignState, defeat: Defeat): CampaignState | null {
+export function applyDefeat(before: CampaignState, defeat: Defeat): CampaignState | null {
+  const state = settleFoughtRaid(before);
   const site = wakeSite(state);
   if (!site) return null;
   const { companion, rolls } = defeat;

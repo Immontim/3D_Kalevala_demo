@@ -16,14 +16,27 @@ const gifts: DialogueChoice[] = [...destinations, "thanks"].map((destination, in
     ...(destination === "thanks" ? [] : [{ kind: "revealSite" as const, siteId: destination }]),
     { kind: "setNpcState", npcId: "urho", state: "armed" }],
 }));
+/** Hyökkäyksen jälkeen urho puhuu ensin siitä: raunioilla tai pelastuneella pihalla. */
+const RAID_ENTRIES: Dialogue["entries"] = [
+  { when: { kind: "flag", flag: "farmRaid.lost" }, node: "ruins" },
+  { when: { kind: "all", of: [{ kind: "flag", flag: "farmRaid.won" }, { kind: "flag", flag: "isanta.dead" }] }, node: "savedMourning" },
+  { when: { kind: "flag", flag: "farmRaid.won" }, node: "saved" },
+];
 /** Lahjan vastineeksi vain ensimmäinen tuntematon paikka: tietäjä, markkinat, paja. */
 export function withUrhoGift(dialogue: Dialogue): Dialogue {
   const leave: DialogueChoice = { id: "leave", text: "dialogue.sage.leave" };
   return { ...dialogue,
     intent: dialogue.intent + " Pelaaja voi antaa kerran tavallisen miekan; urho neuvoo yhden tuntemattoman paikan järjestyksessä metsän tietäjä, markkinat (jos ne ovat käynnissä ja tiedossa), paja.",
-    entries: [{ when: { kind: "flag", flag: "urho.swordGiven" }, node: "armed" }, ...dialogue.entries],
+    entries: [...RAID_ENTRIES, { when: { kind: "flag", flag: "urho.swordGiven" }, node: "armed" }, ...dialogue.entries],
     nodes: { ...dialogue.nodes,
       greet: { ...dialogue.nodes.greet, choices: [...gifts, ...dialogue.nodes.greet.choices] },
+      ruins: {
+        text: lines("dialogue.urho.ruins"),
+        choices: [{ id: "ask-why", text: lines("dialogue.urho.askWhy"), next: "rebuild" }, leave],
+      },
+      rebuild: { text: lines("dialogue.urho.rebuild"), choices: [leave] },
+      saved: { text: lines("dialogue.urho.saved"), choices: [...gifts, ...dialogue.nodes.greet.choices] },
+      savedMourning: { text: lines("dialogue.urho.savedMourning"), choices: [...gifts, ...dialogue.nodes.greet.choices] },
       armed: { text: lines("dialogue.urho.armed"), choices: dialogue.nodes.greet.choices },
       ...Object.fromEntries([...destinations, "thanks"].map((place) => ["gift-" + place, { text: lines("dialogue.urho.gift." + place), choices: [leave] }])),
     },

@@ -120,7 +120,7 @@ describe("häviö", () => {
   it("jokaisella syyllä ja tuojalla on kertomus", () => {
     const all = hero([], ["muori.met", "urho.swordGiven", "archer.healed"]);
     const seen = new Set<string>();
-    for (const cause of ["path", "camp", "louhi", "final", "beast", "viper"] as const) {
+    for (const cause of ["path", "camp", "louhi", "final", "beast", "viper", "farm"] as const) {
       for (const companion of [null, "trader", "couple"] as const) {
         for (let i = 0; i < 8; i++) seen.add(applyDefeat(all, { cause, companion, rolls: [0, i / 8] })!.wake!.story);
       }

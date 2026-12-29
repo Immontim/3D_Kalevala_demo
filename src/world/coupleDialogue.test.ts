@@ -75,19 +75,19 @@ describe("matkalaispari", () => {
   it("neuvoo tuntemattomat markkinat ja pajan tässä järjestyksessä ja toivottaa hyvää matkaa", () => {
     const { store, runtime, talk, choose } = setup();
     const topics = choose(talk(), "take-clasp");
-    expect(ids(topics)).toEqual(["ask-market", "ask-smithy", "farewell", "leave"]);
+    expect(ids(topics)).toEqual(["ask-raiders", "ask-market", "ask-smithy", "farewell", "leave"]);
     const market = choose(topics, "ask-market");
     expect(store.get().world.knownSiteIds).toEqual(["market"]);
-    expect(ids(market)).toEqual(["ask-smithy", "farewell", "leave"]);
+    expect(ids(market)).toEqual(["ask-raiders", "ask-smithy", "farewell", "leave"]);
     const smithy = choose(market, "ask-smithy");
     expect(store.get().world.knownSiteIds).toEqual(["market", "smithy"]);
-    expect(ids(smithy)).toEqual(["farewell", "leave"]);
+    expect(ids(smithy)).toEqual(["ask-raiders", "farewell", "leave"]);
     expect(runtime.choose(choose(smithy, "farewell"), "leave")).toMatchObject({ saved: true, next: null });
   });
 
   it("ei tarjoa kysymystä paikasta, jonka pelaaja tuntee", () => {
     const { talk, choose } = setup(["market"]);
-    expect(ids(choose(talk(), "decline-clasp"))).toEqual(["ask-smithy", "farewell", "leave"]);
+    expect(ids(choose(talk(), "decline-clasp"))).toEqual(["ask-raiders", "ask-smithy", "farewell", "leave"]);
   });
 
   it("jokaisella vuorosanalla ja valinnalla on kolme eri muunnelmaa molemmilla kielillä", () => {

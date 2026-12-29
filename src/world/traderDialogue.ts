@@ -4,6 +4,7 @@ import type { TextKey } from "../i18n";
 import type { ItemId } from "../map/campaign";
 import { MARKET_SITE_ID } from "../map/sites";
 import { marketNewsIs, marketNewsNodes, marketQuestion } from "./marketNews";
+import { askRaiders, raidWarningNode } from "./raidWarning";
 import type { Condition, Dialogue, DialogueChoice, Rule } from "./types";
 
 type TraderLine = Extract<TextKey, `dialogue.trader.${string}`>;
@@ -17,6 +18,7 @@ const REST: DialogueChoice[] = [
 ];
 /** Markkinat neuvotaan vain, jos pelaaja ei vielä tunne niitä. */
 const TOPICS: DialogueChoice[] = [
+  askRaiders(),
   ...marketQuestion({
     id: "ask-market", text: lines("dialogue.trader.askMarket"), source: "peddler",
     open: [{
@@ -62,6 +64,7 @@ export const TRADER_DIALOGUE: Dialogue = {
     again: { text: lines("dialogue.trader.again"), choices: TOPICS },
     market: { text: lines("dialogue.trader.market"), choices: TOPICS },
     ...marketNewsNodes("peddler", REST),
+    ...raidWarningNode("merchant", REST),
     farewell: { text: lines("dialogue.trader.goodbye"), choices: [LEAVE] },
   },
 };
