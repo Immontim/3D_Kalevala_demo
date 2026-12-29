@@ -4,6 +4,13 @@ Pelikoodi ja integraatio. Mallit [Blender-handoffissa](BLENDER_HANDOFF.md).
 
 ## Nykytila
 
+2026-12-29 · pohja 6d8868f · codex/framed-video (commit: git log -1 -- src/playVideo.ts).
+Tarkista merge: git merge-base --is-ancestor codex/framed-video origin/main.
+Yhteinen playVideo valmis, ei deployattu. @Browser erillinen alkuvideotesti 3429×848 ja 1280×720 OK,
+ohitus toimii. FPS mittaamatta. bun install --frozen-lockfile, bun run test --maxWorkers=4 (1316),
+bun run lint, bunx tsc --noEmit ja bun run build OK. Seuraavaksi tarkista siirtymä kotirantaan koko pelissä.
+Uusia videoita ei tilata ilman omistajan lupaa.
+
 2026-12-29 · pohja d090e65 · codex/veren-sanat (commit: git log -1 -- src/healingText.ts).
 Tarkista merge: git merge-base --is-ancestor codex/veren-sanat origin/main.
 Suomen dialogi valmis, ei deployattu eikä käsin testattu. Raja piirretään vain tekstissä.
