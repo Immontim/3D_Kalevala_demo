@@ -1,4 +1,5 @@
 // Pelin oikean maailmadatan tarkistukset ja ensimmäinen dialogipolku: tietäjä ja tuohikontti.
+import { questJournalEntries } from "./questJournal";
 import { HOME_CLUES } from "./homeDialogue";
 import { describe, expect, it } from "vitest";
 import { finnishText } from "../i18n";
@@ -131,8 +132,21 @@ describe("tietäjä ja tuohikontti", () => {
     expect(state.world.sceneItems.thefts).toHaveLength(0);
     expect(state.engine.flags["sage.robbed"]).toBeUndefined();
     expect(state.player.inventory.backpack).toBe("birch_bark_pack");
-    // Oton jälkeen tietäjä on tyytyväinen.
-    expect(runtime.startDialogue("lakeside", "tietaja")!.view.nodeId).toBe("afterTaken");
+    expect(runtime.startDialogue("lakeside", "tietaja")!.view.nodeId).toBe("welcome");
+  });
+
+  it.each(["birch_bark_pack", "large_birch_bark_pack"] as const)("reppu %s estää konttipuheen myös aiemman luvan jälkeen", (backpack) => {
+    const cases: Record<string, boolean>[] = [{}, { "sage.permission": true }, { "song.sleep.learned": true },
+      { "song.sleep.learned": true, "louhi.banished": true }, { "sage.charmSeen": true, "sage.offeringAwaited": true }];
+    for (const flags of cases) {
+      const { store, runtime } = setup(flags);
+      store.update((s) => ({ ...s, player: { ...s.player, inventory: { ...s.player.inventory, backpack } } }));
+      const { view } = runtime.startDialogue("lakeside", "tietaja")!;
+      expect(view.choices.map(c => c.id)).not.toContain("ask-pack");
+      expect(view.variants).not.toContain("dialogue.sage.greet");
+      expect(view.nodeId).not.toBe("granted");
+      expect(questJournalEntries(store.get(), "fi").map(entry => entry.id)).not.toContain("sage-pack");
+    }
   });
 
   it("luvaton polku: otto kirjaa varkauden, asettaa lipun ja laskurin ja tietäjä muistaa sen", () => {

@@ -450,11 +450,12 @@ const LESSON_CHOICES: DialogueChoice[] = [
   { id: "ready", text: "dialogue.sage.ready", effects: [{ kind: "startSongLesson", songId: "sleep" }] },
   { id: "leave", text: "dialogue.sage.leave" },
 ];
+const NO_BACKPACK: Condition = { kind: "not", of: { kind: "hasBackpack" } };
 const PACK_FREE: Condition = {
-  kind: "all", of: [{ kind: "flag", flag: "sage.permission", value: false }, { kind: "not", of: { kind: "itemTaken", instanceId: SAGE_PACK } }],
+  kind: "all", of: [NO_BACKPACK, { kind: "flag", flag: "sage.permission", value: false }, { kind: "not", of: { kind: "itemTaken", instanceId: SAGE_PACK } }],
 };
 const ASK_PACK: DialogueChoice = {
-  id: "ask-pack",
+  id: "ask-pack", when: PACK_FREE,
   text: "dialogue.sage.askPack",
   effects: [
     { kind: "setFlag", flag: "sage.permission" },
@@ -467,7 +468,7 @@ export const SAGE_DIALOGUE: Dialogue = {
   id: "sage.lakeside",
   sceneId: "lakeside",
   npcId: "tietaja",
-  intent: "Tietäjä opettaa Pohjolan unen saatuaan noitakalun ja lihauhrin jälkeen. Verenseisautuslaulun vastikkeeksi hän pyytää pelikohtaisen arvonnan mukaan joko sarvet tai suolaa ja neuvoo niiden hankintaan. Tuohikonttia saa yhä pyytää. Kirotun hän vapauttaa suolanassakkaa vastaan.",
+  intent: "Tietäjä opettaa Pohjolan unen saatuaan noitakalun ja lihauhrin jälkeen. Verenseisautuslaulun vastikkeeksi hän pyytää pelikohtaisen arvonnan mukaan joko sarvet tai suolaa ja neuvoo niiden hankintaan. Tuohikonttia saa pyytää vain ilman reppua. Kirotun hän vapauttaa suolanassakkaa vastaan.",
   entries: [
     { when: { kind: "flag", flag: "sage.robbed" }, node: "robbed" },
     { when: { kind: "all", of: [LOUHI_GONE, { kind: "flag", flag: "song.sleep.learned" }] }, node: "louhiGone" },
@@ -478,11 +479,11 @@ export const SAGE_DIALOGUE: Dialogue = {
     },
     { when: { kind: "flag", flag: "sage.forgiven" }, node: "forgiven" },
     {
-      when: { kind: "all", of: [{ kind: "flag", flag: "sage.permission" }, { kind: "not", of: { kind: "itemTaken", instanceId: SAGE_PACK } }] },
+      when: { kind: "all", of: [NO_BACKPACK, { kind: "flag", flag: "sage.permission" }, { kind: "not", of: { kind: "itemTaken", instanceId: SAGE_PACK } }] },
       node: "granted",
     },
-    { when: { kind: "itemTaken", instanceId: SAGE_PACK }, node: "afterTaken" },
-    { node: "greet" },
+    { when: PACK_FREE, node: "greet" },
+    { node: "welcome" },
   ],
   nodes: {
     greet: {
@@ -490,7 +491,7 @@ export const SAGE_DIALOGUE: Dialogue = {
       choices: [ASK_PACK, ...SAGE_QUEST_CHOICES, LEAVE],
     },
     granted: { text: lines("dialogue.sage.granted"), choices: [...SAGE_QUEST_CHOICES, { id: "thanks", text: "dialogue.sage.thanks" }] },
-    afterTaken: { text: lines("dialogue.sage.afterTaken"), choices: [...SAGE_QUEST_CHOICES, LEAVE] },
+    welcome: { text: lines("dialogue.sage.welcome"), choices: [...SAGE_QUEST_CHOICES, LEAVE] },
     charm: { text: lines("dialogue.sage.charm"), choices: [...SAGE_QUEST_CHOICES, LEAVE] },
     ...healingNodes(),
     ...curseNodesLakeside(LEAVE),
@@ -507,7 +508,7 @@ export const SAGE_DIALOGUE: Dialogue = {
           next: "offeringThanks",
         },
         { id: "offering-not-yet", text: "dialogue.sage.offeringNotYet", when: { kind: "not", of: OFFERING_MADE }, next: "offeringPending" },
-        { ...ASK_PACK, when: PACK_FREE },
+        ASK_PACK,
         GIVE_CHARM,
         ...ASK_HELP,
         { id: "leave", text: "dialogue.sage.leave" },
@@ -518,7 +519,7 @@ export const SAGE_DIALOGUE: Dialogue = {
     taught: {
       text: lines("dialogue.sage.taught"),
       choices: [
-        { ...ASK_PACK, when: PACK_FREE },
+        ASK_PACK,
         GIVE_CHARM,
         ...ASK_HELP,
         { id: "leave", text: "dialogue.sage.leave" },
@@ -532,7 +533,7 @@ export const SAGE_DIALOGUE: Dialogue = {
           effects: [{ kind: "setFlag", flag: "sage.furyTold" }, { kind: "revealSite", siteId: "sagehome" }],
           next: "furyHint",
         },
-        { ...ASK_PACK, when: PACK_FREE },
+        ASK_PACK,
         GIVE_CHARM,
         ...ASK_HELP,
         LEAVE,

@@ -4,6 +4,7 @@ Uusin ylimpänä. Rinnakkaisissa brancheissa tehdyillä töillä voi olla sama n
 
 | Versio | Päivä | Muutos |
 | --- | --- | --- |
+| v10.38.03 | 2026-12-29 | Rannan tietäjä tarjoaa konttia vain reputtomalle. Korjattu pelin versionumero ja annettu maatilan aikataulutestille 30 sekuntia karttojen luontiin. |
 | v10.38.02 | 2026-12-29 | Alkuvideo ja tulevat välivideot mahtuvat selainikkunaan kuparikehyksessä. Ohita-painike on kuvan alla. |
 | v10.38.01 | 2026-12-29 | **Isän saaton alku löytyy.** Kun muori on antanut eväät, halot, tuohet ja rantakivet voi kerätä heti kotiin tultua, ja peli kertoo saapuessa mistä ne löytyvät. Ennen ne tulivat näkyviin vasta, kun isän luona valitsi rovion kokoamisen. Kotirannan halkopino on siirretty palaneen talon seinältä pihan itälaidalle männyn luo. |
 | v10.38.00 | 2026-12-29 | **Isän voi saattaa roviolla kotirannassa.** Muori kehottaa siihen ja antaa eväät, mutta ei lähde mukaan: hän on sopinut maahisten kanssa rajasta, joka pitää myös vainolaiset poissa. Kotona kootaan halot, tuohet ja rantakivet, sytytetään rovio ja lauletaan kahdeksan säettä Kalevalan 36. runosta. Huti ei katkaise saattoa. Aamulla rannassa on matala hautakiveys, ja sankari saa Tuonen rauhan: elämän yläraja +15 kymmenen päivän ajan, kerran matkassa. Saaton voi jättää tekemättä. Yli neljän matkapäivän päästä isän paikalla on vain viitan riekaleita ja hajalleen vierineet kivet, ja jäljet vievät metsään. Seuraavilla käynneillä jäljellä ovat pelkät kivet. |
