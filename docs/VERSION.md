@@ -4,6 +4,7 @@ Uusin ylimpänä. Rinnakkaisissa brancheissa tehdyillä töillä voi olla sama n
 
 | Versio | Päivä | Muutos |
 | --- | --- | --- |
+| v10.37.01 | 2026-12-29 | Verenseisautuslaulun tietäjät kertovat suomeksi, miksi opetukseen tarvitaan suolaa tai sarvet. Myös tehtäväkirja kertoo niiden tarkoituksen. |
 | v10.37.00 | 2026-12-29 | **Vainolaiset hyökkäävät nuoren urhon maatilalle.** Arpa heitetään kerran pienen vihuleirin kohtalon mukaan (40, 65 tai 90 %), ja hyökkäys kestää neljä päivää. Matkalaiset varoittavat siitä etukäteen, ja kartalla nousee savu. Pihalla urho ja uusi hahmo, vanha isäntä, puolustavat: miekan saanut urho taistelee, muuten hän makaa haavoissaan. Kumpikin voi kaatua. Kun yksi vihollinen on jäljellä, Kouranen käy portilla. Jos tila menetetään, jäljellä ovat rauniot, emäntä asuu jousineidon talossa ja sankari herää siellä. Isäntä on kotona joka toisella käynnillä. |
 | v10.36.00 | 2026-12-28 | **Polkujen eläimet.** Jänis 25 %, villisika 10 % ja aurinkoisella säällä kyy 10 %. Lajit arvotaan erikseen. Lähitaistelu voi säikyttää ne pelaajan kulkurajan yli. Polun kyy ei vaikuta muorin tehtävään. |
 | v10.35.00 | 2026-12-28 | **Rumpu lyö laulun tahdissa.** Kun riimu ilmestyy radan yläpäähän, kuuluu šamaanirummun lyönti. Edellisen lyönnin soidessa uutta ei aloiteta, joten rumpu lyö kerran riimuparia kohti. Äänite on lyhennetty 2,9 sekunnista 0,8 sekuntiin ja häivytetty lopusta. Rumpu soi kaikissa lauluissa, myös opetuksessa. |

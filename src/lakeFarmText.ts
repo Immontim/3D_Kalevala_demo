@@ -153,7 +153,7 @@ export const LAKE_FARM_FI = {
   "dialogue.sage.askAntlerSeller.2": "Voiko sarvet ostaa jostakin?",
   "dialogue.sage.askAntlerSeller.3": "Onko kellään sarvia valmiina?",
   "dialogue.sage.antlerSeller": "»Koivurannan isännällä on sarvet saunansa orrella. Hän myy, jos hinta miellyttää. Neuvon sinulle tien.»",
-  "dialogue.sage.antlerSeller.2": "»Metsästämällä tai kaupalla, minulle on sama. Kysy Koivurannan isännältä, järven rannan koivikosta.»",
+  "dialogue.sage.antlerSeller.2": "»Ostetullakin sarvella saa veren rajan piirretyksi. Kysy Koivurannan isännältä, järven rannan koivikosta.»",
   "dialogue.sage.antlerSeller.3": "»Koivurannan talossa olen nähnyt komeat hirvaansarvet. Käy kysymässä, näytän suunnan.»",
 } as const;
 

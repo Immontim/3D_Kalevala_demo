@@ -8,15 +8,15 @@ export const HEALING_FI = {
   "dialogue.sage.askOtherSongs": "Onko muita voimallisia lauluja minun oppia ja taitaa?",
   "dialogue.sage.askOtherSongs.2": "Osaatko opettaa minulle vielä muita voimallisia lauluja?",
   "dialogue.sage.askOtherSongs.3": "Mitä muita väkeviä lauluja voisin sinulta oppia?",
-  "dialogue.sage.saltDemand": "»Verenseisautuksen sanat tunnen. Tuo minulle nassakka suolaa, niin opetan ne sinulle.»",
-  "dialogue.sage.saltDemand.2": "»Veren vuodon voi laululla sulkea. Nassakan suolaa pyydän opetuksesta.»",
-  "dialogue.sage.saltDemand.3": "»Osaan laulun, jolla veri seisahtuu. Kun tuot nassakan suolaa, saat oppia sen minulta.»",
+  "dialogue.sage.saltDemand": "»Veri on suolaista ja suola sille puhuu. Tuo nassakka suolaa, niin piirrän sillä verelle rajan ja opetan sinulle sanat.»",
+  "dialogue.sage.saltDemand.2": "»Suolaa on veressä, siksi veri kuulee suolan puheen. Tuo nassakka suolaa. Minä vedän sillä rajan, sinä opit laulamaan veren siihen.»",
+  "dialogue.sage.saltDemand.3": "»Suola puhuu verelle omaa kieltään, sillä veri on suolaista. Minä opin veren sanat suolaviivan äärellä. Samoin opetan ne sinulle. Tuo nassakka suolaa.»",
   "dialogue.sage.paySalt": "Anna nassakka suolaa.",
   "dialogue.sage.paySalt.2": "Tässä on pyytämäsi suola.",
   "dialogue.sage.paySalt.3": "Ota suola ja opeta verenseisautuksen sanat.",
-  "dialogue.sage.saltMarket": "»Suolanassakan voi ostaa vaikka kaukomaiden kauppiailta. Heidän teitään minä en tunne.»",
+  "dialogue.sage.saltMarket": "»Suolanassakan voi ostaa kaukomaiden kauppiailta. Heidän teitään minä en tunne.»",
   "dialogue.sage.saltMarket.2": "»Meri suolan antaa, ja kaukomaiden kauppiaat sitä kantavat. Kysy heiltä nassakkaa.»",
-  "dialogue.sage.saltMarket.3": "»Täällä ei suolaa keitetä. Osta nassakka vaikka kaukomaiden kauppiailta, jos heitä tapaat.»"
+  "dialogue.sage.saltMarket.3": "»Täällä ei suolaa keitetä. Osta nassakka kaukomaiden kauppiailta, jos heitä tapaat.»"
 } as const;
 
 export const HEALING_EN: Record<keyof typeof HEALING_FI, string> = {
