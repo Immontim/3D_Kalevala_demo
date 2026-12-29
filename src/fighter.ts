@@ -17,6 +17,10 @@ import heroWrapsUrl from "../assets/hero_wraps.glb?url";
 import heroSwordUrl from "../assets/hero_sword.glb?url";
 import heroFaceUrl from "../assets/hero_face.glb?url";
 import heroGripUrl from "../assets/hero_grip.glb?url";
+import heroineDressUrl from "../assets/hero_f_dress.glb?url";
+import heroineFaceUrl from "../assets/hero_f_face.glb?url";
+import heroineGripUrl from "../assets/hero_f_grip.glb?url";
+import heroineGripShieldUrl from "../assets/hero_f_grip_shield.glb?url";
 import heroGripShieldUrl from "../assets/hero_grip_shield.glb?url";
 import heroBeltUrl from "../assets/hero_belt.glb?url";
 import heroShieldUrl from "../assets/hero_shield.glb?url";
@@ -440,17 +444,22 @@ interface HeroClothing {
   wraps?: THREE.Object3D;
 }
 
+async function heroPart(url: string) {
+  try {
+    // Yksi uusi yritys ennen kuin sankarille jää vanha pää tai asu.
+    return (await loadGltf(url).catch(() => loadGltf(url))).scene;
+  } catch (error) {
+    console.warn("Hero 2.0 -osa ei latautunut, käytetään alkuperäistä.", url, error);
+    return undefined;
+  }
+}
+
+/** Veistetty nyrkki sopii vain miekan kahvaan paljain käsin. */
+const bareSwordFist = (look: FighterLook) => !(look.axe || look.dagger || look.unarmed || look.loadout === "spear" || look.gloves);
+
 async function loadHeroClothing(look: FighterLook): Promise<HeroClothing> {
-  const part = async (url: string) => {
-    try {
-      // Yksi uusi yritys ennen kuin sankarille jää vanha pää tai asu.
-      return (await loadGltf(url).catch(() => loadGltf(url))).scene;
-    } catch (error) {
-      console.warn("Hero 2.0 -osa ei latautunut, käytetään alkuperäistä.", url, error);
-      return undefined;
-    }
-  };
-  const bareFist = !(look.axe || look.dagger || look.unarmed || look.loadout === "spear" || look.gloves);
+  const part = heroPart;
+  const bareFist = bareSwordFist(look);
   const [tunic, wraps, grip, gripShield, face] = await Promise.all([
     look.ringMail ? undefined : part(heroTunicUrl),
     look.greaves ? undefined : part(heroWrapsUrl),
@@ -477,7 +486,12 @@ function dressHero(clone: THREE.Object3D, bodyName: string, clothes: HeroClothin
 // Molemmissa C_Skin-verkoissa käsivarsien ja kaulan välissä on tyhjä väli
 // (1,1–1,3 m lepoasennossa). Rajaa pinta kolmioindekseillä, älä muokkaa jaettua GLB:tä.
 const limbGeometries = new WeakMap<THREE.BufferGeometry, THREE.BufferGeometry>();
-function limbsOnly(src: THREE.BufferGeometry) {
+const HERO_SKIN = [0.63, 0.48, 0.42] as const;
+/** Naissankarin kasvot (hero_f_face) ovat vaaleammat kuin miehen. */
+const HEROINE_SKIN = [0.73, 0.57, 0.48] as const;
+/** Vanhat pussihousut säärisuojien alla uuden asun tummaan sävyyn. */
+const HEROINE_BREECHES = new THREE.Color(0.5, 0.38, 0.31);
+function limbsOnly(src: THREE.BufferGeometry, tint: readonly [number, number, number] = HERO_SKIN) {
   const cached = limbGeometries.get(src);
   if (cached) return cached;
   const pos = src.getAttribute("position");
@@ -490,14 +504,14 @@ function limbsOnly(src: THREE.BufferGeometry) {
     if (limb !== (pos.getY(b) < 1.2) || limb !== (pos.getY(c) < 1.2)) return;
     if (limb) kept.push(a, b, c);
   }
-  if (!kept.length || kept.length === index.count) return;
+  if (!kept.length) return;
   const geometry = new THREE.BufferGeometry();
   for (const [name, attr] of Object.entries(src.attributes)) geometry.setAttribute(name, attr);
   // Vanhan vaalean ihon sävy lähemmäs potretin päivetystä myös miekanvedossa.
   const color = src.getAttribute("color")?.clone();
   if (color) {
     for (let i = 0; i < color.count; i++) {
-      color.setXYZ(i, color.getX(i) * 0.63, color.getY(i) * 0.48, color.getZ(i) * 0.42);
+      color.setXYZ(i, color.getX(i) * tint[0], color.getY(i) * tint[1], color.getZ(i) * tint[2]);
     }
     geometry.setAttribute("color", color);
   }
@@ -521,6 +535,61 @@ function attachHeroFace(clone: THREE.Object3D, source: THREE.Object3D, bodyName:
   hair.visible = false;
   skin.forEach((m, i) => { m.geometry = limbs[i]!; });
   return body.children.find((o): o is THREE.Mesh => o instanceof THREE.Mesh && o.material.name === "Hero_scalp");
+}
+
+interface HeroineClothing {
+  dress: THREE.Object3D;
+  face: THREE.Object3D;
+  grip?: THREE.Object3D;
+  gripShield?: THREE.Object3D;
+}
+
+/** Naissankari 2.0 (hero_f_*.py). Asu ja pää kuuluvat yhteen: jos toinen puuttuu, vanha hahmo jää kokonaan. */
+async function loadHeroineClothing(look: FighterLook): Promise<HeroineClothing | undefined> {
+  const bareFist = bareSwordFist(look);
+  const [dress, face, grip, gripShield] = await Promise.all([
+    heroPart(heroineDressUrl), heroPart(heroineFaceUrl),
+    bareFist ? heroPart(heroineGripUrl) : undefined,
+    bareFist && look.loadout === "sword_shield" ? heroPart(heroineGripShieldUrl) : undefined,
+  ]);
+  return dress && face ? { dress, face, grip, gripShield } : undefined;
+}
+
+/** Vaihtaa naissankarin vanhat pinnat uusiin. Vanhasta vartalosta jäävät vain kädet. */
+function dressHeroine(clone: THREE.Object3D, bodyName: string, clothes: HeroineClothing, look: FighterLook) {
+  const body = clone.getObjectByName(bodyName);
+  const old = body?.children.filter((o): o is THREE.Mesh => o instanceof THREE.Mesh) ?? [];
+  const skin = old.filter((m) => (m.material as THREE.Material).name === "C_Skin");
+  const limbs = skin.map((m) => limbsOnly(m.geometry, HEROINE_SKIN));
+  if (!skin.length || limbs.some((g) => !g)) {
+    console.warn("Naissankarin ihoa ei voitu jakaa, säilytetään alkuperäinen hahmo.");
+    return false;
+  }
+  // Rengaspaita ja säärisuojat on muotoiltu vanhan asun mukaan, joten niiden alla näkyvät vanhat vaatteet (kuten miehellä).
+  const parts = look.ringMail ? [] : ["hero_f_dress", "hero_f_belt", "hero_f_cape", "hero_f_strap"];
+  if (!look.ringMail) parts.push("hero_f_wraps");
+  if (!look.ringMail && !look.greaves) parts.push("hero_f_trousers");
+  const parent = skin[0].parent!, before = new Set(parent.children);
+  if (parts.length && !attachPart(clone, clothes.dress, parts, bodyName)) return false;
+  if (!attachPart(clone, clothes.face, ["hero_f_face", "hero_f_hair", "hero_f_cap"], bodyName)) {
+    for (const o of [...parent.children]) if (!before.has(o)) o.removeFromParent();
+    return false;
+  }
+  // Kengät ja hansikkaat on liitetty jo aiemmin samaan vartaloon: vain vanhat vaatteet, hiukset ja varusteet piiloon.
+  const gone = look.ringMail ? /^C_(Hair|Hessian)$/ : look.greaves ? /^C_(Hair|Hessian|Leather|Trim_zigzag|Metal|Wood|Plain|Jersey)$/
+    : /^C_(Hair|Hessian|Leather|Trim_zigzag|Metal|Wood|Plain|Wool|Jersey)$/;
+  for (const m of old) {
+    const name = (m.material as THREE.Material).name;
+    if (gone.test(name)) m.visible = false;
+    // Säärisuojien kanssa vanhasta villasta jäävät vain housut uuden helman alle.
+    else if (name === "C_Wool" && !look.ringMail) {
+      m.material = (m.material as THREE.MeshStandardMaterial).clone();
+      (m.material as THREE.MeshStandardMaterial).color.multiply(HEROINE_BREECHES);
+      m.geometry = withoutPieces(m.geometry, (b) => b.max.y > 0.75 || (b.min.x < -0.12 && b.max.x > 0.12));
+    }
+  }
+  skin.forEach((m, i) => { m.geometry = limbs[i]!; });
+  return true;
 }
 
 // Pohjan soturien vaatteet (pohja_dress.py): sama nuttu tummana ja vaaleana, väri ja nauhan rivi materiaalista.
@@ -610,6 +679,21 @@ async function loadHeroGear(): Promise<HeroGear | undefined> {
     console.warn("Hero 2.0 -varusteet eivät latautuneet, käytetään alkuperäisiä.", error);
     return undefined;
   }
+}
+
+/** Naissankarin huotra samaan kiinnityspisteeseen kuin miehellä; vyö on osa uutta asua. */
+function attachHeroineGear(clone: THREE.Object3D, rig: THREE.Object3D, gear: HeroGear) {
+  const mount = rig.getObjectByName("mount_huotra_f");
+  if (!mount) return false;
+  clone.getObjectByName("char_jousineito_huotra")?.removeFromParent();
+  // Uusi vyötärö on vanhaa kapeampi: huotra 26 mm lähemmäs lonkkaa.
+  clone.updateMatrixWorld(true);
+  const bone = mount.parent!;
+  const inward = bone.worldToLocal(bone.getWorldPosition(new THREE.Vector3()).add(new THREE.Vector3(-0.026, 0, 0)));
+  mount.position.add(new THREE.Vector3(-0.03846, -0.006715, -0.002628).applyQuaternion(mount.quaternion)).add(inward);
+  mount.rotateZ(Math.PI / 2);
+  mount.add(gear.sheath.clone());
+  return true;
 }
 
 // char_build.py: char_hero_base sisältää vyön ja huotran omina nahka- ja metallipintoinaan.
@@ -759,7 +843,7 @@ export class Fighter {
   private meleeReady = true;
   private shieldReady = true;
   private helmetVisible = true;
-  private scalp?: THREE.Mesh;
+  private scalp?: THREE.Object3D;
   private helmetLost = false;
   private weaponModel: THREE.Object3D | null = null;
   /** Kävelysauvan liuku otteessa; null muilla aseilla. */
@@ -933,22 +1017,24 @@ export class Fighter {
     // Kirveet ja tikari tulevat omista tiedostoistaan samaan kohtaan (yhden käden aseen malli).
     const handWeaponUrl = axe ? kirveetUrl : dagger ? tikariUrl : null;
     const maleHero = look.character === "hero" && !look.female && !look.traveller;
-    const pilot = look.heroShield2 && maleHero && this.hasShield;
+    const heroine = look.character === "hero" && !!look.female && !look.traveller && !!look.heroBody2;
+    const pilot = look.heroShield2 && (maleHero || heroine) && this.hasShield;
     Promise.all([characterAssets, bodyUrl ? loadGltf(bodyUrl) : null, handWeaponUrl ? loadGltf(handWeaponUrl) : null,
       look.gloves ? loadGltf(glovesUrl) : null, shoes ? loadGltf(shoesUrl).catch(() => null) : null,
       pilot ? loadGltf(heroShieldUrl).catch(() => null) : null,
-      look.heroGear2 && maleHero ? loadHeroGear() : undefined,
+      look.heroGear2 && (maleHero || heroine) ? loadHeroGear() : undefined,
       (look.heroBody2 || look.heroFace2) && maleHero ? loadHeroClothing(look)
         : look.character === "isanta" ? loadGltf(heroGripShieldUrl).then(({ scene }): HeroClothing => ({ gripShield: scene })).catch(() => undefined) : undefined,
       look.character === "pohja" && !look.traveller && look.build !== "kouranen" ? loadGltf(pohjaDressUrl).catch(() => loadGltf(pohjaDressUrl)).catch((e) => {
         console.warn("Pohjan soturien vaatteet eivät latautuneet, käytetään vanhoja.", e);
       }) : undefined,
-      look.character === "urho" ? loadFolkDress("urho", loadGltf) : null])
-      .then(([male, body, axes, gloves, shoeFile, shieldFile, heroGear, clothes, dress, folkDress]) => {
+      look.character === "urho" ? loadFolkDress("urho", loadGltf) : null,
+      heroine ? loadHeroineClothing(look) : undefined])
+      .then(([male, body, axes, gloves, shoeFile, shieldFile, heroGear, clothes, dress, folkDress, heroineClothes]) => {
         if (this.disposed) return;
         const shield = shieldFile?.scene.getObjectByName("shield_hero");
         if (pilot && !shield) console.warn("Hero 2.0 -kilpi puuttuu, käytetään alkuperäistä kilpeä.");
-        this.build(male.scene, body?.scene, axes?.scene, gloves?.scene, shoeFile?.scene, shield, heroGear, clothes, dress?.scene, folkDress);
+        this.build(male.scene, body?.scene, axes?.scene, gloves?.scene, shoeFile?.scene, shield, heroGear, clothes, dress?.scene, folkDress, heroineClothes);
       })
       .catch((e) => console.error("Hahmomallin lataus epäonnistui", e));
     if (spear) debugSpearFighters.add(this);
@@ -970,7 +1056,7 @@ export class Fighter {
   }
 
   private build(source: THREE.Object3D, bodySource?: THREE.Object3D, axeSource?: THREE.Object3D, glovesSource?: THREE.Object3D,
-    shoesSource?: THREE.Object3D, shieldSource?: THREE.Object3D, heroGear?: HeroGear, clothes?: HeroClothing, pohjaDress?: THREE.Object3D, folkDress?: FolkDress | null) {
+    shoesSource?: THREE.Object3D, shieldSource?: THREE.Object3D, heroGear?: HeroGear, clothes?: HeroClothing, pohjaDress?: THREE.Object3D, folkDress?: FolkDress | null, heroineClothes?: HeroineClothing) {
     // Naissankarilla ja Pohjan tanakalla/hoikalla vartalo tulee omasta tiedostostaan, varusteet
     // (aseet, kilvet) miehen tiedostosta. Naisen kypärä tulee miehen tiedostosta, Pohjan vartaloiden omastaan.
     const female = !!(this.look.female && bodySource);
@@ -1041,6 +1127,24 @@ export class Fighter {
     if (elder) this.braceK = 1;
     const hasTunic = clothes && useModular && dressHero(clone, bodyName, clothes);
     if (hasTunic) this.braceK = 1;
+    if (female && heroineClothes && useModular && dressHeroine(clone, bodyName, heroineClothes, this.look)) {
+      this.braceK = 1;
+      this.scalp = clone.getObjectByName("hero_f_cap");
+      const free = clone.getObjectByName(bodyName)!.children.find((o) => o instanceof THREE.Mesh && o.material.name === "C_Skin")!;
+      // Nyrkit ovat samaa ihoa kuin kädet: sävytys kuten vapailla käsillä.
+      const fist = (source: THREE.Object3D, name: string) => {
+        if (!attachPart(clone, source, name, bodyName)) return undefined;
+        const o = clone.getObjectByName(name)!;
+        o.traverse((m) => { if (m instanceof THREE.Mesh) m.geometry = limbsOnly(m.geometry, HEROINE_SKIN) ?? m.geometry; });
+        return o;
+      };
+      const closed = heroineClothes.grip && fist(heroineClothes.grip, "hero_f_grip");
+      if (closed) {
+        this.swordSkin = { free, closed, both: heroineClothes.gripShield && fist(heroineClothes.gripShield, "hero_f_grip_shield") };
+        this.syncSwordSkin();
+      }
+      if (heroGear && attachHeroineGear(clone, rig, heroGear)) equip.sword = heroGear.sword.clone();
+    }
     // Peukalolla ei ole luuta. Miekkakäsi tarvitsee oman, kahvan ympärille veistetyn ihon.
     if (clothes?.grip && useModular) {
       const free = clone.getObjectByName(bodyName)?.children.find(o => o instanceof THREE.Mesh && o.material.name === "C_Skin");
@@ -1062,7 +1166,7 @@ export class Fighter {
       }
     }
     if (clothes?.face && useModular) this.scalp = attachHeroFace(clone, clothes.face, bodyName);
-    if (heroGear && attachHeroGear(rig, clone.getObjectByName(modularBase), heroGear)) {
+    if (heroGear && !female && attachHeroGear(rig, clone.getObjectByName(modularBase), heroGear)) {
       equip.sword = heroGear.sword.clone();
     }
     clone.traverse((o) => {
@@ -1088,6 +1192,11 @@ export class Fighter {
         this.strap.removeFromParent();
         this.strap = clone.getObjectByName("hero_strap") ?? null;
       }
+    }
+    const heroineStrap = clone.getObjectByName("hero_f_strap");
+    if (heroineStrap) {
+      this.strap?.removeFromParent();
+      this.strap = heroineStrap;
     }
     // Kiinnityspisteet luiden lapsina (Blender: build_mounts): lapsi nolla-asennossa on huotrassa tai selässä.
     // Naisen luurangolla pisteet ovat mount_huotra_f ja mount_kilpi_selka_f (char_folk.py: build_hero_f_gear).

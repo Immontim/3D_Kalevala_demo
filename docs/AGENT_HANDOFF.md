@@ -4,14 +4,16 @@ Pelikoodi ja integraatio. Mallit [Blender-handoffissa](BLENDER_HANDOFF.md).
 
 ## Nykytila
 
-2026-12-29 · pohja 7cd8ba9 · codex/kontti (commit: git log -1 -- src/map/farmRaid.test.ts).
-Tarkista merge: git merge-base --is-ancestor codex/kontti origin/main.
-Rannan tietäjän reppuehto ja maatilan testiaikaraja valmiit. Ei deployattu eikä käsin testattu.
-bun run test --maxWorkers=4 (1318), bun run lint, bunx tsc --noEmit ja bun run build OK.
-Seuraavaksi tarkista Pages-ajon maatilatesti. Älä nosta yleistä aikarajaa.
-- **Isän saatto v10.38.01.** Koodi valmis, ei deployattu, omistaja ei ole testannut. `bun run test --maxWorkers=4` (1316),
-  `bunx tsc --noEmit`, `bun run lint`, `bun run build` OK. Selaimessa ajettu koko saatto ja katsottu pihan tilat.
-  `__game.renderBench` 1024 × 768: piha 126 FPS, palava rovio 120+. Katsomatta: naissankari, englanti, muorin puhe 3D:ssä.
+2026-12-29 · pohja main `6504675` · branch `claude/naissankari-2` (tarkista merge: `git merge-base --is-ancestor`).
+
+- **Naissankari 2.0, v10.39.00.** Koodi valmis, ei deployattu, omistaja ei ole testannut. `bun run test --maxWorkers=4` (1324),
+  `bunx tsc --noEmit`, `bun run lint`, `bun run build` OK. Selaimessa kotipiha ja nuotioaukio, ei konsolivirheitä.
+  `__game.renderBench` 1024 × 768: piha 244, aukio 199 FPS, ero mieheen ja `hero=1`:een mittaushajonnan sisällä. Lataus noin +5 Mt.
+  - `fighter.ts`: `loadHeroineClothing`, `dressHeroine`, `attachHeroineGear`. Jos pää tai asu ei lataudu, vanha hahmo jää kokonaan.
+    Rengaspaita pitää vanhan asun, säärisuojat vain vanhat housut. NPC-jousineito ja matkaajat ennallaan.
+  - [Mallit](BLENDER_HANDOFF.md), [vertailu ja viat](HERO_2_HANDOFF.md#naissankari).
+- Maatilan aikataulutestillä on 30 s aikaraja. Älä nosta yleistä aikarajaa.
+- **Isän saatto v10.38.01.** Koodi valmis, ei deployattu, omistaja ei ole testannut. Katsomatta: naissankari, englanti, muorin puhe 3D:ssä.
   - Tila `map/homeFather.ts` (`fatherState`: covered/taken/scattered/buried), säännöt `world/homeDialogue.ts`, tekstit `burialText.ts`.
     Kello alkaa kodista lähdöstä (`home.leftAt`); vanhassa tallennuksessa seuraavasta 3D-käynnistä. Riekaleet poistaa vasta lähtö.
   - Kulku `engine/burial.ts`: keräily alkaa itsestään kotiin tultua (`homeState.rite`), mitään ei tallenneta ennen aamua. `homeBurial` (`world.ts`) rakennetaan latauksessa vain, kun
@@ -25,7 +27,6 @@ Seuraavaksi tarkista Pages-ajon maatilatesti. Älä nosta yleistä aikarajaa.
     koska `world.ts` ajetaan ennen tallennuksen lukua. Isännän keihäsotteet `ELDER_HOLD` (paksu liivi).
   - Savutesti `?scene=yard&raid=attack|won|lost&sword=1&raiders=N&isanta=1`, `__game.farmRaid`.
 - **Polkujen eläimet v10.36.00.** `engine/pathWildlife.ts`. Pako ja saaliin keruu käsin testaamatta. Polun kyy ei muuta suon lippuja.
-
 - **Three.js 0.188 (v10.32.01).** `ambientReflection.ts` poistaa `HemisphereLight`in heijastuksen sävyttimestä, jotta valaistus
   pysyy ennallaan (testi vahtii). `updateWorldMatrix`in korvaava metodi välittää `force`n ja palautusarvon (`HalfBone`).
 
@@ -41,7 +42,7 @@ Seuraavaksi tarkista Pages-ajon maatilatesti. Älä nosta yleistä aikarajaa.
 - **Kaatuminen ja herääminen v10.30.00.** Omistaja ei ole testannut. Säännöt `map/defeat.ts` (`applyDefeat` = yksi tallennus),
   tila `CampaignState.wake` ja `stolenGear`, 3D `engine/defeat.ts` ja `engine/wake.ts`, puhe `world/wakeDialogue.ts`.
   Suora avaus ilman `return=map&site=` jää uusintayritykseen (R).
-- **Hiivintä v10.26.00** Omistajan testi puuttuu. Rinteet ja naishahmon helma katsomatta.
+- **Hiivintä v10.26.00** Omistajan testi puuttuu. Rinteet ja naissankarin uusi helma katsomatta.
 - **Taistelu** Omistajan testi puuttuu. [Iskut](HERO_2_HANDOFF.md#pisto-ja-sivuisku) ja
   [taisteluaskel](HERO_2_HANDOFF.md#taisteluaskel). `foeDistance` ei huomioi karhua, sikaa eikä Louhea.
 - **Muorin sydänliemi ja Karvakorvan kaveri.** Omistaja ei ole testannut. `herbs.freshTea` on eri lippu kuin suolaulun

@@ -4,6 +4,7 @@ Uusin ylimpänä. Rinnakkaisissa brancheissa tehdyillä töillä voi olla sama n
 
 | Versio | Päivä | Muutos |
 | --- | --- | --- |
+| v10.39.00 | 2026-12-29 | **Naissankarilla on uusi Hero 2.0 -ulkoasu.** Uudet kasvot, vaalea letti, huopalakki, harmaa mekko nauhoineen, tumma hartiaviitta hevosenkenkäsoljella, vyö ja puukko sekä sääriliinat. Käsi puristuu nyt miekan ja kilven kahvaan, ja miekka, huotra ja kilpi ovat samat kuin miessankarilla. Rengaspaidan kanssa näkyy uusi pää mutta vanha asu. `hero=1` näyttää alkuperäisen hahmon. |
 | v10.38.03 | 2026-12-29 | Rannan tietäjä tarjoaa konttia vain reputtomalle. Korjattu pelin versionumero ja annettu maatilan aikataulutestille 30 sekuntia karttojen luontiin. |
 | v10.38.02 | 2026-12-29 | Alkuvideo ja tulevat välivideot mahtuvat selainikkunaan kuparikehyksessä. Ohita-painike on kuvan alla. |
 | v10.38.01 | 2026-12-29 | **Isän saaton alku löytyy.** Kun muori on antanut eväät, halot, tuohet ja rantakivet voi kerätä heti kotiin tultua, ja peli kertoo saapuessa mistä ne löytyvät. Ennen ne tulivat näkyviin vasta, kun isän luona valitsi rovion kokoamisen. Kotirannan halkopino on siirretty palaneen talon seinältä pihan itälaidalle männyn luo. |

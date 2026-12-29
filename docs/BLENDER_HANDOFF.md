@@ -6,7 +6,13 @@ Kanoninen Blender-mallien ja asset-putkien nykytila. Pidä tämä alle noin
 
 ## Nykytila
 
-Päivitetty 2026-12-29 (Claude, `claude/maatilan-hyokkays`, tarkista merge-tila).
+Päivitetty 2026-12-29 (Claude, `claude/naissankari-2`, tarkista merge-tila).
+
+- **Naissankari 2.0** (pelissä v10.39). Aja `hero_f_grip.py`, `hero_f_dress.py` ja sitten `hero_f_face.py` (letti lepää vaatteilla), kukin alle minuutti.
+  `hero_f_dress.glb` (2,6 Mt: `_dress`, `_trousers`, `_wraps`, `_belt`, `_cape`, `_strap`), `hero_f_face.glb` (2,0 Mt: `_face`, `_hair`, `_cap`),
+  `hero_f_grip.glb` ja `hero_f_grip_shield.glb`. Koko hahmo kilven kanssa 68 000 kolmiota kuten miehellä. Pohjana hero-, `folk_dress`- ja `pohja_dress`-skriptit
+  korvauksilla, joten niiden muutos voi pysäyttää ajon. Painot on sovitettu 121 pelin asentoon (`hero_f_poses.json`); `hero_f_dress.py -- mittaa`
+  kertoo housujen läpimenon helmasta (enintään 4 mm). `hero_f_view.py` renderöi asennot. [Viat](HERO_2_HANDOFF.md#naissankari).
 
 - **Vanha isäntä** (pelissä v10.37). `isanta.py` → `isanta.glb` (6,2 Mt, 105 000 kolmiota, noin 10 s; vertailu
   `isanta_preview.py -- isanta|hero [näkymä] [eteen|ylös|sivulle]`). Pää, tukka ja tunika tulevat hero-skripteistä nimetyillä
@@ -51,7 +57,7 @@ Päivitetty 2026-12-29 (Claude, `claude/maatilan-hyokkays`, tarkista merge-tila)
 - **Tikari** tikari.py → tikari.glb, 0,377 m, 506 kolmiota. Ote origossa, terä −Y (glTF +Z), särmä +X.
 - **Kengät** shoes.py → shoes.glb, kengat_hero / kengat_f luurangoissa RIG_characters / RIG_f,
   5 550 kolmiota/pari, K_Nahka. Painot lähimmästä vartalopinnasta. Kääre nousee varren yli ≤ 14 mm
-  miehen nilkan koukistuessa. Naista ei ole nähty liikkeessä.
+  miehen nilkan koukistuessa.
 
 - **Louhen rumpu ja leikkeet** (v09.27): `louhi_drum.py`, `louhi_clips.py` (`characters.blend`in kopiolla, helmaluut) →
   `louhi.glb` (2,2 Mt); `rumpu`-osuma 0,52 s. Kantaiskussa kenkä näkyy helman alta. Manan laulu: `levitys` 2,8 s ja
@@ -116,18 +122,13 @@ Päivitetty 2026-12-29 (Claude, `claude/maatilan-hyokkays`, tarkista merge-tila)
   lapseksi nollasijaintiin ja -kiertoon. `char_hero_hihna` (72 kolmiota) on kilven kantohihna; `char_`-alkuisena
   `Fighter.build` poistaa sen, rauhassa se jätetään näkyviin. Kypärä on oma kappaleensa.
 - **Otekanavat** (lepoasento, Blenderin koordinaatit; peliin x, z, -y): tietäjän koverrettu nyrkki käy `GRIP_P`/`GRIP_D`lla
-  (`char_build.py`, pelissä `GRIP_CHANNEL`). Jousineidon nyrkkiä ei ole koverrettu (`carve=False`), ja sormet taipuvat
-  vasta kärjistä, joten miekkakäsi näyttää avoimelta: tarvitaan oma otekäsi kuten `hero_grip`. Vasen kanava on arvio:
+  (`char_build.py`, pelissä `GRIP_CHANNEL`). Jousineidon omaa nyrkkiä ei ole koverrettu. Vasen kanava on arvio:
   piste (0,385; -0,058; 0,769), suunta (-0,283; -0,795; -0,537), oikea peilikuva x:n suhteen. Kahva uppoaa nyrkkiin.
 - **Sormiluut** (`char_rig.py`: `finger_setup`, `add_fingers`): `finger1..3_L/R` molemmilla luurangoilla, lepo nyrkki,
   luun paikallinen Z koukistaa (avautuu +1,25/+1,5/+0,9 rad). Neljä sormea liikkuu levynä, peukalo jää `hand_*`lle.
-- **Naissankarin varusteet** (`char_folk.py`: `build_hero_f_gear`, vakiot `HERO_F_*`; 12-12): `char_jousineito_huotra`
-  (lantioon, `SHEATH_TOP_F`), `_hihna` (`strap_parts(off=0,07)`), `_viini` (selkäviini omana solmunaan, 202 kolmiota;
-  peli piilottaa sen kilven ollessa selässä, koodi AGENT_HANDOFF) sekä tyhjät `mount_huotra_f` (lantioluu) ja
-  `mount_kilpi_selka_f` (rintaluu; (0; 0,205; 1,17), alareuna 0,16 rad taaksepäin). `char_jousineito_base`ssa ei ole
-  viiniä ja olkaviitta on selässä enintään 4 cm vartalosta (`mantle_parts(back_clear)`); NPC-jousineito ennallaan.
-  Kilven väli vartaloon, rengaspaitaan ja hihnaan ≥ 1,3 cm levossa ja kävelyn/juoksun ääriasennoissa (vienti:
-  `build_hero_f_gear` + `build_jousineito_modular` + `export_folk`). Huotra menee kävellessä reiden läpi kuten miehen.
+- **Naissankarin vanhat varusteet** (`char_folk.py`: `build_hero_f_gear`, `HERO_F_*`): `char_jousineito_viini` (selkäviini) ja tyhjät
+  `mount_huotra_f` (lantioluu) ja `mount_kilpi_selka_f` (rintaluu) ovat yhä käytössä. `_huotra` ja `_hihna` näkyvät vain `hero=1`:llä.
+  Vienti: `build_hero_f_gear` + `build_jousineito_modular` + `export_folk`. Huotra menee kävellessä reiden läpi kuten miehen.
 - **Hävitetty ranta** (`lakeruin.glb`, `lakeruin.py`, lukee `lakeside.py`).
 - **Kalmisto** (`assets/cairnfield.glb`, 5,0 Mt; `cairnfield.py`, taustalla, lukee ensin `homestead.py`:n ja
   `household.py`:n; `trees.py` omaan nimiavaruuteensa; esikatselu `KALEVALA_PREVIEW`): `kuppikivi` (26 000 kolmiota;
@@ -144,7 +145,7 @@ Päivitetty 2026-12-29 (Claude, `claude/maatilan-hyokkays`, tarkista merge-tila)
   kokonaisen hahmon, joten `characters.glb` on 7,1 Mt ja `villagers_f.glb` 5,0 Mt. Base = asu ilman rengaspaitaa ja
   kenkiä (paljas jalkaterä `foot_skin_parts`, vyön `flange` estää leijumisen); naisen rengashelma on jokaisella
   säteellä ≥ 1,2 cm tunikan helman ulkopuolella. Tarkistus `char_modular_check.py`.
-- **Naissankarin helma** (`jousi_skirt.py`, pelkkä Python ja numpy, noin 2 min; asennot `jousi_poses.json`): painottaa valmiin
+- **Naissankarin vanha helma** (`jousi_skirt.py`, näkyy rengaspaidan kanssa, pelkkä Python ja numpy, noin 2 min; asennot `jousi_poses.json`): painottaa valmiin
   `villagers_f.glb`:n `_base`- ja `_mail`-helmat pelin asennoista ja tekee lahkeen alaosan uudelleen. Pohja commitista `66005e6`:
   **jos `char_folk.py` vie tiedoston uudelleen, vaihda pohja ja aja tämä perään.** Reisi ≤ 0,6 cm helmasta läpi (juoksu).
 - **Pihapiiri** (`homestead.py` → `build_homestead()`). Kuoppatalon kulkukuilun mitat myös `src/world.ts`:ssä.

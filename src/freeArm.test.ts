@@ -69,10 +69,11 @@ function buried(f: Fighter) {
   return { hand: deep(hand), fore: deep(fore), n: [torso.length, hand.length, fore.length] };
 }
 const LOOKS: [string, FighterLook][] = [["tanakka", { character: "pohja", build: "tanakka", loadout: "sword" }], ["tanakka ja rengaspaita", { character: "pohja", build: "tanakka", loadout: "sword", ringMail: true }], ["vanha pohjalainen", { character: "pohja", loadout: "sword" }], ["hoikka", { character: "pohja", build: "hoikka", loadout: "sword" }],
-  ["urho", { character: "urho", loadout: "sword" }], ["mies", { character: "hero", loadout: "sword", heroGear2: true, heroBody2: true, heroFace2: true }]];
+  ["urho", { character: "urho", loadout: "sword" }], ["mies", { character: "hero", loadout: "sword", heroGear2: true, heroBody2: true, heroFace2: true }],
+  ["naissankari", { character: "hero", female: true, loadout: "sword", heroGear2: true, heroBody2: true, heroFace2: true }]];
 
 it.each(LOOKS)("vapaa käsi ei uppoa vartaloon valmiudessa eikä iskusta palatessa: %s", async (name, look) => {
-  const f = await ready(look), slack = name === "mies" ? 0.05 : 0;
+  const f = await ready(look), slack = name === "mies" ? 0.05 : name === "naissankari" ? 0.01 : 0;
   f.setFoeDistance(2);
   for (let i = 0; i < 60; i++) f.animate(POSES.guard, 8, 1 / 60, 0);
   const guard = buried(f);
