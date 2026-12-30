@@ -1051,6 +1051,17 @@ export class Fighter {
   fall = 0; // 0..1 kaatuminen
   /** Asento, johon hahmo kaatuu. Valitaan kuolinhetkellä (setFallen). */
   fallen: FallenPose = FALLEN[0];
+  private wound: "sit" | "lie" | "dead" | null = null;
+  private woundTime = 0;
+  private collapse = 0;
+  private woundGear: THREE.Object3D[] = [];
+  private bloodPatch?: THREE.Object3D;
+
+  get tendingWound() { return this.woundTime > 0; }
+
+  setWoundPose(pose: "sit" | "lie" | "dead" | null) {
+    this.wound = pose;
+  }
 
   constructor(readonly look: FighterLook) {
     this.hasShield = look.loadout === "sword_shield";
@@ -1165,7 +1176,8 @@ export class Fighter {
         if (/^(sword|spear|shield_|helmet_|char_)/.test(n)) child.removeFromParent();
         continue;
       }
-      if (n.startsWith("char_") && (traveller ? !child.visible : !keep.has(n))) child.removeFromParent();
+      if (traveller && n === `${bodyPrefix}_veri`) this.bloodPatch = child;
+      else if (n.startsWith("char_") && (traveller ? !child.visible : !keep.has(n))) child.removeFromParent();
       if (/^(sword|spear|shield_)/.test(n)) { equip[n] = child; child.removeFromParent(); }
       if (n.startsWith("helmet_") && n !== helmetName) child.removeFromParent();
     }
@@ -1246,6 +1258,11 @@ export class Fighter {
     });
     this.body.add(clone);
     this.rig = rig;
+    if (traveller) {
+      clone.traverseVisible((o) => {
+        if (o.name === "kasikori" || o.name === `${bodyPrefix}_kontti` || o.name === `${bodyPrefix}_nyytti`) this.woundGear.push(o);
+      });
+    }
     this.strap = rig.getObjectByName(strapName) ?? null;
     if (hasTunic && clothes.tunic && this.strap instanceof THREE.Mesh) {
       const leather = this.strap.material;
@@ -2589,6 +2606,91 @@ export class Fighter {
     }
   }
 
+  /** Polvet joustavat, vasen käsi ottaa painon vastaan, oikea jää painamaan haavaa.
+   * Sama rata takaisin noustessa. Kuoleva lysähtää siitä asennosta, jossa oli. */
+  private applyWound(dt: number) {
+    if (!this.rig) return;
+    const { lerp, smoothstep, clamp } = THREE.MathUtils;
+    const target = !this.wound ? 0 : this.wound === "sit" ? 1.3 : 2.2;
+    const dying = this.wound === "dead";
+    this.woundTime += clamp(target - this.woundTime, -dt, dt * (dying ? 1.9 : 1));
+    if (dying) this.collapse = Math.min(1, this.collapse + dt / 0.62);
+    const t = this.woundTime;
+    // Kontti tai nyytti ei mahdu selän alle, eikä kori voi jäädä tukikäteen.
+    for (const o of this.woundGear) o.visible = t < 0.2;
+    if (this.bloodPatch) this.bloodPatch.visible = t >= 0.2;
+    if (this.weaponModel) {
+      if (t >= 0.2) this.weaponModel.visible = false;
+      else this.applyEquipmentCarry();
+    }
+    if (!t) return;
+    this.body.rotation.set(0, 0, 0);
+    this.body.position.y = 0;
+    const sit = smoothstep(t, 0.18, 1.3);
+    const lie = smoothstep(t, 1.3, 2.2);
+    const limp = smoothstep(this.collapse, 0, 1);
+    const breath = (1 - limp) * Math.sin(this.idleT * 3.8);
+    const weight = smoothstep(t, 0, 0.45);
+    // Sekoitus taisteluasennosta hahmon omassa koordinaatistossa.
+    const rot = (x: number, y = 0, z = 0) => new THREE.Quaternion().setFromEuler(eul.set(x, y, z, "YXZ"));
+    const put = (name: BoneName, q: THREE.Quaternion) => {
+      const b = this.bones.get(name)!;
+      if (weight < 1) q.slerp(qB.copy(b.world).multiply(qC.copy(b.canon).invert()), 1 - weight);
+      this.setBone(name, q);
+    };
+    const hips = lerp(-1.04 * sit, -Math.PI / 2, lie);
+    const lean = 0.4 * Math.sin(sit * Math.PI) - 0.48 * sit;
+    const thickBuild = this.look.character === "kulkukauppias" || this.look.character === "isanta";
+    const pitch = lerp(lean, -1.32 - (thickBuild ? 0.31 : 0.35) * limp, lie) + breath * 0.022;
+    const chest = rot(pitch, 0.06 * (1 - lie), -0.07 * (1 - lie));
+    const head = chest.clone().multiply(rot(0.52 - 0.27 * lie - limp * 0.32 + breath * 0.04, -0.26 - limp * 0.78, 0.08));
+    put("hips", rot(hips));
+    put("spine", rot(lerp(hips, pitch, 0.7)));
+    put("chest", chest.clone());
+    put("neck", chest.clone().slerp(head, 0.5));
+    put("head", head);
+
+    const shoulder = new THREE.Quaternion(), elbow = new THREE.Quaternion();
+    this.twoBone(ORIGIN, new THREE.Vector3(0.11, -0.255, thickBuild ? 0.245 : 0.2), new THREE.Vector3(-0.65, -1, -0.42), shoulder, elbow);
+    shoulder.premultiply(chest).slerp(rot(-1.41, 0.1, -0.66), limp);
+    elbow.premultiply(chest).slerp(rot(-1.78, 0.1, -0.66), limp);
+    put("upper_arm_R", shoulder);
+    put("forearm_R", elbow.clone());
+    put("hand_R", elbow);
+    const skirt = this.look.character === "matkanainen";
+    const support = lerp((skirt ? 0.95 : 0.86) * sit, -1.2 - 0.19 * limp, lie);
+    // Tukikäsi liukuu sivulle ennen kuin selkä laskeutuu maahan.
+    const sweep = Math.sin(Math.PI * lie);
+    const reach = 0.33 + 0.42 * lie + sweep * (1.46 - 0.73 * sweep - 0.31 * lie);
+    put("upper_arm_L", rot(support, 0, reach));
+    put("forearm_L", rot(support - 0.18, 0, reach));
+    put("hand_L", rot(support - 0.18 + 0.72 * sit * (1 - lie), 0, reach));
+
+    // Nilkat pysyvät alustalla. Kantapäät liukuvat eteen vasta viimeisessä vaiheessa.
+    const [upper, lower] = this.legDir;
+    const a = this.legLen[0] * Math.hypot(upper.y, upper.z);
+    const b = this.legLen[1] * Math.hypot(lower.y, lower.z);
+    const height = lerp(this.hipsBase.y, 0.151, sit);
+    const back = 0.35 * sit;
+    this.rig.position.lerp(vTmp.set(0, height - this.hipsBase.y, -back), weight);
+    for (const side of ["L", "R"] as const) {
+      const left = side === "L";
+      const stretch = lerp(left || skirt ? 0.97 : 0.8, 0.99, lie);
+      const z = lerp(back, (a + b) * stretch, smoothstep(sit, 0.45, 1));
+      // Kantapää tarvitsee enemmän tilaa juuri ennen kuin jalkaterä nousee pystyyn.
+      const heel = skirt ? 0 : (left ? 0.006 : 0.022) * (1 - lie) * smoothstep(sit, 0.61, 0.84);
+      const y = height + this.hipJoint.y * Math.cos(hips) - this.footRestY + 0.012 * smoothstep(sit, 0.75, 1) - heel;
+      const d = clamp(Math.hypot(y, z), 0.1, a + b - 0.001);
+      const thigh = -Math.atan2(z, y) - Math.acos((a * a + d * d - b * b) / (2 * a * d));
+      const shin = thigh + Math.PI - Math.acos((a * a + b * b - d * d) / (2 * a * b));
+      const turn = (left ? 1 : -1) * (skirt ? 0.03 : 0.13) * sit;
+      put(`thigh_${side}`, rot(thigh + Math.atan2(upper.z, -upper.y), turn));
+      put(`shin_${side}`, rot(shin + Math.atan2(lower.z, -lower.y), turn));
+      put(`foot_${side}`, rot(Math.min(0, shin * 0.92), turn * 2, turn * (1 + limp)));
+    }
+    eul.order = "XYZ";
+  }
+
   /** Liu'uttaa asentoa kohti kohdeasentoa. rate = kuinka nopeasti (1/s). */
   animate(target: Pose, rate: number, dt: number, moveSpeed: number, sneaking = false) {
     let k = 1 - Math.exp(-rate * dt);
@@ -2737,6 +2839,7 @@ export class Fighter {
     this.body.rotation.y = this.fallen.bodyYaw * this.fall;
     this.body.position.y = tip * this.fallen.lift;
     this.apply();
+    if (this.wound || this.woundTime > 0) this.applyWound(dt);
     const cs = this.combatStep;
     const landed = this.sidestep || this.fall > 0 || speed <= G.startSpeed ? null
       : this.stepping ? (cs.front.landed ? "R" : cs.rear.landed ? "L" : null)

@@ -11,19 +11,10 @@ Poista valmistunut kohta tai jätä siitä vain puuttuva osa. Kirjaa toteutus [v
 
 ## Sankarin teot ja niiden seuraukset
 
-### Haavoittuneiden hoito pelastustaistelun jälkeen
+### Avun hakeminen haavoittuneelle
 
-Matkalainen voi selvitä väijytyksestä nuoli kyljessään ja silti kiittää sankaria
-kuin terve. Säilytä vamman tila taistelusta keskusteluun. Päätä erikseen, mitä
-tapahtuu, jos pelaaja lähtee ja kohtaa saman henkilön myöhemmin.
-
-- Näytä osuma ja vamman vakavuus. Hahmo pitelee kipeää kohtaa, ontuu, seisoo vaivoin
-  tai istuu tai makaa. Nuoli pysyy näkyvissä, kunnes se irrotetaan.
-- Anna pelaajan poistaa nuoli ja käyttää jousineidon hoidosta tuttua verenseisautuslaulua.
-  Ratkaise, missä järjestyksessä ne tehdään. Sovita kiitos, puhe ja liike vointiin.
-  Parantunut voi palata tavallisiin askareisiinsa.
-- Pidä pelastaminen ja hoito eri tekoina. Pelastuksesta saa jo kokemusta.
-  Harkitse hoidosta erillistä kokemusta tai mainetta, jonka voi ansaita vain kerran.
+Avun hakemista voi luvata. Harkitse myöhemmin, tavoittaako apu kulkijan ja kuuleeko
+sankari seurauksista. Polkuväijytykseen ei voi palata.
 
 ### Taistelutahto, pako ja antautuminen
 

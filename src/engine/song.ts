@@ -29,7 +29,9 @@ export interface SongLesson {
   npcId: string;
   name: string;
   /** Laulu ilman opettajaa (isän saatto): kutsuja hoitaa seuraukset eikä dialogi avaudu. */
-  done?: () => void;
+  done?: (hits: number) => void;
+  /** Pelastetulle laulettu säe ei kuluta taistelun lauluvoimaa. */
+  care?: boolean;
 }
 
 export function gainSongPower(amount: number) {
@@ -210,7 +212,7 @@ export function startLesson(id: SongId, lesson: SongLesson) {
 
 export function startSong(id: SongId, lesson: SongLesson | null = null) {
   const verses = SONGS[id].verses;
-  g.songPower = 0; // voima kuluu kokonaan, kävi laululle miten tahansa
+  if (!lesson?.care) g.songPower = 0; // voima kuluu kokonaan, kävi laululle miten tahansa
   sfx.startDrone();
   const tracks = [$("track0"), $("track1")];
   tracks.forEach((track) => track.replaceChildren());
@@ -238,7 +240,7 @@ export function startSong(id: SongId, lesson: SongLesson | null = null) {
   $("song").classList.toggle("strength", id === "strength");
   $("song").classList.toggle("fury", id === "fury");
   $("songHint").textContent = [
-    t(id === "burial" ? "burial.songHint" : lesson ? "song.lesson.hint" : "song.rhythmHint"),
+    t(lesson?.care ? "care.hint" : id === "burial" ? "burial.songHint" : lesson ? "song.lesson.hint" : "song.rhythmHint"),
     notes.some((n) => n.kind === "rival") ? t("song.rivalHint") : "",
     notes.some((n) => n.kind === "bonus") ? t("song.bonusHint") : "",
   ].filter(Boolean).join(" ");
@@ -359,7 +361,7 @@ export function closeSong(instant = false) {
  */
 export function endLesson(id: SongId, lesson: SongLesson, success: boolean, hits: number) {
   closeSong();
-  if (lesson.done) { lesson.done(); return; }
+  if (lesson.done) { lesson.done(hits); return; }
   g.encounter.onLessonEnd?.(id);
   const posted = worldRuntime().post({ type: "song.performed", songId: id, context: "lesson", success, hits, sceneId: ARENA });
   const messages = posted.result.messages;

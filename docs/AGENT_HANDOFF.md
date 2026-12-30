@@ -4,15 +4,18 @@ Pelikoodi ja integraatio. Mallit [Blender-handoffissa](BLENDER_HANDOFF.md).
 
 ## Nykytila
 
-2026-12-29 · pohja main `0ce6e58` · branch `claude/sumuaanten-lahde` (tarkista merge: `git merge-base --is-ancestor`).
+2026-12-30 · pohja main `8cb2fc4` · `codex/rescue-care` (tarkista merge komennolla `git merge-base --is-ancestor HEAD origin/main` tuoreen fetchin jälkeen).
 
-- **Sumun äänet v10.41.00.** Koodi valmis, ei deployattu, omistaja ei ole kuunnellut. Testit (1330), lint, build OK. Tasot ja arvonta `ambience.ts`, soitto `audio.ts`
-  (`updateAmbientEvents`), käytössä kun `environment.mist` (Louhen kalmistolla aina). Savutesti `?scene=…&mist=1`.
-- **Sankarien rengaspaidat v10.40.00.** Koodi valmis, ei deployattu, omistaja ei ole testannut. Koko taistelua ei pelattu.
-  - `fighter.ts`: `HERO_MAIL` (sävyt), `heroMailMaterial`, `dressHero`, `dressHeroine`. `FighterLook.fineMail` tulee varusteesta `fine_ring_mail`
-    (`scene3d.ts`, `loot.ts`, `pauseMenu.ts`). Jos paita ei lataudu, vanha paita jää vanhan asun päälle.
-- **Naissankari 2.0, v10.39.00.** Omistaja ei ole testannut. Jos pää tai asu ei lataudu, vanha hahmo jää kokonaan. Säärisuojat pitävät vanhat
-  housut. NPC-jousineito ja matkaajat ennallaan. [Mallit](BLENDER_HANDOFF.md), [vertailu ja viat](HERO_2_HANDOFF.md#naissankari).
+- **Pelastettujen hoito v10.42.00.** Koodi valmis, ei deployattu. Omistaja ei ole käsin testannut.
+  `bun install --frozen-lockfile`, `bun run test --maxWorkers=4` (1341), `bun run lint`, `bun run build` OK (pakettikokovaroitus).
+  @Browser 1280×720, väliaikainen tallentamaton koe määrätyillä HP:illa ja riimutuloksilla.
+  Matkamies parani, isäntä menehtyi, kauppias kuuli avunhakulupauksen. `renderBench(20)` 60/111/107 FPS. Myös nuoliosuma, J ja irrotus OK. Koko taistelua ei pelattu.
+  `rescueCare.ts`, `engine/care.ts`, `engine/dialogue.ts`. Yritykset käyntikohtaisia, eloon jääneet tilalliset toipuvat seuraavaksi käynniksi.
+  Pysyvät kuolemaliput tilalla. `healer.praise` varaus tietäjämaineelle, `rewardOnce` henkilöittäin. Avunhaku vain repliikki.
+  `Fighter.applyWound` käyttää nykyisiä luurankoja. Tarkastaja hylkäsi ensin leijuvat jalat ja maahan uppoavan tukikäden, hyväksyi korjauksen.
+  Kantamukset ja aseet piilossa maassaolon ajan, helma voi leikata maata. Rinteet katsomatta.
+- Sumun äänet omistajalta kuuntelematta (`?scene=yard&mist=1`). Sankarien hieno rengaspaita `fine_ring_mail`, `FighterLook.fineMail`.
+  Jos naissankarin pää tai asu ei lataudu, vanha hahmo jää. [Viat](HERO_2_HANDOFF.md#naissankari).
 - Maatilan aikataulutestillä on 30 s aikaraja. Älä nosta yleistä aikarajaa.
 - **Isän saatto v10.38.01.** Koodi valmis, ei deployattu, omistaja ei ole testannut. Katsomatta: naissankari, englanti, muorin puhe 3D:ssä.
   - Tila `map/homeFather.ts` (`fatherState`: covered/taken/scattered/buried), säännöt `world/homeDialogue.ts`, tekstit `burialText.ts`.
@@ -31,14 +34,9 @@ Pelikoodi ja integraatio. Mallit [Blender-handoffissa](BLENDER_HANDOFF.md).
 - **Three.js 0.188 (v10.32.01).** `ambientReflection.ts` poistaa `HemisphereLight`in heijastuksen sävyttimestä, jotta valaistus
   pysyy ennallaan (testi vahtii). `updateWorldMatrix`in korvaava metodi välittää `force`n ja palautusarvon (`HalfBone`).
 
-- **Pääleiri, Kouranen, Vihan Vimma ja siskon pelastus v10.32.00.** Omistajasta helpompi kuin Louhi;
-  v10.33.00:n kovennettua vaikeutta ei ole pelattu.
-  Suunnitelma ja päätökset [FINAL_CAMP.md](FINAL_CAMP.md). Kohtaus `raidercamp` (`raiderCampLayout.ts`), kulku `finalCamp.ts`
-  (puhdas tilakone) + `engine/finalCamp.ts`, tietäjä `kouranenFire.ts`, `kouranenSong.ts`, `engine/kouranen.ts`, `fireRun.ts`,
-  loppu `map/homecoming.ts` + `engine/homecoming.ts`, tekstit `finalCampText.ts`. Liput `camp.awake`, `camp.cleared`,
-  `final.homecoming`. Vihjeleirit ovat yhä `clearing`. `ai.guide` = reitti esteiden ohi, `ai.caster` = oma toiminta,
-  `ai.flee` = väistö. Älä vaihda nuotion `light.visible`-arvoa (varjostimet käännetään uudelleen): käytä `campFireStrength`iä.
-  Debug `__game.camp` (`state`, `down("gate")`, `fire()`, `long()`). Katsomatta: naissankari ja englanti.
+- **Pääleiri** [päätökset](FINAL_CAMP.md). Kovennusta ei ole pelattu. `raidercamp`, `finalCamp.ts`, `engine/kouranen.ts`,
+  `camp.awake`, `camp.cleared`, `final.homecoming`. Vihjeleirit ovat `clearing`. Säädä nuotiota `campFireStrength`illä, älä vaihda
+  `light.visible`a (varjostimet käännetään uudelleen). Debug `__game.camp`.
 - **Kirousten poisto** `world/curseDialogue.ts`, `engine/curseRite.ts`. Omistaja ei ole testannut.
 - **Kaatuminen ja herääminen v10.30.00.** Omistaja ei ole testannut. Säännöt `map/defeat.ts` (`applyDefeat` = yksi tallennus),
   tila `CampaignState.wake` ja `stolenGear`, 3D `engine/defeat.ts` ja `engine/wake.ts`, puhe `world/wakeDialogue.ts`.
@@ -51,36 +49,19 @@ Pelikoodi ja integraatio. Mallit [Blender-handoffissa](BLENDER_HANDOFF.md).
 - **Vaatteet** Omistajan testi puuttuu. [Kylä ja matkaväki](VILLAGE_DRESS_GOAL.md#tulokset),
   [Pohja](POHJA_WARRIORS.md#vaatteet-v101700). Naiset eivät saa laulaa kädet levällään.
 
-- **Louhen taistelu ja manan laulu v10.16.00** (`?scene=cairnfield`). Omistaja ei ole testannut.
-  - Kulku `engine/louhi.ts` + `louhiMove.ts` (`LOUHI_POST`), rytmi `louhiEncounter.ts` (`tick.gameNow`),
-    säe `witchVerseLogic.ts` + `engine/witchVerse.ts`, keho `clipVillager.ts`.
-  - Manan laulu `manaSong.ts` (puhdas) + `engine/manaVerses.ts`: soturien kaaduttua kädet leviävät 2,8 s. Jos
-    `song.sleep.learned`, Pohjolan uni aukeaa ilman laulun voimaa ja etäisyysrajaa, seassa 4 Louhen riimua. Muuten tai
-    hävittyä 8 säettä à 1,8 s (pelin aikaa); pako polunsuusta, muuten kuolema ja `pohja_breath`.
-  - Louhen riimuun osuminen vie seuraavan oman riimun (`stolenNote`). Koukut `songPattern`, `songListener`, `songBlocked`,
-    `onPlayerSongEnd` (`engine/encounter.ts`). Bonusriimut (`bonusPower`) eivät ole vielä missään kohtaamisessa.
-  - Savutesti `__game.louhi` (`state`, `body`, `provoke()`, `drum()`, `act("mana")`), `__game.beat(rata)`,
-    `__game.view(...)`; taustapaneelissa `autoPause(false)` ja `tick(n)`. `louhi.banished` jää tallennukseen: nollaa ennen uutta koetta.
-  - Suolaulun rummutus ja riimuvitjan lausahdus soivat pelin tilan tahdissa (`audio.ts` `follow`, `loop.ts`). `shaman-drum.mp3`
-    on `bogCastSeconds`in mittainen, `chantSeconds` = lausahdusten kesto iskuun: vaihda äänite ja luku yhdessä.
-    Lausahdus kulkee reaaliajassa, isku ja vitja pelin ajassa. Rummuniskun ja laulurummun lisenssit vahvistamatta (`CREDITS.md`).
+- **Louhi** `?scene=cairnfield`, `engine/louhi.ts`, `manaSong.ts`, `engine/manaVerses.ts`. Unilaulu aukeaa manauksessa
+  ilman voima- ja etäisyysrajaa. Muuten 8 säettä à 1,8 s ja pako polunsuusta. `bonusPower` ei käytössä.
+  `__game.louhi`, `__game.beat(rata)`, `__game.view(...)`, taustalla `autoPause(false)` ja `tick(n)`. Nollaa `louhi.banished` ennen uusintaa.
+  `shaman-drum.mp3` kestää `bogCastSeconds`, `chantSeconds` vaihdetaan äänitteen kanssa. Lausahdus reaaliajassa, isku ja vitja
+  pelin ajassa. Rummuniskun ja laulurummun lisenssit vahvistamatta (`CREDITS.md`).
 - **Laulun pystyradat v10.27.00 ja rumpu v10.35.00.** Omistaja ei ole testannut. `songLogic.ts`, `engine/song.ts`.
   `SONG.drumLength` pidetään riimuvälin ja parien välin välissä (testi). Rata 0 = vasen, 1 = oikea. `HERO_SHIFT` seuraa
   laulukameraa. Kokeilu `__game.songPattern({ own, rival, bonus })`.
 - **Taistelun äänet** `combatSounds.ts`, `tools/combat-sounds.py <ffmpeg>`. Kuuntelutesti avoinna.
-- **Uuden matkan alku, vaiheet 1–4 (v10.09–v10.12).** Omistaja ei ole testannut. Paikat
-  `home`, `muori` ja `herbbog` vain uudella matkalla (`placement.ts`, `withHome`). `generator.start` on yhä sijoittelun
-  ankkuri, mutta sankari aloittaa kotirannasta. Kartalla ensin `map/backgroundChoice.ts`, sitten `map/journeyIntro.ts`.
-  - `home` = `RUIN` + `HOME`-erot (`homeProps.ts`), saapuminen veneellä. Jäljet ovat dialogeja (`world/homeDialogue.ts`)
-    ja katsekohteita (`engine/homeVisit.ts`). Veneen ura `shoreMarks.ts`, merkki kuusessa `HOME_TREE`.
-    Kätkö on 6 paikan säilö (`map/homeCache.ts`). `npc.leftBehind isa` paljastaa muorin. Muori ei nimeä nokimerkin tekijää.
-    `@nearestYard` = muoria lähin vanha talo. `CABIN` on kotona leveämpi (`koti_palanut`),
-    muorin kodalla on kaksi estettä (`MUORI_HOUSE`, `MUORI_PORCH`).
-  - Taustat `map/background.ts`, tekstit `backgroundText.ts`.
-  - [Suomenkielinen alkuvideo](../assets/video/intro-fi.mp4) käytössä taustavalinnan jälkeen ([maksulliset otokset](OPENING_MEDIA.md) vain omistajan luvalla). Englanniksi tekstialustus.
-  - Suolaulu: `song.bog.unknown` = ei osata; puuttuva lippu = osataan (vanhat matkat). Oppiminen asettaa sen epätodeksi.
-  - Yrttisuo `?scene=herbbog`: `herbBogLayout.ts`, väijytyssuon maasto (`PATH_SCENERY`, `POOLS`). Kyy `hunt/viper.ts` +
-    `engine/herbBog.ts`, debug `__game.viper`. Rohdot ovat lippuja `herbs.*`, eivät tavaroita.
+- **Uusi matka** (`placement.ts`, `withHome`). `generator.start` on sijoittelun ankkuri, aloitus kotirannasta.
+  `home`, `muori`, `herbbog` vain uudella matkalla. `npc.leftBehind isa` paljastaa muorin, `@nearestYard` muoria lähin talo.
+  [Alkuvideo](OPENING_MEDIA.md) suomeksi, englanniksi teksti. Maksulliset otokset vain omistajan luvalla.
+  Puuttuva `song.bog.unknown` = osataan. Yrtit ovat lippuja `herbs.*`, `__game.viper`.
 - [Hero 2.0 ja kilpitorjunta](HERO_2_HANDOFF.md). `hero=1` alkuperäinen. Säilytä otteiden C_Skin-raja
   y < 1,2 m ja kypärän Hero_scalp-piilotus. Kilpi jää metsästyksessä pois.
 - **Markkina** `map/marketSeason.ts` arpoo aukiolon, viiveet ja vieraat siemenestä.
@@ -157,9 +138,7 @@ Pelikoodi ja integraatio. Mallit [Blender-handoffissa](BLENDER_HANDOFF.md).
 - **Metsä ja kamera.** `Forest` vaihtaa lähimallit `forest_lod.glb`:hen Bayer-kaistalla (`nearR` 48,
   erämaa 38; `farR` 135). Kamera vetäytyy rungon eteen; `foliageFade.ts` häivyttää lähilehvästöä.
   Debug: `__world.forest`, `__world.forestNear(r)`, `__game.drawLoad()`.
-- **Louhen yhteenotto ja karkotus.** Haaste tai Pohjolan unen 2.–3. riimu kutsuu kerran kaksi soturia; Louhi on
-  vahingoittumaton, suolaulu 10 m:n sisältä. Pohjolan uni taistelussa ≤ 6 m → `song.performed` → `louhi.banished`.
-  Toiminnat `idle|sing|hit|drum|mana`.
+- Louhen karkotus vaatii Pohjolan unen taistelussa ≤ 6 m. Louhi itse on vahingoittumaton.
 - **Maailmamoottori v0 (V2), `src/world/`**, Three.js- ja DOM-vapaa: `registry.ts` (liput, laskurit;
   **uusi lippu lisätään tänne**), `conditions.ts`, `effects.ts` (atominen, ei koske `worldMinutes`iä;
   UI-toimet `OutAction`eina), `engine.ts` (`postEvent`; ei ajastimia eikä ketjureaktioita), `content.ts`
@@ -212,7 +191,7 @@ Pelikoodi ja integraatio. Mallit [Blender-handoffissa](BLENDER_HANDOFF.md).
 
 ## Seuraava tehtävä
 
-Omistajan pelitesti isän saatosta ja maatilan hyökkäyksestä: tekstit, pituus ja vaikeus palautteen mukaan.
+Omistajan pelitesti pelastetun hoidosta, etenkin parin molempien puhuteltavuus ja nuolen irrotus rinteessä.
 
 ## Ei vielä aloiteta
 

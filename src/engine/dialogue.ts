@@ -16,6 +16,10 @@ import { clearInputs, lockPointer } from "./input";
 import { paused, toStartMenu } from "./loop";
 import { burialTalk, startBurial } from "./burial";
 import { beginCurseRite, curseRiteBusy } from "./curseRite";
+import { careNode, careStart, finishCare, type CareDialogue } from "./care";
+import { careLines } from "../rescueCareText";
+import { removeWoundArrows } from "./hunt";
+import { startLesson } from "./song";
 import { beginLesson } from "./sageLesson";
 import { SONGS, type SongId } from "../songLogic";
 import { g, sfx } from "./state";
@@ -33,7 +37,7 @@ import type { TradeSeller } from "../marketTradeStock";
 import type { MerchantTrade } from "../merchantTrade";
 
 export let dialogueOpen = false;
-let active: ActiveDialogue | null = null;
+let active: ActiveDialogue | CareDialogue | null = null;
 /** Loppusanat, jotka odottavat tietäjän eleen päättymistä (`curseRite.ts`). */
 let afterRite: ActiveDialogue | null = null;
 let speaker = "";
@@ -75,7 +79,7 @@ function pickChoiceVariants(view: ActiveDialogue["view"]): TextKey[] {
   });
 }
 
-function showNode(next: ActiveDialogue) {
+function showNode(next: ActiveDialogue | CareDialogue) {
   active = next;
   shownText = pickVariant(next.view);
   shownChoices = pickChoiceVariants(next.view);
@@ -100,6 +104,7 @@ function render() {
   const { view } = active;
   $("dialogueName").textContent = speaker;
   $("dialogueText").textContent = t(shownText ?? view.text, { days: numberWord(marketDaysLeft(campaignStore().get()), getLanguage()), lost: lostGear() });
+  if ("patient" in active && active.hint) $("dialogueText").append(" " + t(active.hint));
   const box = $("dialogueChoices");
   box.classList.remove("trade-panel");
   $("dialogueHint").hidden = false;
@@ -164,8 +169,14 @@ export function talkTo(npcId: string, name: string, runtime: WorldRuntime = worl
   if (npcId === "lovipuu" && homeCacheFound(campaignStore().get())) { openHomeCache(); return true; }
   // Selän takaa puhuteltu kyläläinen kääntyy puhujaan; dialogin aikana kyläläiset elävät reaaliajassa.
   if (g.player) turnVillagerToward(npcId, g.player.pos.x, g.player.pos.z);
+  const care = careStart(npcId);
+  if (care) return openNode(care, name);
+  return ordinaryTalk(npcId, name, runtime, rite?.place() ?? dialoguePlace(npcId));
+}
+
+function ordinaryTalk(npcId: string, name: string, runtime: WorldRuntime, place = dialoguePlace(npcId)) {
   const posted = runtime.post({ type: "npc.talked", npcId, sceneId: ARENA });
-  const start = runtime.startDialogue(ARENA, npcId, rite?.place() ?? dialoguePlace(npcId));
+  const start = runtime.startDialogue(ARENA, npcId, place);
   if (!start) {
     if (posted.saved) showWorldMessages(posted.result.messages);
     return greetedDogTalk(npcId, name);
@@ -175,6 +186,10 @@ export function talkTo(npcId: string, name: string, runtime: WorldRuntime = worl
     : ARENA === "smithy" && npcId === "seppa" ? "forge" : null;
   tradeEntry = isMerchant ? "goods" : start.view.nodeId;
   tradeOpen = false;
+  return openNode(start, name);
+}
+
+function openNode(start: ActiveDialogue | CareDialogue, name: string) {
   showNode(start);
   speaker = name;
   dialogueOpen = true;
@@ -187,10 +202,43 @@ export function talkTo(npcId: string, name: string, runtime: WorldRuntime = worl
   return true;
 }
 
+function chooseCare(entry: CareDialogue, id: string) {
+  const { patient, view: { npcId } } = entry;
+  if (id === "leave") return closeDialogue();
+  if (id === "topics") {
+    if (!ordinaryTalk(npcId, patient.name, worldRuntime())) closeDialogue();
+    return;
+  }
+  if (id === "pull" || id === "sing") removeWoundArrows(patient);
+  if (id !== "sing") {
+    showNode(careNode(patient, npcId, id === "pull" ? "pulled" : "help"));
+    render();
+    return;
+  }
+  closeDialogue();
+  startLesson("heal", {
+    npcId, name: patient.name, care: true,
+    done(hits) {
+      const result = finishCare(entry, hits);
+      if (result === "gone") return;
+      if (result === "dead") {
+        showMsg(patient.name, t(careLines.death[Math.floor(Math.random() * careLines.death.length)]), 4);
+        return;
+      }
+      const healed = result === "rewarded" || result === "healed";
+      const next = careNode(patient, npcId, healed ? "thanks" : undefined);
+      if (result === "rewarded") next.hint = "care.reward";
+      if (result === "saveFailed") next.hint = "dialogue.saveFailed";
+      openNode(next, patient.name);
+    },
+  });
+}
+
 function choose(index: number) {
   if (!active) return;
   const choice = active.view.choices[index];
   if (!choice) return;
+  if ("patient" in active) return chooseCare(active, choice.id);
   const runtime = worldRuntime();
   const entry = choice.id === "ask-goods" && active.view.npcId === MERCHANT_NPC_ID
     && merchantTrade && !merchantTrade.hasGoods(campaignStore().get())

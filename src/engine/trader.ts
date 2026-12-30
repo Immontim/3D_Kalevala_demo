@@ -100,6 +100,7 @@ export function updateTraderScene(dt: number) {
 }
 
 function attendPlayer(a: Actor, dt: number) {
+  if (a.wound || a.fighter.tendingWound) return;
   a.yaw = turnToward(a.yaw, bearing(a.pos, g.player.pos), a.stats.turnSpeed * DEG * 0.7 * dt);
 }
 

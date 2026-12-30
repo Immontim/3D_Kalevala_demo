@@ -164,6 +164,21 @@ export const hunt = {
 let bow: BowModel | null = null;
 const flying: FlyingArrow[] = [];
 const stuck: StuckArrow[] = [];
+
+export function woundArrowCount(actor: Actor) {
+  let count = 0;
+  for (const s of stuck) if (s.actor === actor && s.hitKind !== "shield") count++;
+  return count;
+}
+
+export function removeWoundArrows(actor: Actor) {
+  for (let i = stuck.length - 1; i >= 0; i--) {
+    const s = stuck[i];
+    if (s.actor !== actor || s.hitKind === "shield") continue;
+    s.mesh.removeFromParent();
+    stuck.splice(i, 1);
+  }
+}
 const game: Game[] = [];
 const rewardedHares = new Set<Prey>();
 let nocked: THREE.Mesh | null = null;

@@ -311,7 +311,8 @@ export function killActor(a: Actor, fromBehind = false) {
   if (a.state === "dead") return;
   sfx.stopBowDraw(a);
   setState(a, "dead");
-  fallDown(a, fromBehind);
+  if (a.wound) a.wound.pose = "dead";
+  else fallDown(a, fromBehind);
   if (a === g.player) onPlayerDeath();
   else if (isAlly(a)) allyDown(a);
   else enemyDown(a);
@@ -481,8 +482,8 @@ export function keepApartAndInside(actors: Actor[]) {
     for (let i = 0; i < alive.length; i++) {
       for (let j = i + 1; j < alive.length; j++) {
         const a = alive[i], b = alive[j];
-        const ab = { x: a.pos.x, z: a.pos.z, radius: a.radius, immovable: a.state === "rooted" };
-        const bb = { x: b.pos.x, z: b.pos.z, radius: b.radius, immovable: b.state === "rooted" };
+        const ab = { x: a.pos.x, z: a.pos.z, radius: a.radius, immovable: !!a.wound || a.state === "rooted" };
+        const bb = { x: b.pos.x, z: b.pos.z, radius: b.radius, immovable: !!b.wound || b.state === "rooted" };
         if (!separateDiscBodies(ab, bb)) continue;
         a.pos.x = ab.x; a.pos.z = ab.z;
         b.pos.x = bb.x; b.pos.z = bb.z;
