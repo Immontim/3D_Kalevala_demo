@@ -1,5 +1,6 @@
 // Taistelija pelitilanteessa: sankari tai vastustaja.
 import * as THREE from "three";
+import type { Wound } from "../rescueCare";
 import type { Ai } from "./ai";
 import type { AllyMind } from "./allies";
 import { ActionState, Armour, AttackDef, AttackTiming, COMBAT, Loadout, SHIELDS, STAFF_GUARD, ShieldDef, StrikeChain, StrikeStyle, WEAPONS, WeaponDef, makeAttack, styleFor, weaponOf } from "../combat";
@@ -13,6 +14,7 @@ export interface Actor {
   fighter: Fighter;
   /** Liittolaisen oma tekoäly (allies.ts); vain kohtauksen liittolaisilla. */
   allyMind?: AllyMind;
+  wound?: Wound;
   trail: SwordTrail;
   pos: THREE.Vector3;
   /** Vartalon säde XZ-tason törmäyksissä. Sama rajapinta sopii myöhemmin eläimille. */

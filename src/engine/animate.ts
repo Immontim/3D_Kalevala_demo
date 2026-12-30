@@ -58,7 +58,8 @@ function foeDistance(a: Actor): number {
 export const tmpA = new THREE.Vector3(), tmpB = new THREE.Vector3();
 export function syncVisual(a: Actor, dt: number) {
   const f = a.fighter;
-  if (a.state === "dead") {
+  if (a.allyMind) f.setWoundPose(a.wound?.pose ?? null);
+  if (a.state === "dead" && !a.wound) {
     f.fall = Math.min(1, f.fall + dt * 1.6);
     const p = a.fallPlan;
     if (p) {

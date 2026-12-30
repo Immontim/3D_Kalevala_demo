@@ -140,6 +140,7 @@ export const FLAGS: Record<string, FlagDef> = {
 };
 
 export const COUNTERS: Record<string, CounterDef> = {
+  "healer.praise": { label: "parannettujen antama tietäjämaine", max: 999_999 },
   "ambush.encounters": { label: "kohdatut satunnaiset polkuväijytykset", max: 3 },
   /** Ruudun indeksi + 1 (0 = ei vielä poistunut), jotta toinen leiri ei tule samaan paikkaan. */
   "raiders.emptyCell": { label: "karttaruutu, josta tyhjä vainolaisleiri poistui", max: 99_999 },

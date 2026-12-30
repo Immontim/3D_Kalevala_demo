@@ -18,6 +18,7 @@ import { rngStream } from "../map/placement";
 import { groundHeight } from "../world";
 import { makeActor, setState, type Actor } from "./actor";
 import { addAlly, isAlly } from "./allies";
+import { woundArrowCount } from "./hunt";
 import { bearing } from "./camera";
 import { nearestEnemy } from "./enemies";
 import { foeOf, turnFoe } from "./foe";
@@ -66,7 +67,7 @@ let waited = 0;
 let man: Actor | null = null;
 let woman: Actor | null = null;
 let post = new THREE.Vector3();
-let talkable: Talkable | null = null;
+const speakers = new Map<Actor, Talkable>();
 let mind: Mind = freshMind();
 let wakeWarriors: () => void = () => {};
 
@@ -202,8 +203,8 @@ function spawnPerson(id: PersonId, side: number): Actor {
 
 /** Kutsutaan väijytyksen alussa, myös uusintayrityksessä (edelliset on jo poistettu, ks. clearEnemies). */
 export function startCouple() {
-  if (talkable) removeTalkable(talkable.id);
-  talkable = null;
+  for (const talk of speakers.values()) removeTalkable(talk.id);
+  speakers.clear();
   man = woman = null;
   if (!active) return;
   phase = "waiting";
@@ -239,18 +240,28 @@ export function updateCouple(dt: number) {
   if (phase !== "safe" && g.enemies.length === 0) {
     phase = "safe";
     living(man)?.fighter.setEquipmentCarry(false, false, false);
-    const speaker = living(woman) ?? living(man);
-    if (speaker) {
-      const id = speaker === woman ? (living(man) ? WOMAN_NPC_ID : WIDOW_NPC_ID) : MAN_NPC_ID;
-      talkable = { id, name: speaker.name, x: speaker.pos.x, z: speaker.pos.z };
-      addTalkable(talkable);
-    }
   }
-  const speaker = talkable && (talkable.id === MAN_NPC_ID ? living(man) : living(woman));
-  if (talkable && speaker) Object.assign(talkable, { x: speaker.pos.x, z: speaker.pos.z });
+  if (phase !== "safe") return;
+  // Miehen tavallinen puhe olettaa naisen kuolleeksi. Parin eläessä hänelle puhutaan vain hoidosta.
+  for (const a of [woman, man]) {
+    if (!a) continue;
+    const id = a === woman ? (living(man) ? WOMAN_NPC_ID : WIDOW_NPC_ID) : MAN_NPC_ID;
+    const canTalk = living(a) && (a === woman || !living(woman) || a.wound || woundArrowCount(a));
+    const old = speakers.get(a);
+    if (old && (!canTalk || id !== old.id)) {
+      removeTalkable(old.id);
+      speakers.delete(a);
+    }
+    if (!canTalk) continue;
+    const talk = speakers.get(a) ?? { id, name: a.name, x: a.pos.x, z: a.pos.z };
+    if (!speakers.has(a)) { speakers.set(a, talk); addTalkable(talk); }
+    talk.x = a.pos.x;
+    talk.z = a.pos.z;
+  }
 }
 
 function attendPlayer(a: Actor, dt: number) {
+  if (a.wound || a.fighter.tendingWound) return;
   a.yaw = turnToward(a.yaw, bearing(a.pos, g.player.pos), a.stats.turnSpeed * DEG * 0.7 * dt);
 }
 
@@ -417,7 +428,7 @@ export function coupleDebug() {
   if (!active) return null;
   const who = (a: Actor | null) => a && { alive: isAlly(a), hp: a.hp, state: a.state, x: a.pos.x, z: a.pos.z };
   return {
-    phase, variant, standing: mind.standing, man: who(man), woman: who(woman), talk: talkable?.id ?? null,
+    phase, variant, standing: mind.standing, man: who(man), woman: who(woman), talk: speakers.values().next().value?.id ?? null,
     foes: g.enemies.map((e) => { const f = foeOf(e); return f === man ? "mies" : f === woman ? "nainen" : "sankari"; }),
     layout: { meetZ: layout.meetZ, warriorZ: layout.warriorZ, noticeRange: layout.noticeRange },
   };

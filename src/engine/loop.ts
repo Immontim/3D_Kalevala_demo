@@ -5,8 +5,9 @@ import { rootingPigDistance } from "../folk";
 import { parseAppRoute } from "../app/route";
 import { openTune, renderBinds, setMetersUnlocked, showTab, type PauseTab } from "../ui/pauseMenu";
 import { ARENA, birdSongLevel, groundHeight, shoreSoundDistance } from "../world";
-import { removeActor } from "./actor";
+import { removeActor, setState } from "./actor";
 import { updateAi } from "./ai";
+import { assessWound } from "../rescueCare";
 import { syncVisual } from "./animate";
 import { updateCamera } from "./camera";
 import { $, isTouch } from "./dom";
@@ -149,7 +150,7 @@ export function simulate(realDt: number) {
       updateCombatant(e, enemyDt);
     }
     for (const a of [...g.allies]) {
-      a.allyMind?.update(a, dt);
+      if (!a.wound && !a.fighter.tendingWound) a.allyMind?.update(a, dt);
       if (g.allies.includes(a)) updateCombatant(a, dt);
     }
     const fighters = [g.player, ...g.allies, ...g.enemies];
@@ -171,6 +172,15 @@ export function simulate(realDt: number) {
   for (const c of g.corpses) syncVisual(c.actor, dt);
   if (advanceWorld) {
     updateHunt(dt);
+    // Myös viimeisen soturin jo ampuma nuoli voi vielä osua.
+    if (g.encounter.peaceful) for (const a of g.allies) {
+      const wound = assessWound(a.hp, a.stats.maxHp, a.wound);
+      if (wound && !a.wound) {
+        a.moveSpeed = 0;
+        setState(a, "idle");
+      }
+      a.wound = wound;
+    }
     updateExit(realDt, toStartMenu);
   }
   updateDefeat(realDt);
