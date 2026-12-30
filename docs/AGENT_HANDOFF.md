@@ -4,11 +4,10 @@ Pelikoodi ja integraatio. Mallit [Blender-handoffissa](BLENDER_HANDOFF.md).
 
 ## Nykytila
 
-2026-12-29 · pohja main `0ce6e58` · branch `claude/sumuaanet` (tarkista merge: `git merge-base --is-ancestor`).
+2026-12-29 · pohja main `0ce6e58` · branch `claude/sumuaanten-lahde` (tarkista merge: `git merge-base --is-ancestor`).
 
 - **Sumun äänet v10.41.00.** Koodi valmis, ei deployattu, omistaja ei ole kuunnellut. Testit (1330), lint, build OK. Tasot ja arvonta `ambience.ts`, soitto `audio.ts`
   (`updateAmbientEvents`), käytössä kun `environment.mist` (Louhen kalmistolla aina). Savutesti `?scene=…&mist=1`.
-  Äänten lisenssi vahvistamatta (`assets/CREDITS.md`).
 - **Sankarien rengaspaidat v10.40.00.** Koodi valmis, ei deployattu, omistaja ei ole testannut. Koko taistelua ei pelattu.
   - `fighter.ts`: `HERO_MAIL` (sävyt), `heroMailMaterial`, `dressHero`, `dressHeroine`. `FighterLook.fineMail` tulee varusteesta `fine_ring_mail`
     (`scene3d.ts`, `loot.ts`, `pauseMenu.ts`). Jos paita ei lataudu, vanha paita jää vanhan asun päälle.
