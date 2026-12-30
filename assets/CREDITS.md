@@ -53,6 +53,8 @@ skripteillä `tools/fetch-*.ps1`.
 
 - `audio/spruce-wind.mp3`, `audio/shore-splashes.mp3` ja `audio/distant-birds.mp3` — 3D Kalevalaa varten generoidut ympäristöäänet ElevenLabs Sound Effectsillä. Käyttö [ElevenLabsin EU-ehtojen](https://elevenlabs.io/terms-of-use-eu) mukaisesti.
 
+- `audio/fog-1.mp3` ja `audio/fog-2.mp3` — Timon (Immontim) peliä varten toimittamat sumun ympäristöäänet (2026-12-29). Tekotapaa ja lisenssiä ei ole vielä vahvistettu.
+
 - `audio/bow-draw.mp3`, `audio/bow-release-1.mp3`–`bow-release-3.mp3` ja `audio/arrow-impact-1.mp3`–`arrow-impact-2.mp3` — Timon peliä varten toimittamat ElevenLabs Sound Effects -äänet. Käyttö [ElevenLabsin EU-ehtojen](https://elevenlabs.io/terms-of-use-eu) mukaisesti.
 
 - `audio/moose-hit.mp3` — 3D Kalevalaa varten generoitu ja Timon hyväksymä hirven osumaääni ElevenLabs Sound Effectsillä. `audio/boar-hit-1.mp3`, `audio/boar-hit-2.mp3` ja `audio/pig-oink.mp3` ovat Timon toimittamia ElevenLabs-kirjaston ääniä. Käyttö [ElevenLabsin EU-ehtojen](https://elevenlabs.io/terms-of-use-eu) mukaisesti.

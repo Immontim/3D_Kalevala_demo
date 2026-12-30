@@ -4,6 +4,7 @@ Uusin ylimpänä. Rinnakkaisissa brancheissa tehdyillä töillä voi olla sama n
 
 | Versio | Päivä | Muutos |
 | --- | --- | --- |
+| v10.41.00 | 2026-12-29 | **Sumulla on oma äänimaisemansa.** Usvaisissa kohtauksissa soi satunnaisesti kaksi vaimeaa sumuääntä, joiden välissä on 2–10 sekunnin tauko. Ne ovat selvästi hiljaisempia kuin selkeän metsän tuuli, ja tuulikin vaimenee sumussa puoleen. |
 | v10.40.00 | 2026-12-29 | **Sankareilla on uudet rengaspaidat, ja karhun kätkön hieno paita näyttää omalta esineeltään.** Miehen ja naisen paidoissa on sama rengaskudos kuin vihollisilla, vähän tummempana, ja sen alta näkyvät nyt uudet vaatteet ja vyö. Hienossa paidassa on rengashartiakaulus, hammastettu nahkakaulus solkineen, pronssirenkaiset reunat ja vaaleampi teräs. |
 | v10.39.00 | 2026-12-29 | **Naissankarilla on uusi Hero 2.0 -ulkoasu.** Uudet kasvot, vaalea letti, huopalakki, harmaa mekko nauhoineen, tumma hartiaviitta hevosenkenkäsoljella, vyö ja puukko sekä sääriliinat. Käsi puristuu nyt miekan ja kilven kahvaan, ja miekka, huotra ja kilpi ovat samat kuin miessankarilla. Rengaspaidan kanssa näkyy uusi pää mutta vanha asu. `hero=1` näyttää alkuperäisen hahmon. |
 | v10.38.03 | 2026-12-29 | Rannan tietäjä tarjoaa konttia vain reputtomalle. Korjattu pelin versionumero ja annettu maatilan aikataulutestille 30 sekuntia karttojen luontiin. |
