@@ -4,10 +4,11 @@ Pelikoodi ja integraatio. Mallit [Blender-handoffissa](BLENDER_HANDOFF.md).
 
 ## Nykytila
 
-2026-12-31 · pohja main `d4c1c70` · `codex/kalevalan-uni` · tarkista `git fetch origin` ja `git merge-base --is-ancestor HEAD origin/main`.
+2026-12-31 · pohja main `4e0305b` · `claude/keihas-takaa-ajo` · tarkista `git fetch origin` ja `git merge-base --is-ancestor HEAD origin/main`.
 
-- **Kalevalan uni v10.43.00** valmis, ei deployattu. Omistaja ei testannut. `bun run test --maxWorkers=4` (1359), `bunx tsc --noEmit`, `bun run lint`, `bun run build` OK (kokovaroitus).
-  @Browser 1280×720 ~56–60 FPS. Käsin suo avattu, hiivintä, torjunta, isku, purema, lähikuva, soitto ja pulma. Erillinen koetallennus aineksista juomaan, opetukseen, heräämiseen ja pajaan, riimu säilyi latauksessa. Ei koko matkaa kartalla.
+- **Keihäsmiehen takaa-ajo v10.44.00** (`ENEMY_AI.spear*`, `ai.ts` `updateSpearRush`) valmis, ei deployattu, ei käsin pelattu. Testit (1360), tsc, lint, build OK.
+  Koskee vain sankarin keihästä. Skriptipelaaja (pistää ja peruuttaa, ei torju), 80 HP, ei panssaria, luokat 0+1: menetys 21 → 45 HP, voitto 95 → 88 %; kilpi+kilvetön 97 → 77 %. Liian kova? Laske ensin `spearRushChance`.
+- **Kalevalan uni v10.43.00** valmis, omistaja ei testannut. Koko matkaa kartalla ei ole pelattu.
   `?scene=dream`, `&lesson=1` lähikuva. `engine/dream.ts` lesson.audio puuttuu, 120 s. `world/dreamQuest.ts` arpoo korvaavan 3 vrk kirouksen joka maljasta, maine kerran. Riimu seuraa aseyksilöä, ei vaihtoon tai lahjaksi.
 - Pelastettujen hoito `engine/care.ts`, yritykset käyntikohtaisia, tilan kuolemat pysyvät. Testaa parin puhuttelu ja nuolen irrotus rinteessä.
 - Sumun äänet omistajalta kuuntelematta (`?scene=yard&mist=1`). Sankarien hieno rengaspaita `fine_ring_mail`, `FighterLook.fineMail`.
