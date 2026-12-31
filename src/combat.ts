@@ -284,6 +284,23 @@ export const ENEMY_AI = {
   advanceKeep: 0.6,
   /** Eteneminen vain, jos pelaaja on enintään näin monta astetta katseen sivulla: kiertäminen auttaa yhä. */
   advanceArc: 50,
+  /**
+   * Sankarin keihästä vastaan: useampi isku etenee ja nopeammin, koska peruuttava keihäsmies pääsisi muuten aina alta.
+   * Torjuntaa harkitaan iskun koko kantamalta ja vähän sen yli (spearThreatExtra, m).
+   */
+  spearAdvanceChance: 0.7,
+  spearAdvanceScale: 0.8,
+  spearThreatExtra: 0.3,
+  /**
+   * Ryntäys: kun sankarin keihäänpisto on ohi ja keihäs palautuu, vastustaja syöksyy tällä todennäköisyydellä iholle.
+   * Yksi ryntää kerrallaan. Matka enintään (m), kesto (s), nopeuden kerroin ja etäisyys, jolta isku lähtee.
+   */
+  spearRushChance: 0.35,
+  spearRushRange: 4.6,
+  spearRushTime: 0.8,
+  spearRushScale: 1.5,
+  spearRushDistance: 1.4,
+  spearRushStrike: 2.2,
   /** Uupunut vetäytyy tälle etäisyydelle, kunnes kestävyyttä on taas restUntil; lyö silti, jos pelaaja tulee restCornered lähemmäs. */
   restUntil: 12,
   restDistance: 3.8,
@@ -805,9 +822,19 @@ export function threatenedBy(angleFromAttacker: number, arc: number): boolean {
   return Math.abs(angleFromAttacker) <= arc + ENEMY_AI.threatMargin * Math.PI / 180;
 }
 
+/** Miltä etäisyydeltä vastustaja harkitsee torjuntaa. Sankarin keihästä vastaan koko sen kantamalta. */
+export function threatRange(attackRange: number, heroSpear: boolean): number {
+  return heroSpear ? Math.max(3.2, attackRange + ENEMY_AI.spearThreatExtra) : 3.2;
+}
+
 /** Arvotaanko iskusta etenevä nosto. Kilpityöntö on lähiliike eikä etene. */
-export function rollsAdvance(kind: StrikeStyle | "bash", roll: number): boolean {
-  return kind !== "bash" && roll < ENEMY_AI.advanceChance;
+export function rollsAdvance(kind: StrikeStyle | "bash", roll: number, heroSpear = false): boolean {
+  return kind !== "bash" && roll < (heroSpear ? ENEMY_AI.spearAdvanceChance : ENEMY_AI.advanceChance);
+}
+
+/** Onko sankarin keihäs juuri nyt poissa pelistä: pisto on ratkennut eikä uusi voi vielä alkaa. */
+export function spearOpen(state: ActionState, struck: boolean): boolean {
+  return state === "recovery" || (state === "release" && struck);
 }
 
 /** Astuuko etenevää nostoa tekevä vastustaja tällä ruudulla: pelaaja on kantaman reunalla ja edessä. */

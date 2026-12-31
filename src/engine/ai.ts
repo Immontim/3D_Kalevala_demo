@@ -1,6 +1,6 @@
 import * as THREE from "three";
 import { ARCHER_SUPPORT } from "../archerSupport";
-import { BLOCK_RAISE, ENEMY_AI, STYLES, StrikeStyle, StrikeWeight, advancesInWindup, angleBetween, attackStartDelay, blockReactionDelay, canStrikeHeavy, exhausted, makeAttack, mayStartAttack, rollsAdvance, shouldShieldBash, styleFor, threatenedBy, timeToImpact, turnToward } from "../combat";
+import { BLOCK_RAISE, ENEMY_AI, STYLES, StrikeStyle, StrikeWeight, advancesInWindup, angleBetween, attackStartDelay, blockReactionDelay, canStrikeHeavy, exhausted, makeAttack, mayStartAttack, rollsAdvance, shouldShieldBash, spearOpen, styleFor, threatRange, threatenedBy, timeToImpact, turnToward } from "../combat";
 import { Actor, setState } from "./actor";
 import { bearing } from "./camera";
 import { moveActor, startAttack } from "./melee";
@@ -26,6 +26,9 @@ export interface Ai {
   blockAt: number;
   /** Tämän iskun noston aikana astutaan perääntyvän pelaajan perään (arvottu iskun alussa). */
   advance: boolean;
+  /** Ryntää sankarin iholle keihäänpiston jälkeen tähän pelin aikaan asti (−1 = ei), ja pisto, josta ryntäys on jo arvottu. */
+  rushUntil: number;
+  rushRolled: number;
   /** Päätetty isku alkaa tällä pelin hetkellä (oma aloitusviive; −1 = ei odottavaa iskua), ja onko se nopea vastaisku. */
   attackAt: number;
   attackQuick: boolean;
@@ -52,7 +55,7 @@ export function newAi(): Ai {
     decide: 1.0 + Math.random() * 0.6, strafeDir: Math.random() < 0.5 ? 1 : -1, reactedTo: -1, counter: false, reorient: false, resting: false,
     arrowDefense: newArrowDefense(), bow: null, archerSupportBroken: false, lurk: 0, caster: null, casting: false, guide: null, flee: null,
     allyTarget: null, playerHitAt: -99,
-    seen: g.player.pos.clone(), arriveUntil: -1, blockAt: -1, advance: false, attackAt: -1, attackQuick: false, waitUntil: -1,
+    seen: g.player.pos.clone(), arriveUntil: -1, blockAt: -1, advance: false, rushUntil: -1, rushRolled: -1, attackAt: -1, attackQuick: false, waitUntil: -1,
   };
 }
 // Tekoälyn luvut ovat taulukossa ENEMY_AI (combat.ts).
@@ -65,6 +68,9 @@ export function blockChance(e: Actor) {
 }
 /** Kuinka usein aseella torjuva vihollinen lukee iskun suunnan oikein. */
 export function readChance(e: Actor) { return Math.min(ENEMY_AI.readMax, ENEMY_AI.readBase + ENEMY_AI.readPerWave * e.level); }
+
+/** Taisteleeko vastustaja keihästä käyttävää sankaria vastaan. Liittolaisten keihäät eivät muuta sen tapoja. */
+function facesHeroSpear(e: Actor) { return foeOf(e) === g.player && g.player.weapon.id === "spear"; }
 
 /** Pelaaja on seissyt torjunnassa niin pitkään, että suoja kannattaa murtaa. */
 export function playerTurtles() { return g.player.state === "block" && g.gameTime - g.player.blockStart > ENEMY_AI.turtleTime; }
@@ -112,7 +118,7 @@ function startSpacingLeft(e: Actor) {
 function beginAttack(e: Actor, kind: StrikeStyle | "bash", weight: StrikeWeight) {
   startAttack(e, kind, weight);
   // Jokainen arpoo itse, astuuko tämän iskun noston aikana perääntyvän pelaajan perään.
-  if (e.ai) e.ai.advance = rollsAdvance(kind, Math.random());
+  if (e.ai) e.ai.advance = rollsAdvance(kind, Math.random(), facesHeroSpear(e));
 }
 
 function moveMeleeShield(e: Actor, toward: THREE.Vector3, dist: number, dt: number) {
@@ -124,6 +130,21 @@ function moveMeleeShield(e: Actor, toward: THREE.Vector3, dist: number, dt: numb
     const side = e.ai!.strafeDir * 0.38;
     moveActor(e, new THREE.Vector3(dir.z * side, 0, -dir.x * side), e.stats.moveSpeed, dt);
   }
+}
+
+/**
+ * Ryntäys keihästä vastaan: jokainen pisto arvotaan kerran, kun se on ohi. Vain yksi ryntää kerrallaan,
+ * ja vain hyökkäyskaton salliessa. Keihäsmies ei ryntää, koska sen oma ase ei osu iholta.
+ */
+function updateSpearRush(e: Actor, ai: Ai, dist: number, slotFree: boolean): boolean {
+  const p = g.player;
+  if (!facesHeroSpear(e) || e.loadout === "spear" || ai.resting) ai.rushUntil = -1;
+  else if (spearOpen(p.state, p.struck) && ai.rushRolled !== p.attackId && dist < ENEMY_AI.spearRushRange && slotFree) {
+    ai.rushRolled = p.attackId;
+    const taken = g.enemies.some((o) => o !== e && o.ai && g.gameTime < o.ai.rushUntil);
+    if (!taken && Math.random() < ENEMY_AI.spearRushChance) ai.rushUntil = g.gameTime + ENEMY_AI.spearRushTime;
+  }
+  return g.gameTime < ai.rushUntil;
 }
 
 export function updateAi(e: Actor, dt: number) {
@@ -181,7 +202,7 @@ export function updateAi(e: Actor, dt: number) {
   }
 
   // Odottava torjunta tai isku raukeaa, jos vastustaja ehti sillä välin lyödä, horjahtaa tai juuttua suohon.
-  if (e.state !== "idle") { ai.blockAt = -1; ai.attackAt = -1; }
+  if (e.state !== "idle") { ai.blockAt = -1; ai.attackAt = -1; ai.rushUntil = -1; }
 
   if (updateEnemyBow(e, dist, toFoe, attackSlotFree(e) && startSpacingLeft(e) === 0, dt)) return;
   // Lähestyvä sankari voi pakottaa ryhmän lähitaisteluun ennen yhteislaukauksia.
@@ -202,7 +223,7 @@ export function updateAi(e: Actor, dt: number) {
     // arpoo oman reaktioviiveensä, jotta ryhmän kilvet eivät nouse samassa ruudussa. Sivussa oleva
     // jatkaa liikettä ja voi aloittaa oman iskunsa; jos pelaaja kääntyy häntä kohti, hän reagoi silloin.
     const threatened = threatenedBy(angleBetween(foe.yaw, bearing(foe.pos, e.pos)), foe.attack.arc);
-    if (foe.state === "windup" && ai.reactedTo !== foe.attackId && dist < 3.2 && threatened) {
+    if (foe.state === "windup" && ai.reactedTo !== foe.attackId && dist < threatRange(foe.attack.range, facesHeroSpear(e)) && threatened) {
       ai.reactedTo = foe.attackId;
       const delay = !exhausted(e.stamina) && Math.random() < blockChance(e)
         ? blockReactionDelay(timeToImpact(foe.stateTime, foe.timing), BLOCK_RAISE[e.loadout], Math.random())
@@ -217,7 +238,8 @@ export function updateAi(e: Actor, dt: number) {
         // Aseella torjuva arvaa iskun suunnan: myöhemmillä aalloilla useammin oikein.
         const real = foe.attack.kind === "bash" ? "slash" : foe.attack.kind;
         const wrong = STYLES.filter((st) => st !== real);
-        e.stance = Math.random() < readChance(e) ? real : wrong[Math.floor(Math.random() * wrong.length)];
+        // Sankarin keihäs osaa vain piston, joten sitä vastaan ei tarvitse arvata.
+        e.stance = facesHeroSpear(e) || Math.random() < readChance(e) ? real : wrong[Math.floor(Math.random() * wrong.length)];
         e.blockStart = -99; // vihollinen ei tee täydellisiä torjuntoja
         moveMeleeShield(e, toFoe, dist, dt);
         return;
@@ -231,9 +253,10 @@ export function updateAi(e: Actor, dt: number) {
     // Katon takia odottava jää hieman kauemmas, jotta lyöjillä on tilaa, ja pysyy siellä hetken katon vapauduttuakin.
     const slotFree = attackSlotFree(e);
     if (!slotFree) ai.waitUntil = g.gameTime + ENEMY_AI.waitHold;
-    const waiting = g.gameTime < ai.waitUntil;
+    const rushing = updateSpearRush(e, ai, dist, slotFree);
+    const waiting = !rushing && g.gameTime < ai.waitUntil;
     const wantsBashRange = e.character === "pohja" && !!e.shield && foe === g.player && playerTurtles();
-    const want = (waiting ? ENEMY_AI.waitBack : 0) +(ai.resting ? ENEMY_AI.restDistance : spear ? ENEMY_AI.distSpear : wantsBashRange ? ENEMY_AI.distBash : ENEMY_AI.distSword);
+    const want = (waiting ? ENEMY_AI.waitBack : 0) +(rushing ? ENEMY_AI.spearRushDistance : ai.resting ? ENEMY_AI.restDistance : spear ? ENEMY_AI.distSpear : wantsBashRange ? ENEMY_AI.distBash : ENEMY_AI.distSword);
     const dir = toFoe.clone().normalize();
     if (g.enemies.length > 1) {
       // Ryhmässä ei kierretä kohteen selän taakse: sieltä palataan kylkeä kohti.
@@ -246,7 +269,7 @@ export function updateAi(e: Actor, dt: number) {
     if (dist > want + 0.3) move.add(dir);
     else if (dist < want - 0.4) move.sub(dir);
     // Kaukaa tullaan suoraan kohti; kiertely alkaa vasta lähellä, ettei ryhmä saavu vinossa kaaressa.
-    if (dist < ENEMY_AI.strafeRange) move.addScaledVector(side, 0.45);
+    if (dist < ENEMY_AI.strafeRange && !rushing) move.addScaledVector(side, 0.45);
     if (foe === g.player) approachUnderBow(e, dist, dir, move);
     // Väli toisiin vastustajiin: ryhmä levittäytyy eikä seiso jonossa.
     for (const o of g.enemies) {
@@ -256,7 +279,7 @@ export function updateAi(e: Actor, dt: number) {
       if (d < ENEMY_AI.spread && d > 0.001) move.addScaledVector(away, (1 - d / ENEMY_AI.spread) * 1.2 / d);
     }
     // Kaukaa lähestytään juosten, ja keihäsmies perääntyy tavallista kävelyä nopeammin.
-    const pace = dist > 4 ? ENEMY_AI.chaseScale : spear && dist < want - 0.4 ? ENEMY_AI.spearRetreatScale : 1;
+    const pace = rushing ? ENEMY_AI.spearRushScale : dist > 4 ? ENEMY_AI.chaseScale : spear && dist < want - 0.4 ? ENEMY_AI.spearRetreatScale : 1;
     moveActor(e, move, e.stats.moveSpeed * pace, dt);
 
     ai.decide -= dt;
@@ -273,6 +296,10 @@ export function updateAi(e: Actor, dt: number) {
         const pick = mayAttack ? pickEnemyAttack(e, dist, ai.attackQuick) : null;
         if (pick) beginAttack(e, pick.kind, pick.weight);
       }
+    } else if (rushing && mayAttack && dist < ENEMY_AI.spearRushStrike && startSpacingLeft(e) === 0) {
+      // Iholle päässyt lyö heti nopean iskun.
+      const pick = pickEnemyAttack(e, dist, true);
+      if (pick) { ai.rushUntil = -1; beginAttack(e, pick.kind, pick.weight); }
     } else if (ai.counter && mayAttack && pickEnemyAttack(e, dist, true)) {
       // Vastaisku: jokainen torjunut arpoo oman viiveensä, jotta yhtä aikaa torjuneet eivät vastaa samassa ruudussa.
       ai.counter = false;
@@ -290,7 +317,7 @@ export function updateAi(e: Actor, dt: number) {
   } else if (e.state === "windup" && advancesInWindup(ai.advance, dist, e.attack.range, angleBetween(e.yaw, bearing(e.pos, foe.pos)))) {
     // Etenevä nosto: perääntyvän pelaajan perään astutaan katseen suuntaan hitaammin kuin pelaaja kävelee.
     // Sivulle kiertäminen pysäyttää etenemisen (advanceArc), ja kantaman sisällä seistään paikallaan.
-    moveActor(e, new THREE.Vector3(Math.sin(e.yaw), 0, Math.cos(e.yaw)), e.stats.moveSpeed * ENEMY_AI.advanceScale, dt);
+    moveActor(e, new THREE.Vector3(Math.sin(e.yaw), 0, Math.cos(e.yaw)), e.stats.moveSpeed * (facesHeroSpear(e) ? ENEMY_AI.spearAdvanceScale : ENEMY_AI.advanceScale), dt);
   } else {
     e.moveSpeed = 0;
   }

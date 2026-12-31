@@ -51,6 +51,8 @@ import {
   blockPoseRate,
   blockReactionDelay,
   rollsAdvance,
+  spearOpen,
+  threatRange,
   threatenedBy,
   timeToImpact,
 } from "./combat";
@@ -479,6 +481,20 @@ describe("vastustajan torjuntareaktio ja etenevä nosto", () => {
     expect(rollsAdvance("slash", ENEMY_AI.advanceChance - 0.01)).toBe(true);
     expect(rollsAdvance("thrust", ENEMY_AI.advanceChance)).toBe(false);
     expect(rollsAdvance("bash", 0)).toBe(false);
+  });
+
+  it("sankarin keihästä vastaan edetään useammin, torjutaan koko kantamalta ja rynnätään vasta piston jälkeen", () => {
+    expect(rollsAdvance("slash", ENEMY_AI.advanceChance, true)).toBe(true);
+    expect(rollsAdvance("slash", ENEMY_AI.spearAdvanceChance, true)).toBe(false);
+    expect(rollsAdvance("bash", 0, true)).toBe(false);
+    const spear = makeAttack(WEAPONS.spear, "thrust", "light");
+    expect(threatRange(spear.range, true)).toBeGreaterThan(spear.range);
+    expect(threatRange(spear.range, false)).toBe(3.2);
+    expect(spearOpen("windup", false)).toBe(false);
+    expect(spearOpen("release", false)).toBe(false);
+    expect(spearOpen("release", true)).toBe(true);
+    expect(spearOpen("recovery", true)).toBe(true);
+    expect(spearOpen("idle", true)).toBe(false);
   });
   it("eteneminen vain kantaman reunalla ja pelaajan ollessa edessä", () => {
     const r = spearThrust.range;
