@@ -1,3 +1,4 @@
+import { enterDream } from "./dream";
 // Dialogi 3D:ssä: DOM-paneeli maailmamoottorin dialogin päällä. Dialogilogiikka on puhtaassa
 // `src/world/dialogue.ts`:ssä; tämä moduuli vain piirtää ja välittää valinnat tilanomistajalle.
 // Dialogin aikana maailma on pysäytetty (ei taistelua, ei aikaa), ja hiiren lukitus vapautetaan.
@@ -127,6 +128,10 @@ function render() {
     const key = document.createElement("kbd");
     key.textContent = String(i + (canTrade ? 2 : 1));
     button.append(key, t(shownChoices[i] ?? choice.text));
+    if (choice.id === "forge-power") {
+      const weapon = campaignStore().get().player.equipment.mainHand;
+      if (weapon) button.append(` (${t(ITEMS[weapon].nameKey)})`);
+    }
     button.addEventListener("click", () => choose(i));
     box.appendChild(button);
   });
@@ -285,7 +290,8 @@ function choose(index: number) {
   } else closeDialogue(cache);   // saalisikkuna tarvitsee hiiren: sitä ei lukita välillä
   for (const action of outcome.actions) {
     if (action.kind === "startEncounter") {
-      if (action.encounterId === "louhi") provokeLouhi();
+      if (action.encounterId === "dream") enterDream();
+      else if (action.encounterId === "louhi") provokeLouhi();
       else if (!startBurial(action.encounterId)) console.warn("Tuntematon kohtaaminen:", action.encounterId);
     } else if (action.kind === "npcState") world.setNpcState(action.npcId, action.state);
     else if (action.kind === "merchantPoint") pointMerchantToward(action.dx, action.dz);

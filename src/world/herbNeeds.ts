@@ -13,6 +13,14 @@ export interface HerbNeeds {
   plant: string[];
 }
 
+/** Eri liemillä on omat keräysliput. Suolaulun aiemmin kaadettu kyy ei ratkaise uutta tehtävää. */
+export function dreamHerbs(flags: Flags) {
+  return {
+    mushrooms: !!flags["dream.asked"] && !flags["dream.mushrooms"],
+    viper: !!flags["dream.asked"] && !flags["dream.viper"],
+  };
+}
+
 export function herbNeeds(flags: Flags): HerbNeeds {
   const song = flags["song.bog.unknown"] === true && flags["muori.herbsAsked"] === true && flags["muori.herbsGiven"] !== true;
   const plant: string[] = [];

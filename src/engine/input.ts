@@ -4,6 +4,7 @@ import { CONTROLS } from "../controls";
 import { setState } from "./actor";
 import { cycleLock, lockTarget } from "./enemies";
 import { $, isTouch } from "./dom";
+import { dreamBusy } from "./dream";
 import { exitFreeCam, pause, paused, pausedAt, restart, resume, toStartMenu } from "./loop";
 import { freeCam } from "./freecam";
 import { lookFreeCam, scaleFreeCamSpeed } from "../freecam";
@@ -140,7 +141,7 @@ export function initInput() {
     releaseCode(e.code);
   });
   canvas.addEventListener("mousedown", (e) => {
-    if (bindUi.capture) return;
+    if (dreamBusy() || bindUi.capture) return;
     if (g.running && !choosing && !dialogueOpen && !lootOpen && !document.pointerLockElement) lockPointer();
     if (freeCam.active) return;
     // Laulun aikana napit soittavat ratoja: vasen = alasointu, oikea = yläsointu. Ne eivät lyö eivätkä torju.

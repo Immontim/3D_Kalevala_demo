@@ -10,6 +10,7 @@ import { CARE_EN, CARE_FI } from "./rescueCareText";
 import { URHO_EN, URHO_FI } from "./urhoText";
 import { FARM_RAID_EN, FARM_RAID_FI } from "./farmRaidText";
 import { BACKGROUND_EN, BACKGROUND_FI, HERB_EN, HERB_FI } from "./backgroundText";
+import { DREAM_QUEST_FI, DREAM_QUEST_EN } from "./dreamQuestText";
 import { BROTH_EN, BROTH_FI } from "./brothText";
 import { BURIAL_EN, BURIAL_FI } from "./burialText";
 import { HOME_EN, HOME_FI } from "./homeText";
@@ -33,7 +34,7 @@ const FI = {
   ...FARM_RAID_FI,
   ...BACKGROUND_FI,
   ...HERB_FI,
-  ...HOME_FI, ...BROTH_FI, ...BURIAL_FI, ...WAKE_FI, ...CURSE_FI, ...FINAL_FI,
+  ...HOME_FI, ...BROTH_FI, ...DREAM_QUEST_FI, ...BURIAL_FI, ...WAKE_FI, ...CURSE_FI, ...FINAL_FI,
   ...LAKE_FARM_FI,
   ...MARKET_NEWS_FI,
   "map.item.pohjaCharm": "Pohjan noitakalu",
@@ -1126,7 +1127,7 @@ const EN = {
   ...FARM_RAID_EN,
   ...BACKGROUND_EN,
   ...HERB_EN,
-  ...HOME_EN, ...BROTH_EN, ...BURIAL_EN, ...WAKE_EN, ...CURSE_EN, ...FINAL_EN,
+  ...HOME_EN, ...BROTH_EN, ...DREAM_QUEST_EN, ...BURIAL_EN, ...WAKE_EN, ...CURSE_EN, ...FINAL_EN,
   ...LAKE_FARM_EN,
   ...MARKET_NEWS_EN,
   "map.item.pohjaCharm": "Pohjola charm",

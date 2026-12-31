@@ -17,6 +17,9 @@ import { STYLE_NAME, flash, showMsg } from "./hud";
 import { onPlayerDeath } from "./loop";
 import { foeOf } from "./foe";
 import { allyDown, enemyDown, lockTarget } from "./enemies";
+import { campaignStore } from "./store";
+import { runePower } from "../powerRune";
+import { hasPowerRune } from "../world/dreamQuest";
 import { gainSongPower, interruptSong, songState } from "./song";
 import { isAlly } from "./allies";
 import { fx, g, sfx } from "./state";
@@ -162,6 +165,9 @@ export function resolveStrike(att: Actor, def: Actor) {
     fx.shake = shake;
   };
   if ((isPlayer || hitsPlayer) && res !== "miss") g.playerEngaged = true;
+  if (isPlayer && hasPowerRune(campaignStore().get())) {
+    g.songPower = runePower(g.songPower, atk.kind, res);
+  }
   if (isPlayer && def.ai && res !== "miss" && res !== "dodged") def.ai.playerHitAt = g.gameTime;
   const heavy = atk.weight === "heavy";
   const lightAgainstUnshielded = isPlayer && !def.shield && !def.ai?.bow?.active && atk.kind !== "bash" && !heavy;
@@ -400,7 +406,9 @@ export function updateCombatant(a: Actor, dt: number) {
       const target = strikeTarget(a);
       a.struck = true;
       if (a === g.player && g.encounter.onPlayerStrike?.(a, target)) { /* osui kohtauksen erikoiskohteeseen */ }
-      else if (a === g.player && creatureStrike?.(a)) { /* osui eläimeen (metsästys) */ }
+      else if (a === g.player && creatureStrike?.(a)) {
+        if (hasPowerRune(campaignStore().get())) g.songPower = runePower(g.songPower, a.attack.kind, "hit");
+      }
       else if (!resolveEnvironmentStrike(a, target) && target) {
         resolveStrike(a, target);
         if ((a.state as ActionState) === "stagger") return; // täydellinen torjunta keskeytti

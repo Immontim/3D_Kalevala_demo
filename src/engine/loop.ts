@@ -1,4 +1,5 @@
 // Pääsilmukka, uusi peli ja tauko.
+import { dreamBusy, dreamFrame, wakeFromDream } from "./dream";
 import { SONG } from "../songLogic";
 import { stepFreeCam } from "../freecam";
 import { rootingPigDistance } from "../folk";
@@ -71,6 +72,7 @@ function resetField() {
 
 /** Uusi yritys samalla paikalla ja samoilla varusteilla. */
 export function restart() {
+  if (ARENA === "dream") { wakeFromDream(); return; }
   if (defeatPending()) return;
   resetField();
   g.encounter.start();
@@ -79,6 +81,7 @@ export function restart() {
 
 /** Paluu aloitusikkunaan: taistelupaikan ja varusteet voi valita uudelleen. */
 export function toStartMenu() {
+  if (ARENA === "dream") { wakeFromDream(); return; }
   if (defeatPending()) return;
   const route = parseAppRoute(location.href);
   if (route.mode === "scene" && route.returnToMap) {
@@ -115,6 +118,7 @@ export function simulate(realDt: number) {
   fpsAcc += realDt; fpsFrames++;
   if (fpsAcc > 0.5) { $("fps").textContent = String(Math.round(fpsFrames / fpsAcc)); fpsAcc = 0; fpsFrames = 0; }
 
+  if (dreamBusy()) { dreamFrame(realDt); return; }
   if (g.gameOver && isTouch && inputs.beatsQueued.length) restart();
 
   // Laulu hidastaa maailman nopeasti; paluu normaaliin on pehmeämpi.
@@ -208,7 +212,7 @@ export function simulate(realDt: number) {
   const louhiAudible = g.running && !paused && !g.gameOver;
   sfx.updateShamanDrum(louhiAudible ? g.encounter.bogSongElapsed?.() ?? null : null);
   sfx.updateLouhiChant(louhiAudible ? g.encounter.chantElapsed?.() ?? null : null);
-  if (g.running && !paused) {
+  if (g.running && !paused && ARENA !== "dream") {
     sfx.birds(realDt, birdSongLevel(g.player.pos.x, g.player.pos.z));
     sfx.updateAmbientEvents(realDt, g.player.pos, world.songbirdDistance, shoreSoundDistance);
     sfx.updateFarmPig(realDt, g.player.pos, rootingPigDistance);
@@ -244,7 +248,7 @@ export let pausedAt = 0;
 export let pointerLockWorked = false;
 
 export function pause(tab: PauseTab = "binds") {
-  if (!g.running || paused || lootOpen || g.gameOver || wakeBusy() || homecomingBusy() || burialBusy()) return;
+  if (dreamBusy() || !g.running || paused || lootOpen || g.gameOver || wakeBusy() || homecomingBusy() || burialBusy()) return;
   paused = true;
   pausedAt = performance.now();
   clearInputs();

@@ -1,5 +1,6 @@
 // Kohtausten kuljettava alue ja polunsuut (poistumiset) datana. Puhdas moduuli: ei Three.js:ää eikä DOM:ia,
 // joten geometria voidaan testata ilman 3D-maailmaa.
+import { dreamLayout } from "./dreamLayout";
 import type { SceneId } from "./app/route";
 import { SMITHY_WALK_RADIUS } from "./smithyLayout";
 import { SAGE_AREA, SAGE_EXIT } from "./sageHomeLayout";
@@ -362,6 +363,7 @@ export const SCENE_LAYOUTS: Record<SceneId, SceneLayout> = {
   lakefarm: lakeFarmScene(),
   muori: muoriScene(),
   herbbog: herbBogScene(),
+  dream: dreamLayout,
   raidercamp: raiderCampScene(),
   // Rotkolaakso (rotkoLayout.ts): pohja seinien välissä, polunsuu etelässä ja karhun lippa perällä.
   rotko: rotkoLayout(),

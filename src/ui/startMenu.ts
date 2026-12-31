@@ -29,7 +29,7 @@ export function initStartMenu(options: { returnToMap?: boolean; scene?: SceneId;
     }
     const startButton = $("startBtn");
     // Napin teksti paikan mukaan: ranta rannalle, kalmisto kalmistolle, Erämaa metsään, muut pihalle.
-    const enter = options.scene === "lakeside" || options.scene === "lakeruin" ? "map.enterLakeside"
+    const enter = options.scene === "dream" ? "map.enterDream" : options.scene === "lakeside" || options.scene === "lakeruin" ? "map.enterLakeside"
       : options.scene === "cairnfield" ? "map.enterCairnfield" : options.scene === "wilds" ? "map.enterWilds"
       : options.scene === "esker" ? "map.enterEsker" : options.scene === "rotko" ? "map.enterRotko" : options.scene === "sagehome" ? "map.enterSagehome"
       : options.scene === "lakefarm" ? "map.enterLakefarm" : options.scene === "home" ? "map.enterHome"
@@ -92,12 +92,12 @@ export function initStartMenu(options: { returnToMap?: boolean; scene?: SceneId;
   $("startBtn").addEventListener("click", () => {
     $("start").classList.add("hidden");
     const raining = world.environment.weather === "rain";
-    sfx.start({ shore: LAKE, songbirds: HUNT_LAND && !raining, rain: raining, mist: world.environment.mist, louhi: ARENA === "cairnfield", camp: ARENA === "raidercamp" });
+    sfx.start({ shore: LAKE, songbirds: HUNT_LAND && !raining, rain: ARENA !== "dream" && raining, mist: ARENA !== "dream" && world.environment.mist, louhi: ARENA === "cairnfield", camp: ARENA === "raidercamp" });
     g.running = true;
     g.encounter.start();
     const { scene, site } = options;
     // Kannettuna tuotu ei löytänyt paikkaa itse: käynnin kokemus tulee vasta omasta käynnistä.
-    if (options.returnToMap && scene && site && !wokeHere()) campaignStore().update(state => visitSite(state, scene, site));
+    if (options.returnToMap && scene && scene !== "dream" && site && !wokeHere()) campaignStore().update(state => visitSite(state, scene, site));
     lockPointer();
   });
 }

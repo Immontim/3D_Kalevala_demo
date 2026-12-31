@@ -60,7 +60,8 @@ export function tradeStep(item: ItemId): number {
 
 /** Kuluvaa esinettä (kilpeä) ei oteta vaihtokaupassa, jos se on liian kulunut. */
 function tradeable(stack: ItemStack): boolean {
-  return !ITEMS[stack.itemId].wears || itemCondition(stack) >= TRADE_MIN_CONDITION;
+  // Vaihtotarjous yksilöi vain lajin ja määrän. Suojaa henkilökohtainen riimuase.
+  return !stack.rune && (!ITEMS[stack.itemId].wears || itemCondition(stack) >= TRADE_MIN_CONDITION);
 }
 
 export function offerableItems(state: CampaignState, seller?: TradeSeller | MerchantTrade): ItemStack[] {

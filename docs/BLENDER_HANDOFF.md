@@ -6,7 +6,11 @@ Kanoninen Blender-mallien ja asset-putkien nykytila. Pidä tämä alle noin
 
 ## Nykytila
 
-Päivitetty 2026-12-29 (Claude, `claude/sankarien-rengaspaidat`, tarkista merge-tila).
+2026-12-31 · pohja main `d4c1c70` · `codex/kalevalan-uni` · tarkista `git fetch origin` ja `git merge-base --is-ancestor HEAD origin/main`.
+
+- **Väinämöinen** valmis, ei deployattu. `char_vainamoinen.py -- build` ja `-- verify movie` OK, 59 169 kolmiota. `assets-src/vainamoinen/` sisältää blendin ja hyväksytyt 2D-verrokit. Kantele solmuun `mount_kantele`, ilman soitinta vain `istuu`.
+  Hylättiin polvien, hiusten ja helman läpimenot sekä hartioiden porrastus. Tarkastaja hyväksyi E2:n. 605 ruudussa sormi enintään 0,72 mm kieleen. Lähikuva ja liike katsottu, omistajan testi puuttuu.
+- `unisienet.py` → `unisienet.glb`, 2 376 kolmiota.
 
 - **Sankarien rengaspaidat** (pelissä v10.40). `hero_mail.py -- m|f` → `hero_mail.glb` (1,1 Mt), `hero_f_mail.glb` (1,0 Mt), noin 20 s. Osat `_shirt` (5 560),
   `_low` (vaatteen näkyvä osa, materiaali pelistä), `_mantle` (2 720), `_strap`, `_strap_fine`. Kudos `pohja_dress.py`:stä. Aja uudelleen, jos tunika,
@@ -140,15 +144,7 @@ Päivitetty 2026-12-29 (Claude, `claude/sankarien-rengaspaidat`, tarkista merge-
   `M_CairnMoss` ja 40–60 kiveä, 8 600–14 600 kolmiota/malli) ja `karsikko` (2 600; 14 m mänty, oksat tyngiksi 11 m:iin).
   Mitat ja törmäykset skriptin alussa. Kupit ovat pieniä (`cup_depth`, `CUPS`); röykkiöiden kivet
   matalapolygonisia, samaa mallia käytetään kahdesti eri kierrolla.
-- **Modulaariset sankariosat** (`char_build.py`: `build_hero_modular`, `legs_trousers_wraps`, `legs_shoes`,
-  `legs_greaves`, `foot_skin_parts`, `belt_flange`; naiselle `char_folk.py`: `build_jousineito_modular`,
-  `_jousineito_core`): nykyisten täysien `char_hero`n ja `char_jousineito`n **rinnalle** (ne ovat verteksi
-  verteksiltä ennallaan) samalla luurangolla (23 luuta, yksi skin). Solmut `char_hero_base` / `_mail` / `_greaves` /
-  `_shoes` (`characters.glb`) ja `char_jousineito_*` samoin (`villagers_f.glb`); `Fighter.build` valitsee osat
-  kampanjavarusteiden mukaan. Kolmiot: base noin 28 000, mail 2 800–3 200, greaves 260, shoes 4 700; base kopioi
-  kokonaisen hahmon, joten `characters.glb` on 7,1 Mt ja `villagers_f.glb` 5,0 Mt. Base = asu ilman rengaspaitaa ja
-  kenkiä (paljas jalkaterä `foot_skin_parts`, vyön `flange` estää leijumisen); naisen rengashelma on jokaisella
-  säteellä ≥ 1,2 cm tunikan helman ulkopuolella. Tarkistus `char_modular_check.py`.
+- Vanha modulaarinen sankari ja jousineito: `char_build.py` / `char_folk.py`, 23 luuta, osat base, mail, greaves, shoes. Tarkistus `char_modular_check.py`.
 - **Naissankarin vanha helma** (`jousi_skirt.py`, näkyy vain `hero=1`:ssä ja NPC:llä, pelkkä Python ja numpy, noin 2 min; asennot `jousi_poses.json`): painottaa valmiin
   `villagers_f.glb`:n `_base`- ja `_mail`-helmat pelin asennoista ja tekee lahkeen alaosan uudelleen. Pohja commitista `66005e6`:
   **jos `char_folk.py` vie tiedoston uudelleen, vaihda pohja ja aja tämä perään.** Reisi ≤ 0,6 cm helmasta läpi (juoksu).
@@ -164,12 +160,7 @@ Päivitetty 2026-12-29 (Claude, `claude/sankarien-rengaspaidat`, tarkista merge-
 - **Naishahmot** (`villagers_f.glb`, noin 3,2 Mt): `char_jousineito` (27 900 kolmiota), `jousi` (ote origossa, lavat Z,
   jänne +Y) ja `char_emanta` (26 600). Naisvartalo (×1,026, `shape_body_f`) käyttää luurankoa `RIG_F` (viedään nimellä
   `RIG`; samat luiden nimet, eri lepoasento), siksi oma tiedosto. Jousineidon olkaviitta ei kestä jousen jännitysasentoa.
-- **Eläimet** (`assets/animals/`, 3,1 Mt; `animals.py`, taustalla; lähteet Sketchfab CC-BY 4.0 kansiossa
-  `assets-src/_downloads/animals/<nimi>/`): `koira.glb` (8 000 kolmiota, 191 luuta, 0,56 m; `seisoo`, `istuu`, `tassu`, `kavely`, `ravi`),
-  `kana.glb` (5 000, 0,37 m; `olo`), `possu.glb` (7 000, 0,50 m; `kavely`, `seisoo`, `tonkii`) ja `kukko_kana.glb` (liikkumattomat
-  `kukko` ja `kana_b`). Juurisolmu on eläimen nimi, origo jalkojen välissä, nokka -Y, koko metreinä. Omissa tiedostoissa
-  (luiden nimet menevät päällekkäin), materiaali `M_AN_*`. `key_static_channels` kirjoittaa leikkeisiin luiden
-  avaimettomat kanavat (muuten viikset ja varpaat siirtyvät viennissä). Uusi eläin = rivi `ANIMALS`-taulukkoon.
+- **Eläimet** `animals.py`, lähteet `assets-src/_downloads/animals/` CC-BY 4.0. Omat GLB:t, origo jaloissa, nokka −Y. Lisää `ANIMALS`-taulukkoon, säilytä `key_static_channels` (viikset ja varpaat).
 - **Villisika** (`villisika.glb`, `boar.py`) ja **metsäjänis** (`janis.glb`, `hare.py`):
   origo maassa, kuono −Y, mitat ja leikkeet skriptin alussa. Jäniksen `hit` ei käytössä, `death`: pidä viimeinen ruutu.
   Riski: jäniksen kuolemassa jalat jäykät.

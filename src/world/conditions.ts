@@ -1,5 +1,6 @@
 // Ehtojen arviointi. Jokainen tulos kertoo suomeksi, miksi ehto piti tai ei pitänyt,
 // jotta `__world.explain` voi näyttää epäonnistumisen syyn.
+import { hasPowerRune } from "./dreamQuest";
 import { takeUrhoSword } from "./urhoGift";
 import { taggedItemCount, type CampaignState, type ItemId } from "../map/campaign";
 import { huntTipAvailable, nearestUnknownHuntGround } from "../map/huntGrounds";
@@ -153,6 +154,7 @@ export function evaluate(cond: Condition, state: CampaignState, data: WorldData)
         reason: `pelaajalla on ${have} × tyyppiä ${cond.tag}; vaadittiin vähintään ${cond.quantity}${pass ? "" : " (ei täyty)"}`,
       };
     }
+    case "powerRuneEquipped": return { pass: hasPowerRune(state), reason: "voimariimu kädessä olevassa aseessa" };
     case "hasBackpack": {
       const pass = state.player.inventory.backpack !== null;
       return { pass, reason: pass ? "pelaajalla on kontti" : "pelaajalla ei ole konttia" };

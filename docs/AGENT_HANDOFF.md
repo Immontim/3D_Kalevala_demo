@@ -4,16 +4,12 @@ Pelikoodi ja integraatio. Mallit [Blender-handoffissa](BLENDER_HANDOFF.md).
 
 ## Nykytila
 
-2026-12-30 · pohja main `8cb2fc4` · `codex/rescue-care` (tarkista merge komennolla `git merge-base --is-ancestor HEAD origin/main` tuoreen fetchin jälkeen).
+2026-12-31 · pohja main `d4c1c70` · `codex/kalevalan-uni` · tarkista `git fetch origin` ja `git merge-base --is-ancestor HEAD origin/main`.
 
-- **Pelastettujen hoito v10.42.00.** Koodi valmis, ei deployattu. Omistaja ei ole käsin testannut.
-  `bun install --frozen-lockfile`, `bun run test --maxWorkers=4` (1341), `bun run lint`, `bun run build` OK (pakettikokovaroitus).
-  @Browser 1280×720, väliaikainen tallentamaton koe määrätyillä HP:illa ja riimutuloksilla.
-  Matkamies parani, isäntä menehtyi, kauppias kuuli avunhakulupauksen. `renderBench(20)` 60/111/107 FPS. Myös nuoliosuma, J ja irrotus OK. Koko taistelua ei pelattu.
-  `rescueCare.ts`, `engine/care.ts`, `engine/dialogue.ts`. Yritykset käyntikohtaisia, eloon jääneet tilalliset toipuvat seuraavaksi käynniksi.
-  Pysyvät kuolemaliput tilalla. `healer.praise` varaus tietäjämaineelle, `rewardOnce` henkilöittäin. Avunhaku vain repliikki.
-  `Fighter.applyWound` käyttää nykyisiä luurankoja. Tarkastaja hylkäsi ensin leijuvat jalat ja maahan uppoavan tukikäden, hyväksyi korjauksen.
-  Kantamukset ja aseet piilossa maassaolon ajan, helma voi leikata maata. Rinteet katsomatta.
+- **Kalevalan uni v10.43.00** valmis, ei deployattu. Omistaja ei testannut. `bun run test --maxWorkers=4` (1359), `bunx tsc --noEmit`, `bun run lint`, `bun run build` OK (kokovaroitus).
+  @Browser 1280×720 ~56–60 FPS. Käsin suo avattu, hiivintä, torjunta, isku, purema, lähikuva, soitto ja pulma. Erillinen koetallennus aineksista juomaan, opetukseen, heräämiseen ja pajaan, riimu säilyi latauksessa. Ei koko matkaa kartalla.
+  `?scene=dream`, `&lesson=1` lähikuva. `engine/dream.ts` lesson.audio puuttuu, 120 s. `world/dreamQuest.ts` arpoo korvaavan 3 vrk kirouksen joka maljasta, maine kerran. Riimu seuraa aseyksilöä, ei vaihtoon tai lahjaksi.
+- Pelastettujen hoito `engine/care.ts`, yritykset käyntikohtaisia, tilan kuolemat pysyvät. Testaa parin puhuttelu ja nuolen irrotus rinteessä.
 - Sumun äänet omistajalta kuuntelematta (`?scene=yard&mist=1`). Sankarien hieno rengaspaita `fine_ring_mail`, `FighterLook.fineMail`.
   Jos naissankarin pää tai asu ei lataudu, vanha hahmo jää. [Viat](HERO_2_HANDOFF.md#naissankari).
 - Maatilan aikataulutestillä on 30 s aikaraja. Älä nosta yleistä aikarajaa.
@@ -82,14 +78,8 @@ Pelikoodi ja integraatio. Mallit [Blender-handoffissa](BLENDER_HANDOFF.md).
   `song.heal.learned` yhteinen. Haavakysymys vaatii haavan ja `archer.helpHeard` / `emanta.healerDirected`.
   `urho.swordGiven`: kerran ylimääräinen tavallinen miekka; vihje sagehome → market (jos auki ja tiedossa) → smithy.
   Juonikaavio `docs/QUEST_JOURNAL.md`.
-- **Pelastuskohtaamiset** v10.08.00. 35 % vihamielisistä, pari ja kauppias tasan. `engine/rescueScene.ts`,
-  aina kaksi soturia. Havainto 20 m (laaja 34 m), vähintään 2,2 s. `engine/allies.ts`, `AllyMind`,
-  `shouldFightAlly`, `onAllyDown`. Sankarin iskut ja nuolet eivät osu autettaviin.
-  - `engine/couple.ts`, `coupleCombat.ts`. Puolustus tai pako siemenestä 50/50. Mies sitoo soturit (`holdsFoes`, alle 5 m):
-    vain sankarin osuma kääntää. Kauppiaalla läheisyys (2,8 m) kääntää yhä. XP +20 kummastakin pelastetusta.
-    - `engine/trader.ts`, `allyCombat.ts`, `merchantLook.ts`, `traderDialogue.ts`. Ei jousta.
-    `STAFF_GUARD` ei kulu, `windupHandicap` +0,23 s. Kaatuneen kontti 1/3 (100). Pelastus +40 XP.
-  - Kaadot ja pelastetut: `map/battleTally.ts` (`defeated.*`, `rescued.*`), kirjaus `enemyDown`issa. `Encounter.bystander` = ei sankarin ansiota.
+- Pelastus `engine/rescueScene.ts`, `couple.ts`, `trader.ts`. Pari puolustaa tai pakenee siemenestä. Autettaviin ei osu. Kirjaus `map/battleTally.ts`, `Encounter.bystander` ei sankarin ansiota.
+  Debug `__game.couple`, `__game.trader`,
   - Debug `__game.couple`, `__game.trader`,
     `?scene=ambush&site=couple-7-n` (puolustus), `couple-2-n` (pako), `trader-19-n`.
 - **Kesäsää.** `world/summer.ts` johtaa sään, märkyyden ja kellon kampanjasta. `summerLighting.ts` ja
@@ -191,9 +181,11 @@ Pelikoodi ja integraatio. Mallit [Blender-handoffissa](BLENDER_HANDOFF.md).
 
 ## Seuraava tehtävä
 
-Omistajan pelitesti pelastetun hoidosta, etenkin parin molempien puhuteltavuus ja nuolen irrotus rinteessä.
+Pelitestaa koko riimupolku sepältä takaisin pajaan ja sovi pulman aika laulutallenteen mukaan.
 
 ## Ei vielä aloiteta
+
+- Jatkoriimut, uhrit tai laajempi mainejärjestelmä.
 
 - Muiden aseiden hiivintä ennen niille suunniteltua tehtävää.
 - Vuodenajat, oikea pimeys ja säästä riippuvat havainto- tai liikkumissäännöt.

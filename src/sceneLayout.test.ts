@@ -122,6 +122,11 @@ describe("entrySpawn: aloitus polunsuulla", () => {
   it("on ensimmäisen polunsuun sisäpuolella, kuljettavalla alueella ja katse kohtaukseen", () => {
     for (const id of SCENE_IDS) {
       const l = sceneLayout(id);
+      if (id === "dream") {
+        expect(l.exits).toHaveLength(0); // Unesta herätään, ei kävellä kartalle.
+        expect(walkableDepth(l, 0, 30)).toBeGreaterThan(1);
+        continue;
+      }
       const s = entrySpawn(l);
       const e = l.exits[0];
       expect(Math.hypot(s.x - e.x, s.z - e.z)).toBeCloseTo(ENTRY_INSET, 6);

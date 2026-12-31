@@ -1,0 +1,67 @@
+.sliding-puzzle {
+  --size: min(41vw, 75vh, 640px);
+  position: fixed;
+  z-index: 15;
+  left: 3vw;
+  top: 50%;
+  transform: translateY(-50%);
+  padding: min(2vh, 1.4vw);
+  background: linear-gradient(128deg, #302417f5, #130f0be8);
+  border: 1px solid #ba8c53;
+  outline: 1px solid #89653791;
+  outline-offset: -6px;
+  box-shadow: 0 12px 50px #100905a6;
+  color: var(--ink);
+  pointer-events: auto;
+}
+.sliding-puzzle header {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  color: #ffdb91;
+  font-size: clamp(18px, 3.6vh, 34px);
+}
+.sliding-puzzle h2 { font: inherit; margin: 0; letter-spacing: .04em; }
+.sliding-puzzle time { font-variant-numeric: tabular-nums; }
+.slide-track { margin: 1.4vh 0 2vh; height: 3px; background: #57412d; }
+.slide-track div { height: 100%; background: var(--bronze); transform-origin: left; }
+.sliding-puzzle.urgent time { color: #ff956e; }
+.sliding-puzzle.urgent .slide-track div { background: #ff8563; }
+.slide-play { display: flex; gap: min(2vw, 3vh); }
+.slide-play aside {
+  width: min(15vw, 21vh, 180px);
+  font-size: clamp(13px, 1.3vw, 18px);
+  line-height: 1.35;
+  color: var(--muted);
+}
+.slide-play span { text-transform: uppercase; font-size: .8em; letter-spacing: .14em; }
+.slide-play img { display: block; width: 100%; margin-top: .6em; border: 1px solid #b98f54; }
+.slide-play p { color: var(--ink); }
+.slide-play strong { display: block; font-size: 1.25em; color: #ffdb91; }
+.slide-board {
+  width: var(--size);
+  height: var(--size);
+  position: relative;
+  background: #0c0907;
+  box-shadow: 0 0 0 2px #ad8047, inset 0 0 20px #000;
+}
+.slide-board button {
+  position: absolute;
+  inset: 0 auto auto 0;
+  width: 25%;
+  height: 25%;
+  padding: 0;
+  border: none;
+  background-image: var(--picture);
+  background-size: 400% 400%;
+  box-shadow: inset 0 0 0 1px #0e0906, inset 0 0 9px #0e090697;
+  opacity: 1;
+  transition: transform 110ms ease-out;
+}
+.slide-board button:enabled { cursor: pointer; outline: 1px solid #fcca7b; outline-offset: -2px; }
+.slide-board button:is(:hover, :focus-visible):enabled { filter: brightness(1.35); outline-width: 3px; }
+.slide-board.complete { background: var(--picture) center / cover; box-shadow: 0 0 32px #ffbf5d99; }
+.slide-board.complete button { visibility: hidden; }
+@media (prefers-reduced-motion: reduce) {
+  .slide-board button { transition: none; }
+}

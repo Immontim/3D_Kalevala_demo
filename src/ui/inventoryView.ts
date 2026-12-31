@@ -6,6 +6,7 @@ import weaponLootAtlasUrl from "../../assets/map/weapon-loot-atlas.png?url";
 import quickWeaponAtlasUrl from "../../assets/map/quick-weapon-atlas.png?url";
 import ukkoBlessingUrl from "../../assets/map/effect-ukko-blessing.png?url";
 import pohjaBreathUrl from "../../assets/map/effect-pohja-breath.png?url";
+import dreamCurseUrl from "../../assets/map/effect-dream.svg?url";
 import heartBrothUrl from "../../assets/map/effect-heart-broth.png?url";
 import dogFriendUrl from "../../assets/map/effect-dog-friend.png?url";
 import tuoniPeaceUrl from "../../assets/map/effect-tuoni-peace.png?url";
@@ -37,6 +38,7 @@ import {
   type Inventory,
   type ItemId,
   type ItemStack,
+  type WeaponRune,
   type QuickWeaponId,
   type StorageItemId,
 } from "../map/campaign";
@@ -44,6 +46,8 @@ import { drinkBlessing } from "../map/drink";
 import { LONG_EFFECTS, LONG_EFFECT_SLOTS, activeLongEffects, longEffectDaysLeft, type LongEffectId } from "../map/longEffects";
 
 const EFFECT_ICONS: Record<LongEffectId, string> = {
+  dream_hp_10: dreamCurseUrl, dream_hp_15: dreamCurseUrl, dream_hp_20: dreamCurseUrl,
+  dream_sta_10: dreamCurseUrl, dream_sta_15: dreamCurseUrl, dream_sta_20: dreamCurseUrl,
   ukko_blessing: ukkoBlessingUrl, pohja_breath: pohjaBreathUrl, heart_broth: heartBrothUrl, dog_friend: dogFriendUrl, tuoni_peace: tuoniPeaceUrl,
 };
 
@@ -64,11 +68,11 @@ const SLOT_LABELS: Record<EquipmentSlot, Parameters<typeof t>[0]> = {
 export interface InventoryViewModel {
   gender: CampaignState["player"]["gender"];
   /** `condition` on kuluvan varusteen (kilven) kunto 0–1. */
-  equipment: ReadonlyArray<{ slot: EquipmentSlot; itemId: EquipmentItemId | null; condition?: number }>;
+  equipment: ReadonlyArray<{ slot: EquipmentSlot; itemId: EquipmentItemId | null; condition?: number; rune?: WeaponRune }>;
   backpack: StorageItemId | null;
   quickSlots: ReadonlyArray<{ itemId: QuickWeaponId | null; owned: boolean }>;
-  baseStacks: ReadonlyArray<{ itemId: ItemId; quantity: number; condition?: number } | null>;
-  extraStacks: ReadonlyArray<{ itemId: ItemId; quantity: number; condition?: number } | null>;
+  baseStacks: ReadonlyArray<ItemStack | null>;
+  extraStacks: ReadonlyArray<ItemStack | null>;
   extraCapacity: number;
   baseDamage: number;
   damageReduction: number;
@@ -93,6 +97,7 @@ export function inventoryViewModel(state: CampaignState): InventoryViewModel {
     gender: state.player.gender,
     equipment: EQUIPMENT_SLOTS.map((slot) => {
       const itemId = state.player.equipment[slot];
+      if (slot === "mainHand" && state.player.mainHandRune) return { slot, itemId, rune: state.player.mainHandRune };
       return itemId && ITEMS[itemId].wears ? { slot, itemId, condition: offHandCondition(state) } : { slot, itemId };
     }),
     backpack: inventory.backpack,
@@ -386,7 +391,8 @@ export function mountInventoryView(root: HTMLElement, options: InventoryViewOpti
       const label = element("span", "inventory-slot-label");
       label.textContent = t(SLOT_LABELS[entry.slot]);
       if (entry.itemId) {
-        const itemName = conditionName(t(ITEMS[entry.itemId].nameKey), entry.condition);
+        const itemName = conditionName(t(ITEMS[entry.itemId].nameKey), entry.condition) + (entry.rune ? " · " + t("dream.rune") : "");
+        if (entry.rune) label.textContent += " ✧";
         slot.append(label, itemIcon(entry.itemId));
         if (entry.condition !== undefined) slot.append(conditionBar(entry.condition));
         if (entry.slot === "mainHand") makeWeaponDraggable(slot, entry.itemId);
@@ -451,9 +457,9 @@ export function mountInventoryView(root: HTMLElement, options: InventoryViewOpti
           slot.title = conditionName(t(definition.nameKey), condition);
           slot.setAttribute("aria-label", slot.title);
         } else {
-          const itemName = t(definition.nameKey);
+          const itemName = t(definition.nameKey) + (stack.rune ? " · " + t("dream.rune") : "");
           const count = element("b");
-          count.textContent = definition.stackMax > 1 ? `${stack.quantity}/${definition.stackMax}` : String(stack.quantity);
+          count.textContent = stack.rune ? "✧" : definition.stackMax > 1 ? `${stack.quantity}/${definition.stackMax}` : String(stack.quantity);
           slot.append(count);
           slot.title = itemName;
           slot.setAttribute("aria-label", definition.stackMax > 1

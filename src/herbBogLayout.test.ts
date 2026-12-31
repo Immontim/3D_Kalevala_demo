@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { HERB_AREA, HERB_PLANT, HERB_POOLS, HERB_PROPS, VIPER_DEN, herbBogMix } from "./herbBogLayout";
+import { DREAM_MUSHROOMS, HERB_AREA, HERB_PLANT, HERB_POOLS, HERB_PROPS, VIPER_DEN, herbBogMix } from "./herbBogLayout";
 import { entrySpawn, sceneLayout, walkableDepth } from "./sceneLayout";
 
 const layout = sceneLayout("herbbog");
@@ -21,7 +21,7 @@ function reached(): Set<string> {
 }
 
 describe("yrttisuo", () => {
-  it("koko suon voi kiertää, ja molemmat rohdot ovat ulottuvilla", () => {
+  it("koko suon voi kiertää, ja kaikki rohdot ovat ulottuvilla", () => {
     const seen = reached();
     let open = 0, found = 0;
     for (let i = -HERB_AREA.rx * 2; i <= HERB_AREA.rx * 2; i++) for (let j = -HERB_AREA.rz * 2; j <= HERB_AREA.rz * 2; j++) {
@@ -31,7 +31,7 @@ describe("yrttisuo", () => {
     }
     expect(open / 4).toBeGreaterThan(1200);                       // neliömetriä
     expect(found / open).toBeGreaterThan(0.99);
-    for (const spot of [HERB_PLANT, VIPER_DEN]) {
+    for (const spot of [HERB_PLANT, VIPER_DEN, DREAM_MUSHROOMS]) {
       expect(seen.has(`${Math.round(spot.x * 2)},${Math.round(spot.z * 2)}`)).toBe(true);
     }
     expect(herbBogMix(HERB_PLANT.x, HERB_PLANT.z)).toBeGreaterThan(0.6);

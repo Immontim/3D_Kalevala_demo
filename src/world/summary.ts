@@ -59,6 +59,7 @@ export function describeCondition(cond: Condition, data: WorldData): string {
     case "urhoSwordAvailable": return "pelaajalla on tavallinen miekka lahjaksi ja toinen lähitaisteluase jää omaan käyttöön";
     case "hasItem": return `pelaajalla on mukana vähintään ${cond.quantity} × ${cond.itemId}`;
     case "hasTagged": return `pelaajalla on mukana vähintään ${cond.quantity} × ${TAG_TEXT[cond.tag]} (mitä tahansa lajia)`;
+    case "powerRuneEquipped": return "pääkädessä on voimariimuase";
     case "hasBackpack": return "pelaajalla on kontti";
     case "hasBronzeRing": return "pelaajalla on pronssia täyden rannerenkaan verran (ehyenä tai paloina)";
     case "hasHalfBronzeRing": return "pelaajalla on pronssia vähintään puolen renkaan verran";
@@ -80,6 +81,8 @@ export function describeEffect(effect: Effect, data: WorldData, text: TextLookup
       return `${effect.amount >= 0 ? "kasvatetaan" : "vähennetään"} laskuria "${label}" ${Math.abs(effect.amount)}:llä`;
     }
     case "giveItem": return `pelaaja saa: ${itemName(effect.itemId, text)} ×${effect.quantity}`;
+    case "drinkDarkDream": return "sankari saa sienijuomakirouksen ja vaipuu Kalevalan uneen";
+    case "forgePowerRune": return "pääkädessä olevaan aseeseen taotaan voimariimu";
     case "giveUrhoSword": return "pelaajalta otetaan tavallinen miekka; tarvittaessa toinen mukana oleva lähitaisteluase otetaan käyttöön";
     case "takeItem": return `pelaajalta otetaan: ${itemName(effect.itemId, text)} ×${effect.quantity}`;
     case "takeTagged": return `pelaajalta otetaan ${effect.quantity} × ${TAG_TEXT[effect.tag]} (mitä tahansa lajia)`;
