@@ -7,7 +7,8 @@ import type { Modifier, StatName } from "../stats";
 import type { CampaignState } from "./campaign";
 import { WORLD_MINUTES_PER_DAY } from "./uiState";
 
-export type LongEffectId = "ukko_blessing" | "pohja_breath" | "heart_broth" | "dog_friend" | "tuoni_peace";
+export const DREAM_CURSES = ["dream_hp_10", "dream_hp_15", "dream_hp_20", "dream_sta_10", "dream_sta_15", "dream_sta_20"] as const;
+export type LongEffectId = typeof DREAM_CURSES[number] | "ukko_blessing" | "pohja_breath" | "heart_broth" | "dog_friend" | "tuoni_peace";
 export type LongEffectKind = "blessing" | "curse";
 
 export interface LongEffectDefinition {
@@ -46,7 +47,20 @@ export const DOG_FRIEND_DAYS = 3;
 export const TUONI_PEACE_HP = 15;
 export const TUONI_PEACE_DAYS = 10;
 
+function dreamCurse(id: typeof DREAM_CURSES[number]): LongEffectDefinition {
+  return {
+    id, kind: "curse", nameKey: "dream.curse", descKey: `dream.curse.${id}`, durationDays: 3,
+    modifiers: [{ stat: id.includes("_hp_") ? "maxHp" : "maxStamina", add: -Number(id.slice(-2)) }],
+  };
+}
+
 export const LONG_EFFECTS: Record<LongEffectId, LongEffectDefinition> = {
+  dream_hp_10: dreamCurse("dream_hp_10"),
+  dream_hp_15: dreamCurse("dream_hp_15"),
+  dream_hp_20: dreamCurse("dream_hp_20"),
+  dream_sta_10: dreamCurse("dream_sta_10"),
+  dream_sta_15: dreamCurse("dream_sta_15"),
+  dream_sta_20: dreamCurse("dream_sta_20"),
   ukko_blessing: {
     id: "ukko_blessing",
     kind: "blessing",

@@ -14,6 +14,7 @@ import { loadSavedTuning } from "./tuning";
 import { skirmish } from "./engine/skirmish";
 import { cairnfieldVisit, muoriVisit, lakeFarmVisit, lakeruinVisit, lakesideVisit, marketVisit, smithyVisit, visit, wildsVisit, eskerVisit, rotkoVisit } from "./engine/encounter";
 import { rotkoPickables } from "./engine/bear";
+import { dreamVisit, prepareDream } from "./engine/dream";
 import { herbBogPickables, herbBogVisit } from "./engine/herbBog";
 import { configureHome, homePickables, homeVisit } from "./engine/homeVisit";
 import { sageHomeVisit } from "./engine/sageLesson";
@@ -53,11 +54,18 @@ import { farmRaidPhase, markFarmVisited } from "./map/farmRaid";
 export function initScene3d(route: Extract<AppRoute, { mode: "scene" }>) {
   document.body.classList.add("mode-scene");
   document.body.classList.toggle("from-map", route.returnToMap);
+  document.body.classList.toggle("dream-path", route.scene === "dream");
   $("ver").textContent = VERSION;
   // Savutesti `?scene=home&father=covered|taken|scattered|buried`: kotiranta halutussa tilassa, mitään ei tallenneta.
   const father = route.scene === "home" && !route.returnToMap
     ? FATHER_STATES.find((id) => id === new URLSearchParams(location.search).get("father")) : undefined;
-  const campaign = father ? withFatherState(arrivalCampaign, father) : arrivalCampaign;
+  // Suora sienireitti alkaa aina ennen poimintoja. Se ei kirjoita kampanjaan.
+  const dreamHerbs = route.scene === "herbbog" && !route.returnToMap && new URLSearchParams(location.search).get("dreamHerbs") === "1";
+  const campaign = father ? withFatherState(arrivalCampaign, father) : dreamHerbs ? {
+    ...arrivalCampaign, engine: { ...arrivalCampaign.engine, flags: {
+      ...arrivalCampaign.engine.flags, "dream.asked": true, "dream.viper": false, "dream.slain": false, "dream.mushrooms": false,
+    } },
+  } : arrivalCampaign;
   const wakeUrl = pendingWakeUrl(campaign, route);
   if (wakeUrl) { location.replace(wakeUrl); return; }
   configureWake(campaign, route);
@@ -135,7 +143,7 @@ export function initScene3d(route: Extract<AppRoute, { mode: "scene" }>) {
   if (merchant) configureMerchant(route.site);
   if (route.scene === "home") configureHome(campaign);
   initView();
-  initCampaignStore(campaign, father ? () => true : saveCampaign, route.returnToMap && !!route.site);
+  initCampaignStore(campaign, father || dreamHerbs || (route.scene === "dream" && !route.returnToMap) ? () => true : saveCampaign, route.returnToMap && !!route.site);
   if (route.scene === "market" || route.scene === "smithy") {
     const refreshMarketDisplay = (state: CampaignState) => setMarketDisplayStock({
       smith: sellerStock(state, "smith"),
@@ -181,13 +189,14 @@ export function initScene3d(route: Extract<AppRoute, { mode: "scene" }>) {
                 : ARENA === "lakefarm" ? lakeFarmVisit
                 : ARENA === "home" ? homeVisit
                 : ARENA === "muori" ? muoriVisit
-                : ARENA === "herbbog" ? herbBogVisit : visit;
+                : ARENA === "herbbog" ? herbBogVisit : ARENA === "dream" ? dreamVisit : visit;
   initInput();
   initLoot();
   initDialogue(merchant ? createMerchantTrade(route.site) : null);
   initPauseMenu();
   initLoop();
   initStartMenu({ returnToMap: route.returnToMap, scene: route.scene, site: route.site });
+  prepareDream();
   initWakeMenu();
   initHomecomingMenu();
   initDebug();

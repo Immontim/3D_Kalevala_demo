@@ -15,11 +15,12 @@ const bushes = (s: PlantSpot[]) => s.filter((p) => p.plant === "leaf" || p.plant
 const count = (s: PlantSpot[], plant: PlantSpot["plant"]) => s.filter((p) => p.plant === plant).length;
 
 describe("pensaat ja taimet", () => {
-  it("jokaisessa kohtauksessa on pensaita, ja tulos on joka käynnillä sama", () => {
+  it("maanpäällisissä kohtauksissa on pensaita, ja tulos on joka käynnillä sama", () => {
     for (const id of SCENE_IDS) {
       const env = envFor(id, id === "esker" ? { eskerPart: () => "spruce" } : {});
       const plan = planUndergrowth(id, env);
-      expect(bushes(plan).length, id).toBeGreaterThan(5);
+      if (id === "dream") expect(plan).toEqual([]); // Leijuvan polun reunakasvit sijoittaa dreamWorld.
+      else expect(bushes(plan).length, id).toBeGreaterThan(5);
       expect(planUndergrowth(id, env), id).toEqual(plan);
     }
   });

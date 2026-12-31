@@ -75,6 +75,35 @@ function healingLessonStep({ state, has, knows }: QuestContext, forest: boolean)
 
 /** Ensimmäinen voimassa oleva vaihe per tehtävä. Tila kuuluu dialogeille ja säännöille. */
 const QUESTS: Readonly<Record<string, (context: QuestContext) => QuestStep | undefined>> = {
+  "power-rune": ({ has }) => {
+    if (has("dream.forged")) return;
+    if (has("dream.learned")) return {
+      fi: "Opin voimariimun. Varusta haluamasi ase ja tao siihen riimu sepän pajalla.",
+      en: "I learned the Rune of Power. Equip a weapon and forge the rune into it at the smithy.", siteId: "smithy",
+    };
+    if (has("dream.brewed")) return {
+      fi: "Muorilla on tumman unen lientä. Etsi Väinämöinen unesta.",
+      en: "The crone has brewed the draught of dark sleep. Find Väinämöinen in the dream.", siteId: MUORI_SITE_ID,
+    };
+    if (has("dream.asked")) {
+      const viper = has("dream.viper"), mushrooms = has("dream.mushrooms");
+      if (viper && mushrooms) return {
+        fi: "Vie kylmä kyy ja unisienet muorille.", en: "Bring the cold viper and dream mushrooms to the crone.", siteId: MUORI_SITE_ID,
+      };
+      return {
+        fi: "Hae yrttisuolta " + [!viper && "kylmä kyy länsikiven kupeesta", !mushrooms && "unisieniä etelälaidan männyn alta"].filter(Boolean).join(" ja ") + ".",
+        en: "Search the herb bog for " + [!viper && "a cold viper by the west rock", !mushrooms && "dream mushrooms under the southern pine"].filter(Boolean).join(" and ") + ".",
+        siteId: HERB_BOG_SITE_ID,
+      };
+    }
+    if (has("dream.sage")) return {
+      fi: "Väinämöisen voi tavoittaa unesta. Kuka rohtonainen tai noita-akka osaisi keittää tumman unen sieniliemen?",
+      en: "Väinämöinen can be reached in dreams. Which herb woman or witch could brew the mushroom draught of dark sleep?",
+    };
+    if (has("dream.smith")) return {
+      fi: "Kysy rannan tietäjältä, kuka osaa takoa riimuja.", en: "Ask the lakeside sage who can forge runes.", siteId: SAGE_SITE_ID,
+    };
+  },
   // Matkan henkilökohtainen syy pysyy auki: siskon ja äidin tarina jatkuu myöhemmin.
   "find-family": ({ has }) => {
     if (has("campaign.won")) return {

@@ -1,0 +1,59 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="800" height="800" viewBox="0 0 800 800">
+  <defs>
+    <linearGradient id="sky" x2="0" y2="1">
+      <stop stop-color="#12222a"/><stop offset=".58" stop-color="#247172"/><stop offset="1" stop-color="#102127"/>
+    </linearGradient>
+    <linearGradient id="bronze" x2=".7" y2=".9">
+      <stop stop-color="#ac602a"/><stop offset=".27" stop-color="#ffdf91"/><stop offset=".5" stop-color="#cb7734"/><stop offset=".8" stop-color="#fff0af"/><stop offset="1" stop-color="#c88f48"/>
+    </linearGradient>
+    <pattern id="weave" width="36" height="36" patternUnits="userSpaceOnUse">
+      <path d="M0 18 18 0 36 18 18 36Z" fill="none" stroke="#fdd589" opacity=".11" stroke-width="2"/>
+    </pattern>
+    <g id="tree" fill="none" stroke-linejoin="round">
+      <path d="M400 675V224L310 135V86M310 135l-62 7-45-45M400 318 194 228l-51-77M194 228l-91 20-40-26M400 440 184 350l-58-53M184 350l-71 59-66-7M400 558 210 496 97 545 55 507M400 617 238 650l-54 74M238 650l-77-43-81 85M400 648l-83 70v40" />
+    </g>
+    <g id="sun">
+      <circle r="71" fill="#912f1c" stroke="#ffcb70" stroke-width="7"/>
+      <circle r="55" fill="none" stroke="#eb9d47" stroke-width="3"/>
+      <path d="M0-51 13-13 51 0 13 13 0 51-13 13-51 0-13-13Z" fill="#ffe490"/>
+      <circle r="12" fill="#af4926"/>
+    </g>
+    <g id="bird">
+      <path d="M0 0q68-91 129-40l39-17-20 35Q95 9 40 12L4 36l8-24-36 4Z" fill="#e69f4a" stroke="#ffdf96" stroke-width="4"/>
+      <path d="M36-11q44-51 83-24L77-23l10 5Z" fill="#235055"/>
+      <circle cx="133" cy="-35" r="5" fill="#131f23"/>
+    </g>
+  </defs>
+  <rect width="800" height="800" fill="url(#sky)"/>
+  <rect width="800" height="800" fill="url(#weave)"/>
+  <path d="M20 20H780V780H20Z" fill="none" stroke="url(#bronze)" stroke-width="9"/>
+  <circle cx="400" cy="400" r="366" fill="none" stroke="#d8ae68" stroke-width="4" stroke-dasharray="3 12"/>
+  <circle cx="400" cy="400" r="321" fill="none" stroke="#fccc79" stroke-width="2"/>
+  <path d="M400 42 752 400 400 758 48 400Z" fill="none" stroke="#96d5bd" stroke-width="4"/>
+  <g stroke="url(#bronze)" stroke-width="25">
+    <use href="#tree"/><use href="#tree" transform="translate(800 0) scale(-1 1)"/>
+  </g>
+  <g stroke="#63391d" stroke-width="4">
+    <use href="#tree"/><use href="#tree" transform="translate(800 0) scale(-1 1)"/>
+  </g>
+  <use href="#sun" x="400" y="130"/>
+  <use href="#bird" transform="translate(118 205) rotate(-17)"/>
+  <use href="#bird" transform="translate(675 210) scale(-1 1) rotate(-8)"/>
+  <path d="M400 275 532 400 400 525 268 400Z" fill="#172f31" stroke="#ffc76d" stroke-width="12"/>
+  <path d="M400 302 500 400 400 498 300 400Z" fill="#aa4124" stroke="#e39848" stroke-width="5"/>
+  <path d="M400 318 429 372 481 400 429 428 400 482 371 428 319 400 371 372Z" fill="#ffdb83"/>
+  <path d="M400 358 442 400 400 442 358 400Z" fill="#192d30"/>
+  <circle cx="400" cy="400" r="20" fill="#fff2b0"/>
+  <g stroke="#c1e7ca" stroke-width="8" fill="none">
+    <path d="M56 462q62-64 132-7t123 3M516 466q66-59 132-8t97-11M64 588q50 29 109-7t145 12M505 592q61-42 130-8t101-10"/>
+    <path d="M264 744 400 678 536 744M355 742l45-24 45 24"/>
+  </g>
+  <g fill="#e7ac4c" stroke="#ffe0a2" stroke-width="3">
+    <path d="M55 55h71L90 91 55 126ZM745 55v71l-35-35-36-36ZM55 745v-71l35 35 36 36Z"/>
+    <circle cx="113" cy="409" r="14"/><circle cx="687" cy="409" r="14"/>
+    <circle cx="310" cy="86" r="12"/><circle cx="490" cy="86" r="12"/>
+    <circle cx="400" cy="678" r="16"/>
+  </g>
+  <path d="M636 719q42-62 85-22l24-14-10 34-28-10q-34 25-71 12Z" fill="#80cbbd" stroke="#ffdd86" stroke-width="4"/>
+  <circle cx="663" cy="704" r="5" fill="#142d34"/>
+</svg>

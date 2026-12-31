@@ -180,7 +180,10 @@ export const ITEMS: Record<ItemId, ItemDefinition> = {
   round_shield: { id: "round_shield", nameKey: "map.item.roundShield", stackMax: 1, equipmentSlot: "offHand", wears: true },
 };
 
+export type WeaponRune = "power";
+
 export interface ItemStack {
+  rune?: WeaponRune;
   itemId: ItemId;
   quantity: number;
   /** Kuluvan esineen kunto: kestosta jäljellä oleva osuus 0–1. Puuttuva kenttä = ehjä. */
@@ -247,6 +250,7 @@ export type TakeMode = "allowed" | "theft";
 
 /** Koodissa määritelty, pysyvällä tunnisteella varustettu maailmanesine. */
 export interface SceneItemDefinition {
+  rune?: WeaponRune;
   instanceId: string;
   siteId: string;
   itemId: ItemId;
@@ -376,6 +380,7 @@ export interface CampaignPlayer extends Progression {
   effects: ActiveLongEffect[];
   /** Käytössä olevan kilven kunto 0–1 (`equipment.offHand`). Puuttuva = ehjä. Luetaan sallivasti. */
   offHandCondition?: number;
+  mainHandRune?: WeaponRune;
 }
 
 export interface CampaignState {
@@ -471,7 +476,7 @@ export function createCampaign(start: CampaignStart = {}): CampaignState {
  * Lisää määrän inventaarioon atomisesti. Vajaat pinot täytetään ensin ja tarvittaessa
  * luodaan useita saman esinelajin pinoja. null tarkoittaa, ettei koko määrä mahdu.
  */
-export function tryAddItem(inventory: Inventory, itemId: ItemId, quantity: number, condition?: number): Inventory | null {
+export function tryAddItem(inventory: Inventory, itemId: ItemId, quantity: number, condition?: number, rune?: WeaponRune): Inventory | null {
   const def = ITEMS[itemId];
   if (!def || !Number.isInteger(quantity) || quantity < 1) return null;
   if (def.storageCapacity !== undefined) {
@@ -489,7 +494,7 @@ export function tryAddItem(inventory: Inventory, itemId: ItemId, quantity: numbe
   }
   while (remaining > 0 && stacks.length < inventoryCapacity(inventory)) {
     const add = Math.min(remaining, def.stackMax);
-    stacks.push({ itemId, quantity: add, ...(def.wears ? conditionField(condition) : {}) });
+    stacks.push({ itemId, quantity: add, ...(def.wears ? conditionField(condition) : {}), ...(rune && isMainHand(itemId) && { rune }) });
     remaining -= add;
   }
   return remaining === 0 ? { backpack: inventory.backpack, stacks } : null;
@@ -555,21 +560,21 @@ export function withoutFood(inventory: Inventory): Inventory {
   return { backpack: inventory.backpack, stacks: inventory.stacks.filter((stack) => !isFood(stack.itemId)).map((stack) => ({ ...stack })) };
 }
 
-/** Ottaa määrän pois inventaariosta atomisesti. null tarkoittaa, ettei sitä ole tarpeeksi. */
+/** Nimen perusteella saa kuluttaa vain tavallisia kappaleita. Riimuase valitaan aina yksilönä. */
 export function tryRemoveItem(inventory: Inventory, itemId: ItemId, quantity: number): Inventory | null {
   if (!Number.isInteger(quantity) || quantity < 1) return null;
   if (ITEMS[itemId].storageCapacity !== undefined) {
     if (quantity !== 1 || inventory.backpack !== itemId || inventory.stacks.length > BASE_INVENTORY_CAPACITY) return null;
     return { backpack: null, stacks: inventory.stacks.map((stack) => ({ ...stack })) };
   }
-  const have = inventory.stacks.reduce((sum, stack) => sum + (stack.itemId === itemId ? stack.quantity : 0), 0);
+  const have = inventory.stacks.reduce((sum, stack) => sum + (stack.itemId === itemId && !stack.rune ? stack.quantity : 0), 0);
   if (have < quantity) return null;
   let remaining = quantity;
   const stacks: ItemStack[] = [];
   // Tyhjennetään viimeisin pino ensin, jotta täydet pinot säilyvät.
   for (let i = inventory.stacks.length - 1; i >= 0; i--) {
     const stack = inventory.stacks[i];
-    if (stack.itemId !== itemId || remaining === 0) { stacks.unshift({ ...stack }); continue; }
+    if (stack.itemId !== itemId || stack.rune || remaining === 0) { stacks.unshift({ ...stack }); continue; }
     const take = Math.min(remaining, stack.quantity);
     remaining -= take;
     if (stack.quantity - take > 0) stacks.unshift({ ...stack, quantity: stack.quantity - take });
@@ -619,18 +624,18 @@ export function moveInventoryStack(
   return { ...inventory, stacks: next };
 }
 
-/** Ottaa yhden kuluvan esineen tietystä paikasta (tai parhaassa kunnossa olevan) ja palauttaa sen kunnon. */
-function takeWornItem(inventory: Inventory, itemId: ItemId, stackIndex?: number): { inventory: Inventory; condition: number } | null {
+/** Ottaa yksilöllisen varusteen valitusta paikasta. Pikavalinta suosii riimuasetta tai ehjintä kilpeä. */
+function takeEquipment(inventory: Inventory, itemId: ItemId, stackIndex?: number): { inventory: Inventory; condition: number; rune?: WeaponRune } | null {
   let index = stackIndex ?? -1;
   if (stackIndex === undefined) {
     inventory.stacks.forEach((stack, i) => {
-      if (stack.itemId === itemId && (index === -1 || itemCondition(stack) > itemCondition(inventory.stacks[index]))) index = i;
+      if (stack.itemId === itemId && (index === -1 || (stack.rune && !inventory.stacks[index].rune) || itemCondition(stack) > itemCondition(inventory.stacks[index]))) index = i;
     });
   }
   const stack = inventory.stacks[index];
   if (!stack || stack.itemId !== itemId) return null;
   return {
-    condition: itemCondition(stack),
+    condition: itemCondition(stack), rune: stack.rune,
     inventory: { backpack: inventory.backpack, stacks: inventory.stacks.filter((_, i) => i !== index).map((s) => ({ ...s })) },
   };
 }
@@ -663,7 +668,7 @@ export function tryTakeSceneItem(state: CampaignState, item: SceneItemDefinition
   if (state.world.sceneItems.takenInstanceIds.includes(item.instanceId)) {
     return { state, status: "already-taken" };
   }
-  const inventory = tryAddItem(state.player.inventory, item.itemId, item.quantity, item.condition);
+  const inventory = tryAddItem(state.player.inventory, item.itemId, item.quantity, item.condition, item.rune);
   if (!inventory) return { state, status: "inventory-full" };
   const takeMode = sceneItemTakeMode(state, item);
   const theft: TheftRecord | null = takeMode === "theft" ? {
@@ -735,6 +740,7 @@ export function setEquipped(state: CampaignState, slot: keyof Equipment, itemId:
   if (itemId !== null && ITEMS[itemId].equipmentSlot !== slot) return state;
   const player = { ...state.player, equipment: { ...state.player.equipment, [slot]: itemId } };
   if (slot === "offHand") delete player.offHandCondition;
+  if (slot === "mainHand") delete player.mainHandRune;
   return { ...state, player } as CampaignState;
 }
 
@@ -775,20 +781,24 @@ export interface EquipmentChangeResult {
 export function tryEquipItem(state: CampaignState, itemId: EquipmentItemId, stackIndex?: number): EquipmentChangeResult {
   const slot = ITEMS[itemId].equipmentSlot;
   if (!slot) return { state, status: "incompatible" };
-  // Kuluvista esineistä otetaan juuri valittu kappale, muuten se, joka on parhaassa kunnossa.
-  const worn = ITEMS[itemId].wears ? takeWornItem(state.player.inventory, itemId, stackIndex) : null;
-  let inventory = ITEMS[itemId].wears ? worn?.inventory ?? null : tryRemoveItem(state.player.inventory, itemId, 1);
+  const worn = takeEquipment(state.player.inventory, itemId, stackIndex);
+  let inventory = worn?.inventory;
   if (!inventory) return { state, status: "missing-item" };
   const equipment = { ...state.player.equipment };
   const previous = equipment[slot];
   equipment[slot] = itemId as never;
   if (!combatLoadout(equipment)) return { state, status: "incompatible" };
   if (previous) {
-    const next = tryAddItem(inventory, previous, 1, slot === "offHand" ? state.player.offHandCondition : undefined);
+    const next = tryAddItem(inventory, previous, 1, slot === "offHand" ? state.player.offHandCondition : undefined,
+      slot === "mainHand" ? state.player.mainHandRune : undefined);
     if (!next) return { state, status: "inventory-full" };
     inventory = next;
   }
   const player = { ...state.player, inventory, equipment };
+  if (slot === "mainHand") {
+    delete player.mainHandRune;
+    if (worn?.rune) player.mainHandRune = worn.rune;
+  }
   if (slot === "offHand") {
     delete player.offHandCondition;
     const field = conditionField(worn?.condition);
@@ -977,7 +987,7 @@ function validStack(stack: unknown): stack is ItemStack {
 /** Kätkön pinot: kelvoton pino pudotetaan, muu tallennus säilyy. Reput eivät kuulu pinoihin. */
 function parseStoredStacks(value: readonly unknown[], max = BASE_INVENTORY_CAPACITY): ItemStack[] {
   return value.filter(validStack).filter(({ itemId }) => ITEMS[itemId].storageCapacity === undefined).slice(0, max)
-    .map(({ itemId, quantity, condition }) => parseStackCondition({ itemId, quantity, condition }));
+    .map(({ itemId, quantity, condition, rune }) => parseStackCondition({ itemId, quantity, condition, rune }));
 }
 
 function validEquipment(value: unknown): value is Equipment {
@@ -1065,6 +1075,7 @@ function cloneCampaign(state: ParsedCampaign): CampaignState {
       weaponQuickSlots: parseWeaponQuickSlots(state.player.weaponQuickSlots, state.player.equipment.mainHand),
       effects: parseLongEffects((state.player as { effects?: unknown }).effects),
       ...parseOffHandCondition(state.player),
+      ...(state.player.mainHandRune === "power" && { mainHandRune: "power" as const }),
     },
     // Moottoriosio luetaan aina sallivasti: tuntematon lippu pudotetaan, tallennus säilyy.
     engine: parseEngineState(state.engine),
@@ -1079,7 +1090,8 @@ function parseMarketPlace(value: unknown, width: number, height: number): Market
 
 /** Kunto luetaan sallivasti: kelvoton arvo tai kulumaton esine = ehjä (kenttä pudotetaan). */
 function parseStackCondition(stack: ItemStack): ItemStack {
-  const { condition, ...rest } = stack as ItemStack & { condition?: unknown };
+  const { condition, rune, ...rest } = stack;
+  if (rune === "power" && isMainHand(rest.itemId)) return { ...rest, rune };
   return ITEMS[rest.itemId].wears ? { ...rest, ...validConditionField(condition) } : rest;
 }
 

@@ -36,6 +36,7 @@ export interface RobberyResult { state: CampaignState; stolen: ItemStack[]; need
 export function robHero(state: CampaignState, roll: number, spareLast = false): RobberyResult {
   const { player } = state;
   const equipment = { ...player.equipment };
+  let mainHandRune = player.mainHandRune;
   const stolen: ItemStack[] = [];
   if (equipment.offHand) {
     stolen.push({ itemId: equipment.offHand, quantity: 1, ...(player.offHandCondition !== undefined && { condition: player.offHandCondition }) });
@@ -49,7 +50,7 @@ export function robHero(state: CampaignState, roll: number, spareLast = false): 
   ];
   const pick = pool[Math.min(pool.length - 1, Math.floor(roll * pool.length))];
   if (pick && "slot" in pick) {
-    stolen.push({ itemId: equipment[pick.slot] as EquipmentItemId, quantity: 1 });
+    stolen.push({ itemId: equipment[pick.slot] as EquipmentItemId, quantity: 1, ...(pick.slot === "mainHand" && mainHandRune && { rune: mainHandRune }) });
     equipment[pick.slot] = null;
   } else if (pick) {
     stolen.push({ ...pick.stack, quantity: 1 });
@@ -59,7 +60,8 @@ export function robHero(state: CampaignState, roll: number, spareLast = false): 
   let needle = false;
   if (!equipment.mainHand) {
     const next = MAIN_HANDS.find((item) => stacks.some(({ itemId }) => itemId === item));
-    if (next) stacks.splice(stacks.findIndex(({ itemId }) => itemId === next), 1);
+    mainHandRune = undefined;
+    if (next) mainHandRune = stacks.splice(stacks.findIndex(({ itemId }) => itemId === next), 1)[0].rune;
     else needle = true;
     equipment.mainHand = next ?? "taatto_needle";
   }
@@ -69,6 +71,8 @@ export function robHero(state: CampaignState, roll: number, spareLast = false): 
   if (!weaponQuickSlots.includes(equipment.mainHand)) weaponQuickSlots[Math.max(0, weaponQuickSlots.indexOf(null))] = equipment.mainHand;
   const next = { ...player, equipment, weaponQuickSlots, inventory: { ...player.inventory, stacks } };
   delete next.offHandCondition;
+  if (mainHandRune) next.mainHandRune = mainHandRune;
+  else delete next.mainHandRune;
   return {
     needle, stolen,
     state: {
@@ -178,9 +182,9 @@ export function carriedStolenGear(state: CampaignState, index: number): ItemStac
 }
 
 /** Takaisin saatu varuste poistuu ryöstäjien tavaroista. */
-export function reclaimStolenGear(state: CampaignState, item: Pick<ItemStack, "itemId" | "condition">): CampaignState {
+export function reclaimStolenGear(state: CampaignState, item: Pick<ItemStack, "itemId" | "condition" | "rune">): CampaignState {
   const list = state.stolenGear ?? [];
-  const index = list.findIndex(({ itemId, condition }) => itemId === item.itemId && condition === item.condition);
+  const index = list.findIndex(({ itemId, condition, rune }) => itemId === item.itemId && condition === item.condition && rune === item.rune);
   if (index < 0) return state;
   const next = { ...state, stolenGear: list.filter((_, i) => i !== index) };
   if (!next.stolenGear.length) delete (next as CampaignState).stolenGear;

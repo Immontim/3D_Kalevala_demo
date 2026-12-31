@@ -38,6 +38,16 @@ export const FLAGS: Record<string, FlagDef> = {
   "muori.herbsGiven": { label: "muori on saanut rohtonsa ja opettaa suolaulun" },
   "muori.lessonFailed": { label: "suolaulun edellinen harjoitus ei onnistunut" },
   "muori.songTaught": { label: "muori on juuri opettanut suolaulun eikä ole vielä jatkanut puhetta" },
+  "dream.smith": { label: "seppä neuvoi kysymään tietäjältä riimuista" },
+  "dream.sage": { label: "tietäjä kertoi tumman unen liemestä" },
+  "dream.asked": { label: "muori pyysi unisieniä ja kylmän kyyn" },
+  "dream.mushrooms": { label: "unisienet on kerätty" },
+  "dream.viper": { label: "kylmä kyy on mukana" },
+  "dream.slain": { label: "uniliemen kyy on kaadettu" },
+  "dream.brewed": { label: "muori on keittänyt tumman unen liemen" },
+  "dream.pending": { label: "sankari on juonut tumman unen liemen" },
+  "dream.learned": { label: "Väinämöinen on opettanut voimariimun" },
+  "dream.forged": { label: "ensimmäinen voimariimu on taottu" },
   "herbs.viperSlain": { label: "kalman kyy on kaadettu yrttisuolla" },
   "herbs.viper": { label: "kalman kyy on pelaajan mukana" },
   "herbs.marshTea": { label: "suonsilmän suopursu on pelaajan mukana" },
@@ -140,6 +150,8 @@ export const FLAGS: Record<string, FlagDef> = {
 };
 
 export const COUNTERS: Record<string, CounterDef> = {
+  "riimuseppo.praise": { label: "riimusepon maine", max: 999_999 },
+  "dream.drinks": { label: "tumman unen liemen juontikerrat", max: 999_999 },
   "healer.praise": { label: "parannettujen antama tietäjämaine", max: 999_999 },
   "ambush.encounters": { label: "kohdatut satunnaiset polkuväijytykset", max: 3 },
   /** Ruudun indeksi + 1 (0 = ei vielä poistunut), jotta toinen leiri ei tule samaan paikkaan. */

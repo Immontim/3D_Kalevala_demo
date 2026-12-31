@@ -33,6 +33,7 @@ export const HERB_POOLS: readonly { x: number; z: number; r: number }[] = [
 ];
 
 /** Suopursu kasvaa perimmäisen suonsilmän partaalla; kyy makaa kuivalla mättäällä kiven kupeessa. */
+export const DREAM_MUSHROOMS = { x: 4.65, z: 14.45 } as const;
 export const HERB_PLANT = { x: 1.0, z: 14.8 } as const;
 export const VIPER_DEN = { x: -10.6, z: 5.4 } as const;
 export const VIPER_STONE = { x: -11.8, z: 6.1 } as const;

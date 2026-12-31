@@ -5,6 +5,7 @@ import type { CampaignState } from "../map/campaign";
 import { FATHER_WAITS_MINUTES } from "../map/homeFather";
 import { HERB_BOG_SITE_ID, MUORI_SITE_ID } from "../map/sites";
 import { BROTH_MEAT, FRESH_PLANT_FLAG } from "./herbNeeds";
+import { DREAM_TOPICS, MUORI_DREAM_NODES } from "./dreamDialogue";
 import { withHomecoming } from "./finalDialogue";
 import { withWake } from "./wakeDialogue";
 import type { Condition, Dialogue, DialogueChoice, DialogueNode, Effect, Rule } from "./types";
@@ -150,6 +151,7 @@ const FATHER_TOPICS: DialogueChoice[] = [
 ];
 const ASK_COME: DialogueChoice = { id: "ask-come", text: lines("dialogue.muori.askCome"), next: "refuse" };
 const TOPICS: DialogueChoice[] = [
+  ...DREAM_TOPICS,
   ...SONG_TOPICS,
   ...BROTH_TOPICS,
   ...FATHER_TOPICS,
@@ -182,6 +184,7 @@ export const MUORI_DIALOGUE: Dialogue = withHomecoming(withWake({
     { when: { kind: "flag", flag: "muori.met" }, node: "greet" }, { node: "first" },
   ],
   nodes: {
+    ...MUORI_DREAM_NODES,
     first: { text: lines("dialogue.muori.first"), choices: [...TOPICS, ...LEAVE].map((choice) => ({ ...choice, effects: [...(choice.effects ?? []), flag("muori.met")] })) },
     greet: answer("dialogue.muori.greet"),
     urge: { text: lines("dialogue.muori.urge"), choices: [{ id: "leave", text: lines("dialogue.muori.promise") }] },

@@ -70,6 +70,8 @@ import { wrapAngle } from "./npcTurn";
 import { NavGrid } from "./navGrid";
 import { Routine, type Station } from "./folkRoutine";
 import { SmithyBlanks, WoodChopping } from "./yardChores";
+import { buildDreamWorld } from "./dreamWorld";
+import { dreamStart } from "./dreamLayout";
 import { t, type TextKey } from "./i18n";
 import { addTalkable, removeTalkable } from "./interact";
 import { pickSpot, planYardAnimals, type Circle, type Point, type Spot, type YardAnimals } from "./yardLife";
@@ -144,6 +146,7 @@ export const ARENAS: Record<ArenaId, { name: string; desc: string }> = {
   lakefarm: { name: t("arena.lakefarm.name"), desc: t("arena.lakefarm.desc") },
   home: { name: t("arena.home.name"), desc: t("arena.home.desc") },
   muori: { name: t("arena.muori.name"), desc: t("arena.muori.desc") },
+  dream: { name: t("arena.dream.name"), desc: t("arena.dream.desc") },
   herbbog: { name: t("arena.herbbog.name"), desc: t("arena.herbbog.desc") },
   raidercamp: { name: t("arena.raidercamp.name"), desc: t("arena.raidercamp.desc") },
   rotko: { name: t("arena.rotko.name"), desc: t("arena.rotko.desc") },
@@ -724,6 +727,10 @@ const SITES: Record<ArenaId, Site> = {
     footprints: [],
     circles: PATH_SCENERY?.props.map((p) => ({ x: p.x, z: p.z, r: p.clear })) ?? [],
   },
+  dream: {
+    fire: { x: -380, z: -380 }, flat0: 60, flat1: 80, rough: 0,
+    treeMin: 80, shrub0: 0, shrub1: 0, dirtR: 0, camMaxR: Infinity, footprints: [], circles: [],
+  },
   herbbog: {
     fire: { x: -380, z: -380 }, flat0: 26, flat1: 46, rough: 0.12,
     treeMin: 22, shrub0: 0.5, shrub1: 9, dirtR: 0, camMaxR: Infinity,
@@ -1221,7 +1228,7 @@ const BOAT_AT = LAKESIDE || FARM
 /** Sankarin aloituspaikka ja katseen suunta (yaw 0 = +z, π = -z). Kohtaukseen saavutaan polunsuulta:
  *  ensimmäisen polunsuun sisäpuolella, katse kohtaukseen (sceneLayout.entrySpawn). Kalmiston ja erämaan
  *  paikat on sommiteltu käsin saman polunsuun kohdalle. */
-export const SPAWN = CAIRN ? { x: -0.6, z: -9.5, yaw: 0.1 }
+export const SPAWN = ARENA === "dream" ? dreamStart : CAIRN ? { x: -0.6, z: -9.5, yaw: 0.1 }
   // Erämaa: pohjoisen polunsuun sisäpuolella, katse polkua pitkin metsään.
   : WILDS ? { x: 10, z: -76, yaw: -0.1 }
   // Harju: pohjoisen polunsuun sisäpuolella laella, katse lakea pitkin etelään (koivikko vasemmalla).
@@ -1236,6 +1243,7 @@ export const SPAWN = CAIRN ? { x: -0.6, z: -9.5, yaw: 0.1 }
 
 /** Korkeus, jolla hahmot kävelevät: maasto, ja laiturin päällä sen kansi. */
 export function groundHeight(x: number, z: number): number {
+  if (ARENA === "dream") return 0;
   const h = terrainHeight(x, z);
   if (!LAKESIDE) return h;
   const lx = Math.abs(x - JETTY_AT.x), lz = z - JETTY_AT.z;
@@ -4622,6 +4630,7 @@ function installMarketVisuals(
 }
 
 export function buildWorld(scene: THREE.Scene, renderer: THREE.WebGLRenderer, environment: SummerEnvironment): World {
+  if (ARENA === "dream") return buildDreamWorld(scene, renderer, environment);
   const maxAniso = Math.min(8, renderer.capabilities.getMaxAnisotropy());
 
   const light = summerLighting(environment, FOG_COLOR, RUIN ? 0.0125 : CAIRN || HUNT_LAND ? 0.0115 : 0.0105, RUIN);

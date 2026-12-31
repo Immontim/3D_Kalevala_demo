@@ -14,6 +14,7 @@ import type { CounterDef, FlagDef } from "./registry";
 export type CounterOp = "<" | "<=" | "=" | ">=" | ">";
 
 export type Condition =
+  | { kind: "powerRuneEquipped" }
   | { kind: "urhoSwordAvailable" }
   | { kind: "all"; of: Condition[] }
   | { kind: "any"; of: Condition[] }
@@ -73,6 +74,8 @@ export type Condition =
 // ---------- Efektit ----------
 
 export type Effect =
+  | { kind: "drinkDarkDream" }
+  | { kind: "forgePowerRune" }
   | { kind: "giveUrhoSword" }
   | { kind: "setFlag"; flag: string; value?: boolean }
   | { kind: "addCounter"; counter: string; amount: number }

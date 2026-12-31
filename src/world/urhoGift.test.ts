@@ -26,6 +26,15 @@ function setup(knownSiteIds: string[] = [], save = () => true, open = true) {
 }
 
 describe("urhon miekkalahja", () => {
+  it("säästää riimuaseen myös silloin kun se on repussa viimeisenä tai ainoa miekka", () => {
+    const state = createCampaign();
+    state.player.inventory.stacks = [{ itemId: "sword", quantity: 1 }, { itemId: "sword", quantity: 1, rune: "power" }];
+    expect(takeUrhoSword(state)?.player.inventory.stacks).toEqual([{ itemId: "sword", quantity: 1, rune: "power" }]);
+    state.player.equipment.mainHand = "sword";
+    state.player.mainHandRune = "power";
+    state.player.inventory.stacks = [{ itemId: "spear", quantity: 1 }];
+    expect(takeUrhoSword(state)).toBeNull();
+  });
   it.each([
     [[], "sagehome"], [["sagehome"], "market"], [["sagehome", "market"], "smithy"], [["sagehome", "market", "smithy"], "thanks"],
   ] as [string[], string][])("valitsee vain yhden ensimmäisen tuntemattoman paikan (%j)", (known, destination) => {

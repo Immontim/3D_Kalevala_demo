@@ -3,16 +3,17 @@ import { battleNear, escapeStep, escaped } from "./pathWildlife";
 // Kyyn käyttäytyminen on puhtaassa moduulissa hunt/viper.ts ja maasto tiedostossa herbBogLayout.ts.
 import * as THREE from "three";
 import viperUrl from "../../assets/animals/kyy.glb?url";
+import dreamMushroomsUrl from "../../assets/unisienet.glb?url";
 import plantUrl from "../../assets/suopursu.glb?url";
 import { angleBetween, damageAfterArmour, inStrikeZone } from "../combat";
 import { loadGltf } from "../folk";
-import { HERB_PLANT, VIPER_DEN } from "../herbBogLayout";
+import { DREAM_MUSHROOMS, HERB_PLANT, VIPER_DEN } from "../herbBogLayout";
 import type { ArrowBody } from "../hunt/archery";
 import { VIPER, killViper, spawnViper, updateViper, viperDangerous, type Viper } from "../hunt/viper";
 import { t } from "../i18n";
 import { taggedItemCount } from "../map/campaign";
 import { ARENA, groundHeight } from "../world";
-import { FRESH_PLANT_FLAG, PLANT_FLAG, VIPER_FLAG, BROTH_MEAT, herbNeeds } from "../world/herbNeeds";
+import { FRESH_PLANT_FLAG, PLANT_FLAG, VIPER_FLAG, BROTH_MEAT, dreamHerbs, herbNeeds } from "../world/herbNeeds";
 import { withFlag } from "../world/state";
 import type { Actor } from "./actor";
 import { emitBlood } from "./effects";
@@ -36,6 +37,8 @@ let root: THREE.Group | null = null;
 let body: THREE.Mesh | null = null;
 let eyes: THREE.Mesh | null = null;
 let plant: THREE.Object3D | null = null;
+let mushrooms: THREE.Group | null = null;
+let coldViper = false;
 let hissTimer = 0;
 
 const has = (flag: string) => campaignStore().get().engine.flags[flag] === true;
@@ -60,10 +63,26 @@ function start(at?: { x: number; z: number }) {
   body = eyes = null;
   viper = null;
   hissTimer = 0;
+  const dream = dreamHerbs(campaignStore().get().engine.flags);
+  coldViper = !at && dream.viper;
+  const slain = has(coldViper ? "dream.slain" : VIPER_SLAIN_FLAG);
+  if (!at && dream.mushrooms && !mushrooms) {
+    const holder = mushrooms = new THREE.Group();
+    const { x, z } = DREAM_MUSHROOMS;
+    holder.position.set(x, groundHeight(x, z), z);
+    scene.add(holder);
+    loadGltf(dreamMushroomsUrl).then((gltf) => {
+      if (holder !== mushrooms) return;
+      const model = gltf.scene.clone(true);
+      model.traverse((o) => { o.castShadow = o.receiveShadow = true; });
+      holder.add(model);
+    }).catch((err) => console.warn("Unisienten malli ei latautunut:", err));
+  }
+  // Jos kaksi eri kyytä tarvitaan, seuraavalla käynnillä löytyy toinen.
   // Kaadettu kyy on yhä suolla vain, jos muori odottaa sitä.
-  if (at || needs().viper || !has(VIPER_SLAIN_FLAG)) {
+  if (at || coldViper || needs().viper || (!slain && !has("dream.viper") && !has("dream.brewed"))) {
     viper = spawnViper(at ?? VIPER_DEN);
-    if (!at && has(VIPER_SLAIN_FLAG)) killViper(viper);
+    if (!at && slain) killViper(viper);
     const group = root = new THREE.Group();
     group.name = at ? "kyy" : "kalman_kyy";
     group.position.set(viper.x, groundHeight(viper.x, viper.z) + 0.02, viper.z);
@@ -190,9 +209,9 @@ function slay(point: { x: number; y: number; z: number }) {
   if (!viper || !killViper(viper)) return false;
   if (!pathScene()) g.danger = false;
   emitBlood(new THREE.Vector3(point.x, point.y, point.z), 10, 1.6);
-  if (!pathScene()) setFlags(VIPER_SLAIN_FLAG);
+  if (!pathScene()) setFlags(coldViper ? "dream.slain" : VIPER_SLAIN_FLAG);
   event("pelaaja:kyy:dead");
-  if (!pathScene()) showMsg(t("herbbog.slain"), needs().viper ? t("herbbog.slainSub") : "", 2.8);
+  if (!pathScene()) showMsg(t("herbbog.slain"), coldViper || needs().viper ? t("herbbog.slainSub") : "", 2.8);
   return true;
 }
 
@@ -230,6 +249,10 @@ function herb(id: string, at: { x: number; z: number }, y: number, label: string
 
 /** Mitä poiminnan jälkeen vielä puuttuu tai minne saalis viedään. */
 function takenHint(flags: string[]): string {
+  if (flags.includes("dream.viper") || flags.includes("dream.mushrooms")) {
+    const missing = dreamHerbs(campaignStore().get().engine.flags);
+    return t(missing.viper ? "dream.findViper" : missing.mushrooms ? "dream.findMushrooms" : "dream.ready");
+  }
   if (!flags.includes(FRESH_PLANT_FLAG)) return has(VIPER_FLAG) && has(PLANT_FLAG) ? t("herbbog.bothTaken") : "";
   const meat = taggedItemCount(campaignStore().get().player.inventory, "meat") >= BROTH_MEAT;
   return t(meat ? "herbbog.brothReady" : "herbbog.brothPlantTaken");
@@ -238,8 +261,12 @@ function takenHint(flags: string[]): string {
 export function herbBogPickables(): Pickable[] {
   const out: Pickable[] = [];
   const wanted = needs();
-  if (viper?.state === "dead" && wanted.viper) {
-    out.push(herb("herbbog:viper", viper, 0.1, t("herbbog.viper"), [VIPER_FLAG], () => { root?.removeFromParent(); root = null; viper = null; }));
+  if (mushrooms) {
+    out.push(herb("herbbog:mushrooms", DREAM_MUSHROOMS, 0.35, t("dream.mushrooms"), ["dream.mushrooms"],
+      () => { mushrooms?.removeFromParent(); mushrooms = null; }));
+  }
+  if (viper?.state === "dead" && (coldViper || wanted.viper)) {
+    out.push(herb("herbbog:viper", viper, 0.1, t(coldViper ? "dream.viper" : "herbbog.viper"), [coldViper ? "dream.viper" : VIPER_FLAG], () => { root?.removeFromParent(); root = null; viper = null; }));
   }
   if (plant && wanted.plant.length > 0) {
     out.push(herb("herbbog:plant", HERB_PLANT, 0.45, t("herbbog.plant"), wanted.plant, () => { plant?.removeFromParent(); plant = null; }));

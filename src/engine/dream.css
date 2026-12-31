@@ -1,0 +1,25 @@
+body.dream-path #meterPlayer .label:has(#songReady),
+body.dream-path #meterPlayer .bar:has(#psong),
+.dream-focus #hud, .dream-focus #msg, .dream-focus #crosshair { display:none !important; }
+.dream-dialog, .dream-fade {
+  position:fixed; z-index:65; color:#f8eed5; text-align:center;
+  font:clamp(17px,2.4vh,24px)/1.4 Georgia,serif;
+}
+.dream-dialog {
+  bottom:4vh; left:50%; transform:translateX(-50%); width:min(80vw,780px);
+  padding:1em 2em; background:linear-gradient(90deg,transparent,#081323ee 9% 91%,transparent);
+  border-block:1px solid #cfb17a99;
+}
+.dream-dialog p { margin:.4em 0; }
+.dream-dialog strong { color:#efc888; letter-spacing:.09em; }
+.dream-dialog button, .dream-fade { cursor:pointer; }
+.dream-dialog button {
+  color:#f4d396; font:inherit; background:#142236; border:1px solid #bd9f65;
+  padding:.28em 1.6em;
+}
+.dream-dialog button:hover { background:#29425e; }
+.dream-fade {
+  inset:0; display:grid; place-items:center; background:#03091b;
+  animation:dream-wake 1.6s ease-out both;
+}
+@keyframes dream-wake { from {opacity:0} to {opacity:1} }

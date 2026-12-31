@@ -69,7 +69,7 @@ export function updateDefeat(realDt: number) {
 
 /** Valikosta ei pääse kartalle kesken taistelun: pakoon juostaan polunsuusta. */
 export function escapeLocked() {
-  return isCampaignVisit() && g.running && !heroAtPeace();
+  return ARENA !== "dream" && isCampaignVisit() && g.running && !heroAtPeace();
 }
 
 /** Paluunapin tila taukovalikon avautuessa. */
@@ -77,7 +77,7 @@ export function syncEscapeButton() {
   if (!isCampaignVisit()) return;
   const button = $("menuBtn") as HTMLButtonElement;
   button.disabled = escapeLocked();
-  button.textContent = t(button.disabled ? "pause.fleeOnly" : "map.return");
+  button.textContent = t(ARENA === "dream" ? "dream.wake" : button.disabled ? "pause.fleeOnly" : "map.return");
 }
 
 let hintChecked = false;

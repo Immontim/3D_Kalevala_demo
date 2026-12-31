@@ -41,23 +41,11 @@ ratkaisu) ja **luotettavuus** (lupauksen pitäminen). Päätä erikseen, miten t
 punnitaan ja mitä pelaaja näkee. Kokeile seurauksia puheessa, tehtävissä, vihollisten
 käytöksessä sekä siinä, mitä tietäjät suostuvat opettamaan.
 
-## Kalevalan uni ja riimujen takominen
+## Väinämöisen seuraavat opetukset
 
-**Vihjepolku.** Seppä ja tietäjät voivat johdattaa sankarin uneen, jossa Väinämöinen
-koettelee häntä. Valitse koetus aiempien tekojen tai maineen perusteella. Esimerkiksi
-haavoittuneen auttanut voi saada eri tehtävän kuin pakenevaa takaa ajanut.
-Päätä, vaatiiko riimujen takomisen oppiminen sekä koetuksen että pulman läpäisyn.
-Kalevalan uni on oma kohtauksensa. Pohjolan uni on jo pelissä Louhen karkotuslauluna.
-
-**Väinämöinen.** Tee unessa läheltä katsottava hahmo [Hero 2.0:n](HERO_2_HANDOFF.md)
-laatutasolla. Ratkaise ikä, kasvojen ja hiusten ilme, vaatetus, varusteet ja
-opettajan eleet. Tarkista sekä lähikuva että liike [3D-työnkululla](3D_QUALITY_WORKFLOW.md).
-
-**Liukupalapeli.** Kokoa riimukuvio, kansantaidemotiivi tai kalliomaalaus
-4 × 4 ruudukossa. Siirrä viereinen pala tyhjään ruutuun vaaka- tai pystysuunnassa.
-Sekoita 15 palaa lähtemällä ehjästä kuvasta ja tekemällä sallittuja siirtoja.
-Näin sekoituksen voi aina purkaa. Hylkää valmiiksi ratkaistu aloitus.
-Pidä kuva ja onnistumisesta seuraava tapahtuma vaihdettavina muita tehtäviä varten.
+Sovita voimariimun aikaraja omistajan laulutallenteeseen ja testaa uusintojen hinta.
+Jätä avoimeksi elääkö Väinämöinen. Myöhemmän riimun hinta voi olla veriuhri.
+Kun mainejärjestelmä tehdään, huomioi jo ansaittu `riimuseppo.praise`.
 
 ## Taivaanrauta ja paja
 

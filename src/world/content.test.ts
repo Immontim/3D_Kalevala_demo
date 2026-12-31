@@ -714,7 +714,7 @@ describe("sepän pajan dialogit ja lihavaihto", () => {
     leave(runtime);
     store.update((s) => ({ ...s, world: { ...s.world, worldMinutes: 2 * WORLD_MINUTES_PER_MOON } }));
     expect(smith(runtime).view.nodeId).toBe("soldOut");
-    expect(ids(smith(runtime))).toEqual(["leave"]);
+    expect(ids(smith(runtime))).toEqual(["ask-runes", "leave"]);
   });
 
   it("keihään varastaminen sulkee kaupan eikä oikeuta vanhaan noutoon", () => {

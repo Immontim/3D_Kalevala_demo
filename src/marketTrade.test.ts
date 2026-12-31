@@ -9,6 +9,16 @@ import { sellerBargaining, sellerStock } from "./marketTradeStock";
 import { createMerchantTrade, rollMerchantStock } from "./merchantTrade";
 
 describe("market barter", () => {
+  it("tarjoaa ja ottaa vain tavallisen aseen vaikka riimuase on repussa viimeisenä", () => {
+    const state = createCampaign();
+    state.player.inventory.stacks = [{ itemId: "sword", quantity: 1 }, { itemId: "sword", quantity: 1, rune: "power" }];
+    expect(offerableItems(state, "smith")).toEqual([{ itemId: "sword", quantity: 1 }]);
+    const request = [{ itemId: "arrow" as const, quantity: 5 }];
+    const result = evaluateTrade(state, "smith", { offer: [{ itemId: "sword", quantity: 1 }], request });
+    expect(result.ok).toBe(true);
+    if (result.ok) expect(result.state.player.inventory.stacks).toContainEqual({ itemId: "sword", quantity: 1, rune: "power" });
+    expect(evaluateTrade(state, "smith", { offer: [{ itemId: "sword", quantity: 2 }], request }).ok).toBe(false);
+  });
   it("sells a helmet once and rewards only the first trade", () => {
     const state = createCampaign();
     state.player.inventory.stacks.push({ itemId: "bronze_ring", quantity: 1 }, { itemId: "bronze_ring", quantity: 1 });

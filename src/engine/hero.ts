@@ -13,7 +13,7 @@ import { burialBusy } from "./burial";
 import { canSingAtPeace, knowsSongs, openChoice, songState } from "./song";
 import { DEG, aim, g, inputs, keys, sfx } from "./state";
 import { t } from "../i18n";
-import { ARENA_PEACEFUL, SPAWN, groundHeight, sceneLoadout, yardState } from "../world";
+import { ARENA, ARENA_PEACEFUL, SPAWN, groundHeight, sceneLoadout, yardState } from "../world";
 import { applyActiveMapTransition, applyCampaignStatModifiers, campaignArmour } from "../map/transition";
 import { campaignStore } from "./store";
 import { heroStats } from "../progression";
@@ -137,7 +137,7 @@ export function spawnHero() {
   g.songPower = Math.min(COMBAT.songMax, heroStats(campaignStore().get().player).initialSongPower);
   pendingWeaponSlot = inputs.weaponSlotQueued = null;
   inputs.bowQueued = false;
-  const peaceful = ARENA_PEACEFUL && yardState.raid !== "attack";
+  const peaceful = ARENA !== "dream" && ARENA_PEACEFUL && yardState.raid !== "attack";
   meleeReady = !peaceful;
   activeMeleeSlot = meleeReady ? equippedMeleeSlot() : null;
   setBowOut(false, false);
@@ -241,7 +241,7 @@ function finishWeaponSwitch() {
 }
 
 /** Rauha: rauhallinen kohtaus, ei vastustajia eikä hyökkäävää eläintä (metsästyksen villisika, `g.danger`). */
-export function heroAtPeace() { return !!g.encounter.peaceful && g.enemies.length === 0 && !g.danger; }
+export function heroAtPeace() { return ARENA !== "dream" && !!g.encounter.peaceful && g.enemies.length === 0 && !g.danger; }
 
 export function updatePlayer(dt: number) {
   const p = g.player;
@@ -252,6 +252,10 @@ export function updatePlayer(dt: number) {
   syncEquipmentCarry(calm);
   if (inputs.sneakQueued && !songState && (p.state === "idle" || p.state === "weapon-switch")) {
     g.sneaking = !g.sneaking;
+  }
+  if (ARENA === "dream") {
+    inputs.songQueued = inputs.bowQueued = false;
+    if (inputs.weaponSlotQueued === BOW_SLOT) inputs.weaponSlotQueued = null;
   }
   if (inputs.bowQueued) inputs.weaponSlotQueued ??= BOW_SLOT;
   if (p.state === "weapon-switch") {

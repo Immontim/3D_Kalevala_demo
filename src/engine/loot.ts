@@ -7,7 +7,7 @@ import weaponLootAtlasUrl from "../../assets/map/weapon-loot-atlas.png?url";
 import quickWeaponAtlasUrl from "../../assets/map/quick-weapon-atlas.png?url";
 import { t, type TextKey } from "../i18n";
 import { homeCacheStacks, homeCacheUntouched, HOME_CACHE_SLOTS, storeInHomeCache, takeFromHomeCache } from "../map/homeCache";
-import { hasBow, ITEMS, itemCondition, tryTakeSceneItem, type CampaignState, type ItemId, type ItemStack, type SceneItemDefinition, type TakeSceneItemResult } from "../map/campaign";
+import { hasBow, ITEMS, itemCondition, tryTakeSceneItem, type CampaignState, type ItemStack, type SceneItemDefinition, type TakeSceneItemResult } from "../map/campaign";
 import { reclaimStolenGear } from "../map/defeat";
 import { sceneLoadout } from "../world";
 import { mountInventoryView, type InventoryView } from "../ui/inventoryView";
@@ -23,7 +23,7 @@ import { campaignStore } from "./store";
 
 export let lootOpen = false;
 /** Väijytyksen ja pysyvän vihjeleirin saalis käyttävät samaa tilaa vapauttavaa inventaariota. */
-type LootEntry = { itemId: ItemId; quantity: number; condition?: number };
+type LootEntry = ItemStack;
 export interface CorpseLootInteraction {
   corpseKey: string;
   corpseName: string;
@@ -57,6 +57,7 @@ function itemDefinitions(interaction: CorpseLootInteraction): SceneItemDefinitio
     itemId: entry.itemId,
     quantity: entry.quantity,
     ...(entry.condition !== undefined && { condition: entry.condition }),
+    ...(entry.rune && { rune: entry.rune }),
     takeMode: "allowed",
   }));
 }
