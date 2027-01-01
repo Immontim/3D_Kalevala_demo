@@ -767,6 +767,8 @@ function housewifeDialogue(npc: HousewifeId): Dialogue {
     when: {
       kind: "all", of: [
         { kind: "flag", flag: "raiders.emptyVisited" },
+        { kind: "flag", flag: "raiders.firstOccupied", value: false },
+        { kind: "flag", flag: "raiders.firstFromPrisoner", value: false },
         { kind: "flag", flag: "raiders.secondGiven", value: false },
         { kind: "flag", flag: "raiders.firstFromArcher", value: archerHouse },
         ...also.map(([flag, value]): Condition => ({ kind: "flag", flag, value })),

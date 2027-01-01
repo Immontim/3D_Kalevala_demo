@@ -1,3 +1,4 @@
+import { mercyPractice } from "../engine/mercy";
 import { visitSite } from "../progression";
 import { campaignStore } from "../engine/store";
 // Aloitusikkuna: taistelupaikan ja varusteiden valinta ja pelin aloitus.
@@ -95,6 +96,7 @@ export function initStartMenu(options: { returnToMap?: boolean; scene?: SceneId;
     sfx.start({ shore: LAKE, songbirds: HUNT_LAND && !raining, rain: ARENA !== "dream" && raining, mist: ARENA !== "dream" && world.environment.mist, louhi: ARENA === "cairnfield", camp: ARENA === "raidercamp" });
     g.running = true;
     g.encounter.start();
+    mercyPractice();
     const { scene, site } = options;
     // Kannettuna tuotu ei löytänyt paikkaa itse: käynnin kokemus tulee vasta omasta käynnistä.
     if (options.returnToMap && scene && scene !== "dream" && site && !wokeHere()) campaignStore().update(state => visitSite(state, scene, site));

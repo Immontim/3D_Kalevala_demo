@@ -20,6 +20,8 @@ export const g = {
   allies: [] as Actor[],
   /** Elossa olevat vastustajat. Kaatunut siirtyy heti listaan corpses. */
   enemies: [] as Actor[],
+  prisoner: null as Actor | null,
+  departing: [] as Actor[],
   /** Käynnissä oleva kohtaus: se päättää, keitä kentälle tuodaan ja milloin. Oletus on tyhjä kohtaus. */
   encounter: { start() {}, update() {}, onEnemyDown() {} } as Encounter,
   /** Laulun voima 0..COMBAT.songMax. */

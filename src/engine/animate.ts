@@ -7,11 +7,13 @@ import { Actor } from "./actor";
 import { choosing, songState } from "./song";
 import { isAlly } from "./allies";
 import { foeOf } from "./foe";
-import { g } from "./state";
+import { g, sfx } from "./state";
+import { scene } from "./view";
 import { heroBowPose } from "./hunt";
 import { enemyBowPose, syncEnemyBow } from "./enemyBow";
 
 export function targetPose(a: Actor) {
+  if (a.mercy) return { pose: a.fighter.bowReady ? POSES.bowCarry : POSES.guard, rate: 10 };
   const k = a.attack.kind, hv = a.attack.weight === "heavy";
   const enemyPose = enemyBowPose(a);
   switch (a.state) {
@@ -58,6 +60,16 @@ function foeDistance(a: Actor): number {
 export const tmpA = new THREE.Vector3(), tmpB = new THREE.Vector3();
 export function syncVisual(a: Actor, dt: number) {
   const f = a.fighter;
+  f.mercy = a.mercy;
+  const bow = a.ai?.bow;
+  if (a.mercy && bow?.active) {
+    sfx.stopBowDraw(a);
+    bow.active = false;
+    bow.tension = null;
+    bow.nocked.visible = false;
+    bow.model.setNock(null);
+    f.setBowAim(0, 0, 0);
+  }
   if (a.allyMind) f.setWoundPose(a.wound?.pose ?? null);
   if (a.state === "dead" && !a.wound) {
     f.fall = Math.min(1, f.fall + dt * 1.6);
@@ -88,6 +100,9 @@ export function syncVisual(a: Actor, dt: number) {
   const glow = a !== g.player && !isAlly(a) && a.state === "windup" ? Math.min(1, a.stateTime / a.timing.windup) : 0;
   f.setGlow(glow * (a.attack.weight === "heavy" ? 1.5 : 0.9));
   f.root.updateMatrixWorld(true);
+  if (a.mercy && a.state !== "dead") {
+    for (const prop of f.castGear()) { scene.add(prop.group); g.debris.push(prop); }
+  }
   syncEnemyBow(a);
   f.bladeBase.getWorldPosition(tmpA);
   f.bladeTip.getWorldPosition(tmpB);

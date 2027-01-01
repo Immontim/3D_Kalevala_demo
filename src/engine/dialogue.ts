@@ -25,10 +25,11 @@ import { beginLesson } from "./sageLesson";
 import { SONGS, type SongId } from "../songLogic";
 import { g, sfx } from "./state";
 import { voiceUrl } from "../voice";
-import { campaignStore, worldRuntime } from "./store";
+import { campaignStore, isCampaignVisit, repeatSiteHint, worldRuntime } from "./store";
+import { prisonerAnswer, prisonerView } from "../world/prisonerDialogue";
 import { greetedDogTalk } from "./dogFriend";
 import { provokeLouhi } from "./louhi";
-import { openHomeCache } from "./loot";
+import { lootOpen, openHomeCache } from "./loot";
 import { fetchNeedle } from "./wake";
 import { mountTrade } from "./trade";
 import { homeCacheFound } from "../world/homeDialogue";
@@ -38,7 +39,9 @@ import type { TradeSeller } from "../marketTradeStock";
 import type { MerchantTrade } from "../merchantTrade";
 
 export let dialogueOpen = false;
-let active: ActiveDialogue | CareDialogue | null = null;
+interface PrisonerDialogue { view: ReturnType<typeof prisonerView>; onRelease: () => void }
+type Panel = ActiveDialogue | CareDialogue | PrisonerDialogue;
+let active: Panel | null = null;
 /** Loppusanat, jotka odottavat tietäjän eleen päättymistä (`curseRite.ts`). */
 let afterRite: ActiveDialogue | null = null;
 let speaker = "";
@@ -80,7 +83,7 @@ function pickChoiceVariants(view: ActiveDialogue["view"]): TextKey[] {
   });
 }
 
-function showNode(next: ActiveDialogue | CareDialogue) {
+function showNode(next: Panel) {
   active = next;
   shownText = pickVariant(next.view);
   shownChoices = pickChoiceVariants(next.view);
@@ -108,7 +111,7 @@ function render() {
   if ("patient" in active && active.hint) $("dialogueText").append(" " + t(active.hint));
   const box = $("dialogueChoices");
   box.classList.remove("trade-panel");
-  $("dialogueHint").hidden = false;
+  $("dialogueHint").hidden = "onRelease" in active && view.nodeId !== "oath";
   box.replaceChildren();
   const canTrade = tradeSeller !== null && tradeEntry === view.nodeId;
   if (canTrade) {
@@ -194,7 +197,7 @@ function ordinaryTalk(npcId: string, name: string, runtime: WorldRuntime, place 
   return openNode(start, name);
 }
 
-function openNode(start: ActiveDialogue | CareDialogue, name: string) {
+function openNode(start: Panel, name: string) {
   showNode(start);
   speaker = name;
   dialogueOpen = true;
@@ -239,10 +242,35 @@ function chooseCare(entry: CareDialogue, id: string) {
   });
 }
 
+export function talkToPrisoner(onRelease: () => void): boolean {
+  if (dialogueOpen) return false;
+  return openNode({ view: prisonerView(), onRelease }, t("mercy.name"));
+}
+
+function choosePrisoner(entry: PrisonerDialogue, id: string) {
+  if (id === "go") return closeDialogue();
+  const store = campaignStore();
+  const answer = prisonerAnswer(store.get(), entry.view, id);
+  if (!answer) return;
+  const { state, siteId } = answer;
+  if (siteId && isCampaignVisit()) {
+    if (!state || !store.update(() => state).ok) {
+      // Valinta säilyy uusintaa varten. Vapautus onnistuu myös täyden tallennustilan aikana.
+      render();
+      $("dialogueText").append(" " + t("dialogue.saveFailed"));
+      return;
+    }
+    repeatSiteHint(siteId);
+  }
+  showNode({ ...entry, view: answer.view });
+  render();
+}
+
 function choose(index: number) {
   if (!active) return;
   const choice = active.view.choices[index];
   if (!choice) return;
+  if ("onRelease" in active) return choosePrisoner(active, choice.id);
   if ("patient" in active) return chooseCare(active, choice.id);
   const runtime = worldRuntime();
   const entry = choice.id === "ask-goods" && active.view.npcId === MERCHANT_NPC_ID
@@ -306,6 +334,9 @@ function choose(index: number) {
 
 export function closeDialogue(silent = false) {
   if (!dialogueOpen) return;
+  // Esc voi kuitata valan, mutta ei ohittaa sitä. Kentän nollaus purkaa puheen ilman seurauksia.
+  const prisoner = !silent && active && "onRelease" in active ? active : null;
+  if (prisoner && prisoner.view.nodeId !== "oath") return;
   dialogueOpen = false;
   active = null;
   afterRite = null;
@@ -318,7 +349,8 @@ export function closeDialogue(silent = false) {
   $("dialogue").classList.add("hidden");
   $("dialogueChoices").replaceChildren();
   clearInputs();
-  if (!silent && !paused) lockPointer();
+  prisoner?.onRelease();
+  if (!silent && !paused && !lootOpen) lockPointer();
 }
 
 /** Numeronäppäimet valitsevat vaihtoehdon. Esc käsitellään `input.ts`:ssä. */

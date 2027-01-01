@@ -30,6 +30,7 @@ import {
   configureMapToSceneTransition,
   createMapToSceneTransition,
 } from "./map/transition";
+import { mercyPickables } from "./engine/mercyLoot";
 import { configureSceneItems, setPickableSource } from "./engine/sceneItems";
 import { huntPickables, initHunt } from "./engine/hunt";
 import { campaignStore, initCampaignStore, worldRuntime } from "./engine/store";
@@ -60,6 +61,7 @@ export function initScene3d(route: Extract<AppRoute, { mode: "scene" }>) {
   const father = route.scene === "home" && !route.returnToMap
     ? FATHER_STATES.find((id) => id === new URLSearchParams(location.search).get("father")) : undefined;
   // Suora sienireitti alkaa aina ennen poimintoja. Se ei kirjoita kampanjaan.
+  const practice = route.scene === "ambush" && !route.returnToMap && new URLSearchParams(location.search).get("mercy") === "1";
   const dreamHerbs = route.scene === "herbbog" && !route.returnToMap && new URLSearchParams(location.search).get("dreamHerbs") === "1";
   const campaign = father ? withFatherState(arrivalCampaign, father) : dreamHerbs ? {
     ...arrivalCampaign, engine: { ...arrivalCampaign.engine, flags: {
@@ -143,7 +145,7 @@ export function initScene3d(route: Extract<AppRoute, { mode: "scene" }>) {
   if (merchant) configureMerchant(route.site);
   if (route.scene === "home") configureHome(campaign);
   initView();
-  initCampaignStore(campaign, father || dreamHerbs || (route.scene === "dream" && !route.returnToMap) ? () => true : saveCampaign, route.returnToMap && !!route.site);
+  initCampaignStore(campaign, practice || father || dreamHerbs || (route.scene === "dream" && !route.returnToMap) ? () => true : saveCampaign, route.returnToMap && !!route.site);
   if (route.scene === "market" || route.scene === "smithy") {
     const refreshMarketDisplay = (state: CampaignState) => setMarketDisplayStock({
       smith: sellerStock(state, "smith"),
@@ -168,7 +170,7 @@ export function initScene3d(route: Extract<AppRoute, { mode: "scene" }>) {
   });
   initHunt();
   setAmbushCorpseLootHandler(openAmbushLoot);
-  setPickableSource(() => [...huntPickables(), ...ambushCorpsePickables(), ...raiderCampPickables(), ...(ARENA === "raidercamp" ? finalCampPickables() : ARENA === "rotko" ? rotkoPickables() : ARENA === "home" ? homePickables() : ARENA === "herbbog" ? herbBogPickables() : [])]);
+  setPickableSource(() => [...huntPickables(), ...mercyPickables(), ...ambushCorpsePickables(), ...raiderCampPickables(), ...(ARENA === "raidercamp" ? finalCampPickables() : ARENA === "rotko" ? rotkoPickables() : ARENA === "home" ? homePickables() : ARENA === "herbbog" ? herbBogPickables() : [])]);
   g.encounter = raiderCampState.active ? raiderCamp
     : merchant ? merchantEncounter
     : ARENA === "yard" && yardState.raid === "attack" ? farmRaid

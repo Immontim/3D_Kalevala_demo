@@ -68,6 +68,7 @@ function nextWave() {
 }
 
 export const skirmish: Encounter = {
+  waitForMercy: true,
   noShieldRest: true,
 
   start() {

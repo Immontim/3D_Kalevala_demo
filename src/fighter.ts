@@ -31,6 +31,7 @@ import { attachPart, withoutPieces } from "./dressParts";
 import { dressFolk, loadFolkDress, type FolkDress } from "./folkDress";
 import { COMBAT, type AttackTiming, type Loadout, type StrikeStyle } from "./combat";
 import { SIDESTEP, sidestepPose } from "./sidestep";
+import { MERCY_MOTION, kneelingLeg, mercyPhase } from "./mercyMotion";
 import { CombatStep, footRoll, toLocal, type StepFoot, type StepHome } from "./combatStep";
 import { SLASH_TRACK, StrikeClock, THRUST_TRACK, swingThrough, windowEase, type StrikeGroup, type StrikeKey, type StrikeStage } from "./strikeMotion";
 import { landedFoot, wetFootfall } from "./summerRain";
@@ -1049,6 +1050,10 @@ export class Fighter {
   private bowIk = { w: 0, elev: 0, draw: 0 };
   sink = 0; // suohon vajoaminen metreinä
   fall = 0; // 0..1 kaatuminen
+  mercy: { time: number; release: number | null; captured: boolean } | null = null;
+  private castArms: Map<BoneName, THREE.Quaternion> | null = null;
+  private castProps: DroppedProp[] | null = null;
+  private looseSheath?: { mesh: THREE.SkinnedMesh; mount: THREE.Matrix4; inverse: THREE.Matrix4 }[];
   /** Asento, johon hahmo kaatuu. Valitaan kuolinhetkellä (setFallen). */
   fallen: FallenPose = FALLEN[0];
   private wound: "sit" | "lie" | "dead" | null = null;
@@ -1564,16 +1569,25 @@ export class Fighter {
    * Ase lähtee hahmon oikealle ja kilpi vasemmalle, jotta kaatuva vartalo ei jää niiden päälle.
    */
   dropGear(): DroppedProp[] {
-    if (!this.rig) return [];
+    if (!this.rig || this.castProps) return [];
     this.root.updateWorldMatrix(true, true);
     const out: DroppedProp[] = [];
     const yaw = this.root.rotation.y;
     const left = new THREE.Vector3(Math.cos(yaw), 0, -Math.sin(yaw));
     const fwd = new THREE.Vector3(Math.sin(yaw), 0, Math.cos(yaw));
     const toSide = (sign: number) => left.clone().multiplyScalar(sign).addScaledVector(fwd, Math.random() * 0.6 - 0.2);
+    if (this.mercy && this.bowMode && this.bowHolder) {
+      out.push(new DroppedProp(this.bowHolder, toSide(1), { normal: X_AXIS, rest: 0.024 }));
+      this.bowHolder = null;
+      this.bowMode = false;
+    }
     if (this.meleeReady && this.weaponModel?.parent === this.weapon) {
       // Aseen pituusakseli on sen oma z: maassa se on vaakasuorassa.
-      out.push(new DroppedProp(this.weapon, toSide(-1), { long: new THREE.Vector3(0, 0, 1), rest: 0.03 }));
+      const shape = this.axeRoll
+        ? { normal: Y_AXIS.clone().applyQuaternion(this.axeRoll.quaternion), rest: 0.026 }
+        : { long: Z_AXIS, rest: 0.03 };
+      out.push(new DroppedProp(this.weapon, toSide(-1), shape));
+      this.axeRoll = null;
     }
     if (this.sageStaff) {
       out.push(new DroppedProp(this.sageStaff, toSide(1), { long: new THREE.Vector3(0, 0, 1), rest: 0.04 }));
@@ -1586,6 +1600,37 @@ export class Fighter {
       this.shieldHolder = null;
     }
     return out;
+  }
+
+  /** Irrota samat esineet kuin kaatuessa, mutta kerran ja viimeisen otteen kohdalla. */
+  castGear(): DroppedProp[] {
+    if (!this.rig || !this.mercy || this.castProps || this.fall || this.mercy.time < MERCY_MOTION.toss) return [];
+    this.castArms = new Map();
+    for (const name of ARM_BONES) {
+      const b = this.bones.get(name)!;
+      this.castArms.set(name, b.world.clone().multiply(b.canon.clone().invert()));
+    }
+    this.castProps = this.dropGear();
+    for (const prop of this.castProps) prop.toss();
+    // Pohjan huotra seuraa vain lantioluuta. Laske suun paikka kerran lepoasennossa,
+    // jotta huotra voi kiertyä vyöllä taakse ilman että koko vyötärö kääntyy mukana.
+    const socket = this.mountSheath;
+    if (socket && this.look.build && !this.look.axe) {
+      this.looseSheath = [];
+      this.sheathRest = socket.quaternion.clone();
+      this.root.getObjectByName(`char_${this.look.build}_huotra`)?.traverse((mesh) => {
+        if (!(mesh instanceof THREE.SkinnedMesh)) return;
+        const index = mesh.skeleton.bones.indexOf(this.bones.get("hips")!.bone);
+        if (index < 0) return;
+        const mount = mesh.skeleton.boneInverses[index].clone().invert().multiply(socket.matrix);
+        const inverse = mount.clone().invert().multiply(mesh.bindMatrix);
+        this.looseSheath!.push({ mesh, mount, inverse });
+      });
+    }
+    this.meleeReady = this.shieldReady = false;
+    this.spearLeftW = this.spearW = 0;
+    this.syncSwordSkin();
+    return this.castProps;
   }
 
   knockHelmet(dir: THREE.Vector3): FlyingProp | null {
@@ -1989,6 +2034,11 @@ export class Fighter {
     if (this.spearW > 0.001) {
       const G = this.hold.grip.clone();
       G.y += rigY;
+      if (this.mercy) {
+        const cast = mercyPhase(this.mercy.time, null).cast;
+        G.x -= 0.15 * cast;
+        G.y += 0.21 * cast;
+      }
       const ik = this.holdShaft("R", G, this.hold.dir, this.hold.poleR);
       (["upper_arm_R", "forearm_R", "hand_R"] as const).forEach((n, i) => {
         const b = this.bones.get(n)!;
@@ -2606,6 +2656,101 @@ export class Fighter {
     }
   }
 
+  /** Heilahdus jatkuu irrotuksesta. Laske paino ensin oikean polven varaan.
+   * Kuollessa vartalon oma kaatuminen ottaa vallan vasta matkalla maahan. */
+  private applyMercy(m: NonNullable<Fighter["mercy"]>) {
+    if (!this.rig) return;
+    if (m.captured && this.castProps) for (const prop of this.castProps) prop.group.visible = false;
+    const { smoothstep, lerp } = THREE.MathUtils;
+    const phase = mercyPhase(m.time, m.release);
+    const life = 1 - smoothstep(this.fall, 0.04, 0.97);
+    if (this.looseSheath && this.mountSheath && this.sheathRest) {
+      const axis = vTmp.copy(X_AXIS).applyQuaternion(qA.copy(this.bones.get("hips")!.canon).invert());
+      const turn = qA.setFromAxisAngle(axis, phase.fold * (0.76 - this.body.rotation.x * (this.fallen.prone ? 0.5 : 1.35)));
+      this.mountSheath.quaternion.copy(turn).multiply(this.sheathRest);
+      const local = qB.copy(this.sheathRest).invert().multiply(this.mountSheath.quaternion);
+      const swing = new THREE.Matrix4().makeRotationFromQuaternion(local);
+      for (const { mesh, mount, inverse } of this.looseSheath) mesh.bindMatrix.copy(mount).multiply(swing).multiply(inverse);
+    }
+    if (this.fall >= 1 || (m.release ?? 0) >= MERCY_MOTION.run) return;
+    const rot = (x: number, y = 0, z = 0) => new THREE.Quaternion().setFromEuler(new THREE.Euler(x, y, z, "YXZ"));
+    const current = (name: BoneName) => {
+      const b = this.bones.get(name)!;
+      return b.world.clone().multiply(qB.copy(b.canon).invert());
+    };
+    const put = (name: BoneName, q: THREE.Quaternion, weight: number) => {
+      this.setBone(name, current(name).slerp(q, weight * life));
+    };
+    const { fold, weight, plead, hands } = phase;
+    const breath = Math.sin(m.time * 3.8) * 0.025;
+    if (weight > 0) {
+      const lean = 0.38 * Math.sin(Math.PI * fold) + (0.13 + breath) * fold;
+      const bow = 0.26 * Math.sin(Math.PI * fold) - 0.19 * plead;
+      const pitch = 0.14 * fold;
+      put("hips", rot(pitch), weight);
+      put("spine", rot(lean * 0.6), weight);
+      put("chest", rot(lean), weight);
+      put("neck", rot((lean + bow) / 2), weight);
+      put("head", rot(bow - breath), weight);
+      const [u, l] = this.legDir;
+      const a = this.legLen[0] * Math.hypot(u.y, u.z);
+      const b = this.legLen[1] * Math.hypot(l.y, l.z);
+      for (const side of ["R", "L"] as const) {
+        const step = side === "R" ? phase.right : phase.left;
+        const leg = kneelingLeg(a, b, this.footRestY, fold, step);
+        const turn = (side === "L" ? 1 : -1) * 0.1 * step;
+        const relax = smoothstep(this.fall, 0.47, 0.94);
+        const seat = this.fallen.prone ? 0 : smoothstep(this.fall, 0.03, 0.38) * (1 - smoothstep(this.fall, 0.49, 0.81));
+        put(`thigh_${side}`, rot(leg.thigh * (1 - relax) + Math.atan2(u.z, -u.y) - seat * 0.56, turn), weight);
+        put(`shin_${side}`, rot(leg.shin * (1 - relax) + Math.atan2(l.z, -l.y) + seat * 0.27, turn), weight);
+        put(`foot_${side}`, rot(leg.foot * (1 - relax), turn), weight);
+        if (side === "R") {
+          const height = leg.hip - this.hipJoint.y * Math.cos(pitch) - this.hipsBase.y;
+          this.rig.position.lerp(vTmp.set(-0.063 * (phase.right - phase.left), height, 0), weight * life);
+        }
+      }
+    }
+    if (!this.castArms) {
+      if (this.look.loadout !== "spear" && phase.cast !== 0) {
+        for (const name of ARM_BONES) {
+          const side = name.endsWith("_L") ? 1 : -1;
+          const swing = rot(-0.35 * phase.cast, side * 0.32 * phase.cast, side * 0.86 * phase.cast);
+          put(name, current(name).premultiply(swing), 1);
+        }
+      }
+      return;
+    }
+    const reach = 1 - smoothstep(m.release ?? 0, 0.14, 0.96);
+    const lift = Math.sin(Math.PI * smoothstep(m.time, MERCY_MOTION.toss, 1.24));
+    for (const side of ["R", "L"] as const) {
+      const sign = side === "L" ? 1 : -1;
+      const up = new THREE.Quaternion(), fore = new THREE.Quaternion();
+      const wrist = new THREE.Vector3(sign * lerp(0.13, -0.035, plead), lerp(-0.29, 0.025 + breath, plead), 0.39 + 0.025 * plead);
+      this.twoBone(ORIGIN, wrist, new THREE.Vector3(sign * 0.62, -1, -0.4), up, fore);
+      const palm = fore.clone().multiply(rot(0.24 * plead, sign * 0.72 * plead));
+      const hand = (name: BoneName, q: THREE.Quaternion) => {
+        const from = this.castArms!.get(name)!.clone().premultiply(rot(-0.16 * lift, 0, sign * 0.2 * lift));
+        put(name, from.slerp(q, hands), reach);
+      };
+      hand(`upper_arm_${side}`, up);
+      hand(`forearm_${side}`, fore);
+      hand(`hand_${side}`, palm);
+    }
+    if (this.fall > 0 && fold > 0) {
+      // Tavallinen kaatuminen kääntyy jalkapohjien ympäri. Polvilta kaatuessa
+      // tukipiste vaihtuu polvilta jalkoihin tai lantioon ilman välissä nousemista.
+      this.body.updateWorldMatrix(true, true);
+      const h = (name: BoneName) => this.bones.get(name)!.bone.getWorldPosition(vTmp).y - this.root.position.y;
+      const toe = this.footRestY + 0.11 * smoothstep(this.fall, 0.02, 0.2) * (1 - smoothstep(this.fall, 0.36, 0.52));
+      const floor = Math.min(
+        h("hips") - 0.135, h("chest") - 0.13,
+        Math.min(h("shin_L"), h("shin_R")) - 0.079,
+        Math.min(h("foot_L"), h("foot_R")) - toe,
+      );
+      this.body.position.y -= floor * fold * (1 - smoothstep(this.fall, 0.9, 1));
+    }
+  }
+
   /** Polvet joustavat, vasen käsi ottaa painon vastaan, oikea jää painamaan haavaa.
    * Sama rata takaisin noustessa. Kuoleva lysähtää siitä asennosta, jossa oli. */
   private applyWound(dt: number) {
@@ -2834,11 +2979,15 @@ export class Fighter {
     this.idleT += dt;
     this.projectileFlinch.age = Math.min(PROJECTILE_FLINCH_TIME, this.projectileFlinch.age + dt);
     // Kaatuminen: kiihtyy kuin painovoimassa ja päättyy makuulle selälleen tai vatsalleen.
-    const tip = this.fall * this.fall;
+    const tip = this.mercy && this.fall > 0
+      ? THREE.MathUtils.lerp(this.fall ** 2, THREE.MathUtils.smoothstep(this.fall, 0, 1),
+        mercyPhase(this.mercy.time, this.mercy.release).fold)
+      : this.fall * this.fall;
     this.body.rotation.x = (this.fallen.prone ? 1 : -1) * tip * (Math.PI / 2);
     this.body.rotation.y = this.fallen.bodyYaw * this.fall;
     this.body.position.y = tip * this.fallen.lift;
     this.apply();
+    if (this.mercy) this.applyMercy(this.mercy);
     if (this.wound || this.woundTime > 0) this.applyWound(dt);
     const cs = this.combatStep;
     const landed = this.sidestep || this.fall > 0 || speed <= G.startSpeed ? null
@@ -3521,6 +3670,10 @@ export class DroppedProp implements Debris {
     this.group.add(obj);
     this.vel = dir.clone().setY(0).normalize().multiplyScalar(0.8 + Math.random() * 0.6).setY(0.6);
     this.yawSpin = (Math.random() - 0.5) * 3;
+  }
+
+  toss() {
+    this.vel.multiplyScalar(1.65).setY(1.48);
   }
 
   /** Kierto, joka vie kappaleen nykyisestä asennosta lappeelleen. */

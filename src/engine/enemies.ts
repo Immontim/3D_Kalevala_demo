@@ -1,4 +1,5 @@
 // Vastustajat kentällä: tuonti, kaatuminen ja kohteen valinta.
+import type { Warband } from "../morale";
 import * as THREE from "three";
 import { WAVES, angleBetween } from "../combat";
 import { FighterLook } from "../fighter";
@@ -30,6 +31,10 @@ export interface EnemyDef {
   bowArrows?: number;
 }
 
+/** Ryhmän lähtövahvuus säilyy viimeisenkin soturin vuoroon asti. */
+let band: Warband;
+export function currentBand() { return band; }
+
 /** Kampanjan vihollinen: tiedot kaatolaskuriin ja juonitaistelun XP (muualla 0). */
 const foes = new WeakMap<Actor, { foe: Foe; xp: number }>();
 
@@ -59,6 +64,9 @@ export function addEnemy(def: EnemyDef, pos: THREE.Vector3): Actor {
   }
   a.ai = newAi();
   if (def.bowArrows) a.ai.bow = giveEnemyBow(a, def.bowArrows);
+  if (!g.enemies.length) band = { size: 0, hp: 0, next: 0.5 };
+  band.size++;
+  band.hp += a.hp;
   g.enemies.push(a);
   return a;
 }
@@ -76,12 +84,13 @@ export function enemyDown(e: Actor) {
     }
   }
   const bow = e.ai?.bow;
-  if (bow) {
+  if (bow && e.mercy?.weapon !== "bow") {
     bow.dispose();
     e.ai!.bow = null;
   }
-  g.corpses.push({ actor: e, removeAt: g.encounter.keepCorpses ? Infinity : g.gameTime + WAVES.corpseTime });
-  g.encounter.onEnemyDown(e);
+  g.corpses.push({ actor: e, removeAt: g.encounter.keepCorpses || e.mercy ? Infinity : g.gameTime + WAVES.corpseTime });
+  if (!e.mercy || g.encounter.waitForMercy) g.encounter.onEnemyDown(e);
+  if (e.mercy) g.prisoner = null;
 }
 
 /** Liittolainen kaatui: hän jää maahan kuten muutkin. Kohtaus päättää, voiko häntä tutkia (ks. ambush.ts). */
@@ -93,6 +102,10 @@ export function allyDown(a: Actor) {
 
 /** Poistaa elossa olevat vastustajat ja liittolaisen kentältä jälkiä jättämättä. */
 export function clearEnemies() {
+  if (g.prisoner) removeActor(g.prisoner);
+  g.prisoner = null;
+  for (const a of g.departing) removeActor(a);
+  g.departing.length = 0;
   for (const a of g.allies) removeActor(a);
   g.allies = [];
   for (const e of g.enemies) removeActor(e);

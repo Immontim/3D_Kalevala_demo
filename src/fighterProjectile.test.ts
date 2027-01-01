@@ -6,6 +6,7 @@ import { ARROW_COMBAT, arrowDamage } from "./projectileDamage";
 import { segmentEllipsoid, shieldNotchAt } from "./projectileTargets";
 import { blockPoseRate } from "./combat";
 import { applyTuning, resetTuning } from "./tuning";
+import { MERCY_MOTION } from "./mercyMotion";
 
 const broken = vi.hoisted(() => ({ file: "" }));
 
@@ -60,6 +61,81 @@ async function readyLook(look: FighterLook): Promise<Fighter> {
   fighter.root.updateMatrixWorld(true);
   return fighter;
 }
+
+describe("vainolaisen antautuminen", () => {
+  const looks: FighterLook[] = [
+    { character: "pohja", loadout: "sword_shield", build: "tanakka", ringMail: true },
+    { character: "pohja", loadout: "sword_shield", axe: "parta", build: "hoikka" },
+    { character: "pohja", loadout: "sword", axe: "karjala", build: "tanakka" },
+    { character: "pohja", loadout: "spear", build: "hoikka" },
+    { character: "pohja", loadout: "sword", build: "hoikka" },
+    { character: "pohja", loadout: "sword" },
+  ];
+  it.each(looks)("ase irtoaa vain kerran, paino polville ja takaisin jaloille %#", async (look) => {
+    const f = await readyLook(look);
+    if (look.loadout === "sword" && look.build === "hoikka") {
+      f.setBow(buildBow().group);
+      f.setBowMode(true);
+      f.setEquipmentCarry(false, false, true);
+    }
+    const h = (name: string) => f.root.getObjectByName(name)!.getWorldPosition(new Vector3()).y;
+    const step = () => {
+      f.animate(f.bowReady ? POSES.bowCarry : POSES.guard, 10, 1 / 60, 0);
+      f.root.updateMatrixWorld(true);
+    };
+    for (let frame = 0; frame < 30; frame++) step();
+    const height = h("head");
+    f.mercy = { time: 0, release: null, captured: false };
+    const props: ReturnType<Fighter["castGear"]> = [];
+    let prev = h("hips"), jump = 0;
+    for (let frame = 0; frame <= 132; frame++) {
+      f.mercy.time = frame / 60;
+      step();
+      const thrown = f.castGear();
+      if (thrown.length) expect(f.mercy.time).toBe(MERCY_MOTION.toss);
+      props.push(...thrown);
+      for (const prop of props) prop.update(1 / 60, () => 0);
+      const y = h("hips");
+      jump = Math.max(jump, Math.abs(y - prev));
+      prev = y;
+    }
+    expect(jump).toBeLessThan(0.035);
+    expect(props).toHaveLength(look.loadout === "sword_shield" ? 2 : 1);
+    expect(f.dropGear()).toHaveLength(0);
+    expect(f.bowReady).toBe(false);
+    if (look.axe) {
+      props[0].group.updateMatrixWorld(true);
+      const box = new Box3().setFromObject(props[0].group, true);
+      expect(box.max.y - box.min.y).toBeLessThan(0.075);
+    }
+    for (const side of ["L", "R"]) {
+      expect(h(`shin_${side}`)).toBeCloseTo(0.079, 2);
+      expect(h(`hand_${side}`)).toBeGreaterThan(h("chest"));
+    }
+    f.mercy.captured = true;
+    for (let frame = 0; frame <= 72; frame++) {
+      f.mercy.release = frame / 60;
+      step();
+    }
+    expect(props.every(prop => !prop.group.visible)).toBe(true);
+    expect(h("head")).toBeGreaterThan(height - 0.05);
+  });
+
+  it("polvilta kaatuva ei oikaise jalkojaan ja nouse ylös", async () => {
+    const f = await readyLook(looks[0]);
+    const head = () => f.root.getObjectByName("head")!.getWorldPosition(new Vector3()).y;
+    f.mercy = { time: MERCY_MOTION.kneel, release: null, captured: false };
+    f.animate(POSES.guard, 10, 1 / 60, 0);
+    f.castGear();
+    const start = head();
+    for (let frame = 1; frame <= 38; frame++) {
+      f.fall = Math.min(1, frame * 1.6 / 60);
+      f.animate(POSES.guard, 10, 1 / 60, 0);
+      expect(head()).toBeLessThan(start + 0.03);
+    }
+    expect(head()).toBeLessThan(0.2);
+  });
+});
 
 /** Etsi meshin pinnasta kärjen lähellä oleva kolmio ja ammu sen läpi kohtisuoraan. */
 function weaponShot(weapon: Object3D, tip: Vector3): { ray: Raycaster; end: Vector3 } {

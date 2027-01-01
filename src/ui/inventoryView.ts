@@ -21,6 +21,7 @@ import {
   BASE_INVENTORY_CAPACITY,
   ITEMS,
   assignWeaponQuickSlot,
+  canDiscardStack,
   consumeFood,
   discardInventoryStack,
   TRADE_MIN_CONDITION,
@@ -484,7 +485,7 @@ export function mountInventoryView(root: HTMLElement, options: InventoryViewOpti
         } else slot.disabled = true;
       }
       if (!editable()) slot.disabled = true;
-      if (!stack || !editable() || !allowDiscard() || ITEMS[stack.itemId].essential) return slot;
+      if (!stack || !editable() || !allowDiscard() || !canDiscardStack(state.player.inventory, stackIndex)) return slot;
 
       // Roskapainike on sisarus, ei napin sisäinen nappi. Inline-mitat pitävät tämän
       // opt-in-lisän toimivana sekä kartan vaaleassa että taukovalikon tummassa teemassa.
