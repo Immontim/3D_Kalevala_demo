@@ -4,10 +4,16 @@ Pelikoodi ja integraatio. Mallit [Blender-handoffissa](BLENDER_HANDOFF.md).
 
 ## Nykytila
 
-2026-12-31 · pohja main `4e0305b` · `claude/keihas-takaa-ajo` · tarkista `git fetch origin` ja `git merge-base --is-ancestor HEAD origin/main`.
+2027-01-01 · pohja main `e9066e6` · `codex/vainolaisen-armo` · tarkista `git fetch origin` ja `git merge-base --is-ancestor HEAD origin/main`.
 
-- **Keihäsmiehen takaa-ajo v10.44.00** (`ENEMY_AI.spear*`, `ai.ts` `updateSpearRush`) valmis, ei deployattu, ei käsin pelattu. Testit (1360), tsc, lint, build OK.
-  Koskee vain sankarin keihästä. Skriptipelaaja (pistää ja peruuttaa, ei torju), 80 HP, ei panssaria, luokat 0+1: menetys 21 → 45 HP, voitto 95 → 88 %; kilpi+kilvetön 97 → 77 %. Liian kova? Laske ensin `spearRushChance`.
+- **Antautuminen v10.45.00** Koodi valmis, ei deployattu. Agentin käsitesti @Browser 1280×720, 56–60 FPS. Omistaja ei testannut.
+  `?scene=ambush&site=ambush-1-n&mercy=1` ei tallenna. Ase pois, puhe, kaikki kysymykset, suora vala, varusteet, polkujuoksu ja pisto kokeiltu. Ei konsolivirheitä.
+  `bun install --frozen-lockfile`, `bun run test --maxWorkers=4` (1393), `bunx tsc --noEmit`, `bun run lint`, `bun run build` OK (kokovaroitus).
+  `engine/mercy.ts` siirtää viimeisen soturin pois vihollisista. Pelastus ratkeaa heti, aallot ja pääleiri odottavat ratkaisua. Kouranen ei antaudu.
+  `morale.ts` arpoo 50 % ja 25 % kohdalla, `warrior.praise` alkaa nollasta. `prisonerDialogue.ts`, `mercyLoot.ts`. Vihje voi luoda `raider-old`-paikan.
+  Hero 2.0 -vertailu 4/5. Hylättiin ilmava kaatuminen ja maahan uppoava kirves. Korjattiin lantion rata ja kirveen lepoasento. Helman reuna voi näkyä alaviistosta.
+  Jyrkät rinteet, täysi reppu aaltotaistelussa ja Louhen vartijat kokeilematta pelissä. Juoksija poistuu viimeistään 40 s kuluttua.
+- Keihästä vastaan `ai.ts` `updateSpearRush`. Jos takaa-ajo on liian kova, laske ensin `spearRushChance`.
 - **Kalevalan uni v10.43.00** valmis, omistaja ei testannut. Koko matkaa kartalla ei ole pelattu.
   `?scene=dream`, `&lesson=1` lähikuva. `engine/dream.ts` lesson.audio puuttuu, 120 s. `world/dreamQuest.ts` arpoo korvaavan 3 vrk kirouksen joka maljasta, maine kerran. Riimu seuraa aseyksilöä, ei vaihtoon tai lahjaksi.
 - Pelastettujen hoito `engine/care.ts`, yritykset käyntikohtaisia, tilan kuolemat pysyvät. Testaa parin puhuttelu ja nuolen irrotus rinteessä.
@@ -21,7 +27,7 @@ Pelikoodi ja integraatio. Mallit [Blender-handoffissa](BLENDER_HANDOFF.md).
     saatto on tarjolla, jotta valojen määrä ei muutu. Rovion liekit (`pyre`) peittävät taustan, muut tulet ovat additiivisia.
   - Laulu `burial` on `SONGS`issa mutta ei laulupaikoissa. `SongLesson.done` = laulu ilman opettajaa.
   - Savutesti `?scene=home&father=covered|taken|scattered|buried` (ei tallenna), `__game.burial()`.
-- **Maatilan hyökkäys v10.37.00.** Omistaja ei ole testannut. Katsomatta: naissankari, englanti.
+- **Maatilan hyökkäys v10.37.00.** Katsomatta: naissankari, englanti.
   - Aikataulu ja arpa `map/farmRaid.ts`, arpa vasta kun `farm.visited`. Varoitukset `world/raidWarning.ts`.
   - Taistelu ja Kourasen käynti `engine/farmRaid.ts` (`DEFENCE`). Pelaajan jäädessä sivuun puolustajat häviävät noin 8/10.
     Lähtö kesken = tila menetetty. Kouraseen ei voi osua. Palo rakennetaan `buildFarmFires()`issa mallien latauduttua,
@@ -34,16 +40,16 @@ Pelikoodi ja integraatio. Mallit [Blender-handoffissa](BLENDER_HANDOFF.md).
 - **Pääleiri** [päätökset](FINAL_CAMP.md). Kovennusta ei ole pelattu. `raidercamp`, `finalCamp.ts`, `engine/kouranen.ts`,
   `camp.awake`, `camp.cleared`, `final.homecoming`. Vihjeleirit ovat `clearing`. Säädä nuotiota `campFireStrength`illä, älä vaihda
   `light.visible`a (varjostimet käännetään uudelleen). Debug `__game.camp`.
-- **Kirousten poisto** `world/curseDialogue.ts`, `engine/curseRite.ts`. Omistaja ei ole testannut.
-- **Kaatuminen ja herääminen v10.30.00.** Omistaja ei ole testannut. Säännöt `map/defeat.ts` (`applyDefeat` = yksi tallennus),
+- **Kirousten poisto** `world/curseDialogue.ts`, `engine/curseRite.ts`.
+- **Kaatuminen ja herääminen v10.30.00.** Säännöt `map/defeat.ts` (`applyDefeat` = yksi tallennus),
   tila `CampaignState.wake` ja `stolenGear`, 3D `engine/defeat.ts` ja `engine/wake.ts`, puhe `world/wakeDialogue.ts`.
   Suora avaus ilman `return=map&site=` jää uusintayritykseen (R).
-- **Hiivintä v10.26.00** Omistajan testi puuttuu. Rinteet ja naissankarin uusi helma katsomatta.
-- **Taistelu** Omistajan testi puuttuu. [Iskut](HERO_2_HANDOFF.md#pisto-ja-sivuisku) ja
+- **Hiivintä v10.26.00** Rinteet ja naissankarin uusi helma katsomatta.
+- **Taistelu** [Iskut](HERO_2_HANDOFF.md#pisto-ja-sivuisku) ja
   [taisteluaskel](HERO_2_HANDOFF.md#taisteluaskel). `foeDistance` ei huomioi karhua, sikaa eikä Louhea.
-- **Muorin sydänliemi ja Karvakorvan kaveri.** Omistaja ei ole testannut. `herbs.freshTea` on eri lippu kuin suolaulun
+- **Muorin sydänliemi ja Karvakorvan kaveri.** `herbs.freshTea` on eri lippu kuin suolaulun
   `herbs.marshTea` (`herbNeeds.ts`). Kyyn voi poimia vain, kun muori odottaa sitä.
-- **Vaatteet** Omistajan testi puuttuu. [Kylä ja matkaväki](VILLAGE_DRESS_GOAL.md#tulokset),
+- **Vaatteet** [Kylä ja matkaväki](VILLAGE_DRESS_GOAL.md#tulokset),
   [Pohja](POHJA_WARRIORS.md#vaatteet-v101700). Naiset eivät saa laulaa kädet levällään.
 
 - **Louhi** `?scene=cairnfield`, `engine/louhi.ts`, `manaSong.ts`, `engine/manaVerses.ts`. Unilaulu aukeaa manauksessa
@@ -51,7 +57,7 @@ Pelikoodi ja integraatio. Mallit [Blender-handoffissa](BLENDER_HANDOFF.md).
   `__game.louhi`, `__game.beat(rata)`, `__game.view(...)`, taustalla `autoPause(false)` ja `tick(n)`. Nollaa `louhi.banished` ennen uusintaa.
   `shaman-drum.mp3` kestää `bogCastSeconds`, `chantSeconds` vaihdetaan äänitteen kanssa. Lausahdus reaaliajassa, isku ja vitja
   pelin ajassa. Rummuniskun ja laulurummun lisenssit vahvistamatta (`CREDITS.md`).
-- **Laulun pystyradat v10.27.00 ja rumpu v10.35.00.** Omistaja ei ole testannut. `songLogic.ts`, `engine/song.ts`.
+- **Laulun pystyradat v10.27.00 ja rumpu v10.35.00.** `songLogic.ts`, `engine/song.ts`.
   `SONG.drumLength` pidetään riimuvälin ja parien välin välissä (testi). Rata 0 = vasen, 1 = oikea. `HERO_SHIFT` seuraa
   laulukameraa. Kokeilu `__game.songPattern({ own, rival, bonus })`.
 - **Taistelun äänet** `combatSounds.ts`, `tools/combat-sounds.py <ffmpeg>`. Kuuntelutesti avoinna.
@@ -81,12 +87,11 @@ Pelikoodi ja integraatio. Mallit [Blender-handoffissa](BLENDER_HANDOFF.md).
   Juonikaavio `docs/QUEST_JOURNAL.md`.
 - Pelastus `engine/rescueScene.ts`, `couple.ts`, `trader.ts`. Pari puolustaa tai pakenee siemenestä. Autettaviin ei osu. Kirjaus `map/battleTally.ts`, `Encounter.bystander` ei sankarin ansiota.
   Debug `__game.couple`, `__game.trader`,
-  - Debug `__game.couple`, `__game.trader`,
     `?scene=ambush&site=couple-7-n` (puolustus), `couple-2-n` (pako), `trader-19-n`.
 - **Kesäsää.** `world/summer.ts` johtaa sään, märkyyden ja kellon kampanjasta. `summerLighting.ts` ja
   `summerRain.ts` piirtävät 3D:n. Sateen kuuntelutesti avoinna.
   v10.26.01: vesimateriaalit kulkevat `dimSunGlint`in kautta (vain aurinko himmenee, nuotio ei); uusi vesipinta tarvitsee
-  saman. `siteEnvironment` pitää Louhen kalmiston (`cairnfield`) aina sumussa, ei `cairn-b`:tä. Omistaja ei ole testannut.
+  saman. `siteEnvironment` pitää Louhen kalmiston (`cairnfield`) aina sumussa, ei `cairn-b`:tä.
   Testi `?scene=yard&weather=rain&hour=14`, lisäksi `mist=1`, `wet=1`, `shade=0..1`.
 - **Ranta ja kannas** `ambushWide.ts`, `ambushLandscape.ts`, `world.ts` → `LAYOUT`. `sideWaterAt`
   huomioi viereiset vedet (ei jokia). `Ai.lurk` 24 m tai sankarin osuma/laukaus.
@@ -156,6 +161,8 @@ Pelikoodi ja integraatio. Mallit [Blender-handoffissa](BLENDER_HANDOFF.md).
 
 ## Tunnetut rajoitteet ja riskit
 
+Omistajan hyväksyntää ei oleteta. Myös koko riimupolku sepältä pajaan on pelitestaamatta.
+
 - Hajoava kypärä lentää päästä kuten ehjä (`__game.breakHelmet()`). Taistelua nuotion ääressä ei ole pelattu.
 - Kävely: kävelijät eivät väistä toisiaan eivätkä kanoja (odottavat 2 s ja kulkevat läpi); koira väistää
   itse eikä laukkaa. Vasarapäivänä seppä ojentaa vasemman kätensä.
@@ -182,7 +189,7 @@ Pelikoodi ja integraatio. Mallit [Blender-handoffissa](BLENDER_HANDOFF.md).
 
 ## Seuraava tehtävä
 
-Pelitestaa koko riimupolku sepältä takaisin pajaan ja sovi pulman aika laulutallenteen mukaan.
+Pelitestaa vangin leirivihjeet kartan kautta tyhjästä leiristä Louhen kalmistolle.
 
 ## Ei vielä aloiteta
 
@@ -200,7 +207,7 @@ Pelitestaa koko riimupolku sepältä takaisin pajaan ja sovi pulman aika lauluta
 - 3D-kohtausten mount/dispose ilman sivun uudelleenlatausta.
 - Git LFS (omistajan päätös 2026-11-10: ei vielä).
 - Varkaus markkinoilla.
-- Kylä, vihollisten pako, muut riistalajit, ruoanlaitto ja heittokeihäs.
+- Kylä, vihollisten oma-aloitteinen pako, muut riistalajit, ruoanlaitto ja heittokeihäs.
 - Karhun saalis ja Otson synnyt ennen rotkon pelitestiä.
 
 ## Pysyvät päätökset

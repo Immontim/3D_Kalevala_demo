@@ -100,16 +100,16 @@ function hideFocus() {
 }
 
 /** Päivittää katseesta projisoidun pisteen vasta kameran päivityksen jälkeen. */
-export function updateSceneItemFocus(active: boolean, arrowsOnly = false) {
+export function updateSceneItemFocus(active: boolean, combatLootOnly = false) {
   if (!active || aim.override) { hideFocus(); return; }
   const campaign = campaignStore().get();
   const hero = g.player.pos;
   const origin = gazeOrigin(hero);
   const direction = gazeDirection(aim.yaw, aim.pitch);
   const picks = pickableSource();
-  pickables = arrowsOnly ? picks.filter((p) => p.arrow) : picks;
-  const focused = pickGazeTarget<GazeTarget>(hero, aim.yaw, aim.pitch, arrowsOnly ? pickables : [...eligibleItems(), ...pickables]);
-  if (arrowsOnly && !focused) { hideFocus(); return; }
+  pickables = combatLootOnly ? picks.filter((p) => p.arrow || p.id.startsWith("mercy:")) : picks;
+  const focused = pickGazeTarget<GazeTarget>(hero, aim.yaw, aim.pitch, combatLootOnly ? pickables : [...eligibleItems(), ...pickables]);
+  if (combatLootOnly && !focused) { hideFocus(); return; }
   focusedId = focused?.id ?? null;
 
   // Kohteen kohdalla piste pysyy edelleen katseakselilla, mutta samalla syvyydellä kuin esine.

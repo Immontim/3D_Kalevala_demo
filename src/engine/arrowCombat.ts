@@ -40,6 +40,7 @@ export function traceActorArrows(from: Vec3, to: Vec3, shooter: Actor): ActorArr
   };
   inspect(g.player);
   for (const actor of g.enemies) inspect(actor);
+  if (shooter === g.player && g.prisoner && !g.prisoner.mercy?.captured) inspect(g.prisoner);
   if (shooter !== g.player) for (const actor of g.allies) inspect(actor);
   for (const corpse of g.corpses) inspect(corpse.actor);
   return nearest;
@@ -53,6 +54,7 @@ function withinShieldArc(from: THREE.Vector3, to: THREE.Vector3, yaw: number, ar
 
 export function resolveActorArrow(shooter: Actor, impact: ActorArrowHit, draw: number, incoming: Vec3, damageDealt: number): void {
   const defender = impact.actor;
+  if (defender.mercy && (defender.mercy.captured || shooter !== g.player)) return;
   const playerTarget = defender === g.player;
   // Liittolainen ottaa nuolesta saman vahingon kuin sankari.
   const sideOfHero = playerTarget || isAlly(defender);
@@ -73,7 +75,7 @@ export function resolveActorArrow(shooter: Actor, impact: ActorArrowHit, draw: n
   sfx.arrowImpact("body");
   if (defender.state === "dead") return;
 
-  const damage = damageAfterArmour(arrowDamage(sideOfHero, draw) * damageDealt * defender.stats.damageTaken, defender.armour);
+  const damage = defender.mercy ? defender.hp : damageAfterArmour(arrowDamage(sideOfHero, draw) * damageDealt * defender.stats.damageTaken, defender.armour);
   const hpBefore = defender.hp;
   defender.hp = Math.max(0, defender.hp - damage);
   if (defender.hp < hpBefore) sfx.pain(0.055);

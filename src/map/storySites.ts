@@ -6,6 +6,7 @@ import { chebyshev, rngStream } from "./placement";
 import { journeyFeature } from "./journeyFeature";
 import { removeSiteInstance } from "./huntGrounds";
 import { revealSiteOnMap } from "./reveal";
+import { LOUHI_CAIRN_ID } from "./sites";
 import { totalDays } from "./uiState";
 import { COUNTERS } from "../world/registry";
 import { counterValue, withCounterSet, withFlag } from "../world/state";
@@ -13,6 +14,7 @@ import { counterValue, withCounterSet, withFlag } from "../world/state";
 export { revealEsker } from "./huntGrounds";
 export const FIRST_RAIDER_CAMP_ID = "raider-first";
 export const SECOND_RAIDER_CAMP_ID = "raider-second";
+const OLD_RAIDER_CAMP_ID = "raider-old";
 const EMPTY_CAMP_CELL = "raiders.emptyCell";
 export type RaiderTipNpc = "emanta" | "emanta_b" | "urho";
 
@@ -46,7 +48,10 @@ function secondSpeaker(state: CampaignState): RaiderTipNpc {
 
 export function raiderTipAvailable(state: CampaignState, npcId: RaiderTipNpc): boolean {
   const flags = state.engine.flags;
-  if (!flags["rumor.heard"] || flags["raiders.defeated"]) return false;
+  if (flags["raiders.defeated"]) return false;
+  // Vangin jäljiltä ei tarvitse etsiä samaa vankia uudelleen. Kumpikin emäntä osaa jatkaa.
+  if (flags["raiders.firstFromPrisoner"]) return !!flags["raiders.emptyVisited"] && !flags["raiders.secondGiven"] && npcId !== "urho";
+  if (!flags["rumor.heard"]) return false;
   if (!flags["raiders.firstGiven"]) return npcId !== "urho";
   return !!flags["raiders.emptyVisited"] && !flags["raiders.firstOccupied"] && !flags["raiders.secondGiven"] && npcId === secondSpeaker(state);
 }
@@ -105,8 +110,37 @@ export function revealRaiderCamp(state: CampaignState, npcId: RaiderTipNpc): Cam
   return revealSiteOnMap(next, id);
 }
 
+/** Vanki tuntee ensin vanhan paikan, sitten vartioidun. Emännän jo arpomaa vartioitua
+ * leiriä ei siirretä eikä tyhjennetä, vaan vanha nuotio saa silloin oman paikkansa. */
+export function prisonerTip(state: CampaignState) {
+  const f = state.engine.flags;
+  if (f["raiders.defeated"]) return { siteId: LOUHI_CAIRN_ID, reply: "cairn" } as const;
+  const firstFull = f["raiders.firstOccupied"];
+  return f["raiders.emptyVisited"]
+    ? { siteId: firstFull ? FIRST_RAIDER_CAMP_ID : SECOND_RAIDER_CAMP_ID, reply: "occupied" } as const
+    : { siteId: firstFull ? OLD_RAIDER_CAMP_ID : FIRST_RAIDER_CAMP_ID, reply: "old" } as const;
+}
+
+export function revealPrisonerTip(state: CampaignState): CampaignState | null {
+  const { siteId: id } = prisonerTip(state);
+  if (id === LOUHI_CAIRN_ID || raiderCampGiven(state, id)) return revealSiteOnMap(state, id);
+  const candidates = campCandidates(state, state.world);
+  if (!candidates.length) return null;
+  const rng = rngStream(state.world.worldSeed, `prisoner-${id}`);
+  const site: SiteInstance = { id, kind: "raiderCamp", ...candidates[Math.floor(rng() * candidates.length)], archer: false };
+  let engine = state.engine;
+  if (id === OLD_RAIDER_CAMP_ID) engine = withFlag(engine, "raiders.extraEmpty", true);
+  else {
+    const first = id === FIRST_RAIDER_CAMP_ID;
+    engine = withFlag(engine, first ? "raiders.firstGiven" : "raiders.secondGiven", true);
+    engine = withFlag(engine, first ? "raiders.firstFromPrisoner" : "raiders.secondFromPrisoner", true);
+  }
+  return revealSiteOnMap({ ...state, engine, world: { ...state.world, siteInstances: [...state.world.siteInstances, site] } }, id);
+}
+
 /** Vihje tähän leiriin on annettu. Pitää myös sen jälkeen, kun leiri on poistunut kartalta. */
 export function raiderCampGiven(state: CampaignState, siteId: string): boolean {
+  if (siteId === OLD_RAIDER_CAMP_ID) return !!state.engine.flags["raiders.extraEmpty"];
   return siteId === FIRST_RAIDER_CAMP_ID ? !!state.engine.flags["raiders.firstGiven"]
     : siteId === SECOND_RAIDER_CAMP_ID && !!state.engine.flags["raiders.secondGiven"];
 }
@@ -117,7 +151,7 @@ export function raiderCampOccupied(state: CampaignState, siteId: string): boolea
 }
 
 export function markRaiderCampVisited(state: CampaignState, siteId: string): CampaignState {
-  if (siteId !== FIRST_RAIDER_CAMP_ID || !state.engine.flags["raiders.firstGiven"] || state.engine.flags["raiders.firstOccupied"]) return state;
+  if (!raiderCampGiven(state, siteId) || raiderCampOccupied(state, siteId)) return state;
   const engine = withFlag(state.engine, "raiders.emptyVisited", true);
   return engine === state.engine ? state : { ...state, engine };
 }

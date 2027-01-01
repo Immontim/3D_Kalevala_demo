@@ -200,7 +200,7 @@ export const ambush: Encounter = {
         const saved = !!rescue && !g.enemies.length && g.player.hp > 0;
         const traders = saved && traderCanThank() ? 1 : 0, travellers = saved ? coupleSurvivors() : 0;
         const bonus = saved ? rescueXp(traders > 0, travellers) : 0;
-        const result = campaignStore().update((state) => recordRescue(gainXp(state, corpse.xp + bonus), traders, travellers));
+        const result = campaignStore().update((state) => recordRescue(gainXp(state, (enemy.mercy ? 0 : corpse.xp) + bonus), traders, travellers));
         if (!result.ok) console.warn("Väijytys: kokemuksen tallennus epäonnistui");
         else if (bonus) $("xpGain").textContent += " · " + t("hero.rescue", { bonus });
       }

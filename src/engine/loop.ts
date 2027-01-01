@@ -14,6 +14,8 @@ import { updateCamera } from "./camera";
 import { $, isTouch } from "./dom";
 import { freeCam, startFreeCam, stopFreeCam } from "./freecam";
 import { bog, updateRing, updateSparks } from "./effects";
+import { checkMorale, mercyPractice, updateMercy } from "./mercy";
+import { clearMercyLoot } from "./mercyLoot";
 import { clearEnemies } from "./enemies";
 import { heroAtPeace, spawnHero, updatePlayer } from "./hero";
 import { showMsg, tickMsg, updateHud } from "./hud";
@@ -54,6 +56,7 @@ export function onPlayerDeath() {
 /** Tyhjentää kentän ja luo sankarin uudelleen aloituspaikalleen. */
 function resetField() {
   resetArrows();
+  clearMercyLoot();
   clearEnemies();
   for (const a of [g.player, ...g.corpses.map((c) => c.actor)]) removeActor(a);
   g.corpses.length = 0;
@@ -76,6 +79,7 @@ export function restart() {
   if (defeatPending()) return;
   resetField();
   g.encounter.start();
+  mercyPractice();
   lockPointer();
 }
 
@@ -145,6 +149,8 @@ export function simulate(realDt: number) {
     updateSong();
     updatePlayer(dt);
     updateCombatant(g.player, dt);
+    checkMorale();
+    updateMercy(dt);
     updateHuntInput(dt);
     // Kopio listasta: kesken kierroksen kaatunut vastustaja poistuu elävien listalta.
     for (const e of [...g.enemies]) {
@@ -158,7 +164,7 @@ export function simulate(realDt: number) {
       if (g.allies.includes(a)) updateCombatant(a, dt);
     }
     const fighters = [g.player, ...g.allies, ...g.enemies];
-    keepApartAndInside(fighters);
+    keepApartAndInside(g.prisoner ? [...fighters, g.prisoner] : fighters);
     updateHazards(fighters, dt);
     g.encounter.update(dt, realDt);
     for (let i = g.corpses.length - 1; i >= 0; i--) {
@@ -173,9 +179,13 @@ export function simulate(realDt: number) {
   syncVisual(g.player, (songState || choosing || talking) && !paused ? realDt : dt);
   for (const e of g.enemies) syncVisual(e, dt * (g.gameTime < e.tempoUntil ? e.tempoScale : 1));
   for (const a of g.allies) syncVisual(a, talking ? realDt : dt);
+  if (g.prisoner) syncVisual(g.prisoner, dt);
+  for (const a of g.departing) syncVisual(a, dt);
   for (const c of g.corpses) syncVisual(c.actor, dt);
   if (advanceWorld) {
     updateHunt(dt);
+    // Nuolen tai liittolaisen osumaa ei saa seurata pelaajan isku ennen arpaa.
+    checkMorale();
     // Myös viimeisen soturin jo ampuma nuoli voi vielä osua.
     if (g.encounter.peaceful) for (const a of g.allies) {
       const wound = assessWound(a.hp, a.stats.maxHp, a.wound);

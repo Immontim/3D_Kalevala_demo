@@ -582,13 +582,20 @@ export function tryRemoveItem(inventory: Inventory, itemId: ItemId, quantity: nu
   return { backpack: inventory.backpack, stacks };
 }
 
+/** Vangilta saatu ylimääräinen jousi ei lukitse paikkaa repusta. Viimeinen on edelleen suojattu. */
+export function canDiscardStack(inventory: Inventory, index: number): boolean {
+  const stack = inventory.stacks[index];
+  return !!stack && (!ITEMS[stack.itemId].essential
+    || (stack.itemId === "bow" && itemCount(inventory, "bow") > stack.quantity));
+}
+
 /**
  * Tuhoaa yhden näkyvän tavarapaikan koko pinon. Indeksi yksilöi juuri valitun pinon myös silloin,
  * kun samaa esinettä on useassa paikassa. Reppupaikka ei kuulu tähän operaatioon.
  */
 export function discardInventoryStack(inventory: Inventory, stackIndex: number): Inventory | null {
   if (!Number.isInteger(stackIndex) || stackIndex < 0 || stackIndex >= inventory.stacks.length) return null;
-  if (ITEMS[inventory.stacks[stackIndex].itemId].essential) return null;
+  if (!canDiscardStack(inventory, stackIndex)) return null;
   return {
     backpack: inventory.backpack,
     stacks: inventory.stacks.filter((_, index) => index !== stackIndex).map((stack) => ({ ...stack })),

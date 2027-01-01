@@ -12,7 +12,7 @@ export function isCampaignVisit() { return campaignVisit; }
 
 let store: CampaignStore | null = null;
 let runtime: WorldRuntime | null = null;
-let knownSiteIdsAtEntry: ReadonlySet<string> = new Set();
+let knownSiteIdsAtEntry = new Set<string>();
 
 export function initCampaignStore(initial: CampaignState, save: (state: CampaignState) => boolean = saveCampaign, visit = false) {
   campaignVisit = visit;
@@ -24,6 +24,11 @@ export function initCampaignStore(initial: CampaignState, save: (state: Campaign
 
 export function newlyKnownSceneSiteIds(): string[] {
   return campaignStore().get().world.knownSiteIds.filter((id) => !knownSiteIdsAtEntry.has(id));
+}
+
+/** Korosta vangin neuvoma paikka kartalle palattaessa myös silloin, kun se jo tunnettiin. */
+export function repeatSiteHint(id: string) {
+  knownSiteIdsAtEntry.delete(id);
 }
 
 export function campaignStore(): CampaignStore {

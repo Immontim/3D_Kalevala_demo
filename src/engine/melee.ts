@@ -26,6 +26,7 @@ import { fx, g, sfx } from "./state";
 import { scene, world } from "./view";
 import { takeLockedSceneItem } from "./sceneItems";
 import { breakPlayerHelmet, savePlayerShield, showShieldWear } from "./hero";
+import { approachPrisoner, executed } from "./mercy";
 import { talkTo } from "./dialogue";
 
 export function startAttack(a: Actor, kind: StrikeStyle | "bash", weight: StrikeWeight = "light", charging = false) {
@@ -50,6 +51,7 @@ export function startGesture(a: Actor, kind: Gesture) {
 function gestureEffect(a: Actor, kind: Gesture) {
   const from = { x: a.pos.x, z: a.pos.z, yaw: a.yaw };
   if (kind === "talk") {
+    if (approachPrisoner(from)) return;
     const target = pickTarget(from, TALKABLES, TALK_ZONE);
     g.events.push(`pelaaja:puhe:${target ? target.id : "ei kohdetta"}`);
     // Hahmolla, jolla on dialogi tässä kohtauksessa, puhe avaa sen; muille näytetään vain nimi.
@@ -138,6 +140,7 @@ function actorTag(a: Actor) { return a === g.player ? "pelaaja" : a.allyMind?.ta
 
 /** Kauppiaan ja soturin välinen isku näkyy ja kuuluu, mutta ei pysäytä ruutua eikä puhu sankarille. */
 export function resolveStrike(att: Actor, def: Actor) {
+  if (def.mercy && (def.mercy.captured || att !== g.player)) return;
   const toDef = def.pos.clone().sub(att.pos);
   // Kantama lasketaan paikasta, josta tukiaskel lähti: askel ei pidennä ulottumaa.
   const dist = def.pos.distanceTo(att.stepFrom);
@@ -176,10 +179,10 @@ export function resolveStrike(att: Actor, def: Actor) {
   const staggers = hitStaggers(atk.kind, res, defState, g.gameTime, staggerFreeUntil);
   const contact = att.pos.clone().lerp(def.pos, 0.55).setY(groundHeight(def.pos.x, def.pos.z) + 1.3);
   // Kilpityönnön vahinko on kiinteä (combat.ts BASH): ei vahinkokerrointa eikä panssaria.
-  const damage = atk.kind === "bash"
+  const damage = def.mercy && res === "hit" ? def.hp : atk.kind === "bash"
     ? strikeDamage(att.stats.power, atk, res, defState, def.rootedDamageMultiplier)
     : damageAfterArmour(strikeDamage(att.stats.power, atk, res, defState, def.rootedDamageMultiplier) * att.stats.damageDealt * def.stats.damageTaken, def.armour);
-  const helmetSaved = res === "hit" && helmetAbsorbsOverhead(
+  const helmetSaved = !def.mercy && res === "hit" && helmetAbsorbsOverhead(
     atk.kind as StrikeStyle,
     atk.weight,
     def.fighter.hasHelmet,
@@ -314,14 +317,17 @@ export function fallDown(a: Actor, fromBehind: boolean) {
 
 /** Yhteinen kaatuminen myös maailman vaaratekijöille (esim. nuotio). */
 export function killActor(a: Actor, fromBehind = false) {
-  if (a.state === "dead") return;
+  if (a.state === "dead" || a.mercy?.captured) return;
   sfx.stopBowDraw(a);
   setState(a, "dead");
   if (a.wound) a.wound.pose = "dead";
   else fallDown(a, fromBehind);
   if (a === g.player) onPlayerDeath();
   else if (isAlly(a)) allyDown(a);
-  else enemyDown(a);
+  else {
+    enemyDown(a);
+    if (a.mercy) executed(a);
+  }
 }
 
 /**
@@ -349,6 +355,7 @@ function strikeTarget(att: Actor): Actor | null {
     }
     return foe.state === "dead" ? null : foe;
   }
+  if (att === g.player && g.prisoner && !g.prisoner.mercy?.captured && inZone(g.prisoner)) return g.prisoner;
   const locked = att === g.player ? lockTarget() : null;
   if (locked && inZone(locked)) return locked;
   const near = [...g.enemies].sort((a, b) => a.pos.distanceToSquared(att.pos) - b.pos.distanceToSquared(att.pos));
@@ -490,8 +497,8 @@ export function keepApartAndInside(actors: Actor[]) {
     for (let i = 0; i < alive.length; i++) {
       for (let j = i + 1; j < alive.length; j++) {
         const a = alive[i], b = alive[j];
-        const ab = { x: a.pos.x, z: a.pos.z, radius: a.radius, immovable: !!a.wound || a.state === "rooted" };
-        const bb = { x: b.pos.x, z: b.pos.z, radius: b.radius, immovable: !!b.wound || b.state === "rooted" };
+        const ab = { x: a.pos.x, z: a.pos.z, radius: a.radius, immovable: !!a.mercy || !!a.wound || a.state === "rooted" };
+        const bb = { x: b.pos.x, z: b.pos.z, radius: b.radius, immovable: !!b.mercy || !!b.wound || b.state === "rooted" };
         if (!separateDiscBodies(ab, bb)) continue;
         a.pos.x = ab.x; a.pos.z = ab.z;
         b.pos.x = bb.x; b.pos.z = bb.z;

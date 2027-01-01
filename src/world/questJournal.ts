@@ -193,11 +193,16 @@ const QUESTS: Readonly<Record<string, (context: QuestContext) => QuestStep | und
     };
   },
   "raider-trail": ({ state, has, knows }) => {
-    if (!has("rumor.heard") || has("sage.charmSeen") || raiderCharmTaken(state)) return;
+    if ((!has("rumor.heard") && !has("raiders.firstGiven")) || has("sage.charmSeen") || raiderCharmTaken(state)) return;
     if (has("raiders.defeated")) return {
-      fi: "Vainolaiset kaatuivat. Etsi noitakalu heidän leiristään.",
-      en: "The raiders fell. Find the charm in their camp.",
+      fi: "Vainolaiset on voitettu. Etsi noitakalu heidän leiristään.",
+      en: "The raiders are defeated. Find the charm in their camp.",
       siteId: has("raiders.secondGiven") ? SECOND_RAIDER_CAMP_ID : FIRST_RAIDER_CAMP_ID,
+    };
+    if (has("raiders.secondFromPrisoner")) return {
+      fi: "Vanki neuvoi leirin, jossa on vielä vartijoita. Tutki se.",
+      en: "The prisoner pointed out a guarded camp. Investigate it.",
+      siteId: SECOND_RAIDER_CAMP_ID,
     };
     if (has("raiders.secondGiven")) return has("raiders.secondByUrho") ? {
       fi: "Nuori urho neuvoi vainolaisten leirin. Käy tutkimassa se.",
@@ -210,7 +215,16 @@ const QUESTS: Readonly<Record<string, (context: QuestContext) => QuestStep | und
     };
     const fromArcher = has("raiders.firstFromArcher");
     const firstHouse = fromArcher ? "@archerYard" : "@otherYard";
-    if (has("raiders.emptyVisited")) {
+    if (has("raiders.firstFromPrisoner")) return has("raiders.emptyVisited") ? {
+      fi: "Vangin neuvoma leiri oli tyhjä. Kysy emänniltä tai toiselta vangilta, mihin väki siirtyi.",
+      en: "The camp the prisoner pointed out was empty. Ask a housewife or another prisoner where the raiders went.",
+      siteId: knows("@archerYard") || has("farmRaid.lost") ? "@archerYard" : "@otherYard",
+    } : {
+      fi: "Vanki neuvoi vanhan leiripaikan. Tutki se.",
+      en: "The prisoner pointed out an old campsite. Investigate it.",
+      siteId: FIRST_RAIDER_CAMP_ID,
+    };
+    if (has("raiders.emptyVisited") && !has("raiders.firstOccupied")) {
       if (!has("raiders.neighborSent")) return {
         fi: "Emännän neuvoma leiri oli tyhjä. Kysy häneltä tuoreempaa vihjettä.",
         en: "The camp the housewife pointed out was empty. Ask her for a fresher lead.",

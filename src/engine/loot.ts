@@ -9,6 +9,7 @@ import { t, type TextKey } from "../i18n";
 import { homeCacheStacks, homeCacheUntouched, HOME_CACHE_SLOTS, storeInHomeCache, takeFromHomeCache } from "../map/homeCache";
 import { hasBow, ITEMS, itemCondition, tryTakeSceneItem, type CampaignState, type ItemStack, type SceneItemDefinition, type TakeSceneItemResult } from "../map/campaign";
 import { reclaimStolenGear } from "../map/defeat";
+import { lootItemDefinitions } from "../map/lootItems";
 import { sceneLoadout } from "../world";
 import { mountInventoryView, type InventoryView } from "../ui/inventoryView";
 import { combatLoadout, gloveColour, setSwordLook } from "../map/campaign";
@@ -49,24 +50,11 @@ function lootEntries(interaction: CorpseLootInteraction): readonly LootEntry[] {
   return !loot ? [] : Array.isArray(loot) ? loot : [loot as LootEntry];
 }
 
-function itemDefinitions(interaction: CorpseLootInteraction): SceneItemDefinition[] {
-  const many = Array.isArray(interaction.loot);
-  return lootEntries(interaction).map((entry, i) => ({
-    instanceId: many ? `${interaction.corpseKey}:loot:${i}` : `${interaction.corpseKey}:loot`,
-    siteId: interaction.corpseKey,
-    itemId: entry.itemId,
-    quantity: entry.quantity,
-    ...(entry.condition !== undefined && { condition: entry.condition }),
-    ...(entry.rune && { rune: entry.rune }),
-    takeMode: "allowed",
-  }));
-}
-
 /** Ottamattomat löydöt; ensimmäinen otetaan seuraavaksi. */
 function untaken(interaction: CorpseLootInteraction): { definition: SceneItemDefinition; entry: LootEntry }[] {
   const taken = campaignStore().get().world.sceneItems.takenInstanceIds;
   const entries = lootEntries(interaction);
-  return itemDefinitions(interaction).map((definition, i) => ({ definition, entry: entries[i] }))
+  return lootItemDefinitions(interaction.corpseKey, interaction.loot).map((definition, i) => ({ definition, entry: entries[i] }))
     .filter(({ definition }) => !taken.includes(definition.instanceId));
 }
 
@@ -246,7 +234,7 @@ export function initLoot() {
   root.style.setProperty("--quick-weapon-atlas", `url(${JSON.stringify(quickWeaponAtlasUrl)})`);
   inventoryView = mountInventoryView($("lootInventory"), {
     getState: () => campaignStore().get(),
-    editable: heroAtPeace,
+    editable: () => heroAtPeace() || (!!active?.corpseKey.startsWith("mercy:") && !g.enemies.length && !g.danger),
     allowDiscard: true,
     stackAction: () => !storage ? null : (index) => moveStored(storeInHomeCache, index, "home.cacheFull"),
     commit(next) {

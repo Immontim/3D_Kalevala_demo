@@ -11,6 +11,7 @@ import type { BogDot } from "../songLogic";
 import { scene } from "./view";
 
 export interface Actor {
+  mercy: { time: number; release: number | null; captured: boolean; weapon: "axe" | "spear" | "sword" | "bow" } | null;
   fighter: Fighter;
   /** Liittolaisen oma tekoäly (allies.ts); vain kohtauksen liittolaisilla. */
   allyMind?: AllyMind;
@@ -106,7 +107,7 @@ export function makeActor(look: FighterLook, pos: THREE.Vector3, level: number, 
   const base = baseStats(look.character, level);
   const stats = effectiveStats(base, [], 0);
   return {
-    base, mods: [], stats, stamina: stats.maxStamina, strikeChain: null, exerting: false, calmTime: 0,
+    mercy: null, base, mods: [], stats, stamina: stats.maxStamina, strikeChain: null, exerting: false, calmTime: 0,
     weapon, shield, shieldHp: shield ? shield.durability : 0,
     armour: { ringMail: !!look.ringMail, greaves: !!look.greaves, gloves: !!look.gloves }, stance: "slash", charging: false,
     fighter, trail, pos: pos.clone(), radius: COLLISION.actorRadius, yaw: 0, state: "idle", stateTime: 0, timing: { windup: 0.3, release: 0.1, recovery: 0.3 },

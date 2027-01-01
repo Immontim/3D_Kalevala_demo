@@ -36,6 +36,8 @@ let siteId = "";
 let lootCorpse: Actor | null = null;
 /** Kilpimies; null, kun hänet on jo tutkittu tai hän ei ole kentällä. */
 let sideCorpse: Actor | null = null;
+/** Noitakalun jo luovuttanut keihäsmies antaa teloitettuna tavallisen ruumissaaliin. */
+let surrenderedSpear: Actor | null = null;
 let lootBundle: THREE.Group | null = null;
 let pendingVictory = false;
 let pendingVisit = false;
@@ -66,7 +68,7 @@ function clearBundle() {
   lootBundle = null;
 }
 
-/** Paluukäynnillä ruumis on jo korjattu pois, mutta soturin tavaranyytti on säilynyt. */
+/** Myös antautunut keihäsmies luovuttaa noitakalun. Nyytti pysyy leirissä, vaikka mies poistuu. */
 function createBundle() {
   if (!raiderCampState.occupied || charmTaken()) return;
   const spot = world.collision.depenetrateDisc(WARRIOR_SPOTS[1].x, WARRIOR_SPOTS[1].z, 0.4);
@@ -100,13 +102,15 @@ function saveVictory() {
   showMsg(t("raiderCamp.cleared"), t("raiderCamp.clearedSub"), 4);
 }
 
-/** Kilpimiehen saalis satunnaisväijytyksen taulusta. Siemenestä, joten uusi yritys ei arvo sitä uudelleen. */
-function sideCorpsePickables(): Pickable[] {
-  const actor = sideCorpse;
-  if (!actor) return [];
+/** Siemenestä, joten uusi yritys ei arvo saalista uudelleen. */
+function sideCorpsePickables(actor: Actor | null, index: number): Pickable[] {
+  if (actor?.state !== "dead") return [];
   const seed = campaignStore().get().world.worldSeed;
-  const key = `raider-corpse:${seed}`;
-  const resolve = () => { if (sideCorpse === actor) sideCorpse = null; };
+  const key = index === 0 ? `raider-corpse:${seed}` : `raider-corpse:${seed}:spear`;
+  const resolve = () => {
+    if (sideCorpse === actor) sideCorpse = null;
+    if (surrenderedSpear === actor) surrenderedSpear = null;
+  };
   return [{
     id: key, x: actor.pos.x, y: actor.pos.y + 0.4, z: actor.pos.z, radius: 0.9,
     label: actor.name,
@@ -115,7 +119,7 @@ function sideCorpsePickables(): Pickable[] {
     fullText: "",
     take() {
       const look = actor.fighter.look;
-      const loot = lootAfterFall(ambushLoot(seed, 0, ambushWeaponKind(look), look.loadout === "sword_shield", look), !!actor.shield);
+      const loot = lootAfterFall(ambushLoot(seed, index, ambushWeaponKind(look), look.loadout === "sword_shield", look), !!actor.shield);
       openAmbushLoot({ corpseKey: key, corpseName: actor.name, loot, resolve });
       // Tyhjä ruumis on tutkittu yhdellä käyttökerralla, kuten väijytyksessä.
       if (!loot) resolve();
@@ -127,7 +131,7 @@ function sideCorpsePickables(): Pickable[] {
 /** Sama ruumiin tutkiminen ja inventaarion tilan vapauttaminen kuin satunnaisväijytyksissä. */
 export function raiderCampPickables(): Pickable[] {
   if (!raiderCampState.active || !raiderCampState.occupied || !raiderCampState.defeated) return [];
-  return [...sideCorpsePickables(), ...charmPickables()];
+  return [...sideCorpsePickables(sideCorpse, 0), ...sideCorpsePickables(surrenderedSpear, 1), ...charmPickables()];
 }
 
 function charmPickables(): Pickable[] {
@@ -160,6 +164,7 @@ export const raiderCamp: Encounter = {
     clearBundle();
     lootCorpse = null;
     sideCorpse = null;
+    surrenderedSpear = null;
     pendingVictory = false;
     $("wave").textContent = "";
     const visit = campaignStore().update((state) => markRaiderCampVisited(state, siteId));
@@ -199,7 +204,12 @@ export const raiderCamp: Encounter = {
     }
     if (pendingVictory) saveVictory();
   },
-  onEnemyDown() {
+  onEnemyDown(enemy) {
+    if (enemy === lootCorpse && enemy.mercy && enemy.state !== "dead") {
+      surrenderedSpear = enemy;
+      lootCorpse = null;
+      createBundle();
+    }
     if (g.enemies.length > 0) {
       showMsg(t("wave.enemyDown"), t("wave.remaining", { count: g.enemies.length }), 1.4);
       return;

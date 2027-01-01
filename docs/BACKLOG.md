@@ -16,17 +16,12 @@ Poista valmistunut kohta tai jätä siitä vain puuttuva osa. Kirjaa toteutus [v
 Avun hakemista voi luvata. Harkitse myöhemmin, tavoittaako apu kulkijan ja kuuleeko
 sankari seurauksista. Polkuväijytykseen ei voi palata.
 
-### Taistelutahto, pako ja antautuminen
+### Taistelutahto ja pako
 
 - **Pako.** Kun kolmesta vainolaisesta kaksi kaatuu, viimeinen saattaa paeta.
   Kokeile tappioiden, haavojen, vihollistyypin, tilanteen ja sankarin maineen
   vaikutusta. Pelaaja saa seurata tai päästää menemään. Ratkaise, milloin taistelu
   päättyy ja mitä pakenevasta kirjataan. Tarkista erityisesti pelastuksen ehdot.
-- **Antautuminen.** Anna sopivalle vastustajalle mahdollisuus luovuttaa aseensa.
-  Suunnittele antautumisen ja vankeuden liikkeet sekä keskustelu. Sankari voi
-  kuulustella tai jättää kysymättä ja vapauttaa vangin. Tieto voi koskea Pohjan
-  liikkeitä, leiriä, maailman tapahtumaa tai tulevaa tehtävää. Vihjeelle tarvitaan
-  toinen lähde, jos se on pääjuonelle välttämätön.
 
 ### Maine ja tieto teoista
 

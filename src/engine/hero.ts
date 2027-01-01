@@ -248,7 +248,8 @@ export function updatePlayer(dt: number) {
   if (p.state === "dead") return;
   // Taistelu ohi (ei eläviä vastustajia eikä vaarallista eläintä): kilpi palautuu osittain.
   if (g.enemies.length === 0 && !g.danger && !g.encounter.noShieldRest) recoverPlayerShield();
-  const calm = heroAtPeace();
+  // Antautunut ei enää taistele, mutta sankari voi yhä valita surman.
+  const calm = g.prisoner ? !meleeReady && !hunt.bowOut : heroAtPeace();
   syncEquipmentCarry(calm);
   if (inputs.sneakQueued && !songState && (p.state === "idle" || p.state === "weapon-switch")) {
     g.sneaking = !g.sneaking;
@@ -268,6 +269,11 @@ export function updatePlayer(dt: number) {
   }
   stowing = false;
   if (pendingWeaponSlot !== null) pendingWeaponSlot = null; // osuma keskeytti vaihtoliikkeen
+  if (g.prisoner && meleeReady && activeMeleeSlot === null && inputs.weaponSlotQueued === 0) {
+    inputs.weaponSlotQueued = null;
+    putWeaponAway();
+    return;
+  }
   if (inputs.weaponSlotQueued !== null && !weaponQuickDraw(campaignStore().get(), inputs.weaponSlotQueued, readyWeaponSlot())) {
     inputs.weaponSlotQueued = null;
   }
@@ -295,7 +301,7 @@ export function updatePlayer(dt: number) {
   if (songState || burialBusy()) { p.moveSpeed = 0; return; }
 
   // Rauha päättyi kesken eleen.
-  if (!calm && (p.state === "talk" || p.state === "use")) setState(p, "idle");
+  if (!calm && (p.state === "talk" || (p.state === "use" && (g.enemies.length || g.danger)))) setState(p, "idle");
 
   // Viritys: niin kauan kuin iskunappi on pohjassa, isku ei laukea. Kun viritysaika täyttyy,
   // isku muuttuu raskaaksi. Napin vapautus laukaisee iskun.
@@ -337,7 +343,7 @@ export function updatePlayer(dt: number) {
     }
     // Rauhassa iskunappi puhuu ja torjuntanappi käyttää; kumpikin on lyhyt ele paikallaan seisten.
     // Jousi esillä: vasen painike jännittää ja oikea tähtää (hunt.ts); oikea poimii vain kohdistetun esineen.
-    if (!calm && p.state === "idle" && inputs.useQueued && !g.enemies.length && !g.danger && hasFocusedArrow()) {
+    if (!calm && p.state === "idle" && inputs.useQueued && !g.enemies.length && !g.danger && (hasFocusedArrow() || focusedSceneItemId()?.startsWith("mercy:"))) {
       lockFocusedSceneItem();
       startGesture(p, "use");
       return;

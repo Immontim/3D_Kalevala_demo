@@ -16,6 +16,8 @@ export interface Encounter {
   onEnemyDown(e: Actor): void;
   /** Sankari ei ole koskenut taisteluun: kaato ei ole hänen (pelastuskohtaus, jota hän vain katsoo). */
   bystander?: boolean;
+  /** Aalto tai loppukohtaus odottaa pelaajan ratkaisua ennen etenemistä. */
+  waitForMercy?: boolean;
   /** Liittolainen (g.ally) kaatui. */
   onAllyDown?(a: Actor): void;
   /** Louhen suolaulun kulunut aika (s): rummutus soi sen tahdissa. null = ei laulua. */

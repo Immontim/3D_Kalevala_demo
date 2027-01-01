@@ -341,7 +341,7 @@ export function rebindHeroBow() {
 
 /** Ampuminen apajilla ja taistelussa. Rauhallisen kohtauksen muuttuessa vaaralliseksi jousi on heti käytössä. */
 function bowAllowed() {
-  return wildlife || g.danger || !g.encounter.peaceful || g.enemies.length > 0;
+  return !!g.prisoner || wildlife || g.danger || !g.encounter.peaceful || g.enemies.length > 0;
 }
 
 export function bowActive() {

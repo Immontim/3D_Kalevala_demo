@@ -23,6 +23,7 @@ import {
   spawnKouranen, updateKouranen,
 } from "./kouranen";
 import { lerpAngle } from "./melee";
+import { markCampGroup } from "./mercyLoot";
 import type { Pickable } from "./sceneItems";
 import { aim, fx, g, sfx } from "./state";
 import { campaignStore } from "./store";
@@ -105,6 +106,7 @@ function spawnGroup(group: CampGroup, spots: readonly Point[], lurk = 0, from = 
     // Leirissä kilpisoturi hyökkää heti eikä jää odottamaan toisen kodan jousimiestä.
     e.ai!.archerSupportBroken = !bowArrows;
     roles.set(e, group);
+    markCampGroup(e, group);
   });
 }
 
@@ -245,6 +247,7 @@ function stepRescue(realDt: number) {
 }
 
 export const finalCamp: Encounter = {
+  waitForMercy: true,
   noShieldRest: true,
   keepCorpses: true,
   get peaceful() { return won || state.phase === "silent"; },
@@ -267,6 +270,7 @@ export const finalCamp: Encounter = {
 
   update(dt, realDt = dt) {
     if (unsaved.length && g.realTime >= retryAt) for (const flag of unsaved.splice(0)) remember(flag);
+    if (g.prisoner) return;
     if (g.player.state !== "dead") step({ type: "tick", now: g.gameTime, gateDistance: gateDistance(), provoked: gateProvoked() });
     updateKouranen(dt);
     stepRescue(realDt);
@@ -277,7 +281,7 @@ export const finalCamp: Encounter = {
     if (!who) return;
     roles.delete(e);
     if (who === "kouranen") showMsg(t("kouranen.fallen"), "", 2.4);
-    else showMsg(t("wave.enemyDown"), "", 1.4);
+    else if (!e.mercy?.captured) showMsg(t("wave.enemyDown"), "", 1.4);
     step({ type: "down", who, now: g.gameTime });
     if (state.alive.gate === 0) remember("camp.awake");
   },
