@@ -1,4 +1,5 @@
 import * as THREE from "three";
+import { setBloodLight, weatherBlood } from "./bloodLook";
 import type { Loadout } from "./combat";
 import { GLTFLoader, type GLTF } from "three/examples/jsm/loaders/GLTFLoader.js";
 import forestUrl from "../assets/forest.glb?url";
@@ -2005,6 +2006,7 @@ function prepareMaterials(protos: Map<string, Proto>, maxAniso: number) {
         // Verilammikko on litteä läikkä maan päällä: nostetaan syvyydessä, ettei maaston epätasaisuus syö sitä.
         m.metalness = 0;
         m.roughness = 0.2;
+        weatherBlood(m);
         m.polygonOffset = true;
         m.polygonOffsetFactor = -2;
         m.polygonOffsetUnits = -2;
@@ -4638,6 +4640,7 @@ export function buildWorld(scene: THREE.Scene, renderer: THREE.WebGLRenderer, en
   const maxAniso = Math.min(8, renderer.capabilities.getMaxAnisotropy());
 
   const light = summerLighting(environment, FOG_COLOR, RUIN ? 0.0125 : CAIRN || HUNT_LAND ? 0.0115 : 0.0105, RUIN);
+  setBloodLight(light);
   scene.background = light.horizon;
   scene.fog = new THREE.FogExp2(light.hazeColor, light.density);
   const sky = buildSummerSky(scene, light);

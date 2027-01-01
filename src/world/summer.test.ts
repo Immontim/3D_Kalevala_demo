@@ -2,7 +2,8 @@ import { describe, expect, it } from "vitest";
 import { moveOnMap, createWorldMap, createWorldMapState, MAP_WIDTH, MAP_HEIGHT } from "../map/domain";
 import { WORLD_MINUTES_PER_DAY } from "../map/uiState";
 import { LOUHI_CAIRN_ID, OFFERING_CAIRN_ID } from "../map/sites";
-import { dimSunGlint, summerLighting } from "../summerLighting";
+import { bloodLight } from "../bloodLook";
+import { dimSunGlint, dimSunHighlight, summerLighting } from "../summerLighting";
 import { siteEnvironment, summerCloudCover, summerEnvironment, summerHours, type SummerEnvironment } from "./summer";
 
 const start = { x: 10, y: 10, worldSeed: 121, worldMinutes: 0 };
@@ -65,5 +66,18 @@ describe("site and weather lighting", () => {
   // Fails if a Three.js upgrade renames the light call and the dimming would silently stop working.
   it("finds the sun in the water shader", () => {
     expect(dimSunGlint("#include <lights_fragment_begin>", 0.05)).toContain("directLight.color *= 0.050;");
+    const blood = dimSunHighlight("#include <lights_fragment_begin>", 0.05);
+    const start = blood.indexOf("highlightBeforeSun = reflectedLight");
+    expect(start).toBeGreaterThan(-1);
+    expect(start).toBeLessThan(blood.indexOf("getDirectionalLightInfo( directionalLight"));
+    expect(blood).toContain("reflectedLight.directSpecular, 0.050)");
+  });
+
+  it("keeps blood from shining without the sun", () => {
+    const noon = bloodLight(light({}));
+    expect(noon.level).toBeCloseTo(1);
+    expect(bloodLight(light({ mist: true })).glint).toBe(0);
+    expect(bloodLight(light({ weather: "overcast" })).glint).toBeLessThan(noon.glint * 0.1);
+    expect(bloodLight(light({ hour: 0, phase: "night" })).level).toBeLessThan(0.5);
   });
 });

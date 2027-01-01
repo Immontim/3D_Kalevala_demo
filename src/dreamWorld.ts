@@ -1,4 +1,5 @@
 import * as T from "three";
+import { setBloodLight } from "./bloodLook";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import forestUrl from "../assets/forest.glb?url";
 import mossUrl from "../assets/ground/moss_diff.webp";
@@ -52,6 +53,7 @@ export function buildDreamWorld(scene: T.Scene, renderer: T.WebGLRenderer, envir
   const fire = new T.PointLight(0xffcd86,24,8);
   fire.position.set(-1.6,3,0.5);
   scene.add(moon,new T.HemisphereLight(0xa6caff,0x6463ae,1.25),fire);
+  setBloodLight({sunGlint:.5,direct:moon.intensity,indirect:1.25,sunPosition:moon.position});
   const tex = (url:string) => {
     const t = new T.TextureLoader().load(url);
     t.wrapS=t.wrapT=T.RepeatWrapping;

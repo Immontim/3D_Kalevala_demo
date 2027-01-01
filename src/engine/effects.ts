@@ -1,4 +1,5 @@
 import * as THREE from "three";
+import { weatherBloodColor } from "../bloodLook";
 import { Bog } from "../bog";
 import { choosing, songState } from "./song";
 import { g } from "./state";
@@ -69,7 +70,7 @@ export const bloodGeo = new THREE.BufferGeometry();
 bloodGeo.setAttribute("position", new THREE.BufferAttribute(bloodPos, 3));
 export const blood = new THREE.Points(
   bloodGeo,
-  new THREE.PointsMaterial({ map: dotTex, color: 0xb31919, size: 0.14, transparent: true, opacity: 0.95, depthWrite: false }),
+  new THREE.PointsMaterial({ map: dotTex, color: weatherBloodColor(0xb31919), size: 0.14, transparent: true, opacity: 0.95, depthWrite: false }),
 );
 blood.frustumCulled = false;
 

@@ -103,6 +103,15 @@ export function dimSunGlint(fragmentShader: string, glint: number): string {
     .replace(SUN_CALL, `${SUN_CALL}\n\t\tdirectLight.color *= ${glint.toFixed(3)};`));
 }
 
+const SUN_BLOCK = "#if ( NUM_DIR_LIGHTS > 0 ) && defined( RE_Direct )";
+
+/** Wet surfaces other than water: dims only the sun's mirror highlight. Diffuse colour and campfire highlights stay. */
+export function dimSunHighlight(fragmentShader: string, glint: number): string {
+  return fragmentShader.replace("#include <lights_fragment_begin>", `${THREE.ShaderChunk.lights_fragment_begin
+    .replace(SUN_BLOCK, `vec3 highlightBeforeSun = reflectedLight.directSpecular;\n${SUN_BLOCK}`)}
+    reflectedLight.directSpecular = mix(highlightBeforeSun, reflectedLight.directSpecular, ${glint.toFixed(3)});`);
+}
+
 export type SummerLighting = ReturnType<typeof summerLighting>;
 
 export function buildSummerSky(scene: THREE.Scene, lighting: SummerLighting) {

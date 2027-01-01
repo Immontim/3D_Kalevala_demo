@@ -93,7 +93,7 @@ Pelikoodi ja integraatio. Mallit [Blender-handoffissa](BLENDER_HANDOFF.md).
 - **Kesäsää.** `world/summer.ts` johtaa sään, märkyyden ja kellon kampanjasta. `summerLighting.ts` ja
   `summerRain.ts` piirtävät 3D:n. Sateen kuuntelutesti avoinna.
   v10.26.01: vesimateriaalit kulkevat `dimSunGlint`in kautta (vain aurinko himmenee, nuotio ei); uusi vesipinta tarvitsee
-  saman. `siteEnvironment` pitää Louhen kalmiston (`cairnfield`) aina sumussa, ei `cairn-b`:tä.
+  saman. Uusi verimateriaali kulkee `bloodLook.ts`:n `weatherBlood`in kautta (v10.47.01, omistaja ei testannut). `siteEnvironment` pitää Louhen kalmiston (`cairnfield`) aina sumussa, ei `cairn-b`:tä.
   Testi `?scene=yard&weather=rain&hour=14`, lisäksi `mist=1`, `wet=1`, `shade=0..1`.
 - **Ranta ja kannas** `ambushWide.ts`, `ambushLandscape.ts`, `world.ts` → `LAYOUT`. `sideWaterAt`
   huomioi viereiset vedet (ei jokia). `Ai.lurk` 24 m tai sankarin osuma/laukaus.
