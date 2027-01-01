@@ -25,7 +25,7 @@ vi.mock("./state", () => ({ g: {}, aim: {}, fx: {}, sfx: { pain() {}, stopBowDra
 vi.mock("./store", () => ({ campaignStore: () => store, isCampaignVisit: () => true }));
 vi.mock("./dom", () => ({ $: () => ({ textContent: "" }) }));
 vi.mock("./dialogue", () => ({ talkToPrisoner: (fn: () => void) => { release = fn; return true; } }));
-vi.mock("./mercyLoot", () => ({ grantPrisonerLoot: vi.fn(), registerExecutionLoot() {} }));
+vi.mock("./mercyLoot", () => ({ grantPrisonerLoot: vi.fn(), registerExecutionLoot() {}, updateGearCover() {} }));
 vi.mock("./ai", () => ({ newAi: () => ({}) }));
 vi.mock("./enemyBow", () => ({}));
 vi.mock("./effects", () => ({ emitBlood() {} }));

@@ -14,13 +14,26 @@ export const foliageFadeUniforms = {
   uFadeOn: { value: 0 },
 };
 
+/** Maassa odottavat varusteet: x, y, z ja painuma 0..1. Varvut painuvat niiden kohdalla, jotta esine näkyy. */
+export const pressedFoliage = Array.from({ length: 4 }, () => new THREE.Vector4(0, 0, 0, 0));
+
 const FOCUS_HEIGHT = 1.1;
 
 const VERTEX_DECL = /* glsl */ `
 varying vec3 vFfWorld;
+uniform vec4 uPressed[ 4 ];
 `;
 // Korvaa: #include <project_vertex> (lisätään sen perään; `transformed` on jo määritelty).
 const VERTEX_BODY = /* glsl */ `
+#ifdef USE_INSTANCING
+for ( int i = 0; i < 4; i ++ ) {
+  vec4 ffGear = uPressed[ i ];
+  if ( ffGear.w <= 0.0 ) continue;
+  vec3 ffAt = ( modelMatrix * instanceMatrix * vec4( transformed, 1.0 ) ).xyz - ffGear.xyz;
+  // Vain maanrajan kasvit: yläpuolella oleva oksa jää paikalleen.
+  if ( ffAt.y < 0.7 ) transformed.y *= 1.0 - 0.92 * ffGear.w * ( 1.0 - smoothstep( 0.45, 0.8, length( ffAt.xz ) ) );
+}
+#endif
 #include <project_vertex>
 {
   vec4 ffLocal = vec4( transformed, 1.0 );
@@ -82,6 +95,7 @@ export function addFoliageFade(material: THREE.Material): void {
     shader.uniforms.uCamPos = foliageFadeUniforms.uCamPos;
     shader.uniforms.uFocus = foliageFadeUniforms.uFocus;
     shader.uniforms.uBog = bogHole;
+    shader.uniforms.uPressed = { value: pressedFoliage };
     shader.uniforms.uFadeOn = foliageFadeUniforms.uFadeOn;
     shader.vertexShader = VERTEX_DECL + shader.vertexShader.replace("#include <project_vertex>", VERTEX_BODY);
     shader.fragmentShader = FRAGMENT_DECL + shader.fragmentShader.replace("#include <alphatest_fragment>", FRAGMENT_BODY);

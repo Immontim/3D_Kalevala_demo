@@ -117,7 +117,14 @@ describe("vainolaisen antautuminen", () => {
       f.mercy.release = frame / 60;
       step();
     }
-    expect(props.every(prop => !prop.group.visible)).toBe(true);
+    // Aseet jäävät maahan näkyviin, kun soturi lähtee; poimittava odottaa, poimittu häviää.
+    expect(f.thrownGear).toEqual(props);
+    expect(props.every(prop => prop.group.visible)).toBe(true);
+    expect(props.map(prop => prop.isShield)).toEqual(look.loadout === "sword_shield" ? [false, true] : [false]);
+    props[0].keep = true;
+    expect(props[0].update(100, () => 0)).toBe(true);
+    props[0].collect();
+    expect(props[0].update(1 / 60, () => 0)).toBe(false);
     expect(h("head")).toBeGreaterThan(height - 0.05);
   });
 

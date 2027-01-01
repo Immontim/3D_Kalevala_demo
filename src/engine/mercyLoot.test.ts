@@ -5,8 +5,9 @@ import { createCampaignStore } from "../map/campaignStore";
 import { lootItemDefinitions } from "../map/lootItems";
 import type { Actor } from "./actor";
 import { ambush } from "./ambush";
+import { pressedFoliage } from "./foliageFade";
 import { openAmbushLoot } from "./loot";
-import { clearMercyLoot, grantPrisonerLoot, markCampGroup, mercyPickables, registerExecutionLoot } from "./mercyLoot";
+import { clearMercyLoot, grantPrisonerLoot, markCampGroup, mercyPickables, registerExecutionLoot, updateGearCover } from "./mercyLoot";
 import { raiderCamp } from "./raiderCamp";
 import { g } from "./state";
 
@@ -20,13 +21,19 @@ vi.mock("./hud", () => ({ showMsg: vi.fn() }));
 vi.mock("./store", () => ({ campaignStore: () => store }));
 
 let store: ReturnType<typeof createCampaignStore>;
+function thrown(isShield: boolean, x: number) {
+  return { isShield, keep: false, group: { position: new Vector3(x, 0.03, 4) }, collect: vi.fn() };
+}
 function prisoner(weapon: NonNullable<Actor["mercy"]>["weapon"], hp = 0) {
   return {
     name: "Vainolainen", pos: new Vector3(1, 0, 3), state: "idle",
     mercy: { weapon, captured: true },
-    fighter: { look: { loadout: hp ? "sword_shield" : "sword" } },
+    fighter: {
+      look: { loadout: hp ? "sword_shield" : "sword" },
+      thrownGear: [thrown(false, 2), ...(hp ? [thrown(true, 0)] : [])],
+    },
     shield: hp ? { durability: 100 } : null, shieldHp: hp,
-  } as Actor;
+  } as unknown as Actor;
 }
 
 describe("vangin saalis", () => {
@@ -37,62 +44,89 @@ describe("vangin saalis", () => {
     g.encounter = { start() {}, update() {}, onEnemyDown() {} };
   });
 
-  it.each(["spear", "axe", "sword", "bow"] as const)("antaa juuri pois heitetyn aseen %s kerran", weapon => {
+  it.each(["spear", "axe", "sword", "bow"] as const)("heitetty ase %s odottaa maassa ja nousee reppuun kerran", weapon => {
     const before = itemCount(store.get().player.inventory, weapon);
-    grantPrisonerLoot(prisoner(weapon));
-    clearMercyLoot();
-    grantPrisonerLoot(prisoner(weapon));
-    const inventory = store.get().player.inventory;
-    expect(itemCount(inventory, weapon)).toBe(before + 1);
-    expect(itemCount(inventory, "round_shield")).toBe(0);
+    const actor = prisoner(weapon);
+    const [prop] = actor.fighter.thrownGear;
+    grantPrisonerLoot(actor);
+    expect(itemCount(store.get().player.inventory, weapon)).toBe(before);
+    expect(prop.keep).toBe(true);
+    actor.pos.x = 100;
+    const [pick, ...rest] = mercyPickables();
+    expect(rest).toEqual([]);
+    expect(pick.id).toMatch(/^mercy:/);
+    expect([pick.x, pick.z]).toEqual([2, 4]);
+    expect(pick.take()).toBe(true);
+    expect(itemCount(store.get().player.inventory, weapon)).toBe(before + 1);
+    expect(mercyPickables()).toEqual([]);
+    expect(prop.collect).toHaveBeenCalledOnce();
     expect(openAmbushLoot).not.toHaveBeenCalled();
-    if (weapon === "bow") {
-      const index = inventory.stacks.findIndex(s => s.itemId === "bow");
-      const one = discardInventoryStack(inventory, index)!;
-      expect(itemCount(one, "bow")).toBe(1);
-      expect(discardInventoryStack(one, one.stacks.findIndex(s => s.itemId === "bow"))).toBeNull();
-    }
+    grantPrisonerLoot(prisoner(weapon));
+    expect(mercyPickables()).toEqual([]);
   });
 
-  it("säilyttää kuluman ja erottaa pääleirin ryhmät toisistaan", () => {
+  it("ase ja kilpi poimitaan erikseen, kuluma säilyy ja pääleirin ryhmät ovat erillisiä", () => {
+    const state = createCampaign();
+    state.player.inventory.stacks = [];
+    store = createCampaignStore(state, () => true);
     for (const group of ["gate", "hard"] as const) {
       const a = prisoner("axe", 37);
       markCampGroup(a, group);
       grantPrisonerLoot(a);
+      const [axe, shield] = mercyPickables();
+      expect(shield.x).toBe(0);
+      axe.take();
+      expect(mercyPickables().map(p => p.id)).toEqual([shield.id]);
+      shield.take();
       expect(store.get().player.inventory.stacks).toContainEqual({ itemId: "round_shield", quantity: 1, condition: 0.37 });
+      expect(mercyPickables()).toEqual([]);
     }
     expect(itemCount(store.get().player.inventory, "axe")).toBe(2);
   });
 
-  it("viimeiseen paikkaan mahtuu miekka, kilven saa vielä maasta ilman uutta miekkaa", () => {
+  it("täysi reppu avaa ikkunan, ja siitä otettu esine häviää maasta", () => {
     const state = createCampaign();
     state.player.inventory = tryAddItem(state.player.inventory, "spear", 2)!;
     store = createCampaignStore(state, () => true);
     const actor = prisoner("sword", 42);
     grantPrisonerLoot(actor);
-    expect(itemCount(store.get().player.inventory, "sword")).toBe(1);
-    actor.pos.x = 100;
-    const [pick] = mercyPickables();
-    expect(pick.x).toBe(1);
-    expect(pick.take()).toBe(true);
-    expect(openAmbushLoot).toHaveBeenCalledTimes(2);
-    const [offer] = vi.mocked(openAmbushLoot).mock.calls[1];
-    const [sword, shield] = lootItemDefinitions(offer.corpseKey, offer.loot);
-    expect(tryTakeSceneItem(store.get(), sword).status).toBe("already-taken");
-    expect(tryTakeSceneItem(store.get(), shield).status).toBe("inventory-full");
+    const [sword, shield] = mercyPickables();
+    sword.take();
+    expect(openAmbushLoot).not.toHaveBeenCalled();
+    shield.take();
+    expect(openAmbushLoot).toHaveBeenCalledOnce();
+    expect(mercyPickables()).toHaveLength(1);
+    const [offer] = vi.mocked(openAmbushLoot).mock.calls[0];
+    const [swordItem, shieldItem] = lootItemDefinitions(offer.corpseKey, offer.loot);
+    expect(tryTakeSceneItem(store.get(), swordItem).status).toBe("already-taken");
+    expect(tryTakeSceneItem(store.get(), shieldItem).status).toBe("inventory-full");
     store.update(s => ({ ...s, player: { ...s.player, inventory: discardInventoryStack(s.player.inventory, 0)! } }));
-    store.update(s => tryTakeSceneItem(s, shield).state);
-    offer.resolve();
+    store.update(s => tryTakeSceneItem(s, shieldItem).state);
     expect(mercyPickables()).toEqual([]);
+    expect(actor.fighter.thrownGear[1].collect).toHaveBeenCalledOnce();
     expect(store.get().player.inventory.stacks).toContainEqual({ itemId: "round_shield", quantity: 1, condition: 0.42 });
   });
 
-  it("tallennuksen epäonnistuminen jättää koko saaliin saataville", () => {
-    store = createCampaignStore(createCampaign(), () => false);
+  it("varvut painuvat esineen kohdalta ja nousevat poiminnan jälkeen", () => {
     grantPrisonerLoot(prisoner("sword", 20));
+    updateGearCover(1);
+    expect(pressedFoliage.map(p => p.w)).toEqual([1, 1, 0, 0]);
+    expect(pressedFoliage[0].x).toBe(2);
+    mercyPickables()[0].take();
+    updateGearCover(1);
+    expect(pressedFoliage.map(p => p.w)).toEqual([0, 1, 0, 0]);
+    clearMercyLoot();
+    expect(pressedFoliage.every(p => p.w === 0)).toBe(true);
+  });
+
+  it("tallennuksen epäonnistuminen jättää esineen maahan", () => {
+    store = createCampaignStore(createCampaign(), () => false);
+    const actor = prisoner("sword", 20);
+    grantPrisonerLoot(actor);
+    expect(mercyPickables()[0].take()).toBe(false);
     expect(itemCount(store.get().player.inventory, "sword")).toBe(0);
-    expect(mercyPickables()).toHaveLength(1);
-    expect(vi.mocked(openAmbushLoot).mock.calls[0][0].loot).toHaveLength(2);
+    expect(mercyPickables()).toHaveLength(2);
+    expect(actor.fighter.thrownGear[0].collect).not.toHaveBeenCalled();
   });
 
   it("teloitus avaa vain ruumiin, väijytyksessä ja vihjeleirissä käytetään omaa saalista", () => {

@@ -1596,11 +1596,14 @@ export class Fighter {
     if (this.shieldReady && this.hasShield && this.shieldHolder && this.shieldModel?.parent === this.shieldHolder) {
       // Kilven pinnan normaali pidikkeen koordinaateissa.
       const normal = new THREE.Vector3().crossVectors(this.shieldBasis.u, this.shieldBasis.v).normalize().applyQuaternion(this.shieldModel.quaternion);
-      out.push(new DroppedProp(this.shieldHolder, toSide(1), { normal, rest: 0.06 }));
+      out.push(new DroppedProp(this.shieldHolder, toSide(1), { normal, rest: 0.06, shield: true }));
       this.shieldHolder = null;
     }
     return out;
   }
+
+  /** Antautujan maahan heittämät varusteet (saaliin poiminta, engine/mercyLoot.ts). */
+  get thrownGear(): readonly DroppedProp[] { return this.castProps ?? []; }
 
   /** Irrota samat esineet kuin kaatuessa, mutta kerran ja viimeisen otteen kohdalla. */
   castGear(): DroppedProp[] {
@@ -2660,7 +2663,6 @@ export class Fighter {
    * Kuollessa vartalon oma kaatuminen ottaa vallan vasta matkalla maahan. */
   private applyMercy(m: NonNullable<Fighter["mercy"]>) {
     if (!this.rig) return;
-    if (m.captured && this.castProps) for (const prop of this.castProps) prop.group.visible = false;
     const { smoothstep, lerp } = THREE.MathUtils;
     const phase = mercyPhase(m.time, m.release);
     const life = 1 - smoothstep(this.fall, 0.04, 0.97);
@@ -3655,8 +3657,11 @@ export class DroppedProp implements Debris {
   private rest = false;
   private age = 0;
   private yawSpin: number;
+  private collected = false;
+  /** Poimittava esine odottaa ottajaa; muut katoavat ajan kuluttua. */
+  keep = false;
 
-  constructor(private obj: THREE.Object3D, dir: THREE.Vector3, private shape: { long?: THREE.Vector3; normal?: THREE.Vector3; rest: number }) {
+  constructor(private obj: THREE.Object3D, dir: THREE.Vector3, private shape: { long?: THREE.Vector3; normal?: THREE.Vector3; rest: number; shield?: boolean }) {
     const pos = new THREE.Vector3(), quat = new THREE.Quaternion(), scl = new THREE.Vector3();
     obj.matrixWorld.decompose(pos, quat, scl);
     obj.removeFromParent();
@@ -3670,6 +3675,14 @@ export class DroppedProp implements Debris {
     this.group.add(obj);
     this.vel = dir.clone().setY(0).normalize().multiplyScalar(0.8 + Math.random() * 0.6).setY(0.6);
     this.yawSpin = (Math.random() - 0.5) * 3;
+  }
+
+  get isShield() { return !!this.shape.shield; }
+
+  /** Poimittu: häviää maasta heti, ja silmukka siivoaa sen listalta. */
+  collect() {
+    this.collected = true;
+    this.group.removeFromParent();
   }
 
   toss() {
@@ -3695,8 +3708,9 @@ export class DroppedProp implements Debris {
   }
 
   update(dt: number, groundAt: (x: number, z: number) => number): boolean {
+    if (this.collected) return false;
     this.age += dt;
-    if (this.rest) return this.age < 40;
+    if (this.rest) return this.keep || this.age < 40;
     const g = this.group;
     this.vel.y -= 9.8 * dt;
     g.position.addScaledVector(this.vel, dt);
