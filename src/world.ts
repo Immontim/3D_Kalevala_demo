@@ -81,6 +81,7 @@ import { Forest, ScatterField, placeForestWall, type ScatterItem, type TreeSpot 
 import { createBirds, type BirdsView } from "./engine/birds";
 import { loadBirdGeometries } from "./engine/birdModels";
 import { addFoliageFade } from "./engine/foliageFade";
+import { BOG_GLSL, bogHole } from "./bogHole";
 import { addRockVariation } from "./rockSurface";
 import { AMBUSH_RX, AMBUSH_RZ, ambushRim, ambushShape, clampToWalkable, entrySpawn, sceneLayout, walkableDepth } from "./sceneLayout";
 import { SMITHY_TRADE_SPOTS, planSmithyLife, type SmithyLifePlan } from "./smithyLife";
@@ -1492,6 +1493,7 @@ function buildGround(
   mat.onBeforeCompile = (shader) => {
     Object.assign(shader.uniforms, uniforms);
     shader.uniforms.tPath = { value: pathMask };
+    shader.uniforms.uBog = bogHole;
     shader.vertexShader = shader.vertexShader
       .replace("#include <common>", "#include <common>\nattribute vec3 splat;\nattribute float burnt;\nattribute vec2 tint;\nvarying vec3 vSplat;\nvarying float vBurnt;\nvarying vec2 vTint;\nvarying vec2 vGuv;")
       .replace("#include <begin_vertex>", "#include <begin_vertex>\nvSplat = splat;\nvBurnt = burnt;\nvTint = tint;\nvGuv = position.xz;");
@@ -1507,12 +1509,14 @@ function buildGround(
         varying vec2 vGuv;
         uniform float uCloudSeed, uCloudShadow;
         vec3 gW;
-        vec2 gUvA, gUvB;`,
+        vec2 gUvA, gUvB;
+        ${BOG_GLSL}`,
       )
       .replace(
         "#include <map_fragment>",
         `vec2 hd = vGuv - uHoleC;
         if (abs(dot(hd, vec2(uHoleDir.y, -uHoleDir.x))) < uHoleHalf.x && abs(dot(hd, uHoleDir)) < uHoleHalf.y) discard;
+        if (inBogHole(vGuv)) discard;   // laulettu suonsilmä (bog.ts)
         gUvA = vGuv * 0.27;
         gUvB = vGuv * 0.061 + vec2(0.37, 0.11);   // toinen mittakaava häivyttää laatoituksen toiston
         vec3 cN = mix(texture2D(tN, gUvA).rgb, texture2D(tN, gUvB).rgb, 0.4);

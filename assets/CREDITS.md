@@ -358,12 +358,6 @@ Haku: `tools/fetch-household.ps1`. Ladattu mutta hylätty aikakauteen
 sopimattomina: `wooden_bucket_01`, `wooden_bucket_02` (rautavanteet),
 `wicker_basket_02`, `ceramic_pot` (lasitettu), `jug_01` (posliini).
 
-## `bog.glb`
-
-Itse tehty Blenderissä (skripti `assets-src/blender/bog.py`): mutapinta,
-turvereunus ja kuplan malli. Tiedostossa ei ole tekstuureja: peli käyttää
-kansion `ground/` sammal- ja maatekstuureja sekä `forest.glb`:n heinämalleja.
-
 ## `ground/`
 
 | Tiedosto | Lähde |

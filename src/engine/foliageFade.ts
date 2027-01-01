@@ -1,4 +1,5 @@
 import * as THREE from "three";
+import { BOG_GLSL, bogHole } from "../bogHole";
 
 // Lehvästön häivytys: kaksi seulakuvioista (Bayer 4x4) discardia alpha-testatuille
 // lehvämateriaaleille. 1) Kameran lähellä oleva lehvä häipyy, ettei se peitä ruutua.
@@ -31,6 +32,7 @@ const VERTEX_BODY = /* glsl */ `
 `;
 
 const FRAGMENT_DECL = /* glsl */ `
+${BOG_GLSL}
 varying vec3 vFfWorld;
 uniform vec3 uCamPos;
 uniform vec3 uFocus;
@@ -49,6 +51,8 @@ float ffBayer4( vec2 p ) {
 `;
 // Korvaa: #include <alphatest_fragment> (häivytys ajetaan ennen sitä).
 const FRAGMENT_BODY = /* glsl */ `
+// Laulettu suonsilmä nielee varvut ja heinän; yläpuolella oleva lehvästö jää.
+if ( vFfWorld.y < uBog.y + 0.9 && inBogHole( vFfWorld.xz ) ) discard;
 if ( uFadeOn > 0.5 ) {
   float ffVis = 1.0;
   float ffDist = distance( vFfWorld, uCamPos );
@@ -77,6 +81,7 @@ export function addFoliageFade(material: THREE.Material): void {
     prev.call(this, shader, renderer);
     shader.uniforms.uCamPos = foliageFadeUniforms.uCamPos;
     shader.uniforms.uFocus = foliageFadeUniforms.uFocus;
+    shader.uniforms.uBog = bogHole;
     shader.uniforms.uFadeOn = foliageFadeUniforms.uFadeOn;
     shader.vertexShader = VERTEX_DECL + shader.vertexShader.replace("#include <project_vertex>", VERTEX_BODY);
     shader.fragmentShader = FRAGMENT_DECL + shader.fragmentShader.replace("#include <alphatest_fragment>", FRAGMENT_BODY);
