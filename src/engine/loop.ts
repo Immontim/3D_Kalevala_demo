@@ -6,7 +6,7 @@ import { rootingPigDistance } from "../folk";
 import { parseAppRoute } from "../app/route";
 import { openTune, renderBinds, setMetersUnlocked, showTab, type PauseTab } from "../ui/pauseMenu";
 import { ARENA, birdSongLevel, groundHeight, shoreSoundDistance } from "../world";
-import { removeActor, setState } from "./actor";
+import { bogged, removeActor, setState } from "./actor";
 import { updateAi } from "./ai";
 import { assessWound } from "../rescueCare";
 import { syncVisual } from "./animate";
@@ -208,7 +208,7 @@ export function simulate(realDt: number) {
   // Suo
   bog.update(
     fx.bogDemo ? realDt : dt,
-    fx.bogDemo ?? (g.player.state === "rooted" ? g.player.pos : g.enemies.find((e) => e.state === "rooted")?.pos) ?? null,
+    fx.bogDemo ?? (g.player.state === "rooted" ? g.player.pos : g.enemies.find(bogged)?.pos) ?? null,
   );
 
 

@@ -3,7 +3,7 @@ import * as THREE from "three";
 import { COMBAT, blockPoseRate } from "../combat";
 import { GESTURE_TIME, POSES, gesturePose } from "../fighter";
 import { groundHeight } from "../world";
-import { Actor } from "./actor";
+import { Actor, bogged } from "./actor";
 import { choosing, songState } from "./song";
 import { isAlly } from "./allies";
 import { foeOf } from "./foe";
@@ -88,7 +88,8 @@ export function syncVisual(a: Actor, dt: number) {
   // Väistö on askel: jalat astuvat (Fighter.setSidestep), eikä koko hahmoa enää kallisteta.
   f.root.rotation.z = 0;
   f.setSidestep(a.state === "dodge" ? Math.min(1, a.stateTime / COMBAT.dodgeTime) : null, a.dodgeDir, COMBAT.dodgeDistance);
-  const sinkTarget = a.state === "rooted" ? 0.55 : 0;
+  // Vyötäisiin asti; rimpuilu keinuttaa vartaloa.
+  const sinkTarget = bogged(a) ? 0.82 + 0.04 * Math.sin(a.rootTime * 4.2) : 0;
   f.sink += (sinkTarget - f.sink) * (1 - Math.exp(-4 * dt));
   const sneaking = a === g.player && g.sneaking && !songState && !choosing
     && (a.state === "idle" || a.state === "talk" || a.state === "weapon-switch");

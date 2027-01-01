@@ -268,6 +268,13 @@ export const ENEMY_AI = {
   bashChance: 0.12,
   /** Vastaisku torjunnan jälkeen. */
   counterChance: 0.55,
+  /** Suohon laulettu: avuton alku (s), torjunnan todennäköisyyden kerroin ja etusektori (astetta katseesta). */
+  bogHelpless: 0.8,
+  bogBlockScale: 0.6,
+  bogFrontArc: 75,
+  /** Suossa oleva huitoo tätä lähempänä (m) edessä seisovaa, vaikka ase ei yltäisi, tällä todennäköisyydellä. */
+  bogFlailRange: 4,
+  bogFlailChance: 0.5,
   /**
    * Torjunnan reaktioviive (s): jokainen vastustaja arpoo oman viiveensä jokaiseen pelaajan iskuun,
    * jotta kilvet eivät nouse yhtä aikaa. Yläraja lyhenee, jos asento ei muuten ehtisi nousta (BLOCK_RAISE).

@@ -130,6 +130,15 @@ export function removeActor(a: Actor) {
 }
 
 // ---------- Tilakoneet ----------
+/**
+ * Juuttunut suohon: ei liiku eikä käänny. Vastustaja voi silti torjua ja lyödä eteensä (ai.ts), joten
+ * tila ei aina ole "rooted". Louhen suohon laulama sankari on avuton koko ajan.
+ */
+export function bogged(a: Actor) { return a.rootTime > 0 && a.state !== "dead" && (a.ai !== null || a.state === "rooted"); }
+
+/** Toimen jälkeen suossa oleva palaa rimpuilemaan, muut valmiuteen. */
+export function settle(a: Actor) { setState(a, bogged(a) ? "rooted" : "idle"); }
+
 export function setState(a: Actor, s: ActionState) {
   a.state = s;
   a.stateTime = 0;
