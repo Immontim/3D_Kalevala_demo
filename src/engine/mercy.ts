@@ -15,7 +15,7 @@ import { talkToPrisoner } from "./dialogue";
 import { currentBand } from "./enemies";
 import { showMsg } from "./hud";
 import { killActor, moveActor } from "./melee";
-import { grantPrisonerLoot, registerExecutionLoot } from "./mercyLoot";
+import { grantPrisonerLoot, registerExecutionLoot, updateGearCover } from "./mercyLoot";
 import { rescuePathX, rescueSceneFor } from "./rescueScene";
 import { g } from "./state";
 import { campaignStore, isCampaignVisit } from "./store";
@@ -103,6 +103,7 @@ function escapeRoute(a: Actor): Point[] {
 }
 
 export function updateMercy(dt: number) {
+  updateGearCover(dt);
   const a = g.prisoner;
   if (a?.mercy) {
     const m = a.mercy;

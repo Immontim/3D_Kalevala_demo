@@ -4,16 +4,17 @@ Pelikoodi ja integraatio. Mallit [Blender-handoffissa](BLENDER_HANDOFF.md).
 
 ## Nykytila
 
-2027-01-01 · pohja main `c372c9e` · `claude/suonsilma` · tarkista `git fetch origin` ja `git merge-base --is-ancestor HEAD origin/main`.
+2027-01-01 · pohja main `e9cac89` · `claude/antautujan-varusteet` · tarkista `git fetch origin` ja `git merge-base --is-ancestor HEAD origin/main`.
 
 - **Suonsilmä v10.46.00** Koodi valmis, ei deployattu. Agentti lauloi laulun läpi (6/6, suo vei 30 elämää) ja kokeili suota tasamaalla, jyrkällä harjulla ja klo 23. Omistaja ei testannut.
   Testit `--maxWorkers=4`, `tsc`, `lint`, `build` OK. Suo ei hidasta ruutua mitattavasti (8,5 ms, 1280×720). Kokeilematta: Louhen suo pelissä, kaksi vihollista suossa, koko taistelu käsin.
   Muoto `bogHole.ts` (sama rantaviiva vedelle, maan aukolle ja varvuille), ulkoasu `bog.ts`, ei GLB:tä. Vain yksi suo kerrallaan.
   `bogged(a)` = juuttunut, tila voi olla myös isku tai torjunta. Toimen päätös `settle`, ei `setState(a, "idle")`. Säätö `ENEMY_AI.bog*`.
-- **Antautuminen v10.45.00** Omistaja ei testannut. `?scene=ambush&site=ambush-1-n&mercy=1` ei tallenna.
+- **Antautuminen v10.45.00, varusteet maahan v10.47.00** Koodi valmis, ei deployattu. Agentti kokeili kirveen, miekan ja kilven poiminnan väijytyksessä. Omistaja ei testannut. `?scene=ambush&site=ambush-1-n&mercy=1` ei tallenna.
   `engine/mercy.ts` siirtää viimeisen soturin pois vihollisista. Pelastus ratkeaa heti, aallot ja pääleiri odottavat ratkaisua. Kouranen ei antaudu.
-  `morale.ts` arpoo 50 % ja 25 % kohdalla, `warrior.praise` alkaa nollasta. `prisonerDialogue.ts`, `mercyLoot.ts`. Vihje voi luoda `raider-old`-paikan.
-  Kokeilematta jyrkät rinteet, täysi reppu aaltotaistelussa ja Louhen vartijat. Juoksija poistuu viimeistään 40 s kuluttua.
+  `morale.ts` arpoo 50 % ja 25 % kohdalla, `warrior.praise` alkaa nollasta. `prisonerDialogue.ts`, `mercyLoot.ts`.
+  Heitetty `DroppedProp` (`keep`) odottaa poimintaa kohtauksen ajan. `pressedFoliage` (`foliageFade.ts`) painaa varvut sen kohdalta, enintään 4 esinettä. Vihje voi luoda `raider-old`-paikan.
+  Kokeilematta keihäs ja jousi maassa, jyrkät rinteet, täysi reppu aaltotaistelussa ja Louhen vartijat. Juoksija poistuu viimeistään 40 s kuluttua.
 - Keihästä vastaan `ai.ts` `updateSpearRush`. Jos takaa-ajo on liian kova, laske ensin `spearRushChance`.
 - **Kalevalan uni v10.43.00** valmis, omistaja ei testannut. Koko matkaa kartalla ei ole pelattu.
   `?scene=dream`, `&lesson=1` lähikuva. `engine/dream.ts` lesson.audio puuttuu, 120 s. `world/dreamQuest.ts` arpoo korvaavan 3 vrk kirouksen joka maljasta, maine kerran. Riimu seuraa aseyksilöä, ei vaihtoon tai lahjaksi.
