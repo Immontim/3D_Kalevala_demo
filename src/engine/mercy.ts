@@ -34,6 +34,7 @@ export function checkMorale(roll = Math.random) {
   setState(a, "idle");
   a.graceUntil = -1;
   a.bogDot = null;
+  a.rootTime = 0;
   a.moveSpeed = 0;
   g.prisoner = a;
   g.enemies.pop();

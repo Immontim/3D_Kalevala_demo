@@ -11,7 +11,7 @@ import { separateDiscBodies } from "../collision";
 import { planFall } from "../corpseFall";
 import { sidestepPose } from "../sidestep";
 import { stepBogDot } from "../songLogic";
-import { Actor, setState } from "./actor";
+import { Actor, bogged, setState, settle } from "./actor";
 import { emitBlood, emitSparks } from "./effects";
 import { STYLE_NAME, flash, showMsg } from "./hud";
 import { onPlayerDeath } from "./loop";
@@ -97,6 +97,7 @@ export function spendOnBlock(a: Actor) {
 export function lerpAngle(a: number, b: number, t: number) { return a + angleBetween(a, b) * t; }
 
 export function moveActor(a: Actor, dir: THREE.Vector3, speed: number, dt: number) {
+  if (bogged(a)) { a.moveSpeed = 0; return; }
   if (dir.lengthSq() > 1) dir.normalize();
   const ox = a.pos.x, oz = a.pos.z;
   const moved = world.collision.moveDisc(ox, oz, dir.x * speed * dt, dir.z * speed * dt, a.radius, "slide");
@@ -374,9 +375,17 @@ export function updateCombatant(a: Actor, dt: number) {
     if (a === g.player) a.hp = hpTick(a.hp, a.stats.maxHp, a.calmTime, dt, a.stats.hpRegenBonus);
   }
   a.dodgeCd -= dt;
-  if (a.state === "rooted") {
-    // Suohon juuttuminen katkaisee myös jo alkaneen horjahduksen; liike ei jatku vapautuessa.
+  if (bogged(a)) {
+    // Suohon juuttuminen katkaisee myös jo alkaneen työnnön; liike ei jatku vapautuessa.
     a.bashPushLeft = 0;
+    a.moveSpeed = 0;
+    if (a.bogDot && bogDamage(a, dt)) return;
+    a.rootTime -= dt;
+    if (a.rootTime <= 0) {
+      a.rootedDamageMultiplier = COMBAT.rootedDamage;
+      // Kesken oleva isku tai torjunta viedään loppuun.
+      if (a.state === "rooted") setState(a, "idle");
+    }
   } else if (a.bashPushLeft > 0) {
     const step = bashPushStep(a.bashPushLeft, dt);
     const ox = a.pos.x, oz = a.pos.z;
@@ -401,7 +410,7 @@ export function updateCombatant(a: Actor, dt: number) {
     if (phase === "release") {
       // Tukiaskel eteen iskuvaiheen alussa. Isku ratkeaa vasta, kun askel on otettu.
       const done = lungeProgress(inRelease, t.release);
-      const step = (done - a.lunged) * a.attack.lunge;
+      const step = (done - a.lunged) * (bogged(a) ? 0 : a.attack.lunge);
       a.lunged = done;
       const moved = world.collision.moveDisc(a.pos.x, a.pos.z, Math.sin(a.yaw) * step, Math.cos(a.yaw) * step, a.radius, "stop");
       a.pos.x = moved.x;
@@ -422,7 +431,7 @@ export function updateCombatant(a: Actor, dt: number) {
       }
     }
     if (phase === "recovery") a.state = "recovery";
-    if (phase === "done") setState(a, "idle");
+    if (phase === "done") settle(a);
   } else if (a.state === "talk" || a.state === "use") {
     const T = GESTURE_TIME[a.state];
     if (!a.struck && a.stateTime >= T.effectAt) {
@@ -435,7 +444,7 @@ export function updateCombatant(a: Actor, dt: number) {
       // Usea lyöjä ei saa pitää sankaria horjahdusketjussa: hetken rauha ennen seuraavaa horjahdusta.
       if (a === g.player || isAlly(a)) a.staggerFreeUntil = g.gameTime + COMBAT.staggerImmunity;
       else if (a.staggeredByLight) a.staggerFreeUntil = g.gameTime + COMBAT.lightStaggerImmunity;
-      setState(a, "idle");
+      settle(a);
     }
   } else if (a.state === "dodge") {
     // Vartalo kulkee askeleen käyrää pitkin samassa tahdissa kuin jalat (fighter.ts), jottei maassa oleva jalka liu'u.
@@ -447,15 +456,8 @@ export function updateCombatant(a: Actor, dt: number) {
     // Askel ei ole kävelyä: askellus ei käynnisty väistön nopeudesta.
     a.moveSpeed = 0;
     if (a.stateTime >= COMBAT.dodgeTime) setState(a, "idle");
-  } else if (a.state === "rooted") {
-    if (a.bogDot && bogDamage(a, dt)) return;
-    a.rootTime -= dt;
-    if (a.rootTime <= 0) {
-      a.rootedDamageMultiplier = COMBAT.rootedDamage;
-      setState(a, "idle");
-    }
   }
-  if (a.state !== "rooted") a.bogDot = null;
+  if (!bogged(a)) a.bogDot = null;
 }
 
 /** Suo vahingoittaa juuttunutta tikeittäin (ohi haarniskan). Palauttaa true, jos vahinko kaatoi hänet. */
@@ -497,8 +499,8 @@ export function keepApartAndInside(actors: Actor[]) {
     for (let i = 0; i < alive.length; i++) {
       for (let j = i + 1; j < alive.length; j++) {
         const a = alive[i], b = alive[j];
-        const ab = { x: a.pos.x, z: a.pos.z, radius: a.radius, immovable: !!a.mercy || !!a.wound || a.state === "rooted" };
-        const bb = { x: b.pos.x, z: b.pos.z, radius: b.radius, immovable: !!b.mercy || !!b.wound || b.state === "rooted" };
+        const ab = { x: a.pos.x, z: a.pos.z, radius: a.radius, immovable: !!a.mercy || !!a.wound || bogged(a) };
+        const bb = { x: b.pos.x, z: b.pos.z, radius: b.radius, immovable: !!b.mercy || !!b.wound || bogged(b) };
         if (!separateDiscBodies(ab, bb)) continue;
         a.pos.x = ab.x; a.pos.z = ab.z;
         b.pos.x = bb.x; b.pos.z = bb.z;
