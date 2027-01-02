@@ -14,8 +14,8 @@ import {
 import { MAP_FEATURE_KINDS, mapFeatureCandidates, type MapFeatureKind } from "./features";
 import { isSeaShoreCell } from "./placement";
 
-/** v2: rosoinen saari lahtineen, järvineen ja luotoineen. Sama siemen tuottaa eri kartan kuin v1. */
-export const GENERATED_MAP_ID = "kalevala-generated-30-v2";
+/** v3: syvät yhtenäiset lahdet ja suolammet, ei kulmittain koskettavia vesiä. Sama siemen tuottaa eri kartan kuin v2. */
+export const GENERATED_MAP_ID = "kalevala-generated-30-v3";
 
 const W = MAP_WIDTH;
 const H = MAP_HEIGHT;
@@ -35,6 +35,12 @@ const ISLET_TOTAL_MAX = 18;
 const MIN_COAST_VARIATION = 0.11;
 /** Pienten (1–2 ruudun) maastosirpaleiden osuus maasta enintään: sekoittuminen ei saa muuttua kohinaksi. */
 const MAX_FRAGMENT_SHARE = 0.12;
+/** Lahden pituus ruutuina: vähintään MIN, enintään MIN + SPAN - 1. */
+const BAY_MIN_LENGTH = 6;
+const BAY_LENGTH_SPAN = 7;
+/** Todennäköisyys, että lammen ympärille kasvaa suota, ja suon osuus lammen naapuriruuduista. */
+const POND_BOG_CHANCE = 0.75;
+const POND_BOG_SHARE = 0.6;
 
 export interface GeneratedMapMetrics {
   terrainCounts: Record<TerrainId, number>;
@@ -215,7 +221,10 @@ function mainlandSize(land: readonly boolean[]): number {
   return components((index) => land[index])[0]?.length ?? 0;
 }
 
-/** Lahdet: kapeat vesikiilat rannalta kohti saaren keskustaa. Saarta ei saa katkaista kahtia. */
+/**
+ * Lahdet: kapenevat vesikiilat rannalta kohti saaren keskustaa. Saarta ei saa katkaista kahtia.
+ * Vino askel kaivaa myös kulmaruudun, jotta lahti pysyy yhtenäisenä eikä hajoa erillisiksi lammikoiksi.
+ */
 function carveBays(land: boolean[], random: () => number): void {
   const count = 1 + Math.floor(random() * 3);
   for (let bay = 0; bay < count; bay++) {
@@ -231,11 +240,15 @@ function carveBays(land: boolean[], random: () => number): void {
     const origin = coast[Math.floor(random() * coast.length)];
     let px = origin % W, py = Math.floor(origin / W);
     let angle = Math.atan2(my - py, mx - px) + (random() - 0.5) * 0.9;
-    const length = 4 + Math.floor(random() * 6);
+    const length = BAY_MIN_LENGTH + Math.floor(random() * BAY_LENGTH_SPAN);
     const carved: number[] = [];
+    const path: MapPosition[] = [];
     for (let step = 0; step < length; step++) {
       const x = Math.round(px), y = Math.round(py);
       if (!inside(x, y) || edgeDistance(x, y) < 2) break;
+      const last = carved.length > 0 ? path[path.length - 1] : null;
+      if (last && last.x !== x && last.y !== y) carved.push(last.y * W + x);
+      path.push({ x, y });
       carved.push(y * W + x);
       // Lahden suu on leveämpi kuin sen pohjukka.
       if (step < length / 2) {
@@ -253,7 +266,7 @@ function carveBays(land: boolean[], random: () => number): void {
 }
 
 /** Sisäjärvet kasvatetaan saaren sisäosiin niin, että meren ja järven väliin jää vähintään kaksi maaruutua. */
-function carveLakes(land: boolean[], random: () => number): Set<number> {
+function carveLakes(land: boolean[], random: () => number): void {
   const lakes = new Set<number>();
   const coast = distanceField((index) => !land[index], (index) => land[index]);
   const count = random() < 0.15 ? 0 : random() < 0.65 ? 1 : 2;
@@ -290,7 +303,6 @@ function carveLakes(land: boolean[], random: () => number): Set<number> {
       break;
     }
   }
-  return lakes;
 }
 
 /** Muutama pieni luoto mereen vähintään yhden vesiruudun päähän rannasta. */
@@ -335,6 +347,86 @@ function pruneDetachedLand(land: boolean[]): void {
       return NEIGHBORS8.some(([dx, dy]) => main.has((y + dy) * W + x + dx));
     });
     if (part.length > ISLET_MAX_CELLS || touchesMain) for (const index of part) land[index] = false;
+  }
+}
+
+/** Vesi, joka ei liity kartan reunaan: järvet ja lammet. */
+function inlandWater(land: readonly boolean[]): Set<number> {
+  return new Set(components((index) => !land[index])
+    .filter((part) => part.every((index) => edgeDistance(index % W, Math.floor(index / W)) > 0))
+    .flat());
+}
+
+/**
+ * Kohdat, joissa kaksi vettä koskettaa vain kulmittain. Maa näyttää jatkuvan niiden välistä, mutta
+ * karttaliike on nelisuuntainen, joten siitä ei pääse. Kukin kohta on [maa, maa, vesi, vesi].
+ */
+export function diagonalWaterGaps(isWater: (index: number) => boolean): [number, number, number, number][] {
+  const gaps: [number, number, number, number][] = [];
+  for (let y = 0; y < H - 1; y++) {
+    for (let x = 0; x < W - 1; x++) {
+      const a = y * W + x, b = a + 1, c = a + W, d = c + 1;
+      if (isWater(a) !== isWater(d) || isWater(b) !== isWater(c) || isWater(a) === isWater(b)) continue;
+      gaps.push(isWater(a) ? [b, c, a, d] : [a, d, b, c]);
+    }
+  }
+  return gaps;
+}
+
+/**
+ * Yhdistää kulmittain koskettavat vedet kaivamalla toisen maaruudun. Jos kaivaminen irrottaisi palan
+ * pääsaaresta, täytetään sen sijaan toinen vesiruutu. Validaattori hylkää kartan, jos kohtia jää.
+ */
+function closeDiagonalGaps(land: boolean[]): void {
+  const gaps = () => diagonalWaterGaps((index) => !land[index]);
+  const tryFlip = (index: number, score: () => number) => {
+    land[index] = !land[index];
+    const value = score();
+    land[index] = !land[index];
+    return value;
+  };
+  for (let round = 0; round < 60; round++) {
+    const [gap] = gaps();
+    if (!gap) return;
+    const [landA, landB, waterA, waterB] = gap;
+    const size = mainlandSize(land);
+    const lost = (index: number) => tryFlip(index, () => size - mainlandSize(land));
+    const left = (index: number) => tryFlip(index, () => gaps().length);
+    const diggable = [landA, landB].filter((index) => lost(index) <= 3);
+    const options = diggable.length > 0 ? diggable : [waterA, waterB];
+    const best = options.length === 1 || left(options[0]) <= left(options[1]) ? options[0] : options[1];
+    land[best] = !land[best];
+    pruneDetachedLand(land);
+  }
+}
+
+/** Muutama 1–2 ruudun lampi sisämaahan. Väliä muuhun veteen jää vähintään kaksi ruutua, joten ohi pääsee aina. */
+function placePonds(land: boolean[], random: () => number): Set<number> {
+  const ponds = new Set<number>();
+  const count = 1 + Math.floor(random() * 3);
+  for (let pond = 0; pond < count; pond++) {
+    const coast = distanceField((index) => !land[index], (index) => land[index]);
+    const options = land.flatMap((isLand, index) => isLand && coast[index] >= 3 && coast[index] < Infinity ? [index] : []);
+    if (options.length === 0) break;
+    const first = options[Math.floor(random() * options.length)];
+    const [dx, dy] = NEIGHBORS[Math.floor(random() * 4)];
+    const second = first + dy * W + dx;
+    const body = random() < 0.5 && coast[second] >= 3 ? [first, second] : [first];
+    for (const index of body) { land[index] = false; ponds.add(index); }
+  }
+  return ponds;
+}
+
+/** Suolammet: lammen rannoille kasvaa suota maastojaon päälle, joten isot suot eivät pienene. */
+function growPondBogs(terrain: (LandTerrain | null)[], ponds: ReadonlySet<number>, random: () => number): void {
+  for (const pond of components((index) => ponds.has(index))) {
+    if (random() >= POND_BOG_CHANCE) continue;
+    const shore = new Set<number>();
+    for (const index of pond) for (const [dx, dy] of NEIGHBORS8) shore.add(index + dy * W + dx);
+    for (const index of shore) {
+      const kind = terrain[index];
+      if (kind && kind !== "rock" && random() < POND_BOG_SHARE) terrain[index] = "bog";
+    }
   }
 }
 
@@ -492,12 +584,15 @@ function createCandidate(seed: number): { map: WorldMapDefinition; start: MapPos
   const random = mulberry32(seed ^ 0x9b05688c);
   const land = baseLand(seed, random);
   carveBays(land, random);
-  const lakes = carveLakes(land, random);
+  carveLakes(land, random);
   placeSeaIslets(land, random);
   pruneDetachedLand(land);
-  for (const index of [...lakes]) if (land[index]) lakes.delete(index);
+  closeDiagonalGaps(land);
+  const ponds = placePonds(land, random);
+  const lakes = inlandWater(land);
 
   const terrain = assignTerrain(seed, random, land, lakes);
+  growPondBogs(terrain, ponds, random);
   const cells: MapCell[] = terrain.map((kind) => ({ terrainId: kind ?? "water" }));
   if (!carveRiver(seed, cells, lakes)) return null;
 
@@ -642,6 +737,10 @@ export function validateGeneratedMap(map: WorldMapDefinition, start: MapPosition
     }
   }
   const lakeCells = terrainCounts.water - sea.size;
+
+  // Silta on kuljettava, mutta uoma jatkuu sen alla: se lasketaan tässä vedeksi.
+  const diagonalGaps = diagonalWaterGaps((index) => ["water", "river"].includes(map.cells[index]?.terrainId)).length;
+  if (diagonalGaps > 0) problems.push(`vedet koskettavat kulmittain ${diagonalGaps} kohdassa (kannas näyttää kuljettavalta)`);
 
   // Pallomaisen saaren torjunta: rannan pitää poiketa ympyrästä tai saaressa pitää olla järvi.
   const coastVariation = coastVariationOf(map, mainland);

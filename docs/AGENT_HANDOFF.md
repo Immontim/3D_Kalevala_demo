@@ -4,14 +4,17 @@ Pelikoodi ja integraatio. Mallit [Blender-handoffissa](BLENDER_HANDOFF.md).
 
 ## Nykytila
 
-2027-01-02 · pohja main `fd82809` · `claude/latausaika`, commit `git log -1 -- src/version.ts`.
+2027-01-02 · pohja main `7bb03db` · `claude/karttavedet`, commit `git log -1 -- src/version.ts`.
 Tarkista merge: `git merge-base --is-ancestor HEAD origin/main`.
 
-- **Lataus ja laatuasetus v10.52.00.** Koodi valmis, ei deployattu, omistaja ei testannut, läppäriä ei mitattu. Testit, lint, build ja kaikkien kohtausten savutesti OK.
+- **Kartan vedet v10.53.00.** Koodi valmis, ei deployattu, omistaja ei testannut. `generator.ts`: `carveBays`, `closeDiagonalGaps`, `placePonds`, `growPondBogs`.
+  Validaattori hylkää kulmittain koskettavat vedet. Säätö `BAY_*` ja `POND_BOG_*`. Tarkistukset OK.
+  Omistaja voi arvioida karttoja (Esc). Peukut ovat vain selaimessa, eikä peli käytä niitä.
+- **Lataus ja laatuasetus v10.52.00.** Omistaja ei testannut, läppäriä ei mitattu.
   GLB:t haetaan aina `modelCache.ts`:n kautta. `loadGltfCopy` antaa omat materiaalit, kun maisema ja taistelijat jakavat tiedoston.
   Uusi kyläläinen tai eläin lisätään myös `preloadSceneLife()`en (`world.ts`), uuden kohtaamisen taistelijat kohtaan `Encounter.cast`.
-  Puuttuva rivi vain hidastaa: `__game.loading.late` > 0 kertoo aloituksen jälkeen ladatut mallit. `engine/sceneLoading.ts` avaa aloitusnapin, uni ohjaa omaansa.
-  `quality.ts` (high/medium/low): tarkkuus, MSAA, varjokartta, heinä. Arvot ovat arvioita, säädä läppärimittauksen mukaan.
+  Puuttuva rivi vain hidastaa (`__game.loading.late` > 0). `engine/sceneLoading.ts` avaa aloitusnapin.
+  `quality.ts`: arvot ovat arvioita, säädä läppärimittauksen mukaan.
 - **Yhden käden keihäs ja vartijat v10.51.00.** Omistaja ei testannut. [Liike ja mitat](HERO_2_HANDOFF.md#lehtikeihään-pisto).
   `FighterLook.leafSpear` + "sword" tai "sword_shield". Esine `leaf_spear` vain saaliina, `LEAF_SPEAR_CHANCE` (`ambush.ts`, oma arvontavirta).
   `engine/marketGuards.ts`, paikat `MARKET_GUARDS`. Maine ei vaikuta vartijoihin (omistajan rajaus). `?scene=market&guests=all&raid=won|lost`.
@@ -20,8 +23,7 @@ Tarkista merge: `git merge-base --is-ancestor HEAD origin/main`.
   `sage.advicePending` odottaa sankarin vastausta. `merchant.drumOnly` kertoo, että vain rummun sijainti tunnetaan,
   poistuu vangin leirivastauksella tai astuttaessa vanhalle kalmistolle.
   Kokeile kauppiaan ja vangin vihjeet kartalta. Koko ketju hiirellä pelaamatta.
-- **Maine** [ohje](REPUTATION.md). Omistaja ei testannut, pisteet arvioita.
-  Kartalta alkaen pelaamatta.
+- **Maine** [ohje](REPUTATION.md). Omistaja ei testannut, pisteet arvioita, kartalta pelaamatta.
 - **Haavoittuneet** `woundCloth` riippuu mallien nimistä ja luupainoista. `woundGround` sovittaa yhden tason näkyviin kolmioihin, kumpareella voi jäädä
   senttien rako. `woundCover` painaa varvut kahden potilaan alta. Omistaja ei testannut.
 - **Suonsilmä** Kokeilematta Louhen suo, kaksi vihollista suossa ja koko taistelu käsin.
@@ -34,7 +36,7 @@ Tarkista merge: `git merge-base --is-ancestor HEAD origin/main`.
 - **Kalevalan uni v10.43.00** valmis, omistaja ei testannut. Koko matkaa kartalla ei ole pelattu.
   `?scene=dream`, `&lesson=1` lähikuva. `engine/dream.ts` lesson.audio puuttuu, 120 s. `world/dreamQuest.ts` arpoo korvaavan 3 vrk kirouksen joka maljasta, maine kerran. Riimu seuraa aseyksilöä, ei vaihtoon tai lahjaksi.
 - Pelastettujen hoito `engine/care.ts`, yritykset käyntikohtaisia, tilan kuolemat pysyvät.
-- Sumun äänet omistajalta kuuntelematta (`?scene=yard&mist=1`). Sankarien hieno rengaspaita `fine_ring_mail`, `FighterLook.fineMail`.
+- Sumun äänet kuuntelematta (`?scene=yard&mist=1`). Sankarien hieno rengaspaita `fine_ring_mail`, `FighterLook.fineMail`.
   Jos naissankarin pää tai asu ei lataudu, vanha hahmo jää. [Viat](HERO_2_HANDOFF.md#naissankari).
 - Maatilan aikataulutestillä on 30 s aikaraja. Älä nosta yleistä aikarajaa.
 - **Isän saatto** Naissankari, englanti ja muorin puhe 3D:ssä kokeilematta. `map/homeFather.ts`, `engine/burial.ts`, `world/homeDialogue.ts`.
@@ -158,7 +160,7 @@ Tarkista merge: `git merge-base --is-ancestor HEAD origin/main`.
 - **Savutesti:** 3D alkaa painikkeesta `#startBtn`. Piilotetun paneelin mittaus `__game.renderBench(n)`.
 - **Kartta:** `generateMap` välimuistittaa 16 siementä. `?scene=<id>&return=map` lataa `scene3d.ts`:n.
 - **Kampanjatallennus** (`campaign.ts`, `storage.ts`): `campaign.v14` hyväksyy vain
-  `kalevala-generated-30-v2`-kartan. Vanhat ohitetaan hiljaa. Viallinen v14 kopioidaan `campaign.rejected`-avaimeen.
+  `kalevala-generated-30-v3`-kartan. Vanhat ohitetaan hiljaa. Viallinen v14 kopioidaan `campaign.rejected`-avaimeen.
 - **2D↔3D-sillat.** `transition.ts` vähentää nälkäisessä taistelussa HP- ja staminakattoa 20 %,
   nääntyneenä 40 % ennen pitkävaikutuksia. Paluukuorma
   `laulun-miekka.scene-return.v3` kulutetaan kerran. Valikko, polunsuu ja voitto välittävät

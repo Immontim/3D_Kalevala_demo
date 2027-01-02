@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { createWorldMap, mapCell, mapCellTravel, mapIndex, type MapCell } from "./domain";
-import { GENERATED_MAP_ID, ISLET_MAX_CELLS, generateMap, generateMapUncached, validateGeneratedMap } from "./generator";
+import { GENERATED_MAP_ID, ISLET_MAX_CELLS, diagonalWaterGaps, generateMap, generateMapUncached, validateGeneratedMap } from "./generator";
 import { atMarket } from "./marketTestKit";
 import { MARKET_INSTANCE_ID, MARKET_PLACEMENT, seaCells, travelMinutes } from "./placement";
 import { newCampaign } from "./storage";
@@ -9,7 +9,7 @@ describe("30 × 30 -karttageneraattori", () => {
   it("on deterministinen ja käyttää omaa karttatunnusta", () => {
     const first = generateMapUncached(42);
     const second = generateMapUncached(42);
-    expect(GENERATED_MAP_ID).toBe("kalevala-generated-30-v2");
+    expect(GENERATED_MAP_ID).toBe("kalevala-generated-30-v3");
     expect(second.map).toEqual(first.map);
     expect(second.start).toEqual(first.start);
     expect(generateMap(42).map).toEqual(first.map);
@@ -46,6 +46,47 @@ describe("30 × 30 -karttageneraattori", () => {
     expect(average((m) => m.terrainCounts.forest / land(m))).toBeLessThan(0.45);
     expect(average((m) => m.fragmentShare)).toBeGreaterThan(0.02);
   });
+
+  it("ei jätä läpikäymättömiä kannaksia: vedet eivät kosketa toisiaan vain kulmittain", () => {
+    for (let seed = 1; seed <= 200; seed++) {
+      const { cells } = generateMap(seed).map;
+      const gaps = diagonalWaterGaps((index) => cells[index].terrainId === "water" || cells[index].terrainId === "river");
+      expect(gaps, `siemen ${seed}`).toEqual([]);
+    }
+  }, 15_000);
+
+  it("hylkää kartan, johon tehdään kulmittaiset lammet", () => {
+    const generated = generateMap(2);
+    const cells: MapCell[] = generated.map.cells.map((cell) => ({ ...cell }));
+    for (let y = 10; y <= 13; y++) for (let x = 10; x <= 13; x++) cells[y * 30 + x] = { terrainId: "forest" };
+    cells[11 * 30 + 11] = { terrainId: "water" };
+    cells[12 * 30 + 12] = { terrainId: "water" };
+    const validation = validateGeneratedMap(createWorldMap(cells, 30, 30), generated.start);
+    expect(validation.problems.some((problem) => problem.includes("koskettavat kulmittain"))).toBe(true);
+  });
+
+  it("tekee pieniä lampia, joiden rannoilla on useammin suota kuin muualla", () => {
+    let ponds = 0, shore = 0, shoreBog = 0, land = 0, landBog = 0;
+    for (let seed = 1; seed <= 100; seed++) {
+      const { map } = generateMap(seed);
+      const at = (x: number, y: number) => mapCell(map, x, y)?.terrainId;
+      for (let y = 1; y < 29; y++) for (let x = 1; x < 29; x++) {
+        const terrain = at(x, y);
+        if (terrain !== "water") {
+          land++;
+          if (terrain === "bog") landBog++;
+          continue;
+        }
+        const around = [at(x + 1, y), at(x - 1, y), at(x, y + 1), at(x, y - 1)];
+        if (around.includes("water")) continue;
+        ponds++;
+        shore += around.length;
+        shoreBog += around.filter((kind) => kind === "bog").length;
+      }
+    }
+    expect(ponds).toBeGreaterThan(50);
+    expect(shoreBog / shore).toBeGreaterThan(2 * landBog / land);
+  }, 15_000);
 
   it("sallii pienet saavuttamattomat luodot mutta ei sijoita niille yhtään 3D-paikkaa", () => {
     let checked = 0;
