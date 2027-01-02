@@ -4,16 +4,19 @@ Pelikoodi ja integraatio. Mallit [Blender-handoffissa](BLENDER_HANDOFF.md).
 
 ## Nykytila
 
-2027-01-02 · pohja main `61b92aa` · `codex/kalmistovihje`, commit `git log -1 -- src/version.ts`.
+2027-01-02 · pohja main `64ccb0b` · `claude/keihassoturi`, commit `git log -1 -- src/version.ts`.
 Tarkista merge: `git merge-base --is-ancestor HEAD origin/main`.
 
+- **Lehtikeihäs v10.50.00.** Koodi valmis, ei deployattu, omistaja ei testannut. `FighterLook.leafSpear` + varustus "spear" → `WEAPONS.leaf_spear`.
+  Liikkeet ovat pitkän keihään kahden käden liikkeet. Ei reppuesinettä eikä kantajaa. Keihässoturia ei ladata. Jos ase tulee
+  kilven kanssa, `Loadout` tarvitsee uuden arvon. Kokeile `__game.addWarrior({ character: "pohja", loadout: "spear", leafSpear: true }, x, z)`.
+  Agentin selainkoe: vihollinen osuu, kevyt pisto 7 HP, 52 FPS, ei konsolivirheitä. Testit (1440), lint ja build OK.
 - **Kalmiston etsintä v10.49.00.** Koodi valmis, ei deployattu, omistaja ei testannut. [Juonipolku](QUEST_JOURNAL.md).
   `sage.advicePending` odottaa sankarin vastausta. `merchant.drumOnly` kertoo, että vain rummun sijainti tunnetaan,
   poistuu vangin leirivastauksella tai astuttaessa vanhalle kalmistolle. Vanhoja karttamerkkejä ei poisteta.
-  Kokeile kauppiaan ja vangin vihjeet kartalta. Sisäinen selain rannalla 60 FPS, inventaario ja paluu OK.
-  Koko ketju hiirellä pelaamatta. `bun run test --maxWorkers=4` (1438), `bun run lint`, `bun run build` OK (kokovaroitus).
+  Kokeile kauppiaan ja vangin vihjeet kartalta. Koko ketju hiirellä pelaamatta.
 - **Maine** [ohje](REPUTATION.md). Omistaja ei testannut, pisteet arvioita.
-  Agentin selainkoe: tietäjän puhe, kieltäytyminen, kuppikiven uhri ja surman teksti suorilla kutsuilla. Kartalta alkaen pelaamatta, pisteet arvioita.
+  Kartalta alkaen pelaamatta.
 - **Haavoittuneet** `woundCloth` riippuu mallien nimistä ja luupainoista. `woundGround` sovittaa yhden tason näkyviin kolmioihin, kumpareella voi jäädä
   senttien rako. `woundCover` painaa varvut kahden potilaan alta. Omistaja ei testannut.
 - **Suonsilmä** Kokeilematta Louhen suo, kaksi vihollista suossa ja koko taistelu käsin.

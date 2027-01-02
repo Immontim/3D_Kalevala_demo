@@ -132,6 +132,7 @@ describe("vainolaisen antautuminen", () => {
     { character: "pohja", loadout: "sword_shield", axe: "parta", build: "hoikka" },
     { character: "pohja", loadout: "sword", axe: "karjala", build: "tanakka" },
     { character: "pohja", loadout: "spear", build: "hoikka" },
+    { character: "pohja", loadout: "spear", leafSpear: true, build: "tanakka" },
     { character: "pohja", loadout: "sword", build: "hoikka" },
     { character: "pohja", loadout: "sword" },
   ];

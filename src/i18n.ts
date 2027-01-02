@@ -741,6 +741,7 @@ const FI = {
   "loadout.spear.desc": "Pitkä ulottuma ja vain pisto. Ei osu aivan lähelle.",
   "weapon.sword": "Miekka",
   "weapon.spear": "Keihäs",
+  "weapon.leafSpear": "Lehtikeihäs",
   "weapon.staff": "Kävelysauva",
   "weapon.dagger": "Tikari",
 
@@ -1856,6 +1857,7 @@ const EN = {
   "loadout.spear.desc": "Long reach and thrusts only. Cannot hit at very close range.",
   "weapon.sword": "Sword",
   "weapon.spear": "Spear",
+  "weapon.leafSpear": "Leaf-bladed spear",
   "weapon.staff": "Walking staff",
   "weapon.dagger": "Dagger",
 

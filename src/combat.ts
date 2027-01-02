@@ -320,7 +320,7 @@ export const ENEMY_AI = {
 };
 
 export type Loadout = "sword" | "sword_shield" | "spear";
-export type WeaponId = "sword" | "spear" | "sky_iron_sword" | "taatto_needle" | "axe" | "staff" | "dagger";
+export type WeaponId = "sword" | "spear" | "sky_iron_sword" | "taatto_needle" | "axe" | "staff" | "dagger" | "leaf_spear";
 /** Iskun suunta: ylälyönti, sivallus sivulta tai pisto suoraan eteen. */
 export type StrikeStyle = "overhead" | "slash" | "thrust";
 export type StrikeWeight = "light" | "heavy";
@@ -398,6 +398,13 @@ export const WEAPONS: Record<WeaponId, WeaponDef> = {
     id: "spear", name: t("weapon.spear"), damage: 0.9, reach: 1.0, lunge: 0.3, minRange: 1.3, slowness: 1.35,
     styles: { thrust: 1.3 }, blockArc: Math.PI / 4, shieldWear: 1, strikeStamina: 2,
   },
+  // Lehtikeihäs (lehtikeihas.glb): 1,74 m pitkä yhden käden keihäs, jonka ote on vastapainorenkaan ansiosta lähellä
+  // perää. Pistossa kärki on 1,67 m hahmon keskeltä (pitkä keihäs 2,15 m, miekka 1,26 m), ja isku on miekan nopeuksinen.
+  // Vahinko on lähitaisteluaseiden pienin (omistaja 2027-01-02): etuna on ulottuma, ei voima.
+  leaf_spear: {
+    id: "leaf_spear", name: t("weapon.leafSpear"), damage: 0.58, reach: 0.45, lunge: 0.15, minRange: 0.7, slowness: 1,
+    styles: { thrust: 1 }, blockArc: Math.PI / 4, shieldWear: 1, strikeStamina: 0,
+  },
   // Taivaanrautamiekka: sama miekka (sama malli, iskut ja kantama), mutta taivaan raudasta takoen
   // 30 % tehokkaampi. Mitattava ero perusmiekkaan on vain vahingossa (ks. combat.test.ts).
   sky_iron_sword: {
@@ -467,10 +474,11 @@ export function recoveredShieldHp(hp: number, baseline: number): number {
 
 /**
  * Aseen määrittely varustuksesta. `skyIron` vaihtaa miekan taivaanrautamiekaksi ja `axe` kirveeksi.
- * Kirves on yhden käden ase kuten miekka, joten varustus on silloin "sword" tai "sword_shield". Keihäs ei muutu.
+ * Kirves on yhden käden ase kuten miekka, joten varustus on silloin "sword" tai "sword_shield". Keihään vaihtaa
+ * vain `leaf`, joka tekee siitä lehtikeihään.
  */
-export function weaponOf(loadout: Loadout, skyIron = false, axe = false, needle = false): WeaponDef {
-  if (loadout === "spear") return WEAPONS.spear;
+export function weaponOf(loadout: Loadout, skyIron = false, axe = false, needle = false, leaf = false): WeaponDef {
+  if (loadout === "spear") return leaf ? WEAPONS.leaf_spear : WEAPONS.spear;
   if (axe) return WEAPONS.axe;
   if (needle) return WEAPONS.taatto_needle;
   return skyIron ? WEAPONS.sky_iron_sword : WEAPONS.sword;
