@@ -1,5 +1,6 @@
 import { initXpHud } from "./engine/hud";
 // Nykyisen Three.js-pelin käynnistys. Moduuli ladataan dynaamisesti vain 3D-reitillä.
+import { identifyDrummer } from "./map/storySites";
 import { LOUHI_CAIRN_ID } from "./map/sites";
 import type { AppRoute } from "./app/route";
 import { VERSION } from "./version";
@@ -203,6 +204,7 @@ export function initScene3d(route: Extract<AppRoute, { mode: "scene" }>) {
   initHomecomingMenu();
   initDebug();
   initWorldConsole();
+  if (route.returnToMap && ARENA === "cairnfield" && cairnState.louhiHere) campaignStore().update(identifyDrummer);
   worldRuntime().post({ type: "scene.entered", sceneId: ARENA });
   if (route.returnToMap && ARENA === "yard" && !siteInstance.archer) campaignStore().update(markFarmVisited);
   requestAnimationFrame(frame);

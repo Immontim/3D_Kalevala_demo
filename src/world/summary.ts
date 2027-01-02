@@ -54,6 +54,7 @@ export function describeCondition(cond: Condition, data: WorldData): string {
     ].filter(Boolean).join("")}`;
     case "siteExists": return `karttapaikka "${cond.siteId}" on tässä tallennuksessa`;
     case "siteKnown": return `karttapaikka "${cond.siteId}" on pelaajan tiedossa`;
+    case "merchantDrumTip": return "polun kauppias kuuli rummun tuntemattomalta kalmistolta";
     case "merchantDirectionAvailable": return cond.destination === "farm"
       ? "kauppias tietää maatilan, eikä pelaaja tunne vielä kumpaakaan maatilaa"
       : "kauppias tietää markkinapaikan";

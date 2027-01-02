@@ -136,7 +136,7 @@ describe("uusi juonikokonaisuus aidosta uudesta matkasta", () => {
     give("pohja_charm");
     const charm = choose(talk(), "give-charm").next!;
     expect(store.get().player.inventory.stacks.some((s) => s.itemId === "pohja_charm")).toBe(false);
-    choose(charm, "ask-song");
+    choose(choose(charm, "ask-spell").next!, "ask-song");
     expect(store.get().world.knownSiteIds).toContain("cairn-b");
     choose(talk("uhrikivi", "cairnfield"), "offer");
     expect(store.get().engine.flags["offering.made"]).toBe(true);
@@ -211,6 +211,7 @@ describe("uusi juonikokonaisuus aidosta uudesta matkasta", () => {
     const { store, give, talk, choose, wound, lesson } = setup();
     give("pohja_charm");
     choose(talk(), "give-charm");
+    choose(talk(), "ask-spell");
     choose(talk(), "ask-song");
     give("hare_meat", 2);
     choose(talk("uhrikivi", "cairnfield"), "offer");

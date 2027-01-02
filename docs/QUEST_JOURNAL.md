@@ -32,10 +32,15 @@ flowchart TD
     fight --> show["Emäntä voi neuvoa rannalle noitakalun nähtyään"]
     fight --> charm["Anna noitakalu tietäjälle rannalla"]
     show --> charm
-    charm --> request["Pyydä Pohjolan unta. Tietäjä neuvoo uhrikalmistolle."]
+    charm --> advice["Kerro Louhesta, jos tiedät hänet, tai kysy neuvoa loitsijaa vastaan."]
+    advice --> request["Pyydä Pohjolan unta. Tietäjä neuvoo uhrikalmistolle."]
     request --> offer["Uhraa kaksi lihaa kuppikivelle"]
     offer --> sleep["Palaa tietäjän luo ja opi Pohjolan uni"]
-    sleep --> louhi["Laula Louhen kalmistolla hänen kuuluvillaan"]
+    sleep --> hunt["Etsi loitsija, jos paikka ei vielä ole tiedossa. Laulu ei paljasta paikkaa."]
+    hunt -->|Tutki karttaa| louhi
+    hunt -->|Kysy vangilta leiristä vihjeleirivoiton jälkeen| louhi
+    hunt -->|Kysy kulkukauppiaalta kuulumisia| drum["50 %: rumpu neuvoo vanhan kalmiston. Käy tunnistamassa soittaja."]
+    drum --> louhi["Laula Louhen kalmistolla hänen kuuluvillaan"]
     louhi --> camp["Louhi väistyy ja vainolaisten pääleiri paljastuu"]
     louhi --> fury["Valinnainen: tietäjä neuvoo käräjäkiville oppimaan Vihan Vimman"]
     fury --> camp
@@ -140,11 +145,11 @@ Kokeile ensin lokia uudella matkalla. Suorita sitten alla oleva koodi kartan sel
 | Tarkistus | Odotettu tulos |
 | --- | --- |
 | Avaa uuden matkan kartta ennen yllä olevan lähtötilanteen lataamista. Kutista loki napista ja avaa uudestaan `L`:llä. | Loki on valmiiksi auki ja näyttää tyhjän tilan. Kartta pysyy näkyvissä ja lokin voi avata uudelleen hiirellä tai näppäimistöllä. |
-| Avaa ranta `Enter`:llä ja aloita 3D-kohtaus. Puhu tietäjälle, anna noitakalu ja pyydä Pohjolan unta. Kuittaa vastaus ja avaa loki `L`:llä. | Tietäjän uhripyyntö ilmestyy heti, teksti kertoo kahdesta lihasta ja ikonissa on kohdekalmisto. |
+| Avaa ranta `Enter`:llä ja aloita 3D-kohtaus. Puhu tietäjälle, anna noitakalu, kysy loitsijasta ja pyydä Pohjolan unta. Kuittaa vastaus ja avaa loki `L`:llä. | Tietäjän uhripyyntö ilmestyy heti, teksti kertoo kahdesta lihasta ja ikonissa on kohdekalmisto. |
 | Paina paikkaa 3D-lokissa. Palaa sitten kartalle ja valitse sama ikoni kartan lokista. | 3D-lokissa paikka on pelkkä merkintä, eikä painallus tee mitään. Kartalla ikoni näyttää oikean kalmiston oranssilla noin 8 sekuntia. Kamera viipyy kohteessa 3 sekuntia ja liukuu sitten sankarin luo. Sankari, kalenteri ja kylläisyys pysyvät samoina. Tarkista tarvittaessa `__map.state.world.x`, `.y`, `.worldMinutes` ja `__map.state.player.satiety`. |
 | Lataa karttasivu uudestaan ja avaa loki. Vaihda asetuksista englanniksi. | Sama uhripyyntö näkyy tallennuksesta ja kääntyy englanniksi. |
 | Kokeile leveää näkymää sekä 1280 × 720- ja 1024 × 600 -näkymiä. | Leveällä ruudulla lokilla on oma sarake oikealla. Kapeammalla se kelluu oikeassa reunassa ja kutistuu kohdekuvaketta painettaessa. Teksti, ikoni ja kutistusnappi mahtuvat ilman vaakavieritystä. Kartalla voi liikkua lokin ollessa auki. |
-| Käy uhrikalmistolla, anna kuppikivelle kaksi lihaa ja avaa loki. Palaa tietäjälle ja opettele laulu. | Uhrin jälkeen seuraava askel on paluu rannalle. Onnistuneen harjoituksen jälkeen kohde vaihtuu Louhen kalmistoon. |
+| Käy uhrikalmistolla, anna kuppikivelle kaksi lihaa ja avaa loki. Palaa tietäjälle ja opettele laulu. | Uhrin jälkeen seuraava askel on paluu rannalle. Ilman aiempaa vihjettä loki kehottaa etsimään loitsijaa ilman kohdetta. Kysy kulkukauppiailta kuulumisia tai vangilta leirin paikkaa. Rumpu mainitsee vain kalmiston, vanki myös Louhen. Kummastakin saat kohteen kartalle. |
 | Tutki tyhjä vihjeleiri tai kuluta sarviretkeltä varattu apaja saamatta sarvia. | Poistuneen paikan ikoni katoaa. Uusi leiri tai korvaava harju näkyy vasta uuden vihjeen saatua. |
 
 Rannan tietäjän paikan näkee tarvittaessa 3D-konsolista komennolla `__world.lake.people`. Kartalla oranssi kestää yhtä kauan kuin paluussa näkyvä uusi paikkavihje. Mittaa aika kuvasta ikonipainalluksesta siihen, kun hehku katoaa.

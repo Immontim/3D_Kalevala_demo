@@ -10,6 +10,7 @@ export function restoreStoryKnowledge(state: CampaignState): CampaignState {
   }
   if (engine.flags["sage.offeringAsked"] || engine.flags["offering.made"] || engine.flags["song.sleep.learned"]) {
     engine = withFlag(engine, "sage.charmSeen", true);
+    engine = withFlag(engine, "sage.advicePending", false);
   }
   return engine === state.engine ? state : { ...state, engine };
 }

@@ -205,7 +205,7 @@ export function updateChoice() {
   }
 }
 
-/** Aloittaa tietäjän opettaman laulun harjoituksen. Harjoituksen päätyttyä dialogi avautuu uudelleen. */
+/** Aloittaa tietäjän opettaman laulun harjoituksen. */
 export function startLesson(id: SongId, lesson: SongLesson) {
   startSong(id, lesson);
 }
@@ -357,7 +357,7 @@ export function closeSong(instant = false) {
 
 /**
  * Opetus päättyy: tulos lähetetään moottorille (`song.performed`, lesson), jonka sääntö antaa
- * laulun lipulla. Sen jälkeen tietäjän dialogi avataan uudelleen (onnistuessa "opetettu"-solmu).
+ * laulun lipulla.
  */
 export function endLesson(id: SongId, lesson: SongLesson, success: boolean, hits: number) {
   closeSong();
@@ -365,8 +365,8 @@ export function endLesson(id: SongId, lesson: SongLesson, success: boolean, hits
   g.encounter.onLessonEnd?.(id);
   const posted = worldRuntime().post({ type: "song.performed", songId: id, context: "lesson", success, hits, sceneId: ARENA });
   const messages = posted.result.messages;
-  // Dialogi ensin: sen avaus tyhjentää ruudun viestin, joten tulos näytetään vasta sen jälkeen.
-  talkTo(lesson.npcId, lesson.name);
+  // Parannuslaululla on oma tulosviesti. Tietäjän tervehdys voi koskea aivan eri oppituntia.
+  if (id !== "heal") talkTo(lesson.npcId, lesson.name);
   if (!posted.saved) showMsg(t("dialogue.saveFailed"), "", 2);
   else if (messages.length) showWorldMessages(messages, 2.6);
   else showMsg(t("song.lesson.failed"), t("song.lesson.failedSub"), 2.2);
