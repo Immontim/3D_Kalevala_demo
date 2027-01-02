@@ -15,6 +15,7 @@ describe("taistelun äänien valinta", () => {
     expect(blockSound("axe", "sword")).toBe("metal");
     expect(blockSound("dagger", "sky_iron_sword")).toBe("metal");
     expect(blockSound("spear", "sword")).toBe("metalOnWood");
+    expect(blockSound("leaf_spear", "sword")).toBe("metalOnWood");
   });
 
   it("osuma erottaa viillon, piston ja tylpän iskun", () => {
@@ -27,6 +28,7 @@ describe("taistelun äänien valinta", () => {
   it("huitaisun ääni seuraa asetta", () => {
     expect(swingSound("sword", "slash")).toBe("blade");
     expect(swingSound("spear", "thrust")).toBe("thrust");
+    expect(swingSound("leaf_spear", "thrust")).toBe("thrust");
     expect(swingSound("axe", "overhead")).toBe("axe");
     expect(swingSound("sword", "bash")).toBe("axe");
   });

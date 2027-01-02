@@ -304,7 +304,7 @@ function heroStrikesBear(att: Actor): boolean {
   }
   if (!best) return false;
   const heavy = att.attack.weight === "heavy";
-  const spear = att.weapon.id === "spear" && att.attack.kind !== "bash";
+  const spear = (att.weapon.id === "spear" || att.weapon.id === "leaf_spear") && att.attack.kind !== "bash";
   const dmg = meleeBoarDamage(att.weapon.id as Exclude<WeaponId, "staff" | "dagger">, heavy, att.attack.kind === "bash");
   const result = damageBear(b, dmg, heavy || spear);
   emitBlood(best.point, heavy ? 26 : 16, 2.4);

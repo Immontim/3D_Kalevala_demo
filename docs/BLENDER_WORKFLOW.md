@@ -198,6 +198,11 @@ for o in [o for o in bpy.data.objects if o.type == 'MESH' and o.data.materials]:
         print("SUUNTA", o.name, m.name, "ulos", sum(a and not b for a, b in ps), "sisään", sum(b and not a for a, b in ps))
 ```
 
+### Kun säde ei osu mihinkään
+
+`ray_cast` palauttaa hiljaa `None`, jos verkko on tyhjä tai väärin rajattu. Keihässoturin tukka jäi siksi päälaen alle kahden
+kierroksen ajan. Tarkista kohdeverkon koko `assert`illa äläkä korvaa puuttuvaa osumaa vakiolla.
+
 ### three.js-testisivu
 
 Tallenna väliaikaisesti projektin juureen nimellä `_glb_check.html`, avaa dev-palvelimelta

@@ -8,8 +8,9 @@ export type HitSound = "cut" | "stab" | "blunt";
 export type BlockSound = "metal" | "metalOnWood" | "wood";
 export type SwingSound = "blade" | "thrust" | "axe";
 
+const isSpear = (weapon: WeaponId | null) => weapon === "spear" || weapon === "leaf_spear";
 // Keihäällä ja sauvalla torjutaan puuvarrella.
-const isShaft = (weapon: WeaponId) => weapon === "spear" || weapon === "staff";
+const isShaft = (weapon: WeaponId) => isSpear(weapon) || weapon === "staff";
 
 export function hitSound(weapon: WeaponId, kind: AttackKind): HitSound {
   if (kind === "bash" || weapon === "staff") return "blunt";
@@ -18,7 +19,7 @@ export function hitSound(weapon: WeaponId, kind: AttackKind): HitSound {
 
 /** Hyökkääjä null = eläimen käpälä, jossa ei ole metallia. */
 export function blockSound(attacker: WeaponId | null, defender: WeaponId): BlockSound {
-  if (!isShaft(defender)) return attacker === "staff" ? "wood" : attacker === "spear" ? "metalOnWood" : "metal";
+  if (!isShaft(defender)) return attacker === "staff" ? "wood" : isSpear(attacker) ? "metalOnWood" : "metal";
   return attacker === null || attacker === "staff" ? "wood" : "metalOnWood";
 }
 

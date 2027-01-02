@@ -10,6 +10,7 @@ import isantaUrl from "../assets/isanta.glb?url";
 import pohjaDressUrl from "../assets/pohja_dress.glb?url";
 import kirveetUrl from "../assets/kirveet.glb?url";
 import tikariUrl from "../assets/tikari.glb?url";
+import lehtikeihasUrl from "../assets/lehtikeihas.glb?url";
 import glovesUrl from "../assets/gloves.glb?url";
 import shoesUrl from "../assets/shoes.glb?url";
 import heroTunicUrl from "../assets/hero_tunic.glb?url";
@@ -362,6 +363,8 @@ export interface FighterLook {
   tunic?: PohjaTunic;
   /** Yhden käden ase on kirves miekan sijaan (varustus "sword" tai "sword_shield"); keihään kanssa ei vaikuta. */
   axe?: AxeModel;
+  /** Varustuksen "spear" keihäs on lyhyt ja leveäteräinen lehtikeihäs (assets/lehtikeihas.glb). */
+  leafSpear?: boolean;
   /**
    * Matkaväen vartalo (matkavaki.json). Varustuksella "spear" hän taistelee kävelysauvalla keihään ottein,
    * muuten sauva jätetään pois ja käteen tulee tikari (`dagger`) tai ei mitään (`unarmed`).
@@ -1084,16 +1087,17 @@ export class Fighter {
     const axe = !spear && !!look.axe;
     const dagger = !spear && !axe && !!look.dagger;
     const staff = spear && !!look.traveller;
+    const leaf = spear && !staff && !!look.leafSpear;
     // Iskun vana: miekalla koko terä, kirveellä vain pää (0,6 m otteesta), keihäällä kärki, tikarilla lyhyt terä.
-    this.bladeBase.position.z = staff ? 0.85 : spear ? 1.22 + SPEAR_SLIDE : axe ? 0.45 : dagger ? DAGGER_BLADE[0] : 0.12;
-    this.bladeTip.position.z = staff ? STAFF_TIP : spear ? 1.52 + SPEAR_SLIDE : axe ? 0.69 : dagger ? DAGGER_BLADE[1] : 0.8;
+    this.bladeBase.position.z = staff ? 0.85 : leaf ? LEAF_BLADE[0] + SPEAR_SLIDE : spear ? 1.22 + SPEAR_SLIDE : axe ? 0.45 : dagger ? DAGGER_BLADE[0] : 0.12;
+    this.bladeTip.position.z = staff ? STAFF_TIP : leaf ? LEAF_BLADE[1] + SPEAR_SLIDE : spear ? 1.52 + SPEAR_SLIDE : axe ? 0.69 : dagger ? DAGGER_BLADE[1] : 0.8;
     this.weapon.add(this.bladeBase, this.bladeTip);
     // Vartalo voi tulla omasta tiedostostaan (naissankari, Pohjan tanakka ja hoikka).
     const bodyUrl = look.traveller?.url ?? (look.female ? villagersFUrl : look.character === "pohja" && look.build ? POHJA_URLS[look.build] : look.character === "isanta" ? isantaUrl : null);
     // Sankarin nahkakengät tulevat omasta tiedostostaan (shoes.glb: kengat_hero / kengat_f).
     const shoes = look.character === "hero" && look.shoes !== false;
-    // Kirveet ja tikari tulevat omista tiedostoistaan samaan kohtaan (yhden käden aseen malli).
-    const handWeaponUrl = axe ? kirveetUrl : dagger ? tikariUrl : null;
+    // Kirveet, tikari ja lehtikeihäs tulevat omista tiedostoistaan samaan kohtaan.
+    const handWeaponUrl = axe ? kirveetUrl : dagger ? tikariUrl : leaf ? lehtikeihasUrl : null;
     const maleHero = look.character === "hero" && !look.female && !look.traveller;
     const heroine = look.character === "hero" && !!look.female && !look.traveller && !!look.heroBody2;
     const pilot = look.heroShield2 && (maleHero || heroine) && this.hasShield;
@@ -1373,8 +1377,9 @@ export class Fighter {
     if (traveller && !staffModel) clone.getObjectByName("kavelysauva")?.removeFromParent();
     // Tikarilla on miekan kehys (ote origossa, terä +z), joten se vaihtuu suoraan miekan tilalle.
     const daggerModel = this.look.dagger && this.look.loadout !== "spear" ? axeSource?.getObjectByName("tikari")?.clone(true) : undefined;
+    const leafModel = this.look.leafSpear && this.look.loadout === "spear" && !traveller ? axeSource?.getObjectByName("lehtikeihas")?.clone(true) : undefined;
     const weaponModel = this.look.unarmed ? undefined
-      : axeModel ?? staffModel ?? daggerModel ?? equip[weaponName] ?? equip[this.look.loadout === "spear" ? "spear" : "sword"];
+      : axeModel ?? staffModel ?? daggerModel ?? leafModel ?? equip[weaponName] ?? equip[this.look.loadout === "spear" ? "spear" : "sword"];
     const skyIronFallback = this.look.skyIron && weaponName !== weaponModel?.name;
     if (weaponModel) {
       if (!staffModel) weaponModel.position.set(0, 0, this.look.loadout === "spear" ? SPEAR_SLIDE : 0);
@@ -3464,6 +3469,8 @@ const FOREARM_TWIST = 0.85;
 const SPEAR_SLIDE = 0.3;
 /** Tikarin terä otteesta (m): alku ja kärki iskun vanaa varten (assets/tikari.glb: terä 0,064–0,300). */
 const DAGGER_BLADE = [0.07, 0.3] as const;
+/** Lehtikeihään terä otteesta (m): alku ja kärki (assets/lehtikeihas.glb, ote painopisteessä). */
+const LEAF_BLADE = [0.773, 1.035] as const;
 /** Kävelysauvan liuku taistelussa (m): malli ulottuu otteesta 0,97 m alas ja 0,51 m ylös. */
 const STAFF_SLIDE = 0.57;
 const STAFF_TIP = 0.51 + STAFF_SLIDE;

@@ -264,6 +264,23 @@ describe("aseet ja iskut parametreina", () => {
     expect(weaponOf("spear")).toBe(spear);
     expect(weaponOf("sword_shield")).toBe(sword);
   });
+  it("lehtikeihäs: vain pisto, lyhyempi ja nopeampi kuin pitkä keihäs, pidempi kuin miekka ja aseista kevyin", () => {
+    const leaf = WEAPONS.leaf_spear;
+    expect(weaponOf("spear", false, false, false, true)).toBe(leaf);
+    expect(weaponOf("sword", false, false, false, true)).toBe(sword);
+    expect(styleFor(leaf, "slash")).toBe("thrust");
+    for (const weight of ["light", "heavy"] as const) {
+      const mine = makeAttack(leaf, "thrust", weight), long = makeAttack(spear, "thrust", weight), blade = makeAttack(sword, "thrust", weight);
+      expect(mine.range).toBeLessThan(long.range);
+      expect(mine.range).toBeGreaterThan(blade.range);
+      expect(mine.minRange).toBeLessThan(long.minRange);
+      expect(mine.timing.windup).toBeLessThan(long.timing.windup);
+      for (const other of Object.values(WEAPONS)) {
+        if (other === leaf) continue;
+        for (const style of STYLES) if (other.styles[style]) expect(mine.damage).toBeLessThan(makeAttack(other, style, weight).damage);
+      }
+    }
+  });
   it("kirves: lyhyempi, hitaampi ja raskaampi kuin miekka, ei pistoa, kuluttaa kilpeä enemmän", () => {
     const axe = WEAPONS.axe;
     expect(weaponOf("sword", false, true)).toBe(axe);

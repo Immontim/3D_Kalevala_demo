@@ -6,10 +6,14 @@ Kanoninen Blender-mallien ja asset-putkien nykytila. Pidä tämä alle noin
 
 ## Nykytila
 
-2026-12-31 · pohja main `d4c1c70` · `codex/kalevalan-uni` · tarkista `git fetch origin` ja `git merge-base --is-ancestor HEAD origin/main`.
+2027-01-02 · pohja main `64ccb0b` · `claude/keihassoturi` · tarkista `git fetch origin` ja `git merge-base --is-ancestor HEAD origin/main`.
 
+- **Keihässoturi** malli valmis, ei pelissä, omistaja ei nähnyt. `keihassoturi.py` → `keihassoturi.glb` (5,3 Mt, 10 s). Solmut, vaihdettavat osat ja
+  värit skriptin alussa. 1,76 m, tunikassa 39 000 ja panssarissa 51 000 kolmiota. Tukan väri vaatii `K_hair`in **ja** `K_scalp`in. `hero_*.py`:n muutos voi
+  pysäyttää ajon. Kuvat `keihassoturi_preview.py`. Viat: miekan sivalluksessa käsivarsi painuu panssariin.
+- **Lehtikeihäs** `lehtikeihas.py` → `lehtikeihas.glb` (2 084 kolmiota): 1,74 m, ote lasketussa painopisteessä, kärki +1,035 m, perä −0,705 m, varsi Ø 23,6 mm.
 - **Väinämöinen** valmis, ei deployattu. `char_vainamoinen.py -- build` ja `-- verify movie` OK, 59 169 kolmiota. `assets-src/vainamoinen/` sisältää blendin ja hyväksytyt 2D-verrokit. Kantele solmuun `mount_kantele`, ilman soitinta vain `istuu`.
-  Hylättiin polvien, hiusten ja helman läpimenot sekä hartioiden porrastus. Tarkastaja hyväksyi E2:n. 605 ruudussa sormi enintään 0,72 mm kieleen. Lähikuva ja liike katsottu, omistajan testi puuttuu.
+  Omistajan testi puuttuu.
 - `unisienet.py` → `unisienet.glb`, 2 376 kolmiota.
 
 - **Sankarien rengaspaidat** (pelissä v10.40). `hero_mail.py -- m|f` → `hero_mail.glb` (1,1 Mt), `hero_f_mail.glb` (1,0 Mt), noin 20 s. Osat `_shirt` (5 560),
@@ -25,7 +29,7 @@ Kanoninen Blender-mallien ja asset-putkien nykytila. Pidä tämä alle noin
 - **Vanha isäntä** (pelissä v10.37). `isanta.py` → `isanta.glb` (6,2 Mt, 105 000 kolmiota, noin 10 s; vertailu
   `isanta_preview.py -- isanta|hero [näkymä] [eteen|ylös|sivulle]`). Pää, tukka ja tunika tulevat hero-skripteistä nimetyillä
   korvauksilla (`variant`), joten muutos `hero_face.py`:hyn tai `hero_tunic.py`:hyn voi pysäyttää ajon. Taistelunyrkit lisää peli
-  (`hero_grip_shield`). Tarkastaja hyväksyi viidennellä kierroksella; hylkäyssyyt olivat liivin kädentie, avoin ote ja ranne liivin sisällä.
+  (`hero_grip_shield`).
 - **Palanut maatila** `farmruin.py` → `farmruin.glb` (2,1 Mt): `talo_palanut`, `aitta_palanut`, `aita_rikki`, `aita_palanut`, `sikolatti_rikki`.
 
 - **Pääleiri** (pelissä v10.32). `paaleiri.py` → `paaleiri.glb` (4,7 Mt, taustalla noin 30 s; 15 solmua, mitat ja törmäykset
@@ -205,5 +209,6 @@ nuoli (`src/hunt/models.ts`:n korvikkeet) odottavat.
 
 ## Ei vielä aloiteta
 
+- Keihässoturin yhden käden keihäsliikkeet tehdään omana työnään, kun omistaja on hyväksynyt mallin.
 - Kuvakortti-impostorit (useita kulmia) tai uudet LOD-tasot ennen kuin omistaja on mitannut FPS:n peliläppärillä.
 - Uudet kyläläisleikkeet ennen kuin ensimmäiset on kokeiltu pelissä (markkinat ja puhuteltu kyläläinen).
