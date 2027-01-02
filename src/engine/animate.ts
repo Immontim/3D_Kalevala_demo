@@ -2,7 +2,8 @@
 import * as THREE from "three";
 import { COMBAT, blockPoseRate } from "../combat";
 import { GESTURE_TIME, POSES, gesturePose } from "../fighter";
-import { groundHeight } from "../world";
+import { groundHeight, groundSurface } from "../world";
+import { alignWoundGround } from "../woundGround";
 import { Actor, bogged } from "./actor";
 import { choosing, songState } from "./song";
 import { isAlly } from "./allies";
@@ -83,10 +84,9 @@ export function syncVisual(a: Actor, dt: number) {
   }
   a.pos.y = groundHeight(a.pos.x, a.pos.z);
   f.root.position.copy(a.pos);
-  f.root.rotation.y = a.yaw;
+  f.root.rotation.set(0, a.yaw, 0);
   const { pose, rate } = targetPose(a);
   // Väistö on askel: jalat astuvat (Fighter.setSidestep), eikä koko hahmoa enää kallisteta.
-  f.root.rotation.z = 0;
   f.setSidestep(a.state === "dodge" ? Math.min(1, a.stateTime / COMBAT.dodgeTime) : null, a.dodgeDir, COMBAT.dodgeDistance);
   // Vyötäisiin asti; rimpuilu keinuttaa vartaloa.
   const sinkTarget = bogged(a) ? 0.82 + 0.04 * Math.sin(a.rootTime * 4.2) : 0;
@@ -97,6 +97,7 @@ export function syncVisual(a: Actor, dt: number) {
   const striking = a.state === "windup" || a.state === "release" || a.state === "recovery";
   f.setStrike(striking ? a.attack.kind : null, striking ? a.state as "windup" | "release" | "recovery" : undefined, a.stateTime, a.timing, a.extraRecovery);
   f.animate(pose, rate, dt, a.moveSpeed, sneaking);
+  if (f.tendingWound) alignWoundGround(f.root, a.yaw, f.woundPoseTime, groundSurface);
   // Vihollisen terä hehkuu noston aikana: ajoitusvihje.
   const glow = a !== g.player && !isAlly(a) && a.state === "windup" ? Math.min(1, a.stateTime / a.timing.windup) : 0;
   f.setGlow(glow * (a.attack.weight === "heavy" ? 1.5 : 0.9));

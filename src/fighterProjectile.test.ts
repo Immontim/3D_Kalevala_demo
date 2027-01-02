@@ -62,6 +62,70 @@ async function readyLook(look: FighterLook): Promise<Fighter> {
   return fighter;
 }
 
+describe("haavoittuneen vaatteet", () => {
+  const looks: FighterLook[] = [
+    { character: "kulkukauppias", loadout: "spear" },
+    { character: "matkamies", loadout: "sword", dagger: true },
+    { character: "matkanainen", loadout: "sword", unarmed: true },
+    { character: "isanta", loadout: "spear" },
+    { character: "urho", loadout: "sword" },
+  ];
+  it.each(looks)("$character – helma laskeutuu reisille ja palautuu noustessa", async (look) => {
+    const id = look.character;
+    const traveller = id === "urho" || id === "isanta" ? undefined : {
+      url: `${id}.glb`,
+      dress: () => ({ dispose() {} }),
+    };
+    const f = await readyLook({ ...look, traveller });
+    f.setEquipmentCarry(true, false, false);
+    const weaponVisible = () => {
+      let visible = false;
+      f.root.traverseVisible(o => { if (/^(kavelysauva|tikari|spear|sword)$/.test(o.name)) visible = true; });
+      return visible;
+    };
+    expect(weaponVisible()).toBe(!look.unarmed);
+    const name = id === "urho" ? "urho_asu_1" : id === "isanta" ? "char_isanta_1" : `char_${id}_helma_1`;
+    const mesh = f.root.getObjectByName(name) as SkinnedMesh;
+    const original = mesh.geometry, keys = mesh.morphTargetInfluences;
+    const pose = (pose: Parameters<Fighter["setWoundPose"]>[0], frames: number) => {
+      f.setWoundPose(pose);
+      for (let i = 0; i < frames; i++) f.animate(POSES.guard, 8, 1 / 30, 0);
+      f.root.updateMatrixWorld(true);
+    };
+    const lap = () => {
+      const bounds = new Box3(), v = new Vector3();
+      const p = original.getAttribute("position");
+      for (let i = 0; i < p.count; i++) {
+        // Rajaa vyön yläpuoli ja hihat pois myös yhtenäisestä tunikasta.
+        if (p.getY(i) > 0.79 || p.getZ(i) < 0.1) continue;
+        mesh.getVertexPosition(i, v).applyMatrix4(mesh.matrixWorld);
+        bounds.expandByPoint(v);
+      }
+      return bounds;
+    };
+    pose("sit", 42);
+    f.setEquipmentCarry(false, false, false);
+    f.setEquipmentCarry(true, false, false);
+    expect(weaponVisible()).toBe(false);
+    const folded = mesh.geometry;
+    expect(folded).not.toBe(original);
+    expect(lap().max.y).toBeLessThan(0.44);
+    const wrist = f.root.getObjectByName("hand_R")!.getWorldPosition(new Vector3());
+    expect(wrist.y).toBeGreaterThan(0.36);
+    pose("lie", 30);
+    expect(lap().max.y).toBeLessThan(0.33);
+    expect(mesh.geometry).toBe(folded);
+    pose(null, 70);
+    expect(f.tendingWound).toBe(false);
+    expect(weaponVisible()).toBe(!look.unarmed);
+    expect(mesh.geometry).toBe(original);
+    expect(mesh.morphTargetInfluences).toBe(keys);
+    pose("dead", 40);
+    expect(weaponVisible()).toBe(false);
+    expect(lap().max.y).toBeLessThan(0.33);
+  });
+});
+
 describe("vainolaisen antautuminen", () => {
   const looks: FighterLook[] = [
     { character: "pohja", loadout: "sword_shield", build: "tanakka", ringMail: true },

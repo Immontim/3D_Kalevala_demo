@@ -182,6 +182,14 @@ export function simulate(realDt: number) {
   if (g.prisoner) syncVisual(g.prisoner, dt);
   for (const a of g.departing) syncVisual(a, dt);
   for (const c of g.corpses) syncVisual(c.actor, dt);
+  const cover = world.woundCover;
+  if (cover) {
+    cover.reset();
+    for (const a of g.allies) cover.add(a.fighter.root, a.yaw, a.fighter.woundPoseTime);
+    for (const { actor: a } of g.corpses) {
+      if (a.wound) cover.add(a.fighter.root, a.yaw, a.fighter.woundPoseTime);
+    }
+  }
   if (advanceWorld) {
     updateHunt(dt);
     // Nuolen tai liittolaisen osumaa ei saa seurata pelaajan isku ennen arpaa.

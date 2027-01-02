@@ -33,6 +33,7 @@ import { dressFolk, loadFolkDress, type FolkDress } from "./folkDress";
 import { COMBAT, type AttackTiming, type Loadout, type StrikeStyle } from "./combat";
 import { SIDESTEP, sidestepPose } from "./sidestep";
 import { MERCY_MOTION, kneelingLeg, mercyPhase } from "./mercyMotion";
+import { woundCloth } from "./woundCloth";
 import { CombatStep, footRoll, toLocal, type StepFoot, type StepHome } from "./combatStep";
 import { SLASH_TRACK, StrikeClock, THRUST_TRACK, swingThrough, windowEase, type StrikeGroup, type StrikeKey, type StrikeStage } from "./strikeMotion";
 import { landedFoot, wetFootfall } from "./summerRain";
@@ -1061,9 +1062,11 @@ export class Fighter {
   private woundTime = 0;
   private collapse = 0;
   private woundGear: THREE.Object3D[] = [];
+  private hem?: ReturnType<typeof woundCloth>;
   private bloodPatch?: THREE.Object3D;
 
   get tendingWound() { return this.woundTime > 0; }
+  get woundPoseTime() { return this.woundTime; }
 
   setWoundPose(pose: "sit" | "lie" | "dead" | null) {
     this.wound = pose;
@@ -1123,6 +1126,7 @@ export class Fighter {
     this.bladeMats = [];
     this.shieldMats = [];
     this.travellerDress?.dispose();
+    this.hem?.dispose();
     this.glint?.material.dispose();
     this.body.traverse((o) => {
       const sk = o as THREE.SkinnedMesh;
@@ -1532,7 +1536,7 @@ export class Fighter {
   private syncSwordSkin() {
     if (!this.swordSkin) return;
     const { free, closed, both } = this.swordSkin;
-    const armed = this.meleeReady && !this.bowMode;
+    const armed = this.meleeReady && !this.bowMode && this.woundTime < 0.2;
     const shield = armed && !!both && this.hasShield && this.shieldReady;
     if (both) both.visible = shield;
     closed.visible = armed && !shield;
@@ -1544,7 +1548,7 @@ export class Fighter {
     if (!this.rig) return;
     if (this.weaponModel) {
       const mount = this.meleeReady ? this.weapon : this.look.loadout !== "spear" ? this.mountSheath : null;
-      this.weaponModel.visible = mount !== null && !this.weaponHidden;
+      this.weaponModel.visible = mount !== null && !this.weaponHidden && this.woundTime < 0.2;
       if (mount && this.weaponModel.parent !== mount) mount.add(this.weaponModel);
     }
     if (this.shieldModel) {
@@ -2654,11 +2658,11 @@ export class Fighter {
   }
 
   /** Sormet auki sen mukaan, kuinka paljon kämmen on auki (0 = nyrkki, 1 = suorat sormet). */
-  private applyFingers() {
+  private applyFingers(wound = 0) {
     for (const side of ["L", "R"] as const) {
       const f = this.fingers[side];
       if (!f) continue;
-      const open = this.handOpen[side];
+      const open = THREE.MathUtils.lerp(this.handOpen[side], side === "R" ? 0.55 : 0.72, wound);
       f.bones.forEach((b, i) => b.quaternion.copy(f.rest[i]).multiply(qA.setFromAxisAngle(Z_AXIS, FINGER_OPEN[i] * open)));
     }
   }
@@ -2774,10 +2778,17 @@ export class Fighter {
       if (t >= 0.2) this.weaponModel.visible = false;
       else this.applyEquipmentCarry();
     }
-    if (!t) return;
+    if (!t) {
+      this.hem?.dispose();
+      this.hem = undefined;
+      this.collapse = 0;
+      return;
+    }
     this.body.rotation.set(0, 0, 0);
     this.body.position.y = 0;
     const sit = smoothstep(t, 0.18, 1.3);
+    this.hem ??= woundCloth(this.body);
+    this.hem.set(smoothstep(sit, 0.25, 0.93));
     const lie = smoothstep(t, 1.3, 2.2);
     const limp = smoothstep(this.collapse, 0, 1);
     const breath = (1 - limp) * Math.sin(this.idleT * 3.8);
@@ -2801,14 +2812,24 @@ export class Fighter {
     put("neck", chest.clone().slerp(head, 0.5));
     put("head", head);
 
+    this.syncSwordSkin();
+    this.applyFingers(weight);
+    const skirt = this.look.character === "matkanainen";
     const shoulder = new THREE.Quaternion(), elbow = new THREE.Quaternion();
-    this.twoBone(ORIGIN, new THREE.Vector3(0.11, -0.255, thickBuild ? 0.245 : 0.2), new THREE.Vector3(-0.65, -1, -0.42), shoulder, elbow);
+    const { character } = this.look;
+    // Ranteen syvyys olkapäästä (m) ja kämmenen kääntö rintaa vasten (rad).
+    // Mitattu puetuilta hahmoilta. Paksu turkisliivi vaatii lisätilaa kädelle.
+    const [depth, turnPalm] = character === "kulkukauppias" ? [0.252, 0.743]
+      : character === "isanta" ? [0.243, 0.66]
+      : character === "urho" ? [0.214, 0.58]
+      : skirt ? [0.219, 0.71] : [0.198, 0.565];
+    this.twoBone(ORIGIN, new THREE.Vector3(0.09, -0.184, depth), new THREE.Vector3(-0.65, -1, -0.42), shoulder, elbow);
+    const palm = rot(0, turnPalm).multiply(elbow).premultiply(chest);
     shoulder.premultiply(chest).slerp(rot(-1.41, 0.1, -0.66), limp);
     elbow.premultiply(chest).slerp(rot(-1.78, 0.1, -0.66), limp);
     put("upper_arm_R", shoulder);
-    put("forearm_R", elbow.clone());
-    put("hand_R", elbow);
-    const skirt = this.look.character === "matkanainen";
+    put("forearm_R", elbow);
+    put("hand_R", palm.slerp(rot(-1.78, 0.1, -0.66), limp));
     const support = lerp((skirt ? 0.95 : 0.86) * sit, -1.2 - 0.19 * limp, lie);
     // Tukikäsi liukuu sivulle ennen kuin selkä laskeutuu maahan.
     const sweep = Math.sin(Math.PI * lie);
@@ -2826,10 +2847,10 @@ export class Fighter {
     this.rig.position.lerp(vTmp.set(0, height - this.hipsBase.y, -back), weight);
     for (const side of ["L", "R"] as const) {
       const left = side === "L";
-      const stretch = lerp(left || skirt ? 0.97 : 0.8, 0.99, lie);
+      const stretch = lerp(left || skirt ? 0.97 : 0.90, 0.99, lie);
       const z = lerp(back, (a + b) * stretch, smoothstep(sit, 0.45, 1));
       // Kantapää tarvitsee enemmän tilaa juuri ennen kuin jalkaterä nousee pystyyn.
-      const heel = skirt ? 0 : (left ? 0.006 : 0.022) * (1 - lie) * smoothstep(sit, 0.61, 0.84);
+      const heel = skirt ? 0 : (left ? 0.006 : 0.011) * (1 - lie) * smoothstep(sit, 0.61, 0.84);
       const y = height + this.hipJoint.y * Math.cos(hips) - this.footRestY + 0.012 * smoothstep(sit, 0.75, 1) - heel;
       const d = clamp(Math.hypot(y, z), 0.1, a + b - 0.001);
       const thigh = -Math.atan2(z, y) - Math.acos((a * a + d * d - b * b) / (2 * a * d));
