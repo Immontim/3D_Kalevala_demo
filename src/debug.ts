@@ -24,6 +24,7 @@ import { choosing, setSongPattern, slotEls, songState } from "./engine/song";
 import type { SongLane, SongPattern } from "./songLogic";
 import { songArcsDebug } from "./engine/songArcs";
 import { aim, fx, g, inputs } from "./engine/state";
+import { sceneLoadingDebug } from "./engine/sceneLoading";
 import { composer, renderer, scene, world } from "./engine/view";
 import { FALLEN, FighterLook, POSES } from "./fighter";
 import { t } from "./i18n";
@@ -48,6 +49,8 @@ export function initDebug() {
   // "enemy" tarkoittaa tässä vastustajaa, jota mittarit koskevat: lukittua tai lähintä.
   const d = { get enemy() { return focusEnemy(); } };
   (window as unknown as { __game: unknown }).__game = {
+    /** Latausvaiheen ajat ja aloituksen jälkeen ladatut mallit (`late`). */
+    get loading() { return sceneLoadingDebug(); },
     get weather() { return { ...world.environment }; },
     get progression() { return heroStats(campaignStore().get().player); },
     raiseLevel(level: number) {

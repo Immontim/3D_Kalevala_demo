@@ -83,11 +83,16 @@ function flushSaves() {
   }
 }
 
+const DEFENDER_LOOKS: Record<DefenderId, FighterLook> = {
+  isanta: { character: "isanta", loadout: "spear" }, urho: { character: "urho", loadout: "sword" },
+};
+const KOURANEN_LOOK: FighterLook = { character: "pohja", build: "kouranen", loadout: "sword", axe: "parta" };
+
 function spawnDefender(id: DefenderId): Defender {
   const spot = FARM_RAID_SPOTS[id];
   const at = world.collision.depenetrateDisc(spot.x, spot.z, 0.5);
   const actor = makeActor(
-    id === "isanta" ? { character: "isanta", loadout: "spear" } : { character: "urho", loadout: "sword" },
+    DEFENDER_LOOKS[id],
     new THREE.Vector3(at.x, groundHeight(at.x, at.z), at.z), 0, 0xd9c08a,
   );
   actor.name = t(id === "isanta" ? "folk.isanta" : "folk.urho");
@@ -184,7 +189,7 @@ let fireView: FireRunView | null = null;
 
 function beginVisit() {
   const { road } = FARM_RAID_SPOTS;
-  const actor = makeActor({ character: "pohja", build: "kouranen", loadout: "sword", axe: "parta" },
+  const actor = makeActor(KOURANEN_LOOK,
     new THREE.Vector3(road.x, groundHeight(road.x, road.z), road.z), 0, 0xff6a3a);
   actor.name = t("enemy.kouranen");
   actor.yaw = Math.PI;
@@ -297,6 +302,8 @@ function win() {
 }
 
 export const farmRaid: Encounter = {
+  cast: () => [...RAIDERS.map(({ rank: _rank, name: _name, ...look }) => look), KOURANEN_LOOK,
+    DEFENDER_LOOKS.isanta, ...(yardState.urhoSwordGiven ? [DEFENDER_LOOKS.urho] : [])],
   keepCorpses: true,
   get peaceful() { return over; },
   start() {

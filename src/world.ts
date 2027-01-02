@@ -3,7 +3,7 @@ import { setBloodLight, weatherBlood } from "./bloodLook";
 import { groundSampler } from "./woundGround";
 import { WoundCover } from "./woundCover";
 import type { Loadout } from "./combat";
-import { GLTFLoader, type GLTF } from "three/examples/jsm/loaders/GLTFLoader.js";
+import type { GLTF } from "three/examples/jsm/loaders/GLTFLoader.js";
 import forestUrl from "../assets/forest.glb?url";
 import forestLodUrl from "../assets/forest_lod.glb?url";
 import bushesUrl from "../assets/bushes.glb?url";
@@ -65,7 +65,11 @@ import matkanainenUrl from "../assets/matkanainen.glb?url";
 import kulkukauppiasUrl from "../assets/kulkukauppias.glb?url";
 import { travellerOutfit, travellerOutfitCount, type TravellerId } from "./travellerOutfit";
 import type { MarketGuests } from "./map/marketSeason";
-import { animalDebug, animalPose, clipVillager, dogGreetNext, folkBody, folkDebug, folkPath, equipVillagerSword, loadGltf, setFolkNav, spawnAnimal, spawnVillager, updateFolk, vanishVillager, villagerWorkState, type VillagerDef } from "./folk";
+import { keepsGrass, quality, QUALITY, thinned, type QualityLevel } from "./quality";
+import { loadGltfCopy } from "./modelCache";
+import viperUrl from "../assets/animals/kyy.glb?url";
+import suopursuUrl from "../assets/suopursu.glb?url";
+import { preloadVillager, animalDebug, animalPose, clipVillager, dogGreetNext, folkBody, folkDebug, folkPath, equipVillagerSword, loadGltf, setFolkNav, spawnAnimal, spawnVillager, updateFolk, vanishVillager, villagerWorkState, type VillagerDef } from "./folk";
 import type { ClipSet } from "./clipVillager";
 import type { DogConfig, DogPlace } from "./dogLife";
 import type { PigPen } from "./pigLife";
@@ -2561,8 +2565,14 @@ function populate(
   })) put(p.type, p.x, p.z, p.scale, p.yaw, bushSink(p.type, p.x, p.z, p.scale), 0.12, { solid: false });
 
   let tris = 0;
-  for (const [key, mats] of batches) {
+  const thin: { mesh: THREE.InstancedMesh; counts: Record<QualityLevel, number> }[] = [];
+  for (const [key, list] of batches) {
     const [name, tag] = key.split("@");
+    // Harvennettavat kasvit järjestyksessä matala → keskitaso → korkea: laatu vaihtuu pelkällä määrällä.
+    const grass = thinned(name);
+    const level = (share: number) => list.filter((_, i) => keepsGrass(i, share));
+    const low = grass ? level(QUALITY.low.grass) : [], medium = grass ? level(QUALITY.medium.grass) : [];
+    const mats = grass ? [...new Set([...low, ...medium, ...list])] : list;
     const parts = protos.get(name);
     if (!parts) { console.warn("Malli puuttuu:", name); continue; }
     for (const p of parts) {
@@ -2571,6 +2581,7 @@ function populate(
       im.castShadow = tag === "near";
       im.receiveShadow = true;
       im.frustumCulled = false;
+      if (grass) thin.push({ mesh: im, counts: { low: low.length, medium: medium.length, high: mats.length } });
       scene.add(im);
       tris += ((p.geometry.index?.count ?? p.geometry.attributes.position.count) / 3) * mats.length;
     }
@@ -2593,6 +2604,7 @@ function populate(
   return {
     stats: { trees: treeSpots.length, tris: Math.round(tris + dynamicTris), sceneItems: sceneItems.size, walls },
     forest, scatter, props, treeSpots,
+    setGrass: (level: QualityLevel) => { for (const { mesh, counts } of thin) mesh.count = counts[level]; },
   };
 }
 
@@ -3499,6 +3511,50 @@ function populateFarmRuins(scene: THREE.Scene, collision: CollisionWorld): Promi
   });
 }
 
+const isantaRoll = Math.random();
+const isantaVisits = () => yardState.isantaHome || isantaRoll < ISANTA_HOME_CHANCE;
+
+/**
+ * Aloittaa väen ja eläinten lataukset samaan aikaan maiseman kanssa. Paikat selviävät vasta, kun maisema esteineen
+ * on valmis, mutta mallit ehtivät siihen mennessä perille. Kutsutaan, kun kampanjan tila on luettu (scene3d.ts).
+ * Puuttuva rivi ei riko mitään: malli latautuu silloin vasta maiseman jälkeen.
+ */
+export function preloadSceneLife() {
+  const people: [string, string][] = [], files: string[] = [];
+  if (ARENA === "yard" && yardState.raid !== "peace") {
+    files.push(farmruinUrl, ...(yardState.raid === "lost" ? [lakeruinUrl] : []));
+    people.push([charactersUrl, "urho"]);
+  } else if (ARENA === "yard") {
+    people.push([villagersFUrl, "emanta"]);
+    if (yardState.neighborHere) people.push([marketfolkFUrl, "emanta_markkina"]);
+    if (siteInstance.archer && !yardState.archerDead) people.push([villagersFUrl, "jousineito"]);
+    if (!siteInstance.archer && !yardState.isantaDead && isantaVisits()) people.push([isantaUrl, "isanta"]);
+    if (!siteInstance.archer && !yardState.urhoDead) { people.push([charactersUrl, "urho"]); files.push(kirveetUrl); }
+    files.push(dogUrl, henUrl, fowlUrl, pigUrl);
+  } else if (SMITHY_SITE) people.push([smithfolkUrl, "seppa"], [smithfolkUrl, "salli"], [smithfolkChildUrl, "lapsi"]);
+  else if (CAIRN) { if (cairnState.louhiHere && !cairnState.louhiBanished) files.push(louhiUrl); }
+  else if (LAKESIDE) {
+    if (!HOME) people.push([villagersUrl, "tietaja"]);
+    if (!HOME && !RUIN) files.push(dogUrl);
+  } else if (MARKET) {
+    const { guests } = marketState;
+    people.push([marketfolkUrl, "kauppias"], [marketfolkUrl, "seppa_markkina"], [marketfolkFUrl, "emanta_markkina"]);
+    if (marketState.urho) people.push([charactersUrl, "urho"]);
+    if (guests.peddlers) files.push(kulkukauppiasUrl);
+    if (guests.man) files.push(matkamiesUrl);
+    if (guests.woman) files.push(matkanainenUrl);
+    files.push(dogUrl, henUrl);
+  } else if (SAGE_HOME) files.push(runolaulajaUrl);
+  else if (FARM) {
+    people.push([matkamiesUrl, "matkamies"], [matkanainenUrl, "matkanainen"], [smithfolkChildUrl, "lapsi"]);
+    files.push(dogUrl, pigUrl, henUrl, fowlUrl);
+  } else if (MUORI) files.push(muoriUrl, ...(muoriState.sister ? [siskoUrl] : []));
+  else if (MAIN_CAMP && sisterState.here) files.push(siskoUrl);
+  else if (HERB_BOG) files.push(viperUrl, suopursuUrl);   // engine/herbBog.ts
+  for (const [url, character] of people) preloadVillager(url, character);
+  for (const url of files) loadGltf(url).catch(() => { /* varsinainen lataus yrittää uudelleen ja ilmoittaa virheen */ });
+}
+
 function populateYardLife(scene: THREE.Scene, collision: CollisionWorld) {
   if (yardState.raid === "attack") return populateFarmRaid(scene);
   if (yardState.raid === "lost") return populateFarmRuins(scene, collision);
@@ -3569,7 +3625,7 @@ function populateYardLife(scene: THREE.Scene, collision: CollisionWorld) {
   }
 
   // Vanha isäntä on kotona joka toisella käynnillä.
-  if (!siteInstance.archer && !yardState.isantaDead && (yardState.isantaHome || Math.random() < ISANTA_HOME_CHANCE)) {
+  if (!siteInstance.archer && !yardState.isantaDead && isantaVisits()) {
     const spots = listed("isanta", [
       spot("door", 0.35, [2.2, -10.6], 0, 3),
       spot("rack", 0.2, fromLocal(RACK, 0, 2.2), RACK.x, RACK.z),
@@ -4678,7 +4734,7 @@ export function buildWorld(scene: THREE.Scene, renderer: THREE.WebGLRenderer, en
   // Varjokamera seuraa pelaajaa (update), joten kohteen pitää olla kohtauksessa.
   scene.add(sun.target);
   const sunOffset = light.sunPosition;
-  const texel = (sc.right - sc.left) / sun.shadow.mapSize.x;
+  let texel = (sc.right - sc.left) / sun.shadow.mapSize.x;
   const lightF = sunOffset.clone().normalize().negate();
   const lightR = new THREE.Vector3().crossVectors(lightF, new THREE.Vector3(0, 1, 0)).normalize();
   const lightU = new THREE.Vector3().crossVectors(lightR, lightF);
@@ -4691,6 +4747,25 @@ export function buildWorld(scene: THREE.Scene, renderer: THREE.WebGLRenderer, en
     sun.position.copy(snapped).add(sunOffset);
   };
   let forest: Forest | null = null, scatter: ScatterField | null = null, props: Forest | null = null;
+  let setGrass: ((level: QualityLevel) => void) | null = null;
+  /** Laatuasetus: varjokartan koko ja heinän määrä. Vaihtuu myös kesken kohtauksen. */
+  const applyQuality = () => {
+    const { shadow, grass } = quality.values();
+    const size = Math.min(shadow, light.shadow.mapSize);
+    sun.castShadow = light.castShadow && size > 0;
+    if (size > 0 && size !== sun.shadow.mapSize.x) {
+      sun.shadow.mapSize.setScalar(size);
+      sun.shadow.map?.dispose();
+      sun.shadow.map = null;
+      texel = (sc.right - sc.left) / size;
+    }
+    // Karkeampi kartta tarvitsee suuremman siirron, ettei pinta varjosta itseään raidoiksi.
+    sun.shadow.normalBias = light.shadow.normalBias * Math.sqrt(light.shadow.mapSize / Math.max(1, size || light.shadow.mapSize));
+    setGrass?.(quality.level());
+    scatter?.setShare(grass);
+  };
+  applyQuality();
+  quality.subscribe(applyQuality);
   let birds: BirdsView | null = null;
   let smithyVisuals: SmithyVisuals | null = null;
   const smithyPlan = SMITHY_SITE ? planSmithyLife() : null;
@@ -4829,7 +4904,8 @@ export function buildWorld(scene: THREE.Scene, renderer: THREE.WebGLRenderer, en
     houseSmokeGroup = g;
   }
 
-  const loader = new GLTFLoader();
+  // Taistelijat käyttävät samoja hahmo- ja kirvesmalleja omilla materiaalisäädöillään.
+  const load = (url: string) => url === charactersUrl || url === kirveetUrl ? loadGltfCopy(url) : loadGltf(url);
   const files = [forestLodUrl, bushesUrl, ...(ARENA === "yard" ? [forestUrl, homesteadUrl, householdUrl, yardUrl]
     : SMITHY_SITE ? [forestUrl, homesteadUrl, householdUrl, smithyUrl, charactersUrl]
     : CAIRN ? [forestUrl, cairnfieldUrl]
@@ -4842,10 +4918,10 @@ export function buildWorld(scene: THREE.Scene, renderer: THREE.WebGLRenderer, en
     : LAKESIDE ? [forestUrl, homesteadUrl, householdUrl, lakesideUrl, ...(RUIN ? [lakeruinUrl] : []), ...(HOME ? [kotitaloUrl] : [])]
       : HAS_YARD ? [forestUrl, homesteadUrl]
       : WIDE_LAND?.terrain === "shore" ? [forestUrl, shoreUrl] : [forestUrl]), ...(FIRE_PIT ? [firesUrl] : [])];
-  const ready = Promise.all(files.map((u) => loader.loadAsync(u))).then(async (gltfs) => {
+  const ready = Promise.all(files.map(load)).then(async (gltfs) => {
     if (ARENA === "yard" && yardState.raid !== "peace") {
       const ruins = yardState.raid === "lost" ? [farmruinUrl, lakeruinUrl] : [farmruinUrl];
-      gltfs.push(...await Promise.all(ruins.map((u) => loader.loadAsync(u))));
+      gltfs.push(...await Promise.all(ruins.map(load)));
       buildFarmFires();
     }
     for (const gltf of gltfs) {
@@ -4880,6 +4956,8 @@ export function buildWorld(scene: THREE.Scene, renderer: THREE.WebGLRenderer, en
     forest = built.forest;
     scatter = built.scatter;
     props = built.props;
+    setGrass = built.setGrass;
+    applyQuality();
     // Taustalintujen lataus voi valmistua maiseman jälkeen. Mallivirhe ei estä apajan käynnistymistä.
     if (HUNT_LAND) {
       void loadBirdGeometries().then((geometries) => {

@@ -380,6 +380,7 @@ function resetLouhiBody() {
 }
 
 export const louhiEncounter: Encounter = {
+  cast: () => [guardDef().look],
   // Manan laulun aikana ei ole rauha, vaikka sotureita ei enää ole: ase pysyy kädessä eikä Louhelle puhuta.
   get peaceful() { return !manaActive(); },
 

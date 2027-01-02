@@ -1,4 +1,5 @@
 import * as THREE from "three";
+import { keepsGrass, thinned } from "./quality";
 
 // Metsän piirto pelaajan ympärille. Jokainen puu on joko täysi malli (lähellä, heittää varjon)
 // tai Blenderissä kevennetty kaukopuu (forest_lod.glb: kevennetty runko + kolme kuvakorttia).
@@ -281,6 +282,7 @@ export class ScatterField {
   private meshes = new Map<string, { parts: THREE.InstancedMesh[]; fade: THREE.InstancedBufferAttribute; inst: THREE.InstancedBufferAttribute; cap: number }>();
   private last = new THREE.Vector2(Infinity, Infinity);
   private shown = 0;
+  private share = 1;
 
   constructor(
     private scene: THREE.Scene,
@@ -288,6 +290,13 @@ export class ScatterField {
     private generate: (tx: number, tz: number, size: number) => ScatterItem[],
     private opts: { tile: number; radius: number; band: number; step: number; shadows?: (key: string) => boolean } = { tile: 12, radius: 34, band: 6, step: 0.8 },
   ) {}
+
+  /** Heinän ja saniaisten osuus (laatuasetus, quality.ts). */
+  setShare(share: number) {
+    if (share === this.share) return;
+    this.share = share;
+    this.last.set(Infinity, Infinity);
+  }
 
   private tile(tx: number, tz: number) {
     const id = `${tx},${tz}`;
@@ -349,7 +358,8 @@ export class ScatterField {
         // Ruudun lähin piste pelaajaan: koko ruutu jää pois, jos se on säteen ulkopuolella.
         const nx = THREE.MathUtils.clamp(focus.x, tx * tile, tx * tile + tile), nz = THREE.MathUtils.clamp(focus.z, tz * tile, tz * tile + tile);
         if (Math.hypot(nx - focus.x, nz - focus.z) > radius) continue;
-        for (const it of this.tile(tx, tz)) {
+        for (const [i, it] of this.tile(tx, tz).entries()) {
+          if (this.share < 1 && thinned(it.key) && !keepsGrass(i, this.share)) continue;
           const d = Math.hypot(it.x - focus.x, it.z - focus.z);
           if (d > radius) continue;
           const f = 1 - THREE.MathUtils.smoothstep(d, radius - band, radius);

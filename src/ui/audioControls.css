@@ -27,3 +27,6 @@
 .audio-controls input[type="range"] { width: 100%; min-width: 0; margin: 0; }
 .audio-controls label, .audio-controls input, #pause .audio-controls input { cursor: pointer; }
 .audio-controls small { display: block; margin-top: 6px; }
+.graphics-controls > label { grid-template-columns: 2em 1fr; }
+.graphics-controls label span { text-align: left; }
+.audio-controls + .graphics-controls { margin-top: 10px; }

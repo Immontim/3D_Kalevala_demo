@@ -1,5 +1,6 @@
 // Pohjolan tietäjä Kouranen: laulaa nuotioiden tulta juoviksi, sotkee sankarin lauluja vastariimuilla ja laulaa
 // lopuksi pitkän laulun, johon voi vastata Vihan Vimmalla. Luvut: src/kouranenSong.ts, tuli: src/kouranenFire.ts.
+import type { FighterLook } from "../fighter";
 import * as THREE from "three";
 import { COMBAT, turnToward } from "../combat";
 import { t, type TextKey } from "../i18n";
@@ -73,9 +74,11 @@ export function resetKouranen() {
   clearManaVerses();
 }
 
+export const KOURANEN_LOOK: FighterLook = { character: "pohja", build: "kouranen", loadout: "sword", axe: "parta" };
+
 export function spawnKouranen(pos: THREE.Vector3): Actor {
   const e = addEnemy({
-    name: t("enemy.kouranen"), look: { character: "pohja", build: "kouranen", loadout: "sword", axe: "parta" },
+    name: t("enemy.kouranen"), look: KOURANEN_LOOK,
     level: 0, rank: 5, hpScale: KOURANEN.hpScale, story: true,
   }, pos);
   e.ai!.caster = steer;

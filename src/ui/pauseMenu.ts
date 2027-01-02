@@ -9,6 +9,7 @@ import { DEFAULTS, FIELDS, TUNE_STORE, applyChanges, changedValues, exportTuning
 import { heroStats, tunedMaximum } from "../progression";
 import { VERSION } from "../version";
 import { audioControls } from "./audioControls";
+import { graphicsControls } from "./graphicsControls";
 import { mountInventoryView, type InventoryView } from "./inventoryView";
 import { campaignStore } from "../engine/store";
 import { combatLoadout, gloveColour, setSwordLook } from "../map/campaign";
@@ -143,14 +144,14 @@ export function openTune() {
   refreshTune();
 }
 
-export type PauseTab = "binds" | "audio" | "tune" | "inventory" | "journal";
+export type PauseTab = "binds" | "audio" | "graphics" | "tune" | "inventory" | "journal";
 let pauseInventoryView: InventoryView | null = null;
 let pauseJournalView: QuestJournalView | null = null;
 
 export function showTab(tab: PauseTab) {
   if (tab === "inventory") pauseInventoryView?.render();
   if (tab === "journal") pauseJournalView?.render(questJournalEntries(campaignStore().get(), getLanguage()), true);
-  for (const name of ["Binds", "Audio", "Tune", "Inventory", "Journal"] as const) {
+  for (const name of ["Binds", "Audio", "Graphics", "Tune", "Inventory", "Journal"] as const) {
     const active = name.toLowerCase() === tab;
     $(`pane${name}`).classList.toggle("hidden", !active);
     $(`tab${name}`).classList.toggle("on", active);
@@ -211,6 +212,8 @@ export function initPauseMenu() {
   renderBinds();
 
   $("paneAudio").append(audioControls());
+  $("paneGraphics").append(graphicsControls());
+  $("tabGraphics").addEventListener("click", () => showTab("graphics"));
   $("tabAudio").addEventListener("click", () => showTab("audio"));
   $("tabBinds").addEventListener("click", () => showTab("binds"));
   $("tabTune").addEventListener("click", () => showTab("tune"));

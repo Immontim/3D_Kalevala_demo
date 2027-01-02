@@ -16,6 +16,7 @@ import femaleSatietyFacesUrl from "../../assets/map/satiety-faces.png?url";
 import maleSatietyFacesUrl from "../../assets/map/satiety-faces-male.png?url";
 import { VERSION } from "../version";
 import { audioControls } from "../ui/audioControls";
+import { graphicsControls } from "../ui/graphicsControls";
 import { getLanguage, setLanguage, t, type TextKey } from "../i18n";
 import { mapUrl, sceneKind, sceneUrl, type SceneId } from "../app/route";
 import { activateWeaponQuickSlot, setPlayerGender, type CampaignState, type PlayerGender } from "./campaign";
@@ -187,7 +188,7 @@ function buildUi(root: HTMLElement) {
   ending.setAttribute("aria-modal", "true");
   ending.setAttribute("aria-labelledby", "endingTitle");
   ending.innerHTML = `<div class="map-modal-card ending-card"><div class="ending-band" aria-hidden="true"></div><div class="ending-ornament" aria-hidden="true">◆ ❖ ◆</div><h2 id="endingTitle">${t("ending.title")}</h2><p class="ending-subtitle">${t("ending.subtitle")}</p><div class="ending-ornament small" aria-hidden="true">❖</div><div class="ending-columns"><section><h3>${t("ending.statsTitle")}</h3><ul id="endingStats" class="ending-list"></ul></section><section><h3>${t("ending.sideTitle")}</h3><ul id="endingSide" class="ending-list"></ul></section></div><div class="ending-actions"><button id="endingContinue" type="button">${t("ending.continue")}</button><button id="endingNew" type="button">${t("ending.newJourney")}</button></div><div class="ending-ornament" aria-hidden="true">◆ ❖ ◆</div><div class="ending-band" aria-hidden="true"></div><p class="ending-version">${t("map.title")} · ${VERSION}</p></div>`;
-  settings.querySelector(".map-review")!.before(audioControls());
+  settings.querySelector(".map-review")!.before(audioControls(), graphicsControls());
   root.append(header, layout, footer, settings, ending);
   backgroundChoice = mountBackgroundChoice(root, {
     onChoose: (background, gender) => {

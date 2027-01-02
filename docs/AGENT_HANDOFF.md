@@ -4,16 +4,21 @@ Pelikoodi ja integraatio. Mallit [Blender-handoffissa](BLENDER_HANDOFF.md).
 
 ## Nykytila
 
-2027-01-02 · pohja main `71f79dc` · `claude/yhden-kaden-keihas`, commit `git log -1 -- src/version.ts`.
+2027-01-02 · pohja main `fd82809` · `claude/latausaika`, commit `git log -1 -- src/version.ts`.
 Tarkista merge: `git merge-base --is-ancestor HEAD origin/main`.
 
-- **Yhden käden keihäs ja vartijat v10.51.00.** Koodi valmis, ei deployattu, omistaja ei testannut. [Liike ja mitat](HERO_2_HANDOFF.md#lehtikeihään-pisto).
+- **Lataus ja laatuasetus v10.52.00.** Koodi valmis, ei deployattu, omistaja ei testannut, läppäriä ei mitattu. Testit, lint, build ja kaikkien kohtausten savutesti OK.
+  GLB:t haetaan aina `modelCache.ts`:n kautta. `loadGltfCopy` antaa omat materiaalit, kun maisema ja taistelijat jakavat tiedoston.
+  Uusi kyläläinen tai eläin lisätään myös `preloadSceneLife()`en (`world.ts`), uuden kohtaamisen taistelijat kohtaan `Encounter.cast`.
+  Puuttuva rivi vain hidastaa: `__game.loading.late` > 0 kertoo aloituksen jälkeen ladatut mallit. `engine/sceneLoading.ts` avaa aloitusnapin, uni ohjaa omaansa.
+  `quality.ts` (high/medium/low): tarkkuus, MSAA, varjokartta, heinä. Arvot ovat arvioita, säädä läppärimittauksen mukaan.
+- **Yhden käden keihäs ja vartijat v10.51.00.** Omistaja ei testannut. [Liike ja mitat](HERO_2_HANDOFF.md#lehtikeihään-pisto).
   `FighterLook.leafSpear` + "sword" tai "sword_shield". Esine `leaf_spear` vain saaliina, `LEAF_SPEAR_CHANCE` (`ambush.ts`, oma arvontavirta).
   `engine/marketGuards.ts`, paikat `MARKET_GUARDS`. Maine ei vaikuta vartijoihin (omistajan rajaus). `?scene=market&guests=all&raid=won|lost`.
-  Vartijat +0,3 ms/ruutu. Testit, lint ja build OK. Kokeilematta: sankarin lyönnit hiirellä, saalis ja varustus kartalta, karhu, hiivintä.
-- **Kalmiston etsintä v10.49.00.** Koodi valmis, ei deployattu, omistaja ei testannut. [Juonipolku](QUEST_JOURNAL.md).
+  Kokeilematta: sankarin lyönnit hiirellä, saalis ja varustus kartalta, karhu, hiivintä.
+- **Kalmiston etsintä v10.49.00.** Omistaja ei testannut. [Juonipolku](QUEST_JOURNAL.md).
   `sage.advicePending` odottaa sankarin vastausta. `merchant.drumOnly` kertoo, että vain rummun sijainti tunnetaan,
-  poistuu vangin leirivastauksella tai astuttaessa vanhalle kalmistolle. Vanhoja karttamerkkejä ei poisteta.
+  poistuu vangin leirivastauksella tai astuttaessa vanhalle kalmistolle.
   Kokeile kauppiaan ja vangin vihjeet kartalta. Koko ketju hiirellä pelaamatta.
 - **Maine** [ohje](REPUTATION.md). Omistaja ei testannut, pisteet arvioita.
   Kartalta alkaen pelaamatta.
@@ -47,11 +52,9 @@ Tarkista merge: `git merge-base --is-ancestor HEAD origin/main`.
 - **Pääleiri** [päätökset](FINAL_CAMP.md). Kovennusta ei ole pelattu. `raidercamp`, `finalCamp.ts`, `engine/kouranen.ts`,
   `camp.awake`, `camp.cleared`, `final.homecoming`. Vihjeleirit ovat `clearing`. Säädä nuotiota `campFireStrength`illä, älä vaihda
   `light.visible`a (varjostimet käännetään uudelleen). Debug `__game.camp`.
-- **Kirousten poisto** `world/curseDialogue.ts`, `engine/curseRite.ts`.
 - **Kaatuminen ja herääminen v10.30.00.** Säännöt `map/defeat.ts` (`applyDefeat` = yksi tallennus),
   tila `CampaignState.wake` ja `stolenGear`, 3D `engine/defeat.ts` ja `engine/wake.ts`, puhe `world/wakeDialogue.ts`.
   Suora avaus ilman `return=map&site=` jää uusintayritykseen (R).
-- **Hiivintä v10.26.00** Rinteet ja naissankarin uusi helma katsomatta.
 - **Taistelu** [Iskut](HERO_2_HANDOFF.md#pisto-ja-sivuisku) ja
   [taisteluaskel](HERO_2_HANDOFF.md#taisteluaskel). `foeDistance` ei huomioi karhua, sikaa eikä Louhea.
 - **Muorin sydänliemi ja Karvakorvan kaveri.** `herbs.freshTea` on eri lippu kuin suolaulun
@@ -85,13 +88,11 @@ Tarkista merge: `git merge-base --is-ancestor HEAD origin/main`.
   kilven palautumisen aaltojen välissä.
 - **Rotko ja karhu** [integraatio](ROTKO_INTEGRATION.md). Debug `__game.bear`, `hurtBear`, `resetBear`.
   Kätkö `rotko-cache:<siemen>:loot:<i>`.
-- **Kehitys** `progression.ts` johtaa XP:stä tasot 1–8 ja vapaat pisteet. Vahvistettu jako on pysyvä.
-  Debug `__map.raiseLevel`, `__game.raiseLevel`.
+- **Kehitys** `progression.ts`. Vahvistettu pistejako on pysyvä. Debug `__map.raiseLevel`, `__game.raiseLevel`.
 - **Tietäjät ja urhon miekkalahja.** Ensimmäinen tietäjäkäynti lukitsee `healing.assigned` /
   `healing.lakesideSalt` (toinen pyytää sarvet, toinen `salt_pouch`in); maksut `sage.healPaid` / `sagehome.healPaid`,
   `song.heal.learned` yhteinen. Haavakysymys vaatii haavan ja `archer.helpHeard` / `emanta.healerDirected`.
   `urho.swordGiven`: kerran ylimääräinen tavallinen miekka; vihje sagehome → market (jos auki ja tiedossa) → smithy.
-  Juonikaavio `docs/QUEST_JOURNAL.md`.
 - Pelastus `engine/rescueScene.ts`, `couple.ts`, `trader.ts`. Pari puolustaa tai pakenee siemenestä. Autettaviin ei osu. Kirjaus `map/battleTally.ts`, `Encounter.bystander` ei sankarin ansiota.
   Debug `__game.couple`, `__game.trader`,
     `?scene=ambush&site=couple-7-n` (puolustus), `couple-2-n` (pako), `trader-19-n`.
@@ -104,14 +105,14 @@ Tarkista merge: `git merge-base --is-ancestor HEAD origin/main`.
   huomioi viereiset vedet (ei jokia). `Ai.lurk` 24 m tai sankarin osuma/laukaus.
   Polku ja penkka (`banks`) jatkuvat `WIDE_TRAIL_END`iin (126 m, polkumaskin raja 128 m), kulkualue 58 m:iin.
   `?scene=ambush&site=ambush-1-n-shore-r` (myös `-isthmus-l`, `-bog`), `__game.placePlayer(x, z)`.
-- **Apajat** (`hunt/spawns.ts`). Metsä-GLB:n muuttuessa tarkista `birds.ts`:n runkopisteet (`__world.birds.list`).
+- Metsä-GLB:n muuttuessa tarkista `birds.ts`:n runkopisteet (`__world.birds.list`).
 - **Tehtäväloki** (`world/questJournal.ts`, `docs/QUEST_JOURNAL.md`). Juoniketjut odottavat pelitestiä.
   3D:n kohdepainike käyttää tavallista lähtösääntöä. Se voi tappaa parantamatta jätetyn jousineidon.
 - **Jousiryhmän yhteistyö.** `archerSupport.ts`: 3 laukausta, enintään 10 s, purku lähitaistelijalle 5,2 m:stä.
   `enemyBow.ts` väistää toverit, mutta lentävä nuoli voi osua heihin.
 - **Polun kauppias:** `ambush`-maasto `merchant-...`-tunnisteella, väijytysten suojajakso; neidon haavaan lasketaan
   vain vihamieliset. `world/merchantDialogue.ts`, `merchantAdvice.ts`, `merchantTrade.ts` (varasto käyntisiemenestä).
-  Savutesti: `?scene=ambush&return=map&site=merchant-42-e-esker`, `__game.merchant`.
+  Savutesti `site=merchant-42-e-esker`, `__game.merchant`.
 - **Tietäjän koti `sagehome`:** `sageRite.ts`, `engine/sageLesson.ts`, `seatMotion.ts`, `folkSeat.ts`;
   `placeSageHomeInstance` viimeisenä omasta virrastaan. Savutesti: `__world.sage.rite()`.
 - **Vainolaisvihjeet:** `map/storySites.ts`, `engine/raiderCamp.ts`; `raider-first/second` = `clearing` +
@@ -153,7 +154,7 @@ Tarkista merge: `git merge-base --is-ancestor HEAD origin/main`.
   (`heroAtPeace`) iskunappi = `talk`, torjuntanappi = `use`; eleet ovat `gesturePose()`-avainkehyksiä ja
   vaikutus ratkeaa `gestureEffect`issä (`TALK_ZONE` 2,3 m / ±60°). Puhuteltava väki `world.ts`:n `solid()`ista.
 - **lakeside / lakeruin** Syvä vesi estää kulun. Tietäjä padalla, ovella tai laiturilla, koira yleensä lähellä.
-  Repliikit eivät saa olettaa tulta. Debug `__world.lake`.
+  Repliikit eivät saa olettaa tulta.
 - **Savutesti:** 3D alkaa painikkeesta `#startBtn`. Piilotetun paneelin mittaus `__game.renderBench(n)`.
 - **Kartta:** `generateMap` välimuistittaa 16 siementä. `?scene=<id>&return=map` lataa `scene3d.ts`:n.
 - **Kampanjatallennus** (`campaign.ts`, `storage.ts`): `campaign.v14` hyväksyy vain
@@ -188,7 +189,7 @@ Omistajan hyväksyntää ei oleteta. Myös koko riimupolku sepältä pajaan on p
 - Lähitaistelutorjunta ratkeaa tilan (`block`) eikä asennon mukaan: hetken vielä nouseva asento torjuu.
   `BLOCK_RAISE.spear` koskee myös keihästä kantavaa sankaria.
 - Vihollisten kulkua veden reunalla ja jyrkillä rinteillä ei ole pelattu.
-- **FPS:** vanhalta peliläppäriltä ei ole tarkkaa mittausta. Laatuasetusta ei ole.
+- **FPS:** vanhalta peliläppäriltä ei ole tarkkaa mittausta. Laatuasetus `quality.ts`. Mittaa markkinat ja kahdeksan vihollista; sen jälkeen ehkä hahmojen ja heinän rajaus näkymään. Hahmojen LOD:ia ei tehdä nyt.
 - Polunsuun käytävä ei katso kohtauksen omia esteitä. Aloitus on aina ensimmäisellä polunsuulla. Metsästä tuleva
   vihollinen voi juuttua runkoon (12 s:n jälkeen hyppäys aukiolle). Sivun lataus kesken taistelun on hyväksytty porsaanreikä.
 - Metsästys: nuolet puissa yli 2,2 m:ssä ja maassa menetetään lähtiessä. Sivun uudelleenlataus toistaa apajan.

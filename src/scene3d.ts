@@ -10,17 +10,18 @@ import { initEffects } from "./engine/effects";
 import { spawnMarketGuards } from "./engine/marketGuards";
 import { PLAYER_LOOK, refreshCampaignStats, spawnHero } from "./engine/hero";
 import { initInput } from "./engine/input";
-import { frame, initLoop } from "./engine/loop";
+import { frame, initLoop, simulate } from "./engine/loop";
 import { initPauseMenu } from "./ui/pauseMenu";
 import { loadSavedTuning } from "./tuning";
 import { skirmish } from "./engine/skirmish";
 import { cairnfieldVisit, muoriVisit, lakeFarmVisit, lakeruinVisit, lakesideVisit, marketVisit, smithyVisit, visit, wildsVisit, eskerVisit, rotkoVisit } from "./engine/encounter";
 import { rotkoPickables } from "./engine/bear";
+import { initSceneLoading } from "./engine/sceneLoading";
 import { dreamVisit, prepareDream } from "./engine/dream";
 import { herbBogPickables, herbBogVisit } from "./engine/herbBog";
 import { configureHome, homePickables, homeVisit } from "./engine/homeVisit";
 import { sageHomeVisit } from "./engine/sageLesson";
-import { ARENA, ARENA_PEACEFUL, cairnState, marketState, raiderCampState, sceneLoadout, setMarketDisplayStock, setSiteInstance, siteInstance, yardState } from "./world";
+import { ARENA, ARENA_PEACEFUL, preloadSceneLife, cairnState, marketState, raiderCampState, sceneLoadout, setMarketDisplayStock, setSiteInstance, siteInstance, yardState } from "./world";
 import { g } from "./engine/state";
 import { initStartMenu } from "./ui/startMenu";
 import { initDebug } from "./debug";
@@ -149,6 +150,7 @@ export function initScene3d(route: Extract<AppRoute, { mode: "scene" }>) {
   }
   if (merchant) configureMerchant(route.site);
   if (route.scene === "home") configureHome(campaign);
+  preloadSceneLife();
   initView();
   initCampaignStore(campaign, practice || father || dreamHerbs || (route.scene === "dream" && !route.returnToMap) ? () => true : saveCampaign, route.returnToMap && !!route.site);
   if (route.scene === "market" || route.scene === "smithy") {
@@ -207,6 +209,7 @@ export function initScene3d(route: Extract<AppRoute, { mode: "scene" }>) {
   prepareDream();
   initWakeMenu();
   initHomecomingMenu();
+  initSceneLoading(g.encounter.cast?.() ?? [], () => simulate(1 / 60));
   initDebug();
   initWorldConsole();
   if (route.returnToMap && ARENA === "cairnfield" && cairnState.louhiHere) campaignStore().update(identifyDrummer);

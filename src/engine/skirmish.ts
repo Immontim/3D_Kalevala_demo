@@ -4,7 +4,7 @@ import * as THREE from "three";
 import { WAVES } from "../combat";
 import { FighterLook } from "../fighter";
 import { t } from "../i18n";
-import { FINAL_WAVE, aiLevelForWave, waveEnemies } from "../waves";
+import { CAMPAIGN_WAVES, FINAL_WAVE, aiLevelForWave, waveEnemies } from "../waves";
 import { groundHeight, LAYOUT as SCENE_LAYOUT } from "../world";
 import { approachSpawns, clampToWalkable, walkableDepth } from "../sceneLayout";
 import { $ } from "./dom";
@@ -30,6 +30,9 @@ function enemyDef(character: string, loadout: string) {
   if (!def) throw new Error(`Aaltolistan vihollista ${character}/${loadout} ei ole nimilistassa`);
   return def;
 }
+
+const memberLook = ({ bowArrows: _bow, rank: _rank, ...look }: ReturnType<typeof waveEnemies>[number]): FighterLook =>
+  ({ ...enemyDef(look.character, look.loadout).look, ...look });
 
 let wave = 0;
 /** Pelin aika, jolloin seuraava aalto saapuu, tai -1. */
@@ -57,9 +60,9 @@ function nextWave() {
     if (LAYOUT.approach === undefined) ({ x, z } = clampToWalkable(LAYOUT, x, z, 0.6));
     ({ x, z } = world.collision.depenetrateDisc(x, z, 0.6));
     const pos = new THREE.Vector3(x, groundHeight(x, z), z);
-    const { bowArrows, rank, ...look } = member;
+    const { bowArrows, rank } = member;
     const name = bowArrows ? t("enemy.pohjaBow") : def.name;
-    const enemy = addEnemy({ name, look: { ...def.look, ...look }, level: 0, rank, story: true, aiLevel: aiLevelForWave(wave), bowArrows }, pos);
+    const enemy = addEnemy({ name, look: memberLook(member), level: 0, rank, story: true, aiLevel: aiLevelForWave(wave), bowArrows }, pos);
     if (enemy.ai && walkableDepth(LAYOUT, x, z) < enemy.radius + 0.1) enemy.ai.arriveUntil = g.gameTime + ARRIVE_TIMEOUT;
     first ||= name;
   });
@@ -70,6 +73,7 @@ function nextWave() {
 export const skirmish: Encounter = {
   waitForMercy: true,
   noShieldRest: true,
+  cast: () => CAMPAIGN_WAVES.flat().map(memberLook),
 
   start() {
     wave = 0;

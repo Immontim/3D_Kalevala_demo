@@ -1,5 +1,4 @@
 import * as THREE from "three";
-import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
 import * as SkeletonUtils from "three/examples/jsm/utils/SkeletonUtils.js";
 import charactersUrl from "../assets/characters.glb?url";
 import villagersFUrl from "../assets/villagers_f.glb?url";
@@ -445,7 +444,7 @@ function gripWrist(grip: { c: THREE.Vector3; d: THREE.Vector3 }) {
   return wrist.premultiply(new THREE.Quaternion().setFromAxisAngle(Z_AXIS, -Math.atan2(offset.x, -offset.y)));
 }
 
-const characterAssets = new GLTFLoader().loadAsync(charactersUrl);
+const characterAssets = loadGltf(charactersUrl);
 /** Valmistuu, kun hahmomallit on ladattu. */
 export const charactersReady: Promise<void> = characterAssets.then(() => undefined);
 charactersReady.catch((e) => console.error("Hahmomallien lataus epäonnistui", e));
@@ -1103,6 +1102,9 @@ export class Fighter {
     this.wound = pose;
   }
 
+  /** Valmistuu, kun malli on ladattu ja koottu (tai lataus epäonnistui). */
+  readonly ready: Promise<void>;
+
   constructor(readonly look: FighterLook) {
     this.hasShield = look.loadout === "sword_shield";
     this.root.add(this.body);
@@ -1130,7 +1132,7 @@ export class Fighter {
     const maleHero = look.character === "hero" && !look.female && !look.traveller;
     const heroine = look.character === "hero" && !!look.female && !look.traveller && !!look.heroBody2;
     const pilot = look.heroShield2 && (maleHero || heroine) && this.hasShield;
-    Promise.all([characterAssets, bodyUrl ? loadGltf(bodyUrl) : null, handWeaponUrl ? loadGltf(handWeaponUrl) : null,
+    this.ready = Promise.all([characterAssets, bodyUrl ? loadGltf(bodyUrl) : null, handWeaponUrl ? loadGltf(handWeaponUrl) : null,
       look.gloves && look.character !== "keihassoturi" ? loadGltf(glovesUrl) : null, shoes ? loadGltf(shoesUrl).catch(() => null) : null,
       pilot ? loadGltf(heroShieldUrl).catch(() => null) : null,
       look.heroGear2 && (maleHero || heroine) ? loadHeroGear() : undefined,
