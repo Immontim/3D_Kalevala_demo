@@ -23,6 +23,7 @@ import { clearInputs, lockPointer } from "./input";
 import { keepApartAndInside, updateCombatant } from "./melee";
 import { updateHazards } from "./hazards";
 import { updateShowcase } from "./showcase";
+import { updateMarketGuards } from "./marketGuards";
 import { choosing, closeChoice, closeSong, songState, updateChoice, updateSong } from "./song";
 import { clearSongArcs, updateSongArcs } from "./songArcs";
 import { aim, bindUi, fx, g, inputs, keys, sfx } from "./state";
@@ -209,6 +210,7 @@ export function simulate(realDt: number) {
   updateWake(realDt);
   updateHomecoming(realDt);
   updateShowcase(realDt);
+  updateMarketGuards(talking ? realDt : dt);
   for (let i = g.debris.length - 1; i >= 0; i--) {
     if (!g.debris[i].update(dt, groundHeight)) { g.debris[i].dispose(); g.debris.splice(i, 1); }
   }

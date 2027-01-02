@@ -22,7 +22,7 @@ const BRONZE: ReadonlySet<ItemId> = new Set<ItemId>([
 /** Tavaroissa kannetut aseet ja suojat, jotka ovat arvonnassa puettujen lisäksi. */
 const CARRIED_GEAR: ReadonlySet<ItemId> = new Set<ItemId>([
   "iron_helmet", "ring_mail", "fine_ring_mail", "leather_gloves", "leather_gloves_black", "iron_greaves",
-  "sword", "sky_iron_sword", "spear", "round_shield", "axe", "dagger",
+  "sword", "sky_iron_sword", "spear", "leaf_spear", "round_shield", "axe", "dagger",
 ]);
 /** Puetut paikat arvonnassa. Kengät jätetään jalkaan, ja kädessä ollut kilpi viedään aina. */
 const WORN_SLOTS: readonly EquipmentSlot[] = ["head", "torso", "hands", "legs", "mainHand"];

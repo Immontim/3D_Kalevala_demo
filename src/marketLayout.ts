@@ -317,6 +317,15 @@ export const MARKET_GUEST_PEOPLE: readonly MarketPerson[] = [
   },
 ];
 
+/**
+ * Talojen miehet vartiossa, kun vainolaiset ovat hyökänneet maatilalle (`engine/marketGuards.ts`): kummallakin puolella
+ * polkua torin laidalla, katse tulijaan. Ensimmäisellä on nahkapanssari, toisella tunika.
+ */
+export const MARKET_GUARDS: readonly (Pose & { id: "vartija" | "vartija_b" })[] = [
+  { id: "vartija", x: -8.5, z: -7.3, yaw: -2.2 },
+  { id: "vartija_b", x: -11.8, z: -8.1, yaw: -2.7 },
+];
+
 /** Koira makoilee tulen luona, kanat nokkivat jyviä ruokakojun vierellä. */
 export const MARKET_DOG: Pose = { x: MARKET_FIRE.x - 0.4, z: MARKET_FIRE.z + 1.7, yaw: 2.3 };
 export const MARKET_HENS: readonly Pose[] = [

@@ -18,6 +18,17 @@ const guest = (npcId: string, voice: "peddler" | "man", answer: "packing" | "wan
   };
 };
 
+/** Talojen miehet vartiossa vainolaisten hyökkäyksen jälkeen (`marketLayout.ts` MARKET_GUARDS). Toistaiseksi vain yksi kysymys. */
+const GUARD_LEAVE: DialogueChoice = { id: "leave", text: lines("dialogue.guest.guard.leave") };
+const guard = (npcId: string, voice: "guard" | "guardB"): Dialogue => ({
+  id: `${npcId}.guest`, sceneId: "market", npcId, entries: [{ node: "greet" }],
+  intent: "Talon mies vartioi markkinoita, koska vainolaiset ovat hyökänneet maatilalle. Kertoo vain, miksi on täällä.",
+  nodes: {
+    greet: { text: lines(`dialogue.guest.${voice}.greet`), choices: [{ id: "ask", text: lines("dialogue.guest.guard.ask"), next: "answer" }, GUARD_LEAVE] },
+    answer: { text: lines(`dialogue.guest.${voice}.why`), choices: [GUARD_LEAVE] },
+  },
+});
+
 /** Yksi hammas markkinaa kohti; suostuminen arvotaan markkinakohtaisesti. */
 const TUSK_SOLD = "market.tuskSold";
 const WANTS_TUSK: Condition = { kind: "marketChance", salt: "tusk", chance: 0.5 };
@@ -67,6 +78,8 @@ export const MARKET_GUEST_DIALOGUES: readonly Dialogue[] = [
   guest("markkinakauppias_b", "peddler", "packing", PEDDLER_INTENT),
   guest("markkinamies", "man", "wants", "Nuori mies kiertelee markkinoilla ostajana. Ei vaikuta mihinkään."),
   WOMAN,
+  guard("vartija", "guard"),
+  guard("vartija_b", "guardB"),
 ];
 
 /** Vierasmaan kauppias ja seppä tietävät päivälleen, milloin laiva lähtee. */

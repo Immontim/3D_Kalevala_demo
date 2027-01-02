@@ -100,19 +100,21 @@ export function seededRandom(seed: number): () => number {
 }
 
 /** Kaatuneen soturin aseen laji saalista varten (kirveen kaksi mallia ovat sama esine). */
-export type AmbushWeaponKind = "sword" | "axe" | "spear";
+export type AmbushWeaponKind = "sword" | "axe" | "spear" | "leaf_spear";
 
-export function ambushWeaponKind(look: Pick<FighterLook, "loadout" | "axe">): AmbushWeaponKind {
+export function ambushWeaponKind(look: Pick<FighterLook, "loadout" | "axe" | "leafSpear">): AmbushWeaponKind {
   if (look.loadout === "spear") return "spear";
+  if (look.leafSpear) return "leaf_spear";
   return look.axe ? "axe" : "sword";
 }
 
 /** Ehjä ase: miekka ja keihäs ovat sankarin tavallisia aseita, kirves vielä pelkkä esine (omistaja 2026-11-29). */
-const INTACT_WEAPON: Record<AmbushWeaponKind, AmbushLoot["itemId"]> = { sword: "sword", axe: "axe", spear: "spear" };
+const INTACT_WEAPON: Record<AmbushWeaponKind, AmbushLoot["itemId"]> = { sword: "sword", axe: "axe", spear: "spear", leaf_spear: "leaf_spear" };
 const BROKEN_WEAPON: Record<AmbushWeaponKind, SalvageItemId> = {
   sword: "broken_sword",
   axe: "broken_axe",
   spear: "broken_spear",
+  leaf_spear: "broken_spear",
 };
 /** Osuus nostetuista aseista, jotka ovat rikki. */
 export const AMBUSH_BROKEN_WEAPON_CHANCE = 1 / 3;
@@ -120,7 +122,7 @@ export const AMBUSH_BROKEN_WEAPON_CHANCE = 1 / 3;
 export const LOOTED_SHIELD_CONDITION = 0.75;
 
 export interface AmbushLoot {
-  itemId: TreasureItemId | SalvageItemId | "dried_fish" | "sword" | "spear" | "round_shield"
+  itemId: TreasureItemId | SalvageItemId | "dried_fish" | "sword" | "spear" | "leaf_spear" | "round_shield"
     | "iron_helmet" | "leather_gloves" | "leather_gloves_black" | "iron_greaves" | "ring_mail";
   quantity: 1 | 2;
   /** Kuluvan esineen kunto 0–1 (kilpi). */
@@ -228,7 +230,7 @@ export interface AmbushWarrior extends EnemyRosterMember {
 }
 
 export function warriorXp(member: AmbushWarrior): number {
-  const special = member.bowArrows || member.loadout === "sword_shield" || member.loadout === "spear";
+  const special = member.bowArrows || member.loadout === "sword_shield" || member.loadout === "spear" || member.leafSpear;
   return Math.max(WARRIOR_CLASSES[member.rank].xp, member.ringMail ? 50 : special ? 40 : 0);
 }
 
@@ -260,6 +262,9 @@ function rollRanks(level: number, size: number, rescue: RescueKind | undefined, 
   return ranks;
 }
 
+/** Näin moni miekkamies kantaa miekan sijaan lehtikeihästä (tasosta 2 alkaen). Se on hänellä joko kilven kanssa tai ilman. */
+export const LEAF_SPEAR_CHANCE = 0.25;
+
 /** Kullakin ryhmällä on oma kilpi-, keihäs-, jousi- ja rengaspaita-arpa. Jousimiehen ainoalla
  * lähitaistelijalla kilpi ja keihäs jakavat arvonnan, jotta molemmat osuudet toteutuvat. */
 export function ambushRoster(seed: number, level: number, rescue?: RescueKind): AmbushWarrior[] {
@@ -278,6 +283,8 @@ export function ambushRoster(seed: number, level: number, rescue?: RescueKind): 
   const spear = allowSpear && spearRoll < row.spear ? (front + 1) % meleeCount : -1;
   const mail = (!rescue || level >= 6) && rnd() * 100 < row.mail ? Math.floor(rnd() * meleeCount) : -1;
   const gloveRoll = seededRandom(seed ^ 0x51ab7e3d);
+  // Oma arvontakanava, joten lehtikeihäs ei muuta muita arpoja.
+  const leafRoll = seededRandom(seed ^ 0x2c9f1e57);
   return ranks.map((rank, i) => {
     // Alkuperäisen Pohjan soturin suojat ovat kiinteät. Muilla on vaihdettava nuttu.
     const allowHelmet = !rescue || level > 3 || (i === 1 && shield < 0);
@@ -297,6 +304,7 @@ export function ambushRoster(seed: number, level: number, rescue?: RescueKind): 
     else if (i !== spear && (!rescue || level > 2 || (level === 2 && i === 1)) && rnd() < 0.5) {
       member.axe = rnd() < 0.5 ? "parta" : "karjala";
     }
+    if (leafRoll() < LEAF_SPEAR_CHANCE && level > 1 && i !== spear && i !== archer && !member.axe) member.leafSpear = true;
     if (level === 1 || (rescue && level <= 3)) member.gloves = null;
     return withPohjaGloves(member, gloveRoll);
   });
@@ -307,6 +315,7 @@ export function warriorNameKey(look: EnemyRosterMember): TextKey {
   if (look.bowArrows) return "enemy.pohjaBow";
   const shield = look.loadout === "sword_shield";
   if (look.loadout === "spear") return "enemy.pohjaSpear";
+  if (look.leafSpear) return shield ? "enemy.pohjaLeafShield" : "enemy.pohjaLeaf";
   if (look.axe) return shield ? "enemy.pohjaAxeShield" : "enemy.pohjaAxe";
   return shield ? "enemy.pohjaShield" : "enemy.pohja";
 }

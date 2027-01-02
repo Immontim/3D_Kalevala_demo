@@ -120,6 +120,35 @@ export const SLASH_TRACK: StrikeTrack = {
   },
 };
 
+/**
+ * Lehtikeihään pisto yläotteesta (viite: "Kalevala 1h spear strike" 2027-01-02, ruudut 17–33 ja 65–78). Etujalka on vasen.
+ * `wrist` on tässä otteen paikka ja `blade` kärjen suunta. Verrokin kämmen kääntyy iskussa puoli kierrosta (ruudut 30–32 ja
+ * 67–69), mikä on mahdotonta irrottamatta otetta. Siksi ote pysyy samana, kyynärvarsi jää viistoon ja isku on lyhyempi.
+ */
+export const LEAF_TRACK: StrikeTrack = {
+  windup: {
+    yaw: -1, pitch: -0.02, hips: -0.65, crouch: 0.18, shift: -0.09, heel: 0.05,
+    wrist: [-0.38, 0.54, -0.2], blade: { yaw: 0.14, pitch: -0.1 }, pole: [-1, -0.4, -0.4],
+    free: { lShX: -1.15, lShZ: 0.2, lEl: -0.5 },
+  },
+  hit: {
+    yaw: 0.6, pitch: 0.24, hips: 0.3, crouch: 0.1, shift: 0.1, heel: 0.65,
+    wrist: [0.14, 0.55, 0.7], blade: { yaw: 0.02, pitch: -0.31 }, pole: [-1, -0.55, 0.1],
+    free: { lShX: 0.1, lShZ: 0.6, lEl: -1.1 },
+  },
+  back: { wrist: [-0.15, 0.55, 0.35], blade: { yaw: 0.08, pitch: -0.16 }, pole: [-1, -0.45, -0.1] },
+  bow: { windup: [0, 0.03, 0], release: [0, 0.06, 0] },
+  shieldTurn: 0.9,
+  feet: { windup: { front: 0.3, rear: -0.3 }, hit: { front: 0.36, rear: -0.34 } },
+  ease: {
+    windup: { legs: [0, 0.8], torso: [0, 0.85], hand: [0, 0.85], blade: [0, 0.8], free: [0, 0.85] },
+    release: { legs: [0, 0.75], torso: [0.02, 0.88], hand: [0.12, 1], blade: [0.1, 1], free: [0.05, 1] },
+    recovery: { legs: [0.1, 0.9], torso: [0.08, 0.9], hand: [0, 0.95], blade: [0, 0.95], free: [0.1, 0.95] },
+  },
+  toBack: [0, 0.55], toGuard: [0.3, 0.98],
+  rearReach: 1.3,
+};
+
 /** Vaiheen eteneminen: nosto ja palautus 0..1, isku 0..1 osumahetkeen ja yli 1 saatossa. */
 export function strikeProgress(stage: StrikeStage, time: number, timing: AttackTiming, strikePoint: number, extraRecovery = 0): number {
   if (stage === "windup") return clamp01(time / Math.max(1e-6, timing.windup));

@@ -22,7 +22,7 @@ import { bowActive, hunt, playerAimingBow, rebindHeroBow, setBowOut } from "./hu
 import { ARCHERY } from "../hunt/archery";
 import { dodgeDirection } from "../sidestep";
 import { SNEAK_MOVE_SCALE } from "./playerSneak";
-import { activateWeaponQuickSlot, combatLoadout, isNeedle, isSkyIron, offHandCondition, setEquipped, setSwordLook, type Equipment, withOffHandCondition } from "../map/campaign";
+import { activateWeaponQuickSlot, combatLoadout, isLeafSpear, isNeedle, isSkyIron, offHandCondition, setEquipped, setSwordLook, type Equipment, withOffHandCondition } from "../map/campaign";
 import { BOW_SLOT, shieldReadyForMelee, weaponQuickDraw } from "../weaponQuickDraw";
 
 // Sankarin varusteet valitaan aloitusikkunassa, ja valinta tallentuu selaimeen.
@@ -56,7 +56,8 @@ function readyWeaponSlot() {
 export function meleeWeaponReady() { return meleeReady; }
 
 function sameSwordLook(equipment: Equipment) {
-  return isSkyIron(equipment) === !!PLAYER_LOOK.skyIron && isNeedle(equipment) === !!PLAYER_LOOK.needle;
+  return isSkyIron(equipment) === !!PLAYER_LOOK.skyIron && isNeedle(equipment) === !!PLAYER_LOOK.needle
+    && isLeafSpear(equipment) === !!PLAYER_LOOK.leafSpear;
 }
 
 function equippedMeleeSlot() {

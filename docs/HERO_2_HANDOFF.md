@@ -104,6 +104,18 @@ v10.25.00, `claude/sword-strikes`. A = `d435bb9`. R = `ElevenLabs_video_seedance
   ottaa vielä hitaan 11–19 cm:n korjausaskeleen. Torjunta kesken piston siirtää vapaata kättä 26 cm ruudussa. Keihäs, tikari, sauva ja
   ylälyönti ennallaan.
 
+## Lehtikeihään pisto
+
+v10.51.00, `claude/yhden-kaden-keihas`. R = `ElevenLabs_video_seedance-2-5_Kalevala 1h spear strike_2027-01-02.mp4` (paikallinen).
+Rata `LEAF_TRACK`, asennot `LEAF_*` (`fighter.ts`). Ei A-kuvia: aiemmin aseella oli pitkän keihään kahden käden liikkeet.
+
+- **Videon virhe, jota ei saa toistaa:** ruudut 31–68 ovat väärin, kämmen kääntyy varren ympäri. Niistä ei oteta kättä, rannetta,
+  kyynärpäätä eikä ulottuvuutta. Pelissä pikkusormi on kärjen puolella joka ruudussa (testi).
+- **Siksi lyhyempi:** kyynärpää jää noin 117 asteeseen. Vasen jalka johtaa, toisin kuin miekalla.
+- **Gauntlet** Kierros 1 (4/5): kilpi jätti osumassa oikean puolen auki, askel liian pitkä ja syvä, varsi lähellä vasenta kättä
+  torjunnassa. Kierros 2 (4,5/5) hyväksytty. Kilven yläreuna peittää osumassa kasvot edestä, videossa reuna on hieman alempana.
+- Vartio `setPost(true)`: keihään perä maassa, kärki ylhäällä.
+
 ## Naissankari
 
 v10.39.00, `claude/naissankari-2`. A = vanha jousineito, R = neljä `Finnish heroine …` -kuvaa (paikallinen viitekansio), M = miessankari.

@@ -234,6 +234,9 @@ describe("kampanjatila", () => {
     expect(combatLoadout({ mainHand: "sword", offHand: "round_shield" })).toBe("sword_shield");
     expect(combatLoadout({ mainHand: "sword", offHand: null })).toBe("sword");
     expect(combatLoadout({ mainHand: "spear", offHand: null })).toBe("spear");
+    // Lehtikeihäs on yhden käden ase ja käy kilven kanssa.
+    expect(combatLoadout({ mainHand: "leaf_spear", offHand: "round_shield" })).toBe("sword_shield");
+    expect(combatLoadout({ mainHand: "leaf_spear", offHand: null })).toBe("sword");
     expect(combatLoadout({ mainHand: "spear", offHand: "round_shield" })).toBe("spear");
     expect(combatLoadout({ mainHand: null, offHand: null })).toBeNull();
   });

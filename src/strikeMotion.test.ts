@@ -1,8 +1,8 @@
-import { Vector3 } from "three";
+import { Quaternion, Vector3 } from "three";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { Fighter, POSES, type FighterLook } from "./fighter";
 import { COMBAT, STRIKES, type AttackTiming } from "./combat";
-import { SLASH_TRACK, StrikeClock, THRUST_TRACK, strikeProgress, swingThrough, windowEase } from "./strikeMotion";
+import { LEAF_TRACK, SLASH_TRACK, StrikeClock, THRUST_TRACK, strikeProgress, swingThrough, windowEase } from "./strikeMotion";
 
 // Pelin GLB-mallit samoine luineen ja mesheineen, tekstuurit jätetään lataamatta Node-testissä.
 vi.mock("three/examples/jsm/loaders/GLTFLoader.js", async (importOriginal) => {
@@ -183,6 +183,73 @@ describe("pisto", () => {
       f.setStrike(kind, "windup", 0.1, LIGHT.timing);
       expect((f as unknown as { strike: StrikeClock }).strike.track).toBe(track);
     }
+  }, 30000);
+});
+
+const LEAF_BODIES: [string, FighterLook][] = [
+  ["keihässoturi, panssari ja kilpi", { character: "keihassoturi", loadout: "sword_shield", leafSpear: true, gloves: "brown", spearman: { outfit: "panssari" } }],
+  ["keihässoturi, tunika", { character: "keihassoturi", loadout: "sword", leafSpear: true }],
+  ...(["tanakka", "hoikka", undefined] as const).map((build): [string, FighterLook] => [`Pohja ${build ?? "vanha"}`, { character: "pohja", build, loadout: "sword_shield", leafSpear: true }]),
+  ["urho", { character: "urho", loadout: "sword", leafSpear: true }],
+  ["mies", { ...HERO, loadout: "sword_shield", heroShield2: true, leafSpear: true }],
+  ["nainen", { character: "hero", female: true, loadout: "sword_shield", leafSpear: true }],
+];
+describe("lehtikeihään pisto yläotteesta", () => {
+  it.each(LEAF_BODIES)("pitää saman otteen valmiudesta osumaan ja takaisin: %s", async (_name, look) => {
+    const f = await ready(look), hand = f.root.getObjectByName("hand_R")!;
+    const inner = f as unknown as { strike: StrikeClock; bones: Map<string, { world: Quaternion }> };
+    f.setStrike("thrust", "windup", 0.1, LIGHT.timing);
+    expect(inner.strike.track).toBe(LEAF_TRACK);
+    // Varren paikka ja kaikki kierrot nyrkin omassa koordinaatistossa joka ruudussa.
+    const grips: { base: Vector3; tip: Vector3; turn: Quaternion; wrist: number }[] = [], animate = f.animate.bind(f);
+    f.animate = (...args: Parameters<Fighter["animate"]>) => {
+      animate(...args);
+      f.root.updateMatrixWorld(true);
+      const local = (o: import("three").Object3D) => hand.worldToLocal(o.getWorldPosition(new Vector3())).multiplyScalar(hand.getWorldScale(new Vector3()).x);
+      const down = (bone: string) => new Vector3(0, -1, 0).applyQuaternion(inner.bones.get(bone)!.world);
+      grips.push({
+        base: local(f.bladeBase), tip: local(f.bladeTip), wrist: down("hand_R").angleTo(down("forearm_R")) * 180 / Math.PI,
+        turn: hand.getWorldQuaternion(new Quaternion()).invert().multiply(f.bladeBase.getWorldQuaternion(new Quaternion())),
+      });
+    };
+    const { out, hit } = thrust(f, LIGHT.timing, 0.3);
+    const settled = grips.slice(60);
+    for (const { base, tip, turn, wrist } of settled) {
+      expect(base.distanceTo(settled[0].base)).toBeLessThan(0.001);
+      expect(tip.distanceTo(settled[0].tip)).toBeLessThan(0.001);
+      expect(turn.angleTo(settled[0].turn) * 180 / Math.PI).toBeLessThan(0.5);
+      expect(wrist).toBeLessThan(60);
+    }
+    // Yläote: nyrkin otekanavan peukalopuoli osoittaa varren perään.
+    const back = f.bladeBase.parent!.getWorldDirection(new Vector3());
+    expect(back.z).toBeLessThan(-0.8);
+    expect(hit.elbow).toBeGreaterThan(100); expect(hit.elbow).toBeLessThan(150);
+    expect(hit.tip.z).toBeGreaterThan(1.5);
+    expect(Math.abs(hit.tip.x)).toBeLessThan(0.15);
+    expect(hit.tip.y).toBeGreaterThan(hit.hips.y + 0.1);
+    // Vasen jalka johtaa, oikean päkiä ponnistaa paikallaan.
+    expect(hit.footL.z - hit.footR.z).toBeGreaterThan(0.5);
+    const push = out.filter((o) => o.stage === "release");
+    expect(step(push.map((o) => o.toe.clone().setY(0)))).toBeLessThan(0.02);
+    expect(hit.pitch.R).toBeGreaterThan(20);
+    expect(step(out.map((o) => o.ha))).toBeLessThan(0.35);
+    // Varsi kulkee koko ajan pään ohi, ei sen läpi.
+    for (const o of out) {
+      const d = o.blade, head = o.chest.clone().setY(o.chest.y + 0.36), to = head.sub(o.tip);
+      expect(to.addScaledVector(d, -to.dot(d)).length()).toBeGreaterThan(0.1);
+    }
+    expect(out.at(-1)!.tip.distanceTo(out[0].tip)).toBeLessThan(0.12);
+  }, 30000);
+
+  it("vartiossa keihään perä on maassa ja kärki ylhäällä", async () => {
+    const f = await ready({ character: "keihassoturi", loadout: "sword_shield", leafSpear: true });
+    f.setPost(true);
+    for (let i = 0; i < 120; i++) f.animate(POSES.guard, 8, 1 / 60, 0);
+    f.root.updateMatrixWorld(true);
+    const model = (f as unknown as { weaponModel: import("three").Object3D }).weaponModel;
+    const butt = model.localToWorld(new Vector3(0, 0, -0.705)), tip = model.localToWorld(new Vector3(0, 0, 1.035));
+    expect(Math.abs(butt.y)).toBeLessThan(0.03);
+    expect(tip.y).toBeGreaterThan(1.68);
   }, 30000);
 });
 

@@ -15,6 +15,7 @@ import {
   ambushExitDir,
   rescueXp,
   warriorXp,
+  LEAF_SPEAR_CHANCE,
   ambushRoster,
   ambushSpawns,
   ambushWeaponKind,
@@ -406,5 +407,27 @@ describe("kaatuneen kulkukauppiaan kontti", () => {
     expect(found.length / seeds.length).toBeGreaterThan(0.29);
     expect(found.length / seeds.length).toBeLessThan(0.38);
     expect(new Set(found.map((loot) => loot.itemId)).size).toBe(3);
+  });
+});
+
+describe("lehtikeihäs Pohjan sotureilla", () => {
+  it("korvaa osan miekoista, ei muiden aseita, eikä sitä ole ensimmäisellä tasolla", () => {
+    let leaf = 0, plain = 0;
+    for (let seed = 0; seed < 3000; seed++) {
+      for (const w of ambushRoster(seed, 1)) expect(w.leafSpear).toBeUndefined();
+      for (const w of ambushRoster(seed, 6)) {
+        if (w.leafSpear) { expect(w.axe ?? w.bowArrows).toBeUndefined(); expect(w.loadout).not.toBe("spear"); leaf++; }
+        else if (!w.axe && !w.bowArrows && w.loadout !== "spear") plain++;
+      }
+    }
+    expect(leaf / (leaf + plain)).toBeCloseTo(LEAF_SPEAR_CHANCE, 1);
+  });
+
+  it("nimetään ja ryöstetään omana aseenaan", () => {
+    const look = { character: "pohja", loadout: "sword_shield", leafSpear: true } as const;
+    expect(warriorNameKey(look)).toBe("enemy.pohjaLeafShield");
+    expect(ambushWeaponKind(look)).toBe("leaf_spear");
+    expect(ambushLootFromRolls(0.55, 0.9, "leaf_spear")).toEqual({ itemId: "leaf_spear", quantity: 1 });
+    expect(ambushLootFromRolls(0.55, 0.1, "leaf_spear")).toEqual({ itemId: "broken_spear", quantity: 1 });
   });
 });
