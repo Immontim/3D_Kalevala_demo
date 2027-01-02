@@ -4,11 +4,13 @@ Pelikoodi ja integraatio. Mallit [Blender-handoffissa](BLENDER_HANDOFF.md).
 
 ## Nykytila
 
-2027-01-02 · pohja main `7bb03db` · `claude/karttavedet`, commit `git log -1 -- src/version.ts`.
+2027-01-02 · pohja GitHub main `bebd47d` · `codex/saalistaulu`, commit `git log -1 -- src/version.ts`.
 Tarkista merge: `git merge-base --is-ancestor HEAD origin/main`.
 
-- **Kartan vedet v10.53.00.** Koodi valmis, ei deployattu, omistaja ei testannut. `generator.ts`: `carveBays`, `closeDiagonalGaps`, `placePonds`, `growPondBogs`.
-  Validaattori hylkää kulmittain koskettavat vedet. Säätö `BAY_*` ja `POND_BOG_*`. Tarkistukset OK.
+- **Saalis v10.54.00.** Koodi valmis, ei deployattu eikä käsin testattu. `bun run test --maxWorkers=4` (1463), `bun run lint` ja `bun run build` OK.
+  Selain ei tavoittanut Viteä (127.0.0.1, sandbox). GitHub-kirjoitus 403, paikallinen patch. Tarkista erityisesti esineiden valinta täydellä repulla.
+  `warriorLoot.ts` lukee jousimiehen viimeisen aseen mallin poiston jälkeen kentästä `archerAtFall`.
+- **Kartan vedet.** `generator.ts`: `carveBays`, `closeDiagonalGaps`, `placePonds`, `growPondBogs`.
   Omistaja voi arvioida karttoja (Esc). Peukut ovat vain selaimessa, eikä peli käytä niitä.
 - **Lataus ja laatuasetus v10.52.00.** Omistaja ei testannut, läppäriä ei mitattu.
   GLB:t haetaan aina `modelCache.ts`:n kautta. `loadGltfCopy` antaa omat materiaalit, kun maisema ja taistelijat jakavat tiedoston.
@@ -199,7 +201,7 @@ Omistajan hyväksyntää ei oleteta. Myös koko riimupolku sepältä pajaan on p
 
 ## Seuraava tehtävä
 
-Pelitestaa lehtikeihäs sankarilla kartalta alkaen: saalis, varustus kilven kanssa ja taistelu. Sitten haavoittuneet rinteessä.
+Pelitestaa monen löydön väijytys kartalta alkaen. Poimi muu saalis ennen omaa ryöstettyä varustetta ja avaa ruumis uudelleen.
 
 ## Ei vielä aloiteta
 
@@ -313,8 +315,9 @@ Pelitestaa lehtikeihäs sankarilla kartalta alkaen: saalis, varustus kilven kans
   jälkeen tulee aina väijytys sankaria vastaan (omistaja 2026-12-22).
   Pako kumpaa tahansa polkua: eteenpäin jää kohderuutuun, taaksepäin palaa lähtöruutuun (aika kuluu, ei
   uutta arvontaa); väijytykseen ei voi palata. Kaatuneet pysyvät vain kohtauksen ajan; poistuessa nostamaton saalis katoaa. Ruumiskohtainen
-  saalis on vakaa siemenestä ja spawn-indeksistä (10 % kokonainen pronssiesine, 10 % puoli, 10 % neljännes,
-  20 % 1–2 kalaa, 10 % soturin ase, josta 1/3 rikki, lopuista 40 %:sta voi saada suojavarusteen).
+  arvonta on vakaa siemenestä ja spawn-indeksistä. Erilliset arvonnat kalalle, pronssille, aseelle ja yhdelle suojalle.
+  Viimeinen ase 10 %, lähitaisteluaseista 2/3 rikki. Jousi ehjä, jousella aloittaneelta 5 nuolta 20 %, armahdetulta aina.
+  Ryöstetty oma varuste lisäksi. Ylimääräinen jousi sepälle kahden hirvenlihan arvosta.
   Ehjä kirves on esine, jota ei voi ottaa käteen, kunnes pelaajan kirves tehdään.
 - Kirves (2026-11-26): miekkaa lyhyempi, hitaampi ja raskaampi, ei pistoa, kuluttaa kilpeä enemmän.
 - Louhi (2026-12-14, 2026-12-23): seuraa noin 8 m:n päässä soturiensa takana, hajoaa karkotettuna lumeksi. Lyö noitarumpua 20–10 s välein; noitasäe −20 HP sankariin (ei horjutusta

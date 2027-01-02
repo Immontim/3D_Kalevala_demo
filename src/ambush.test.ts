@@ -106,36 +106,35 @@ describe("väijytyksen poistumissuunta", () => {
   });
 });
 
+const emptyRolls = { fish: 0.9, bronze: 0.9, weapon: 0.9, damage: 0.9, armour: 0.9, arrows: 0.9 };
+const plain: FighterLook = { character: "pohja", loadout: "sword" };
+
 describe("väijytyksen voittosaalis", () => {
-  it("jakaa pääarvonnan täsmälleen rajoilla 10/10/10/20/10/40", () => {
-    expect(ambushLootFromRolls(0, 0, "sword")).toEqual({ itemId: "bronze_ring", quantity: 1 });
-    expect(ambushLootFromRolls(0.099999, 0.5, "sword")).toEqual({ itemId: "bronze_spiral_clasp", quantity: 1 });
-    expect(ambushLootFromRolls(0.1, 0, "sword")).toEqual({ itemId: "broken_bronze_ring_half", quantity: 1 });
-    expect(ambushLootFromRolls(0.199999, 1, "sword")).toEqual({ itemId: "broken_bronze_ring_half", quantity: 1 });
-    expect(ambushLootFromRolls(0.2, 0, "sword")).toEqual({ itemId: "broken_bronze_ring_quarter", quantity: 1 });
-    expect(ambushLootFromRolls(0.299999, 1, "sword")).toEqual({ itemId: "broken_bronze_ring_quarter", quantity: 1 });
-    expect(ambushLootFromRolls(0.3, 0, "sword")).toEqual({ itemId: "dried_fish", quantity: 1 });
-    expect(ambushLootFromRolls(0.499999, 0.5, "sword")).toEqual({ itemId: "dried_fish", quantity: 2 });
-    expect(ambushLootFromRolls(0.5, 0.5, "sword")).toEqual({ itemId: "sword", quantity: 1 });
-    expect(ambushLootFromRolls(0.599999, 0.5, "sword")).toEqual({ itemId: "sword", quantity: 1 });
-    expect(ambushLootFromRolls(0.6, 0, "sword")).toBeNull();
-    expect(ambushLootFromRolls(0.999999, 1, "sword")).toBeNull();
+  it("arpoo kalan ja pronssin muusta saaliista riippumatta", () => {
+    const find = (fish: number, bronze: number) => ambushLootFromRolls({ ...emptyRolls, fish, bronze }, "sword", false, plain, false);
+    expect(find(0, 0)).toEqual([{ itemId: "dried_fish", quantity: 1 }, { itemId: "bronze_ring", quantity: 1 }]);
+    expect(find(0.1, 0.05)).toEqual([{ itemId: "dried_fish", quantity: 2 }, { itemId: "bronze_spiral_clasp", quantity: 1 }]);
+    expect(find(0.2, 0.1)).toEqual([{ itemId: "broken_bronze_ring_half", quantity: 1 }]);
+    expect(find(0.2, 0.2)).toEqual([{ itemId: "broken_bronze_ring_quarter", quantity: 1 }]);
+    expect(find(0.2, 0.3)).toEqual([]);
   });
 
-  it("jakaa kokonaisen esineen ja kalamäärän toisen arvon puolivälissä", () => {
-    expect(ambushLootFromRolls(0.05, 0.499999, "sword")?.itemId).toBe("bronze_ring");
-    expect(ambushLootFromRolls(0.05, 0.5, "sword")?.itemId).toBe("bronze_spiral_clasp");
-    expect(ambushLootFromRolls(0.4, 0.499999, "sword")?.quantity).toBe(1);
-    expect(ambushLootFromRolls(0.4, 0.5, "sword")?.quantity).toBe(2);
+  it("jousi on ehjä ja viisi nuolta voi jäädä myös miekkaan vaihdon jälkeen", () => {
+    const rolls = { ...emptyRolls, weapon: 0, arrows: 0.199, damage: 0 };
+    const arrows = { itemId: "arrow", quantity: 5 };
+    expect(ambushLootFromRolls(rolls, "bow", false, plain, true)).toEqual([{ itemId: "bow", quantity: 1 }, arrows]);
+    expect(ambushLootFromRolls(rolls, "sword", false, plain, true)).toEqual([{ itemId: "broken_sword", quantity: 1 }, arrows]);
+    expect(ambushLootFromRolls(rolls, "sword", false, plain, false)).toEqual([{ itemId: "broken_sword", quantity: 1 }]);
+    expect(ambushLootFromRolls({ ...rolls, weapon: 0.1 }, "bow", false, plain, true)).toEqual([arrows]);
+    expect(ambushLootFromRolls({ ...rolls, weapon: 0.1, arrows: 0.2 }, "bow", false, plain, true)).toEqual([]);
   });
 
-  it("ase on kaatuneen soturin oma, ja kolmannes nostetuista aseista on rikki", () => {
-    expect(ambushLootFromRolls(0.55, 0, "sword")?.itemId).toBe("broken_sword");
-    expect(ambushLootFromRolls(0.55, 0.333, "axe")?.itemId).toBe("broken_axe");
-    expect(ambushLootFromRolls(0.55, 0.2, "spear")?.itemId).toBe("broken_spear");
-    expect(ambushLootFromRolls(0.55, 1 / 3, "sword")?.itemId).toBe("sword");
-    expect(ambushLootFromRolls(0.55, 0.9, "axe")?.itemId).toBe("axe");
-    expect(ambushLootFromRolls(0.55, 0.9, "spear")?.itemId).toBe("spear");
+  it("arpoo kunnon vain pudonneelle lähitaisteluaseelle", () => {
+    for (const weapon of ["sword", "axe", "spear"] as const) {
+      const find = (damage: number) => ambushLootFromRolls({ ...emptyRolls, weapon: 0.099, damage }, weapon, false, plain, false);
+      expect(find(0.666)).toEqual([{ itemId: `broken_${weapon}`, quantity: 1 }]);
+      expect(find(2 / 3)).toEqual([{ itemId: weapon, quantity: 1 }]);
+    }
     expect(ambushWeaponKind({ loadout: "spear" })).toBe("spear");
     expect(ambushWeaponKind({ loadout: "sword_shield", axe: "parta" })).toBe("axe");
     expect(ambushWeaponKind({ loadout: "sword", axe: "karjala" })).toBe("axe");
@@ -143,26 +142,28 @@ describe("väijytyksen voittosaalis", () => {
   });
 
   it("antaa samalla siemenellä ja syntyindeksillä saman saaliin eikä riipu kutsujärjestyksestä", () => {
-    const first = [0, 1, 2].map((index) => ambushLoot(123456789, index, "axe"));
-    expect([2, 0, 1].map((index) => ambushLoot(123456789, index, "axe"))).toEqual([first[2], first[0], first[1]]);
-    expect([0, 1, 2].map((index) => ambushLoot(123456789, index, "axe"))).toEqual(first);
-    expect(() => ambushLoot(1, -1, "sword")).toThrow(RangeError);
-    expect(() => ambushLoot(1, 0.5, "sword")).toThrow(RangeError);
+    const first = [0, 1, 2].map((index) => ambushLoot(123456789, index, "axe", false, plain, false));
+    expect([2, 0, 1].map((index) => ambushLoot(123456789, index, "axe", false, plain, false))).toEqual([first[2], first[0], first[1]]);
+    expect([0, 1, 2].map((index) => ambushLoot(123456789, index, "axe", false, plain, false))).toEqual(first);
+    expect(() => ambushLoot(1, -1, "sword", false, plain, false)).toThrow(RangeError);
+    expect(() => ambushLoot(1, 0.5, "sword", false, plain, false)).toThrow(RangeError);
   });
 
   it("noudattaa suuressa siemenotoksessa pääluokkien ja alavalintojen osuuksia", () => {
     const counts = { ring: 0, clasp: 0, half: 0, quarter: 0, fishOne: 0, fishTwo: 0, weapon: 0, broken: 0, empty: 0 };
     for (let seed = 0; seed < 20_000; seed++) {
-      const loot = ambushLoot(seed, seed % 3, "spear");
-      if (!loot) counts.empty++;
-      else if (loot.itemId === "bronze_ring") counts.ring++;
-      else if (loot.itemId === "bronze_spiral_clasp") counts.clasp++;
-      else if (loot.itemId === "broken_bronze_ring_half") counts.half++;
-      else if (loot.itemId === "broken_bronze_ring_quarter") counts.quarter++;
-      else if (loot.itemId === "spear") counts.weapon++;
-      else if (loot.itemId === "broken_spear") { counts.weapon++; counts.broken++; }
-      else if (loot.quantity === 1) counts.fishOne++;
-      else counts.fishTwo++;
+      const drops = ambushLoot(seed, seed % 3, "spear", false, { ...plain, loadout: "spear" }, false);
+      if (!drops.length) counts.empty++;
+      for (const loot of drops) {
+        if (loot.itemId === "bronze_ring") counts.ring++;
+        else if (loot.itemId === "bronze_spiral_clasp") counts.clasp++;
+        else if (loot.itemId === "broken_bronze_ring_half") counts.half++;
+        else if (loot.itemId === "broken_bronze_ring_quarter") counts.quarter++;
+        else if (loot.itemId === "spear") counts.weapon++;
+        else if (loot.itemId === "broken_spear") { counts.weapon++; counts.broken++; }
+        else if (loot.quantity === 1) counts.fishOne++;
+        else counts.fishTwo++;
+      }
     }
     const total = 20_000;
     expect((counts.ring + counts.clasp) / total).toBeCloseTo(0.1, 1);
@@ -170,8 +171,8 @@ describe("väijytyksen voittosaalis", () => {
     expect(counts.quarter / total).toBeCloseTo(0.1, 1);
     expect((counts.fishOne + counts.fishTwo) / total).toBeCloseTo(0.2, 1);
     expect(counts.weapon / total).toBeCloseTo(0.1, 1);
-    expect(counts.empty / total).toBeCloseTo(0.4, 1);
-    expect(counts.broken / counts.weapon).toBeCloseTo(1 / 3, 1);
+    expect(counts.empty / total).toBeCloseTo(0.504, 1);
+    expect(counts.broken / counts.weapon).toBeCloseTo(2 / 3, 1);
     expect(counts.ring / (counts.ring + counts.clasp)).toBeCloseTo(0.5, 1);
     expect(counts.fishOne / (counts.fishOne + counts.fishTwo)).toBeCloseTo(0.5, 1);
   });
@@ -326,13 +327,18 @@ describe("väijyjien joukko", () => {
 
   it("vain puettu suoja voi olla saalista ja kilven saalisosuus säilyy", () => {
     const look: FighterLook = { character: "pohja", loadout: "sword", helmet: true, gloves: "black", greaves: true, ringMail: true };
-    const drops = Array.from({ length: 40 }, (_, i) => ambushLootFromRolls(0.9, (i + 0.5) / 40, "sword", false, look)?.itemId);
+    const drops = Array.from({ length: 100 }, (_, i) =>
+      ambushLootFromRolls({ ...emptyRolls, armour: (i + 0.5) / 100 }, "sword", true, { ...look, loadout: "sword_shield" }, false),
+    ).flat().map((entry) => entry.itemId);
+    expect(drops).toHaveLength(47);
+    expect(drops.filter((id) => id === "round_shield")).toHaveLength(10);
     expect(drops.filter((id) => id === "iron_helmet")).toHaveLength(12);
     expect(drops.filter((id) => id === "leather_gloves_black")).toHaveLength(12);
     expect(drops.filter((id) => id === "iron_greaves")).toHaveLength(8);
     expect(drops.filter((id) => id === "ring_mail")).toHaveLength(5);
-    expect(ambushLootFromRolls(0.65, 0.1, "sword", true, look)?.itemId).toBe("round_shield");
-    expect(ambushLootFromRolls(0.8, 0, "sword", true, ambushRoster(1, 1)[0])).toBeNull();
+    for (const armour of [0, 0.1, 0.22, 0.34, 0.42]) {
+      expect(ambushLootFromRolls({ ...emptyRolls, armour }, "sword", false, plain, false)).toEqual([]);
+    }
   });
   it("nimet aseen ja kilven mukaan", () => {
     expect(warriorNameKey({ character: "pohja", loadout: "sword_shield", axe: "parta" })).toBe("enemy.pohjaAxeShield");
@@ -427,7 +433,7 @@ describe("lehtikeihäs Pohjan sotureilla", () => {
     const look = { character: "pohja", loadout: "sword_shield", leafSpear: true } as const;
     expect(warriorNameKey(look)).toBe("enemy.pohjaLeafShield");
     expect(ambushWeaponKind(look)).toBe("leaf_spear");
-    expect(ambushLootFromRolls(0.55, 0.9, "leaf_spear")).toEqual({ itemId: "leaf_spear", quantity: 1 });
-    expect(ambushLootFromRolls(0.55, 0.1, "leaf_spear")).toEqual({ itemId: "broken_spear", quantity: 1 });
+    expect(ambushLootFromRolls({ ...emptyRolls, weapon: 0, damage: 0.9 }, "leaf_spear", true, look, false)).toEqual([{ itemId: "leaf_spear", quantity: 1 }]);
+    expect(ambushLootFromRolls({ ...emptyRolls, weapon: 0, damage: 0.1 }, "leaf_spear", true, look, false)).toEqual([{ itemId: "broken_spear", quantity: 1 }]);
   });
 });

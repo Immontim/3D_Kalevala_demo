@@ -12,7 +12,7 @@ import { raiderCamp } from "./raiderCamp";
 import { g } from "./state";
 
 vi.mock("../world", () => ({ ARENA: "yard" }));
-vi.mock("./ambush", () => ({ ambush: {}, ambushState: { seed: 1, travel: "n" } }));
+vi.mock("./ambush", () => ({ ambush: {}, prisonerStolenGear: () => store.get().stolenGear?.[0], ambushState: { seed: 1, travel: "n" } }));
 vi.mock("./raiderCamp", () => ({ raiderCamp: {} }));
 vi.mock("./skirmish", () => ({ skirmish: {}, currentWave: () => 1 }));
 vi.mock("./state", () => ({ g: {} }));
@@ -44,7 +44,7 @@ describe("vangin saalis", () => {
     g.encounter = { start() {}, update() {}, onEnemyDown() {} };
   });
 
-  it.each(["spear", "axe", "sword", "bow"] as const)("heitetty ase %s odottaa maassa ja nousee reppuun kerran", weapon => {
+  it.each(["spear", "axe", "sword", "leaf_spear"] as const)("heitetty ase %s odottaa maassa ja nousee reppuun kerran", weapon => {
     const before = itemCount(store.get().player.inventory, weapon);
     const actor = prisoner(weapon);
     const [prop] = actor.fighter.thrownGear;
@@ -63,6 +63,38 @@ describe("vangin saalis", () => {
     expect(openAmbushLoot).not.toHaveBeenCalled();
     grantPrisonerLoot(prisoner(weapon));
     expect(mercyPickables()).toEqual([]);
+  });
+
+  it.each(["bow", "sword"] as const)("jousimiehen viisi nuolta säilyvät myös aseen vaihduttua (%s)", weapon => {
+    const actor = prisoner(weapon);
+    Object.assign(actor, { ai: { bow: { active: weapon === "bow" } } });
+    const state = createCampaign();
+    state.player.inventory.stacks = [];
+    store = createCampaignStore(state, () => true);
+    grantPrisonerLoot(actor);
+    const [main, arrows] = mercyPickables();
+    expect(arrows.take()).toBe(true);
+    expect(itemCount(store.get().player.inventory, "arrow")).toBe(5);
+    expect(mercyPickables()).toEqual([main]);
+    expect(actor.fighter.thrownGear[0].collect).not.toHaveBeenCalled();
+    main.take();
+    expect(itemCount(store.get().player.inventory, weapon)).toBe(1);
+    expect(mercyPickables()).toEqual([]);
+  });
+
+  it("samanniminen tavallinen saalis ei kuittaa sankarin omaa asetta", () => {
+    g.encounter = ambush;
+    const state = createCampaign();
+    state.player.inventory.stacks = [];
+    state.stolenGear = [{ itemId: "sword", quantity: 1 }];
+    store = createCampaignStore(state, () => true);
+    grantPrisonerLoot(prisoner("sword"));
+    const [normal, own] = mercyPickables();
+    normal.take();
+    expect(store.get().stolenGear).toHaveLength(1);
+    own.take();
+    expect(store.get().stolenGear).toBeUndefined();
+    expect(itemCount(store.get().player.inventory, "sword")).toBe(2);
   });
 
   it("ase ja kilpi poimitaan erikseen, kuluma säilyy ja pääleirin ryhmät ovat erillisiä", () => {

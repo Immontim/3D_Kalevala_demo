@@ -11,6 +11,8 @@ import type { BogDot } from "../songLogic";
 import { scene } from "./view";
 
 export interface Actor {
+  /** Jousimiehen viimeinen ase säilyy jousimallin purkamisen jälkeenkin. */
+  archerAtFall?: "bow" | "sword";
   mercy: { time: number; release: number | null; captured: boolean; weapon: "axe" | "spear" | "leaf_spear" | "sword" | "bow" } | null;
   fighter: Fighter;
   /** Liittolaisen oma tekoäly (allies.ts); vain kohtauksen liittolaisilla. */
