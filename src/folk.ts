@@ -4,7 +4,9 @@
 // eläimet toistavat lähdemalliensa valmiita animaatioleikkeitä (AnimationMixer).
 // Sijoittelu (kuka seisoo missä) on world.ts:ssä.
 import * as THREE from "three";
-import { GLTF, GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
+import type { GLTF } from "three/examples/jsm/loaders/GLTFLoader.js";
+import charactersUrl from "../assets/characters.glb?url";
+import { loadGltf, loadGltfCopy } from "./modelCache";
 import * as SkeletonUtils from "three/examples/jsm/utils/SkeletonUtils.js";
 import { bellowsMotion, hammerMotion } from "./smithyMotion";
 import { engageTurn, faceYaw, newTurnState, requestTurn, stepLift, updateTurn, yawToward, type TurnState } from "./npcTurn";
@@ -23,20 +25,15 @@ import { ClipVillager, type ClipSet } from "./clipVillager";
 import { applyOutfit, wornPart, type FolkOutfit } from "./folkOutfit";
 import { dressFolk, loadFolkDress, type FolkDress } from "./folkDress";
 
-const loader = new GLTFLoader();
-const cache = new Map<string, Promise<GLTF>>();
-/** Ladattu GLB jaettuna: sama tiedosto ladataan vain kerran (kyläläiset ja naissankari). */
-export function loadGltf(url: string): Promise<GLTF> { return load(url); }
-function load(url: string): Promise<GLTF> {
-  const cached = cache.get(url);
-  if (cached) return cached;
-  // Jaa keskeneräinen lataus, mutta älä lukitse epäonnistumista koko kohtaukseksi.
-  const pending = loader.loadAsync(url).catch(error => {
-    cache.delete(url);
-    throw error;
-  });
-  cache.set(url, pending);
-  return pending;
+export { loadGltf };
+const load = loadGltf;
+/** Taistelijat säätävät characters.glb:n materiaaleja omaan valoonsa: kyläläinen saa omat kopiot. */
+const loadBody = (url: string) => url === charactersUrl ? loadGltfCopy(url) : load(url);
+
+/** Hakee kyläläisen mallin ja vaatteet välimuistiin jo ennen kuin hänen paikkansa tiedetään. */
+export function preloadVillager(url: string, character: string) {
+  load(url).catch(() => { /* spawnVillager yrittää uudelleen ja ilmoittaa virheen */ });
+  void loadFolkDress(character, load);
 }
 
 function prepareMeshes(root: THREE.Object3D) {
@@ -1557,7 +1554,7 @@ class Villager implements Living, FolkBody, VillagerHandle {
 
 /** Tuo kyläläisen näkymään, kun malli on ladattu. */
 export function spawnVillager(scene: THREE.Scene, def: VillagerDef): Promise<void> {
-  return Promise.all([load(def.url), def.clips ? null : loadFolkDress(def.character, load)]).then(([gltf, dress]) => {
+  return Promise.all([loadBody(def.url), def.clips ? null : loadFolkDress(def.character, load)]).then(([gltf, dress]) => {
     if (def.clips) {
       const c = new ClipVillager({ ...def, clips: def.clips }, gltf.scene, gltf.animations);
       scene.add(c.root);

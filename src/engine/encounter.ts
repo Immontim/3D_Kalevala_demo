@@ -1,6 +1,7 @@
 // Kohtaus kertoo moottorille, mitä kentällä tapahtuu: keitä sinne tuodaan, milloin, ja mitä
 // seuraa, kun vastustaja kaatuu. Moottori itse ei tiedä aalloista mitään. Aaltotaistelu
 // (skirmish.ts) on yksi kohtaus; rauhallinen kohtaus ilman vastustajia on toinen.
+import type { FighterLook } from "../fighter";
 import type { Actor } from "./actor";
 import type { SongId, SongPattern } from "../songLogic";
 import { t, type TextKey } from "../i18n";
@@ -10,6 +11,8 @@ import { showMsg } from "./hud";
 export interface Encounter {
   /** Kohtaus alkaa tai aloitetaan alusta: oma tila nollataan ja ensimmäiset vastustajat tuodaan. */
   start(): void;
+  /** Kohtaamisen aikana tulevien taistelijoiden ulkonäöt: mallit valmistellaan latausruudun aikana (sceneLoading.ts). */
+  cast?(): readonly FighterLook[];
   /** Kutsutaan joka pelin askeleella (ei tauolla eikä laulun valinnassa). */
   update(dt: number, realDt?: number): void;
   /** Vastustaja kaatui. Se on jo poistettu elävien listalta (g.enemies). */

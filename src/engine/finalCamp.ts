@@ -1,5 +1,6 @@
 // Vainolaisten pääleiri: portti, heräävä leiri, viimeiset soturit, kaksintaistelu Kourasen kanssa ja siskon
 // vapautus. Kulku on puhtaassa tilakoneessa (src/finalCamp.ts), tietäjän tuli ja laulu engine/kouranen.ts:ssä.
+import type { FighterLook } from "../fighter";
 import * as THREE from "three";
 import { angleBetween, WAVES } from "../combat";
 import { CAMP_GROUPS, FINAL_CAMP, LAST_FIRST, createCampState, stepCamp, type CampEffect, type CampEvent, type CampFighter, type CampGroup, type CampState } from "../finalCamp";
@@ -21,6 +22,7 @@ import { showMsg } from "./hud";
 import {
   beginKouranenDuel, kouranenBurnsArrow, KOURANEN_CALLS, kouranenDebug, kouranenSongEnd, kouranenSongPattern, kouranenSongStart, resetKouranen,
   spawnKouranen, updateKouranen,
+  KOURANEN_LOOK,
 } from "./kouranen";
 import { lerpAngle } from "./melee";
 import { markCampGroup } from "./mercyLoot";
@@ -94,13 +96,16 @@ function warriorName(group: CampGroup, index: number): TextKey {
   return w.bowArrows ? "enemy.pohjaBow" : w.loadout === "spear" ? "enemy.pohjaSpear" : w.loadout === "sword_shield" ? "enemy.pohjaShield" : "enemy.pohja";
 }
 
+const campLook = ({ bowArrows: _bow, rank: _rank, ...look }: (typeof CAMP_GROUPS)[CampGroup][number]): FighterLook =>
+  ({ helmet: true, ringMail: true, greaves: true, ...look });
+
 /** Ryhmän soturit paikoilleen; `from` = ensimmäinen tuleva jäsen, ja paikkoja on yhtä monta kuin tulijoita. */
 function spawnGroup(group: CampGroup, spots: readonly Point[], lurk = 0, from = 0) {
   spots.forEach((spot, n) => {
     const i = from + n, member = CAMP_GROUPS[group][i];
     if (!member) return;
-    const { bowArrows, rank, ...look } = member;
-    const e = addEnemy({ name: t(warriorName(group, i)), look: { helmet: true, ringMail: true, greaves: true, ...look }, level: 0, rank, story: true, bowArrows }, place(spot));
+    const { bowArrows, rank } = member;
+    const e = addEnemy({ name: t(warriorName(group, i)), look: campLook(member), level: 0, rank, story: true, bowArrows }, place(spot));
     e.ai!.guide = guide;
     e.ai!.lurk = lurk;
     // Leirissä kilpisoturi hyökkää heti eikä jää odottamaan toisen kodan jousimiestä.
@@ -247,6 +252,7 @@ function stepRescue(realDt: number) {
 }
 
 export const finalCamp: Encounter = {
+  cast: () => won ? [] : [...Object.values(CAMP_GROUPS).flat().map(campLook), KOURANEN_LOOK],
   waitForMercy: true,
   noShieldRest: true,
   keepCorpses: true,

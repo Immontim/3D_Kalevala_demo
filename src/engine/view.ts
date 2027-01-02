@@ -12,11 +12,13 @@ import { loadCampaign } from "../map/storage";
 import { summerPreview } from "../summerLighting";
 import { siteEnvironment, summerEnvironment } from "../world/summer";
 import { parseAppRoute } from "../app/route";
+import { quality } from "../quality";
 
 disableAmbientReflection();
 export const canvas = document.getElementById("c") as HTMLCanvasElement;
-export const renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
-renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+// Peli piirretään composerin omaan kohteeseen, jossa on reunanpehmennys: canvas ei tarvitse toista.
+export const renderer = new THREE.WebGLRenderer({ canvas, antialias: false });
+renderer.setPixelRatio(Math.min(window.devicePixelRatio, quality.values().pixelRatio));
 renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = THREE.PCFShadowMap;
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
@@ -35,7 +37,7 @@ export const world = buildWorld(scene, renderer, environment);
 
 
 // Jälkikäsittely: hehku (nuotio, vastavalo), sävytys ja vinjetti. MSAA säilyy renderöintikohteessa.
-export const composer = new EffectComposer(renderer, new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType, samples: 4 }));
+export const composer = new EffectComposer(renderer, new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType, samples: quality.values().samples }));
 composer.addPass(new RenderPass(scene, camera));
 composer.addPass(new UnrealBloomPass(new THREE.Vector2(1, 1), 0.14, 0.5, 1.0));
 composer.addPass(new OutputPass());
@@ -76,6 +78,18 @@ export function updateSongLook(realDt: number) {
   u.value = target > u.value ? Math.min(target, u.value + realDt / 0.4) : Math.max(target, u.value - realDt / 0.4);
 }
 
+/** Laatuasetuksen vaihto kesken kohtauksen: tarkkuus ja reunanpehmennys. */
+function applyQuality() {
+  const { pixelRatio, samples } = quality.values();
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio, pixelRatio));
+  for (const target of [composer.renderTarget1, composer.renderTarget2]) {
+    if (target.samples === samples) continue;
+    target.samples = samples;
+    target.dispose();   // luodaan uudelleen seuraavassa piirrossa
+  }
+  resize();
+}
+
 export function resize() {
   renderer.setSize(window.innerWidth, window.innerHeight, false);
   composer.setPixelRatio(renderer.getPixelRatio());
@@ -88,5 +102,6 @@ export function initView() {
   setCharacterEnv(world.envMap);
 
   window.addEventListener("resize", resize);
+  quality.subscribe(applyQuality);
   resize();
 }

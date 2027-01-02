@@ -158,6 +158,7 @@ function charmPickables(): Pickable[] {
 }
 
 export const raiderCamp: Encounter = {
+  cast: () => raiderCampState.occupied && !raiderCampState.defeated ? WARRIOR_LOOKS : [],
   keepCorpses: true,
   get peaceful() { return !raiderCampState.occupied || raiderCampState.defeated; },
   start() {

@@ -4,6 +4,7 @@
 // kiinni (`coupleCombat.ts`). Miehen taistellessa nainen vetäytyy peloissaan kauas hänen taakseen. Kumpikin on moottorin taistelija
 // ja liittolainen (allies.ts), joten Pohjan soturit ja jousimies voivat kaataa heidät. Soturien kaaduttua
 // elossa olevalle voi puhua (`world/coupleDialogue.ts`).
+import type { FighterLook } from "../fighter";
 import * as THREE from "three";
 import manUrl from "../../assets/matkamies.glb?url";
 import womanUrl from "../../assets/matkanainen.glb?url";
@@ -114,6 +115,15 @@ export function configureCouple(site: string | null): boolean {
 
 const pathX = (z: number) => rescuePathX(layout, z);
 
+function personLook(id: PersonId): FighterLook {
+  const random = rngStream(layout.seed, `couple-${id}`);
+  return {
+    character: id, loadout: "sword", ...(id === "matkamies" ? { dagger: true } : { unarmed: true }),
+    traveller: { url: id === "matkamies" ? manUrl : womanUrl, dress: (root) => dress(root, id, random) },
+  };
+}
+export const coupleCast = (): FighterLook[] => active ? [personLook("matkamies"), personLook("matkanainen")] : [];
+
 /** Pukee hahmon siemenestä arvotulla asulla (samat säännöt kuin `TRAVELLERS_INTEGRATION.md`:ssä). */
 function dress(root: THREE.Object3D, id: PersonId, random: () => number): { dispose(): void } {
   const model = MODELS[id];
@@ -185,11 +195,7 @@ function dress(root: THREE.Object3D, id: PersonId, random: () => number): { disp
 function spawnPerson(id: PersonId, side: number): Actor {
   const z = layout.meetZ;
   const at = world.collision.depenetrateDisc(pathX(z) + side, z, 0.4);
-  const random = rngStream(layout.seed, `couple-${id}`);
-  const actor = makeActor({
-    character: id, loadout: "sword", ...(id === "matkamies" ? { dagger: true } : { unarmed: true }),
-    traveller: { url: id === "matkamies" ? manUrl : womanUrl, dress: (root) => dress(root, id, random) },
-  }, new THREE.Vector3(at.x, groundHeight(at.x, at.z), at.z), 0, 0xd9c08a);
+  const actor = makeActor(personLook(id), new THREE.Vector3(at.x, groundHeight(at.x, at.z), at.z), 0, 0xd9c08a);
   actor.name = t(id === "matkamies" ? "couple.manName" : "couple.womanName");
   actor.yaw = Math.PI; // kasvot sotureihin päin (−z)
   actor.fighter.setEquipmentCarry(false, false, false);

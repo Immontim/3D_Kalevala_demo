@@ -2,6 +2,7 @@
 // Pohjan soturia vastaan, kunnes sankari ehtii apuun. Hän on moottorin taistelija (g.ally), joten isku,
 // torjunta, kestävyys ja kaatuminen noudattavat samoja sääntöjä kuin muilla. Soturien kaaduttua
 // hänelle voi puhua (`world/traderDialogue.ts`).
+import type { FighterLook } from "../fighter";
 import * as THREE from "three";
 import merchantUrl from "../../assets/kulkukauppias.glb?url";
 import { ALLY_AI } from "../allyCombat";
@@ -51,6 +52,12 @@ export function configureTrader(site: string | null): boolean {
 /** Kauppias on hengissä ja voi kiittää sankaria. */
 export function traderCanThank() { return active && living() !== null; }
 
+const traderLook = (): FighterLook => ({
+  character: "kulkukauppias", loadout: "spear",
+  traveller: { url: merchantUrl, dress: (root) => dressMerchant(root, layout.seed, "char_kulkukauppias_kontti") },
+});
+export const traderCast = (): FighterLook[] => active ? [traderLook()] : [];
+
 /** Kutsutaan väijytyksen alussa, myös uusintayrityksessä (edellinen on jo poistettu, ks. clearEnemies). */
 export function spawnTrader() {
   if (talkable) removeTalkable(TRADER_NPC_ID);
@@ -62,11 +69,7 @@ export function spawnTrader() {
   mind = { seen: new Map(), blockAt: -1, thrustAt: 0 };
   const at = world.collision.depenetrateDisc(rescuePathX(layout, layout.meetZ), layout.meetZ, 0.45);
   post = new THREE.Vector3(at.x, groundHeight(at.x, at.z), at.z);
-  const { seed } = layout;
-  const actor = makeActor({
-    character: "kulkukauppias", loadout: "spear",
-    traveller: { url: merchantUrl, dress: (root) => dressMerchant(root, seed, "char_kulkukauppias_kontti") },
-  }, post, 0, 0xd9c08a);
+  const actor = makeActor(traderLook(), post, 0, 0xd9c08a);
   actor.name = t("merchant.name");
   actor.yaw = Math.PI; // kasvot polun etupäähän, josta soturit tulevat
   actor.fighter.setEquipmentCarry(true, false, false);

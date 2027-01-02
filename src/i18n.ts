@@ -440,6 +440,7 @@ const FI = {
   "start.help.pause": "<b>Esc</b> avaa tauon ja näppäinasetukset. <b>I</b> avaa tai sulkee inventaarion. Kun kilven alla oleva XP-palkki täyttyy, saat yhden ominaisuuspisteen. Voit jakaa pisteitä inventaariossa tai säästää ne myöhemmäksi.",
   "start.help.footer": "Vastustajan terä hehkuu, kun isku on tulossa, ja iskun suunta näkyy hänen nimensä alla. Laulun voima kasvaa osumista ja täydellisistä torjunnoista.",
   "start.begin": "Aloita",
+  "start.preparing": "Ladataan… {percent} %",
 
   "arena.clearing.name": "Nuotioaukio",
   "arena.clearing.desc": "Metsäaukio mäntykankaalla: kota, nuotio ja uhrikivi.",
@@ -748,6 +749,11 @@ const FI = {
 
   "pause.title": "Tauko",
   "pause.subtitle": "Peli on pysähdyksissä. Näppäimet voi vaihtaa tästä. Ikkunan voi raahata sivuun; Esc jatkaa peliä.",
+  "graphics.title": "Grafiikka",
+  "graphics.high": "Korkea: täysi tarkkuus, varjot ja heinikko",
+  "graphics.medium": "Keskitaso: kevyempi tarkkuus ja varjot, harvempi heinikko",
+  "graphics.low": "Matala: pehmeämpi kuva, ei auringon varjoja, vähän heinää",
+  "graphics.note": "Valitse kevyempi taso, jos peli nykii. Valinta tallentuu tähän selaimeen.",
   "audio.title": "Äänet",
   "audio.master": "Yleisvoimakkuus",
   "audio.effects": "Efektit",
@@ -1559,6 +1565,7 @@ const EN = {
   "start.help.pause": "<b>Esc</b> pauses the game and opens key bindings. <b>I</b> opens or closes the inventory. Each time the XP bar below your shield fills, you earn an attribute point. Assign points in the inventory or save them for later.",
   "start.help.footer": "An opponent's blade glows when a strike is coming, and its direction appears below their name. Song power grows from hits and perfect blocks.",
   "start.begin": "Begin",
+  "start.preparing": "Loading… {percent}%",
 
   "arena.clearing.name": "Campfire Clearing",
   "arena.clearing.desc": "A clearing in a pine forest, with a shelter, campfire and offering stone.",
@@ -1867,6 +1874,11 @@ const EN = {
 
   "pause.title": "Paused",
   "pause.subtitle": "The game is paused. Controls can be changed here. Drag this window aside; Esc resumes the game.",
+  "graphics.title": "Graphics",
+  "graphics.high": "High: full resolution, shadows and grass",
+  "graphics.medium": "Medium: lighter resolution and shadows, thinner grass",
+  "graphics.low": "Low: softer image, no sun shadows, sparse grass",
+  "graphics.note": "Choose a lighter level if the game stutters. Saved in this browser.",
   "audio.title": "Audio",
   "audio.master": "Master volume",
   "audio.effects": "Effects",

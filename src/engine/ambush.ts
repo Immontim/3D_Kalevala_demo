@@ -35,10 +35,10 @@ import { showMsg } from "./hud";
 import type { Pickable } from "./sceneItems";
 import { g } from "./state";
 import { FALLEN_MAN_LOOT_INDEX, FALLEN_WOMAN_LOOT_INDEX, fallenManLootFromRoll, fallenWomanLootFromRoll, type CoupleLoot } from "../coupleCombat";
-import { configureCouple, coupleActive, coupleCanThank, coupleSurvivors, coupleWomanAlive, setCoupleWarriorWake, startCouple, updateCouple } from "./couple";
+import { configureCouple, coupleCast, coupleActive, coupleCanThank, coupleSurvivors, coupleWomanAlive, setCoupleWarriorWake, startCouple, updateCouple } from "./couple";
 import { rescueSceneFor, rescueWarriorSpots } from "./rescueScene";
 import { campaignStore, isCampaignVisit } from "./store";
-import { configureTrader, setTraderWarriorWake, spawnTrader, traderCanThank, updateTraderScene } from "./trader";
+import { traderCast, configureTrader, setTraderWarriorWake, spawnTrader, traderCanThank, updateTraderScene } from "./trader";
 import { world } from "./view";
 
 
@@ -151,9 +151,13 @@ export function ambushCorpsePickables(): Pickable[] {
   }));
 }
 
-function spawnRoster() {
+function currentRoster() {
   const level = heroLevel(campaignStore().get().player);
-  const roster = ambushRoster(ambushState.seed, level, rescue ? (coupleActive() ? "couple" : "trader") : undefined);
+  return ambushRoster(ambushState.seed, level, rescue ? (coupleActive() ? "couple" : "trader") : undefined);
+}
+
+function spawnRoster() {
+  const roster = currentRoster();
   const { terrain, side } = ambushState.variant;
   const wide = isWideAmbushTerrain(terrain) ? wideLand(terrain, side) : null;
   // Pelastuskohtauksessa soturit tulevat polun etupäästä, ahdistetun takaa.
@@ -175,6 +179,7 @@ function spawnRoster() {
 
 export const ambush: Encounter = {
   keepCorpses: true,
+  cast: () => [...currentRoster().map(({ bowArrows: _bow, rank: _rank, ...look }) => look), ...coupleCast(), ...traderCast()],
   /** Väijyjien kaaduttua kohtaus rauhoittuu: ase huotraan, polun voi kulkea rauhassa. */
   get peaceful() { return ambushState.cleared; },
   get bystander() { return !!rescue && !g.playerEngaged; },

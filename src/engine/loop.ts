@@ -27,6 +27,7 @@ import { updateMarketGuards } from "./marketGuards";
 import { choosing, closeChoice, closeSong, songState, updateChoice, updateSong } from "./song";
 import { clearSongArcs, updateSongArcs } from "./songArcs";
 import { aim, bindUi, fx, g, inputs, keys, sfx } from "./state";
+import { sceneReady } from "./sceneLoading";
 import { camera, canvas, composer, updateSongLook, world } from "./view";
 import { worldRuntime } from "./store";
 import { updateSceneItemFocus } from "./sceneItems";
@@ -112,7 +113,7 @@ export function frame(now: number) {
   last = now;
   simulate(realDt);
   updateSongLook(realDt);
-  composer.render();
+  if (sceneReady) composer.render();
   requestAnimationFrame(frame);
 }
 
