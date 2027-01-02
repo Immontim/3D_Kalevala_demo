@@ -10,7 +10,7 @@ import {
   type SceneItemDefinition,
 } from "../map/campaign";
 import { GAME_WORLD } from "../world/content";
-import { takeSceneItemWithEvents, type TakeWithEventsResult } from "../world/take";
+import { rackItem, takeSceneItemWithEvents, type TakeWithEventsResult } from "../world/take";
 import { ITEM_TAKE_RANGE, gazeDirection, gazeOrigin, pickGazeTarget, pointOnGaze, type GazeTarget } from "../sceneInteraction";
 import type { RuntimeSceneItem } from "../world";
 import { $ } from "./dom";
@@ -58,14 +58,14 @@ function itemIdOf(item: RuntimeSceneItem): ItemId | null {
 function definitionOf(item: RuntimeSceneItem): SceneItemDefinition | null {
   const itemId = itemIdOf(item);
   if (!itemId) return null;
-  return {
+  return rackItem(campaignStore().get(), {
     instanceId: item.id,
     siteId: item.siteId,
     itemId,
     quantity: item.quantity,
     takeMode: item.takeMode,
     ...(item.ownerId ? { ownerId: item.ownerId } : {}),
-  };
+  });
 }
 
 function blockedByBuilding(item: RuntimeSceneItem): boolean {

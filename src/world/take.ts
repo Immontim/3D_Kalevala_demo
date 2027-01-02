@@ -12,12 +12,19 @@ export interface TakeWithEventsResult {
   post: PostResult | null;
 }
 
+// Telineessä on yksi paikka. Ennen valintaa ja vanhoissa tallennuksissa siinä on pitkä keihäs.
+export function rackItem(state: CampaignState, item: SceneItemDefinition): SceneItemDefinition {
+  return item.instanceId === "smithy.spear" && state.engine.flags["smithy.leafSpear"]
+    ? { ...item, itemId: "leaf_spear" } : item;
+}
+
 export function takeSceneItemWithEvents(
   state: CampaignState,
   item: SceneItemDefinition,
   sceneId: string,
   data: WorldData,
 ): TakeWithEventsResult {
+  item = rackItem(state, item);
   const take = tryTakeSceneItem(state, item);
   if (take.status !== "taken") return { state, take, post: null };
   const post = postEvent(take.state, {

@@ -139,6 +139,7 @@ export const FLAGS: Record<string, FlagDef> = {
   "emanta_b.robbed": { label: "toisen talon emäntä tietää, että hänen pöydältään vietiin ruokaa kysymättä" },
   "emanta.foodShared": { label: "jousineidon talon emäntä antoi jänislihasta luvan ottaa pöydän rieskat ja kalat" },
   "emanta_b.foodShared": { label: "toisen talon emäntä antoi jänislihasta luvan ottaa pöydän rieskat ja kalat" },
+  "smithy.leafSpear": { label: "pelaaja valitsi pajalla lehtikeihään" },
   "smithy.exchangeOpen": { label: "sepän lihavaihto on maksettu ja tavara odottaa noutoa" },
   "smithy.exchangeAsked": { label: "seppä on tarjonnut vielä tekemättä olevaa lihavaihtoa" },
   "smithy.tradeMade": { label: "pelaaja on tehnyt sepän kanssa ainakin yhden lihavaihtokaupan" },
