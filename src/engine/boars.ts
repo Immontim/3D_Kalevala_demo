@@ -9,6 +9,7 @@ import boarUrl from "../../assets/animals/villisika.glb?url";
 import { angleBetween, damageAfterArmour, hitStaggers, inStrikeZone, type WeaponId } from "../combat";
 import { loadGltf } from "../folk";
 import type { ArrowBody, Vec3 } from "../hunt/archery";
+import { weatherBlood } from "../bloodLook";
 import { bloodSplat } from "../hunt/blood";
 import {
   BOAR, type Boar, type BoarEvent, type BoarSound, WOUNDED_ENGAGE_RANGE, arrowDamage, boarDangerous,
@@ -147,6 +148,7 @@ export function ensureBlood() {
   const mat = new THREE.MeshStandardMaterial({
     color: 0x6e0f09, emissive: 0x240302, roughness: 0.35, polygonOffset: true, polygonOffsetFactor: -4,
   });
+  weatherBlood(mat);
   blood = new THREE.InstancedMesh(geo, mat, BLOOD_MAX);
   blood.count = 0;
   blood.frustumCulled = false;

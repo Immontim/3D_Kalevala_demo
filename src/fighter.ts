@@ -26,6 +26,7 @@ import heroineGripShieldUrl from "../assets/hero_f_grip_shield.glb?url";
 import heroGripShieldUrl from "../assets/hero_grip_shield.glb?url";
 import heroBeltUrl from "../assets/hero_belt.glb?url";
 import heroShieldUrl from "../assets/hero_shield.glb?url";
+import { weatherBlood } from "./bloodLook";
 import { FINGER_OPEN, loadGltf } from "./folk";
 import { attachPart, withoutPieces } from "./dressParts";
 import { dressFolk, loadFolkDress, type FolkDress } from "./folkDress";
@@ -1181,7 +1182,10 @@ export class Fighter {
         if (/^(sword|spear|shield_|helmet_|char_)/.test(n)) child.removeFromParent();
         continue;
       }
-      if (traveller && n === `${bodyPrefix}_veri`) this.bloodPatch = child;
+      if (traveller && n === `${bodyPrefix}_veri`) {
+        this.bloodPatch = child;
+        if (child instanceof THREE.Mesh) weatherBlood(child.material);
+      }
       else if (n.startsWith("char_") && (traveller ? !child.visible : !keep.has(n))) child.removeFromParent();
       if (/^(sword|spear|shield_)/.test(n)) { equip[n] = child; child.removeFromParent(); }
       if (n.startsWith("helmet_") && n !== helmetName) child.removeFromParent();
