@@ -682,6 +682,7 @@ describe("sepän pajan dialogit ja lihavaihto", () => {
     giveMeat(seven.store, 4, 3);
     expect(ids(smith(seven.runtime))).not.toContain("trade-meat");
 
+    expect(ids(smith(seven.runtime))).not.toContain("trade-leaf");
     const eight = setup();
     giveMeat(eight.store, 4, 4);
     expect(ids(smith(eight.runtime))).toContain("trade-meat");
@@ -693,6 +694,23 @@ describe("sepän pajan dialogit ja lihavaihto", () => {
     expect(trade(sixteen.runtime).saved).toBe(true);
     expect(itemCount(sixteen.store.get(), "hare_meat") + itemCount(sixteen.store.get(), "boar_meat")).toBe(8);
     expect(smith(sixteen.runtime).view.nodeId).toBe("collectSpear");
+  });
+
+  it("lehtikeihäs odottaa telineessä paluuseen asti ja sulkee pitkän keihään kaupan", () => {
+    const { store, runtime } = setup();
+    giveMeat(store, 8, 8);
+    const offer = smith(runtime);
+    expect(runtime.choose(offer, "trade-leaf").saved).toBe(true);
+    expect(runtime.choose(offer, "trade-meat").saved).toBe(false);
+    expect(itemCount(store.get(), "hare_meat") + itemCount(store.get(), "boar_meat")).toBe(8);
+    leave(runtime);
+    runtime.post({ type: "scene.entered", sceneId: "smithy" });
+    expect(smith(runtime).view.nodeId).toBe("collectSpear");
+    const before = itemCount(store.get(), "spear");
+    expect(take(store, spear).take).toMatchObject({ status: "taken", takeMode: "allowed" });
+    expect(itemCount(store.get(), "leaf_spear")).toBe(1);
+    expect(itemCount(store.get(), "spear")).toBe(before);
+    expect(smith(runtime).view.nodeId).toBe("soldOut");
   });
 
   it("liha avaa vain keihään, eikä seppä tee toista vaihtoa myöhemmälläkään käynnillä", () => {

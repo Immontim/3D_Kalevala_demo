@@ -440,6 +440,11 @@ const QUESTS: Readonly<Record<string, (context: QuestContext) => QuestStep | und
         siteId: "smithy",
       };
     }
+    if (has("smithy.exchangeOpen") && has("smithy.leafSpear")) return {
+      fi: "Seppä sai lihat. Ota lehtikeihäs pajan telineestä.",
+      en: "The smith has the meat. Take the leaf-bladed spear from the rack at the smithy.",
+      siteId: "smithy",
+    };
     if (has("smithy.exchangeOpen")) return {
       fi: "Seppä sai lihat. Ota keihäs pajan telineestä.",
       en: "The smith has the meat. Take the spear from the rack at the smithy.",

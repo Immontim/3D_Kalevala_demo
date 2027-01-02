@@ -4,11 +4,12 @@ Pelikoodi ja integraatio. Mallit [Blender-handoffissa](BLENDER_HANDOFF.md).
 
 ## Nykytila
 
-2027-01-02 · pohja GitHub main `bebd47d` · `codex/saalistaulu`, commit `git log -1 -- src/version.ts`.
+2027-01-02 · pohja GitHub main `2033b2e` · `codex/sepankeihas`, commit `git log -1 -- src/version.ts`.
 Tarkista merge: `git merge-base --is-ancestor HEAD origin/main`.
 
-- **Saalis v10.54.00.** Koodi valmis, ei deployattu eikä käsin testattu. `bun run test --maxWorkers=4` (1463), `bun run lint` ja `bun run build` OK.
-  Selain ei tavoittanut Viteä (127.0.0.1, sandbox). GitHub-kirjoitus 403, paikallinen patch. Tarkista erityisesti esineiden valinta täydellä repulla.
+- **Pajan lihavaihto v10.55.00.** Koodi valmis, ei deployattu eikä käsin testattu. Bun install --frozen-lockfile, bun run test --maxWorkers=4 (1465), bun run lint ja bun run build OK.
+  Selain ei tavoittanut Viteä (127.0.0.1, sandbox). GitHub-kirjoitus 403. Telineen 3D-malli on yhteinen, valinta tallentuu lippuun smithy.leafSpear.
+- **Saalis.** Tarkista monen löydön väijytyksessä oman ryöstetyn varusteen nouto täydellä repulla.
   `warriorLoot.ts` lukee jousimiehen viimeisen aseen mallin poiston jälkeen kentästä `archerAtFall`.
 - **Kartan vedet.** `generator.ts`: `carveBays`, `closeDiagonalGaps`, `placePonds`, `growPondBogs`.
   Omistaja voi arvioida karttoja (Esc). Peukut ovat vain selaimessa, eikä peli käytä niitä.
@@ -201,7 +202,7 @@ Omistajan hyväksyntää ei oleteta. Myös koko riimupolku sepältä pajaan on p
 
 ## Seuraava tehtävä
 
-Pelitestaa monen löydön väijytys kartalta alkaen. Poimi muu saalis ennen omaa ryöstettyä varustetta ja avaa ruumis uudelleen.
+Valitse pajalla lehtikeihäs, palaa paikalle ja tarkista noutoteksti sekä käyttö kilven kanssa.
 
 ## Ei vielä aloiteta
 

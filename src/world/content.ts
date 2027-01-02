@@ -981,11 +981,28 @@ const SMITHY_EXCHANGE_OFFERED: Rule = {
   then: [{ kind: "setFlag", flag: "smithy.exchangeAsked" }],
 };
 
+function spearTrade(leaf: boolean): DialogueChoice {
+  return {
+    id: leaf ? "trade-leaf" : "trade-meat",
+    text: leaf ? lines("dialogue.smithy.smith.offerLeaf") : lines("dialogue.smithy.smith.offerMeat"),
+    when: { kind: "all", of: [SPEAR_FOR_SALE, { kind: "hasTagged", tag: "meat", quantity: SMITHY_MEAT_PRICE }] },
+    effects: [
+      { kind: "takeTagged", tag: "meat", quantity: SMITHY_MEAT_PRICE },
+      { kind: "setFlag", flag: "smithy.leafSpear", value: leaf },
+      { kind: "setSceneItemTakeMode", instanceId: SMITHY_SPEAR, takeMode: "allowed" },
+      { kind: "setFlag", flag: "smithy.exchangeOpen" },
+      { kind: "setFlag", flag: "smithy.tradeMade" },
+      { kind: "message", text: "world.smithy.tradeOpened", sub: "world.smithy.tradeOpenedSub" },
+    ],
+    next: "traded",
+  };
+}
+
 export const SMITH_DIALOGUE: Dialogue = {
   id: "seppa.smithy",
   sceneId: "smithy",
   npcId: "seppa",
-  intent: "Kalevalan seppä vaihtaa kahdeksan annosta lihaa yhteen keihääseen, jonka pelaaja noutaa telineestä. Hän ohjaa riimuista kiinnostuneen tietäjälle ja antaa oppineen takoa voimariimun kädessään olevaan aseeseen.",
+  intent: "Kalevalan seppä vaihtaa kahdeksan annosta lihaa pitkään keihääseen tai yhden käden lehtikeihääseen, jonka pelaaja noutaa telineestä. Hän ohjaa riimuista kiinnostuneen tietäjälle ja antaa oppineen takoa voimariimun kädessään olevaan aseeseen.",
   entries: [
     { when: OLD_GREAVES_DUE, node: "oldGreaves" },
     { when: SMITHY_SOLD_OUT, node: "soldOut" },
@@ -997,19 +1014,7 @@ export const SMITH_DIALOGUE: Dialogue = {
     greet: {
       text: lines("dialogue.smithy.smith.request"),
       choices: [
-        {
-          id: "trade-meat",
-          text: lines("dialogue.smithy.smith.offerMeat"),
-          when: { kind: "all", of: [SPEAR_FOR_SALE, { kind: "hasTagged", tag: "meat", quantity: SMITHY_MEAT_PRICE }] },
-          effects: [
-            { kind: "takeTagged", tag: "meat", quantity: SMITHY_MEAT_PRICE },
-            { kind: "setSceneItemTakeMode", instanceId: SMITHY_SPEAR, takeMode: "allowed" },
-            { kind: "setFlag", flag: "smithy.exchangeOpen" },
-            { kind: "setFlag", flag: "smithy.tradeMade" },
-            { kind: "message", text: "world.smithy.tradeOpened", sub: "world.smithy.tradeOpenedSub" },
-          ],
-          next: "traded",
-        },
+        spearTrade(false), spearTrade(true),
         ...SMITH_RUNES, LEAVE,
       ],
     },

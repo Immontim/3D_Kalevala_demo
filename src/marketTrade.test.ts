@@ -9,6 +9,10 @@ import { sellerBargaining, sellerStock } from "./marketTradeStock";
 import { createMerchantTrade, rollMerchantStock } from "./merchantTrade";
 
 describe("market barter", () => {
+  it("rantasepällä ei ole lehtikeihästä myynnissä", () => {
+    expect(sellerStock(createCampaign(), "smith")).not.toHaveProperty("leaf_spear");
+  });
+
   it("tarjoaa ja ottaa vain tavallisen aseen vaikka riimuase on repussa viimeisenä", () => {
     const state = createCampaign();
     state.player.inventory.stacks = [{ itemId: "sword", quantity: 1 }, { itemId: "sword", quantity: 1, rune: "power" }];
