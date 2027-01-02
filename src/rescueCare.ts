@@ -1,7 +1,6 @@
 import type { CampaignState } from "./map/campaign";
 import { rewardOnce } from "./progression";
-import { COUNTERS } from "./world/registry";
-import { withCounterAdded } from "./world/state";
+import { recordDeed } from "./world/reputation";
 import { HEAL_ARCHER_HITS } from "./world/content";
 
 export interface Wound {
@@ -29,7 +28,5 @@ export function treatment(wound: Wound, hits: number): Wound | undefined {
 export function rewardCare(state: CampaignState, who: string, seed: number): CampaignState {
   const site = who === "urho" || who === "isanta" ? "farm" : seed;
   const next = rewardOnce(state, `care:${site}:${who}`, 5);
-  if (next === state) return state;
-  const engine = withCounterAdded(next.engine, "healer.praise", 10, COUNTERS["healer.praise"].max);
-  return { ...next, engine };
+  return next === state ? state : recordDeed(next, "woundedHealed");
 }

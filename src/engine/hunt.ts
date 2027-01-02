@@ -1,6 +1,7 @@
 import { pathSpot, escapeStep, escaped } from "./pathWildlife";
 import { setCreatureStrike } from "./melee";
 import { gainXp } from "../progression";
+import { recordDeed } from "../world/reputation";
 // Pelaajan jousi, nuolten elinkaari ja metsästyksen riista. Puhdas laskenta on kansiossa src/hunt/.
 import * as THREE from "three";
 import { codeLabel } from "../bindings";
@@ -877,7 +878,7 @@ export function huntPickables(): Pickable[] {
           const inventory = tryAddItem(state.player.inventory, def.meat.itemId, count);
           if (!inventory) return state;
           const next = { ...state, player: { ...state.player, inventory } };
-          return isCampaignVisit() && rewardedHares.size < 2 && !rewardedHares.has(e.prey) ? gainXp(next, 10) : next;
+          return isCampaignVisit() && rewardedHares.size < 2 && !rewardedHares.has(e.prey) ? recordDeed(gainXp(next, 10), "hareHunted") : next;
         });
         if (!update.ok) { showMsg(t("interact.saveFailed"), "", 1.6); return false; }
         if (!update.changed) return false;

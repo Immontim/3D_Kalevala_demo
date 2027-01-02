@@ -23,24 +23,11 @@ sankari seurauksista. Polkuväijytykseen ei voi palata.
   vaikutusta. Pelaaja saa seurata tai päästää menemään. Ratkaise, milloin taistelu
   päättyy ja mitä pakenevasta kirjataan. Tarkista erityisesti pelastuksen ehdot.
 
-### Maine ja tieto teoista
-
-Kyläläinen voi tuntea sankarin urheana puolustajana tietämättä, mitä tämä teki
-metsässä kahden kesken vangin kanssa. Erota tapahtunut teko siitä, kuka näki sen
-ja kenelle tieto kantautui. Hyödynnä nykyisiä [tinkimiseen vaikuttavia tekoja](../src/marketTrade.ts)
-ja pelastusten kirjauksia. Matkalaisten kiitoksesta saa jo yhden yhteisen edun.
-
-Mahdollisia piirteitä ovat **urheus** (toisten puolustaminen), **laupeus**
-(hoito ja armo), **armottomuus** (tarpeeton väkivalta), **viisaus** (rauhanomainen
-ratkaisu) ja **luotettavuus** (lupauksen pitäminen). Päätä erikseen, miten tekoja
-punnitaan ja mitä pelaaja näkee. Kokeile seurauksia puheessa, tehtävissä, vihollisten
-käytöksessä sekä siinä, mitä tietäjät suostuvat opettamaan.
-
 ## Väinämöisen seuraavat opetukset
 
 Sovita voimariimun aikaraja omistajan laulutallenteeseen ja testaa uusintojen hinta.
 Jätä avoimeksi elääkö Väinämöinen. Myöhemmän riimun hinta voi olla veriuhri.
-Kun mainejärjestelmä tehdään, huomioi jo ansaittu `riimuseppo.praise`.
+Anna käyttö jo ansaitulle riimusepon [maineelle](REPUTATION.md).
 
 ## Taivaanrauta ja paja
 

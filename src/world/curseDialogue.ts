@@ -1,6 +1,7 @@
 // Kirousten poisto kummankin tietäjän luona: valinta näkyy vain kirotulle. Yksi maksu vie kaikki kiroukset.
 // Ilman ainetta tietäjä on voimaton ja lohduttaa, että kirot kuluvat kulkiessa (omistaja 2026-12-25).
 import type { TextKey } from "../i18n";
+import { BLOODSTAINED } from "./reputation";
 import type { Condition, DialogueChoice, DialogueNode } from "./types";
 
 type Line = "ask" | "saltDemand" | "paySalt" | "noSalt" | "saltDone" | "follow" | "bronzeDemand" | "payBronze" | "noBronze" | "bronzeDone";
@@ -8,13 +9,16 @@ const lines = (key: Line): readonly TextKey[] =>
   [`dialogue.curse.${key}`, `dialogue.curse.${key}.2`, `dialogue.curse.${key}.3`];
 
 const CURSED: Condition = { kind: "cursed" };
+/** Verenhimoisen kirousta tietäjät eivät poista ennen sovitusuhria (omistaja 2027-01-02). */
+const CLEAN: Condition = { kind: "not", of: BLOODSTAINED };
 const HAS_SALT: Condition = { kind: "hasItem", itemId: "salt_pouch", quantity: 1 };
 const HAS_HALF_RING: Condition = { kind: "hasHalfBronzeRing" };
 
 function ask(material: Condition, withIt: string, without: string): DialogueChoice[] {
   return [
-    { id: "ask-lift-curse", text: lines("ask"), when: { kind: "all", of: [CURSED, material] }, next: withIt },
-    { id: "ask-lift-curse-empty", text: lines("ask"), when: { kind: "all", of: [CURSED, { kind: "not", of: material }] }, next: without },
+    { id: "ask-lift-curse", text: lines("ask"), when: { kind: "all", of: [CURSED, CLEAN, material] }, next: withIt },
+    { id: "ask-lift-curse-empty", text: lines("ask"), when: { kind: "all", of: [CURSED, CLEAN, { kind: "not", of: material }] }, next: without },
+    { id: "ask-lift-curse-stained", text: lines("ask"), when: { kind: "all", of: [CURSED, BLOODSTAINED] }, next: "bloodRefuse" },
   ];
 }
 

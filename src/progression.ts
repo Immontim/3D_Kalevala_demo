@@ -1,4 +1,5 @@
 import type { CampaignState } from "./map/campaign";
+import { recordStoryDeeds } from "./world/reputation";
 
 export const LEVEL_XP = [0, 200, 480, 840, 1300, 1860, 2500, 3240] as const;
 export interface Attributes {
@@ -118,5 +119,5 @@ export function storyRewards(previous: CampaignState, next: CampaignState): Camp
   if (previous.player.effects !== next.player.effects && next.player.effects.some(e => e.id === "ukko_blessing")) {
     next = rewardOnce(next, "blessing", 15);
   }
-  return next;
+  return recordStoryDeeds(previous, next);
 }

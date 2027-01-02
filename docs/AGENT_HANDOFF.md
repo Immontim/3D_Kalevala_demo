@@ -4,12 +4,12 @@ Pelikoodi ja integraatio. Mallit [Blender-handoffissa](BLENDER_HANDOFF.md).
 
 ## Nykytila
 
-2027-01-02 · pohja main `905d2b0` · `codex/wound-fit` · tarkista `git fetch origin` ja `git merge-base --is-ancestor HEAD origin/main`.
+2027-01-02 · pohja main `547b583` · `claude/maine` · tarkista `git fetch origin` ja `git merge-base --is-ancestor HEAD origin/main`.
 
-- **Haavoittuneet v10.47.02** Koodi valmis, ei deployattu. Agentin käsitesti @Browser 1280×720, kauppias 28 % rinteessä 60 FPS ilman konsolivirheitä. Omistaja ei testannut korjausta.
-  `bun install --frozen-lockfile`, `bun run test --maxWorkers=4` (1414), `bun run lint` (tsc), `bun run build` OK (kokovaroitus).
-  Viiden mallin A/B 4/5. Hylättiin peukalon uppoaminen paitaan, tukinyrkki ja urhon reiden läpimeno. `woundCloth` riippuu mallien nimistä ja luupainoista.
-  `woundGround` sovittaa yhden tason näkyviin kolmioihin. Kumpareella voi jäädä senttien rako, irrallisia kiviä ei huomioida. `woundCover` painaa varvut kahden potilaan alta.
+- **Maineet v10.48.00** [ohje](REPUTATION.md). Koodi valmis, ei deployattu, omistaja ei testannut. `bun run test --maxWorkers=4`, `bun run lint`, `bun run build` OK (kokovaroitus).
+  Agentin selainkoe: tietäjän puhe, kieltäytyminen, kuppikiven uhri ja surman teksti suorilla kutsuilla. Kartalta alkaen pelaamatta, pisteet arvioita.
+- **Haavoittuneet** `woundCloth` riippuu mallien nimistä ja luupainoista. `woundGround` sovittaa yhden tason näkyviin kolmioihin, kumpareella voi jäädä
+  senttien rako. `woundCover` painaa varvut kahden potilaan alta. Omistaja ei testannut.
 - **Suonsilmä** Kokeilematta Louhen suo, kaksi vihollista suossa ja koko taistelu käsin.
   Muoto `bogHole.ts` (sama rantaviiva vedelle, maan aukolle ja varvuille), ulkoasu `bog.ts`, ei GLB:tä. Vain yksi suo kerrallaan.
   `bogged(a)` = juuttunut, tila voi olla myös isku tai torjunta. Toimen päätös `settle`, ei `setState(a, "idle")`. Säätö `ENEMY_AI.bog*`.
@@ -191,8 +191,7 @@ Pelitestaa kahden haavoittuneen puhuttelu ja nuolen irrotus rinteessä kartalta 
 
 ## Ei vielä aloiteta
 
-- Jatkoriimut, uhrit tai laajempi mainejärjestelmä.
-
+- Jatkoriimut ja niiden uhrit.
 - Muiden aseiden hiivintä ennen niille suunniteltua tehtävää.
 - Vuodenajat, oikea pimeys ja säästä riippuvat havainto- tai liikkumissäännöt.
 - Vihollisleireihin hiipiminen ennen metsästyksen säätöä ja erillistä vartijoiden havaintosuunnitelmaa.

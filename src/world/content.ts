@@ -14,6 +14,7 @@ import { TRADER_DIALOGUE, TRADER_NEW_MEETING } from "./traderDialogue";
 import {
   CURSE_CHOICES_HOME, CURSE_CHOICES_LAKESIDE, CURSE_CHOICES_STONES, curseNodesHome, curseNodesLakeside, curseNodesStones,
 } from "./curseDialogue";
+import { ATONEMENT_ASKED, BLOOD_ENTRY, bloodNodes } from "./bloodDialogue";
 import { MERCHANT_DIALOGUES } from "./merchantDialogue";
 import { withUrhoGift } from "./urhoGift";
 import type { Condition, Dialogue, DialogueChoice, DialogueEntry, DialogueNode, Rule, WorldData } from "./types";
@@ -469,9 +470,10 @@ export const SAGE_DIALOGUE: Dialogue = {
   id: "sage.lakeside",
   sceneId: "lakeside",
   npcId: "tietaja",
-  intent: "Tietäjä opettaa Pohjolan unen saatuaan noitakalun ja lihauhrin jälkeen. Verenseisautuslaulun vastikkeeksi hän pyytää pelikohtaisen arvonnan mukaan joko sarvet tai suolaa ja neuvoo niiden hankintaan. Tuohikonttia saa pyytää vain ilman reppua. Kirotun hän vapauttaa suolanassakkaa vastaan.",
+  intent: "Tietäjä opettaa Pohjolan unen saatuaan noitakalun ja lihauhrin jälkeen. Verenseisautuslaulun vastikkeeksi hän pyytää pelikohtaisen arvonnan mukaan joko sarvet tai suolaa ja neuvoo niiden hankintaan. Tuohikonttia saa pyytää vain ilman reppua. Kirotun hän vapauttaa suolanassakkaa vastaan. Verenhimoiselle hän neuvoo ensin sovitusuhrin.",
   entries: [
     { when: { kind: "flag", flag: "sage.robbed" }, node: "robbed" },
+    BLOOD_ENTRY,
     { when: { kind: "all", of: [LOUHI_GONE, { kind: "flag", flag: "song.sleep.learned" }] }, node: "louhiGone" },
     { when: { kind: "flag", flag: "song.sleep.learned" }, node: "taught" },
     {
@@ -497,6 +499,7 @@ export const SAGE_DIALOGUE: Dialogue = {
     ...SAGE_RUNE_NODES,
     ...healingNodes(),
     ...curseNodesLakeside(LEAVE),
+    ...bloodNodes(LEAVE),
     songIntro: { text: lines("dialogue.sage.songIntro"), choices: LESSON_CHOICES },
     offeringDemand: { text: lines("dialogue.sage.offeringDemand"), choices: [{ id: "leave", text: "dialogue.sage.willDo" }] },
     askOffering: {
@@ -1130,7 +1133,8 @@ export const LOUHI_DIALOGUE: Dialogue = {
  * kalmistolla `uhrikivi`. Ukon muistaminen antaa Ukon siunauksen (+20 kestävyyden yläraja 15 päiväksi)
  * kerran kuunkierrossa yhteensä molemmilla kivillä (omistaja 2026-11-22); saman kuun aikana kivi vain
  * vaikenee, ja tarjolla on tyhjä muistelu. Uhrikivellä voi lisäksi uhrata kaksi lihaa (mitä tahansa
- * lihaa), mikä avaa tietäjän laulunopetuksen eikä anna buffia.
+ * lihaa), mikä avaa tietäjän laulunopetuksen eikä anna buffia. Kummallakin kivellä voi antaa tietäjän
+ * neuvoman sovitusuhrin: pronssia renkaan verran ja kaksi lihaa.
  */
 function cupstoneDialogue(npcId: "kuppikivi" | "uhrikivi"): Dialogue {
   const offering = npcId === "uhrikivi";
@@ -1145,6 +1149,19 @@ function cupstoneDialogue(npcId: "kuppikivi" | "uhrikivi"): Dialogue {
     ],
     next: "offered",
   }] : [];
+  const atone: DialogueChoice = {
+    id: "atone",
+    text: "dialogue.cupstone.atone",
+    when: { kind: "all", of: [ATONEMENT_ASKED, { kind: "hasBronzeRing" }, { kind: "hasTagged", tag: "meat", quantity: OFFERING_MEAT }] },
+    effects: [
+      { kind: "takeBronzeRing" },
+      { kind: "takeTagged", tag: "meat", quantity: OFFERING_MEAT },
+      { kind: "recordDeed", deed: "bloodAtoned" },
+      { kind: "setFlag", flag: "blood.atonementAsked", value: false },
+      { kind: "message", text: "world.blood.atoned", sub: "world.blood.atonedSub" },
+    ],
+    next: "atoned",
+  };
   const leave: DialogueChoice = { id: "leave", text: "dialogue.cupstone.leave" };
   return {
     id: `${npcId}.cairnfield`,
@@ -1162,6 +1179,7 @@ function cupstoneDialogue(npcId: "kuppikivi" | "uhrikivi"): Dialogue {
         text: lines("dialogue.cupstone.stone"),
         choices: [
           ...offer,
+          atone,
           {
             id: "remember-ukko",
             text: "dialogue.cupstone.remember",
@@ -1178,8 +1196,9 @@ function cupstoneDialogue(npcId: "kuppikivi" | "uhrikivi"): Dialogue {
       blessed: { text: lines("dialogue.cupstone.blessed"), choices: [leave] },
       silent: {
         text: lines("dialogue.cupstone.silent"),
-        choices: [...offer, { id: "recall", text: "dialogue.cupstone.recall" }, leave],
+        choices: [...offer, atone, { id: "recall", text: "dialogue.cupstone.recall" }, leave],
       },
+      atoned: { text: lines("dialogue.cupstone.atoned"), choices: [leave] },
       ...(offering ? { offered: { text: lines("dialogue.cupstone.offered"), choices: [leave] } } : {}),
     },
   };
@@ -1239,9 +1258,10 @@ export const SAGE_HOME_DIALOGUE: Dialogue = {
   id: "runolaulaja.sagehome",
   sceneId: "sagehome",
   npcId: "runolaulaja",
-  intent: "Metsän tietäjä tervehtii kulkijaa. Kun häneltä kysyy voimistavaa laulua muualla kuin käräjäkivillä, hän pyytää seuraamaan ja lähtee kiville.",
+  intent: "Metsän tietäjä tervehtii kulkijaa. Kun häneltä kysyy voimistavaa laulua muualla kuin käräjäkivillä, hän pyytää seuraamaan ja lähtee kiville. Verenhimoiselle hän neuvoo ensin sovitusuhrin.",
   entries: [
     FURY_FRESH,
+    BLOOD_ENTRY,
     { when: STRENGTH_LEARNED, node: "learned" },
     { when: BRONZE_WAITING, node: "bronzeWaiting" },
     { node: "greet" },
@@ -1251,6 +1271,7 @@ export const SAGE_HOME_DIALOGUE: Dialogue = {
     ...healingNodes(true),
     ...FURY_NODES,
     ...curseNodesHome(FOLLOW, LEAVE, NOT_NOW),
+    ...bloodNodes(LEAVE),
     greet: {
       text: lines("dialogue.sagehome.greet"),
       choices: [{
@@ -1299,6 +1320,7 @@ export const SAGE_STONES_DIALOGUE: Dialogue = {
   intent: "Käräjäkivillä tietäjä opettaa voimistavan laulun, kun pelaaja antaa pronssia täyden rannerenkaan verran. Pronssi kuluu joka yrityksessä. Kirotun hän vapauttaa puolen renkaan pronssilla. Louhen karkotuksen jälkeen hän opettaa Vihan Vimman ilman maksua.",
   entries: [
     FURY_FRESH,
+    BLOOD_ENTRY,
     { when: STRENGTH_LEARNED, node: "taught" },
     { when: BRONZE_WAITING, node: "offered" },
     { when: { kind: "flag", flag: "sagehome.lessonFailed" }, node: "failed" },
@@ -1309,6 +1331,7 @@ export const SAGE_STONES_DIALOGUE: Dialogue = {
     ...healingNodes(true),
     ...FURY_NODES,
     ...curseNodesStones(LEAVE, NOT_NOW),
+    ...bloodNodes(LEAVE),
     greet: {
       text: lines("dialogue.sagehome.greetStones"),
       choices: [{

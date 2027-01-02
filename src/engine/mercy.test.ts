@@ -90,6 +90,8 @@ describe("armo pelastusväijytyksessä", () => {
     expect(g.prisoner).toBeNull();
     expect(battleTally(store.get())).toMatchObject({ traders: 1, total: before + 1 });
     expect(store.get().engine.counters["bloodthirst.praise"]).toBe(10);
+    // Voitettu väijytys 2 ja pelastettu kauppias 5, eikä surma lisää niitä.
+    expect(store.get().engine.counters["warrior.praise"]).toBe(7);
     expect(ambushCorpsePickables()).toHaveLength(before + 1);
   });
 
@@ -110,5 +112,6 @@ describe("armo pelastusväijytyksessä", () => {
     expect(g.departing).toEqual([a]);
     expect(battleTally(store.get()).travellers).toBe(2);
     expect(store.get().engine.counters["bloodthirst.praise"]).toBeUndefined();
+    expect(store.get().engine.counters).toMatchObject({ "warrior.praise": 12, "healer.praise": 5 });
   });
 });

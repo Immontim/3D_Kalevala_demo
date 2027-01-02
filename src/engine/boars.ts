@@ -1,5 +1,6 @@
 import { battleNear, escapeStep, escaped } from "./pathWildlife";
 import { gainXp } from "../progression";
+import { recordDeed } from "../world/reputation";
 // Villisiat metsästyskohtauksessa: malli ja animaatiot (assets/animals/villisika.glb), arvonta 0–2 sikaa,
 // rynnäkön osuma sankariin, sankarin iskut ja nuolet sikaan, verijälki ja ruhon poiminta. Käyttäytyminen
 // on puhtaassa moduulissa src/hunt/boar.ts; tämä tiedosto kytkee sen 3D-maailmaan.
@@ -417,7 +418,7 @@ export function boarPickables(
           taken = plan?.taken ?? [];
           if (!plan || !taken.length) return state;
           const next = { ...state, player: { ...state.player, inventory: plan.inventory } };
-          return !isCampaignVisit() || rewardedCarcasses.has(b) ? next : gainXp(next, 25);
+          return !isCampaignVisit() || rewardedCarcasses.has(b) ? next : recordDeed(gainXp(next, 25), "boarHunted");
         });
         if (!update.ok) { showMsg(t("interact.saveFailed"), "", 1.6); return false; }
         if (!taken.length) return false;

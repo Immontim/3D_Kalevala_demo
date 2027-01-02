@@ -17,6 +17,7 @@ import { resolveInstanceId, resolveSiteId } from "./instances";
 import { merchantDestination, merchantGiftMeat } from "./merchantAdvice";
 import { marketMark } from "../map/marketSeason";
 import { totalDays } from "../map/uiState";
+import { recordDeed } from "./reputation";
 import { withCounterAdded, withCounterSet, withFlag } from "./state";
 import type { Effect, OutAction, OutMessage, WorldData } from "./types";
 
@@ -74,6 +75,9 @@ export function applyEffects(state: CampaignState, effects: readonly Effect[], d
         if (engine !== current.engine) current = { ...current, engine };
         break;
       }
+      case "recordDeed":
+        current = recordDeed(current, effect.deed);
+        break;
       case "giveItem": {
         const inventory = tryAddItem(current.player.inventory, effect.itemId, effect.quantity);
         if (!inventory) return fail(state, "inventory-full", `${effect.itemId} ×${effect.quantity} ei mahdu inventaarioon`);
@@ -113,10 +117,11 @@ export function applyEffects(state: CampaignState, effects: readonly Effect[], d
         break;
       }
       case "takeBronzeRing": {
-        if (!data.counters[effect.counter]) return fail(state, "unknown-counter", `tuntematon laskuri ${effect.counter}`);
+        const { counter } = effect;
+        if (counter && !data.counters[counter]) return fail(state, "unknown-counter", `tuntematon laskuri ${counter}`);
         const taken = tryTakeBronzeRing(current.player.inventory);
         if (!taken) return fail(state, "missing-item", "pronssia ei ole täyden renkaan verran");
-        const engine = withCounterSet(current.engine, effect.counter, taken.pieces.length, data.counters[effect.counter].max);
+        const engine = counter ? withCounterSet(current.engine, counter, taken.pieces.length, data.counters[counter].max) : current.engine;
         current = { ...current, engine, player: { ...current.player, inventory: taken.inventory } };
         break;
       }
@@ -249,7 +254,7 @@ function fail(state: CampaignState, reason: EffectFailure, detail: string): Appl
 export function effectRefs(effects: readonly Effect[], out: { flags: string[]; counters: string[]; instances: string[] } = { flags: [], counters: [], instances: [] }) {
   for (const e of effects) {
     if (e.kind === "setFlag") out.flags.push(e.flag);
-    else if (e.kind === "addCounter" || e.kind === "takeBronzeRing" || e.kind === "markMoon" || e.kind === "markMarket" || e.kind === "markWorldTime") out.counters.push(e.counter);
+    else if (e.kind === "addCounter" || (e.kind === "takeBronzeRing" && e.counter) || e.kind === "markMoon" || e.kind === "markMarket" || e.kind === "markWorldTime") out.counters.push(e.counter!);
     else if (e.kind === "setSceneItemTakeMode") out.instances.push(e.instanceId);
   }
   return out;
