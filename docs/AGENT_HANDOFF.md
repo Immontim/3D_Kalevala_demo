@@ -4,36 +4,32 @@ Pelikoodi ja integraatio. Mallit [Blender-handoffissa](BLENDER_HANDOFF.md).
 
 ## Nykytila
 
-2027-01-01 · pohja main `e9cac89` · `claude/antautujan-varusteet` · tarkista `git fetch origin` ja `git merge-base --is-ancestor HEAD origin/main`.
+2027-01-02 · pohja main `905d2b0` · `codex/wound-fit` · tarkista `git fetch origin` ja `git merge-base --is-ancestor HEAD origin/main`.
 
-- **Suonsilmä v10.46.00** Koodi valmis, ei deployattu. Agentti lauloi laulun läpi (6/6, suo vei 30 elämää) ja kokeili suota tasamaalla, jyrkällä harjulla ja klo 23. Omistaja ei testannut.
-  Testit `--maxWorkers=4`, `tsc`, `lint`, `build` OK. Suo ei hidasta ruutua mitattavasti (8,5 ms, 1280×720). Kokeilematta: Louhen suo pelissä, kaksi vihollista suossa, koko taistelu käsin.
+- **Haavoittuneet v10.47.02** Koodi valmis, ei deployattu. Agentin käsitesti @Browser 1280×720, kauppias 28 % rinteessä 60 FPS ilman konsolivirheitä. Omistaja ei testannut korjausta.
+  `bun install --frozen-lockfile`, `bun run test --maxWorkers=4` (1414), `bun run lint` (tsc), `bun run build` OK (kokovaroitus).
+  Viiden mallin A/B 4/5. Hylättiin peukalon uppoaminen paitaan, tukinyrkki ja urhon reiden läpimeno. `woundCloth` riippuu mallien nimistä ja luupainoista.
+  `woundGround` sovittaa yhden tason näkyviin kolmioihin. Kumpareella voi jäädä senttien rako, irrallisia kiviä ei huomioida. `woundCover` painaa varvut kahden potilaan alta.
+- **Suonsilmä** Kokeilematta Louhen suo, kaksi vihollista suossa ja koko taistelu käsin.
   Muoto `bogHole.ts` (sama rantaviiva vedelle, maan aukolle ja varvuille), ulkoasu `bog.ts`, ei GLB:tä. Vain yksi suo kerrallaan.
   `bogged(a)` = juuttunut, tila voi olla myös isku tai torjunta. Toimen päätös `settle`, ei `setState(a, "idle")`. Säätö `ENEMY_AI.bog*`.
-- **Antautuminen v10.45.00, varusteet maahan v10.47.00** Koodi valmis, ei deployattu. Agentti kokeili kirveen, miekan ja kilven poiminnan väijytyksessä. Omistaja ei testannut. `?scene=ambush&site=ambush-1-n&mercy=1` ei tallenna.
-  `engine/mercy.ts` siirtää viimeisen soturin pois vihollisista. Pelastus ratkeaa heti, aallot ja pääleiri odottavat ratkaisua. Kouranen ei antaudu.
-  `morale.ts` arpoo 50 % ja 25 % kohdalla, `warrior.praise` alkaa nollasta. `prisonerDialogue.ts`, `mercyLoot.ts`.
-  Heitetty `DroppedProp` (`keep`) odottaa poimintaa kohtauksen ajan. `pressedFoliage` (`foliageFade.ts`) painaa varvut sen kohdalta, enintään 4 esinettä. Vihje voi luoda `raider-old`-paikan.
+- **Antautuminen** `?scene=ambush&site=ambush-1-n&mercy=1` ei tallenna. `engine/mercy.ts` ratkaisee pelastuksen heti, aallot ja pääleiri odottavat. Kouranen ei antaudu.
+  `mercyLoot.ts` ja `pressedFoliage` pitävät enintään neljä esinettä näkyvillä. Vihje voi luoda `raider-old`-paikan. Vangin leirivihjeiden ketju kartalta Louhen kalmistolle testaamatta.
   Kokeilematta keihäs ja jousi maassa, jyrkät rinteet, täysi reppu aaltotaistelussa ja Louhen vartijat. Juoksija poistuu viimeistään 40 s kuluttua.
 - Keihästä vastaan `ai.ts` `updateSpearRush`. Jos takaa-ajo on liian kova, laske ensin `spearRushChance`.
 - **Kalevalan uni v10.43.00** valmis, omistaja ei testannut. Koko matkaa kartalla ei ole pelattu.
   `?scene=dream`, `&lesson=1` lähikuva. `engine/dream.ts` lesson.audio puuttuu, 120 s. `world/dreamQuest.ts` arpoo korvaavan 3 vrk kirouksen joka maljasta, maine kerran. Riimu seuraa aseyksilöä, ei vaihtoon tai lahjaksi.
-- Pelastettujen hoito `engine/care.ts`, yritykset käyntikohtaisia, tilan kuolemat pysyvät. Testaa parin puhuttelu ja nuolen irrotus rinteessä.
+- Pelastettujen hoito `engine/care.ts`, yritykset käyntikohtaisia, tilan kuolemat pysyvät.
 - Sumun äänet omistajalta kuuntelematta (`?scene=yard&mist=1`). Sankarien hieno rengaspaita `fine_ring_mail`, `FighterLook.fineMail`.
   Jos naissankarin pää tai asu ei lataudu, vanha hahmo jää. [Viat](HERO_2_HANDOFF.md#naissankari).
 - Maatilan aikataulutestillä on 30 s aikaraja. Älä nosta yleistä aikarajaa.
-- **Isän saatto v10.38.01.** Koodi valmis, ei deployattu, omistaja ei ole testannut. Katsomatta: naissankari, englanti, muorin puhe 3D:ssä.
-  - Tila `map/homeFather.ts` (`fatherState`: covered/taken/scattered/buried), säännöt `world/homeDialogue.ts`, tekstit `burialText.ts`.
-    Kello alkaa kodista lähdöstä (`home.leftAt`); vanhassa tallennuksessa seuraavasta 3D-käynnistä. Riekaleet poistaa vasta lähtö.
-  - Kulku `engine/burial.ts`: keräily alkaa itsestään kotiin tultua (`homeState.rite`), mitään ei tallenneta ennen aamua. `homeBurial` (`world.ts`) rakennetaan latauksessa vain, kun
-    saatto on tarjolla, jotta valojen määrä ei muutu. Rovion liekit (`pyre`) peittävät taustan, muut tulet ovat additiivisia.
+- **Isän saatto** Naissankari, englanti ja muorin puhe 3D:ssä kokeilematta. `map/homeFather.ts`, `engine/burial.ts`, `world/homeDialogue.ts`.
+  Kello alkaa kotoa lähdöstä, vanhassa tallennuksessa seuraavasta 3D-käynnistä. Riekaleet poistaa vasta lähtö. Keräily tallentuu aamulla.
   - Laulu `burial` on `SONGS`issa mutta ei laulupaikoissa. `SongLesson.done` = laulu ilman opettajaa.
   - Savutesti `?scene=home&father=covered|taken|scattered|buried` (ei tallenna), `__game.burial()`.
 - **Maatilan hyökkäys v10.37.00.** Katsomatta: naissankari, englanti.
-  - Aikataulu ja arpa `map/farmRaid.ts`, arpa vasta kun `farm.visited`. Varoitukset `world/raidWarning.ts`.
-  - Taistelu ja Kourasen käynti `engine/farmRaid.ts` (`DEFENCE`). Pelaajan jäädessä sivuun puolustajat häviävät noin 8/10.
-    Lähtö kesken = tila menetetty. Kouraseen ei voi osua. Palo rakennetaan `buildFarmFires()`issa mallien latauduttua,
-    koska `world.ts` ajetaan ennen tallennuksen lukua. Isännän keihäsotteet `ELDER_HOLD` (paksu liivi).
+  - `map/farmRaid.ts` arpoo vasta kun `farm.visited`. `engine/farmRaid.ts` (DEFENCE), `world/raidWarning.ts`.
+    Lähtö kesken menettää tilan. Kouraseen ei voi osua. `buildFarmFires()` vasta mallien latauduttua. Isännän keihäsotteet `ELDER_HOLD`.
   - Savutesti `?scene=yard&raid=attack|won|lost&sword=1&raiders=N&isanta=1`, `__game.farmRaid`.
 - **Polkujen eläimet v10.36.00.** `engine/pathWildlife.ts`. Pako ja saaliin keruu käsin testaamatta. Polun kyy ei muuta suon lippuja.
 - **Three.js 0.188 (v10.32.01).** `ambientReflection.ts` poistaa `HemisphereLight`in heijastuksen sävyttimestä, jotta valaistus
@@ -191,7 +187,7 @@ Omistajan hyväksyntää ei oleteta. Myös koko riimupolku sepältä pajaan on p
 
 ## Seuraava tehtävä
 
-Pelitestaa vangin leirivihjeet kartan kautta tyhjästä leiristä Louhen kalmistolle.
+Pelitestaa kahden haavoittuneen puhuttelu ja nuolen irrotus rinteessä kartalta alkaen.
 
 ## Ei vielä aloiteta
 

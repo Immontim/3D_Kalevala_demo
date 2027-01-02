@@ -1,5 +1,7 @@
 import * as THREE from "three";
 import { setBloodLight, weatherBlood } from "./bloodLook";
+import { groundSampler } from "./woundGround";
+import { WoundCover } from "./woundCover";
 import type { Loadout } from "./combat";
 import { GLTFLoader, type GLTF } from "three/examples/jsm/loaders/GLTFLoader.js";
 import forestUrl from "../assets/forest.glb?url";
@@ -1266,6 +1268,7 @@ function moisture(x: number, z: number) {
 }
 
 export interface World {
+  woundCover?: WoundCover;
   campfireLight: THREE.PointLight;
   environment: SummerEnvironment;
   puddles: readonly SummerPuddle[];
@@ -1316,6 +1319,9 @@ export interface RuntimeSceneItem {
 }
 
 export interface GroundTex { mossDiff: THREE.Texture; mossNor: THREE.Texture; dirtDiff: THREE.Texture; dirtNor: THREE.Texture; }
+
+/** Näkyvän maastoverkon pinta maassa lepääville hahmoille. */
+export let groundSurface = groundHeight;
 
 // ---------- Maasto: kolmen skannatun pinnan sekoitus ----------
 function buildGround(
@@ -1458,6 +1464,7 @@ function buildGround(
     const needles = Math.max(0.05, 1 - moss - dirt) * (CAIRN ? 0.55 : 1);
     splat.set([needles, moss, dirt], i * 3);
   }
+  groundSurface = groundSampler(geo);
   geo.setAttribute("splat", new THREE.BufferAttribute(splat, 3));
   geo.setAttribute("burnt", new THREE.BufferAttribute(burnt, 1));
   geo.setAttribute("tint", new THREE.BufferAttribute(tint, 2));
@@ -4636,6 +4643,7 @@ function installMarketVisuals(
 }
 
 export function buildWorld(scene: THREE.Scene, renderer: THREE.WebGLRenderer, environment: SummerEnvironment): World {
+  const woundCover = AMBUSH || ARENA === "yard" || FARM ? new WoundCover() : undefined;
   if (ARENA === "dream") return buildDreamWorld(scene, renderer, environment);
   const maxAniso = Math.min(8, renderer.capabilities.getMaxAnisotropy());
 
@@ -4846,6 +4854,12 @@ export function buildWorld(scene: THREE.Scene, renderer: THREE.WebGLRenderer, en
       }
     }
     prepareMaterials(protos, maxAniso);
+    if (woundCover) {
+      for (const [name, parts] of protos) {
+        if (!/^(grass_|fern_|heather_patch|lingon_patch|bilberry_patch)/.test(name)) continue;
+        for (const part of parts) part.material = woundCover.material(part.material);
+      }
+    }
     if (FARM) protos.set("katos", withoutFirewood(protos.get("katos") ?? []));
     if (SMITHY_SITE) {
       const smithyGltf = gltfs[files.indexOf(smithyUrl)];
@@ -4896,6 +4910,7 @@ export function buildWorld(scene: THREE.Scene, renderer: THREE.WebGLRenderer, en
 
   return {
     campfireLight: fire.light,
+    woundCover,
     environment,
     puddles: wetPuddles,
     envMap,
