@@ -7,6 +7,7 @@ import { VERSION } from "./version";
 import { $ } from "./engine/dom";
 import { arrivalCampaign, initView } from "./engine/view";
 import { initEffects } from "./engine/effects";
+import { spawnMarketGuards } from "./engine/marketGuards";
 import { PLAYER_LOOK, refreshCampaignStats, spawnHero } from "./engine/hero";
 import { initInput } from "./engine/input";
 import { frame, initLoop } from "./engine/loop";
@@ -136,6 +137,9 @@ export function initScene3d(route: Extract<AppRoute, { mode: "scene" }>) {
     // Savutestit: `&guests=all` tuo kaikki satunnaiset kävijät suoraan avattuun kohtaukseen.
     marketState.guests = !route.returnToMap && query.get("guests") === "all"
       ? { ...guests, peddlers: 2, apprentice: true, man: true, woman: true } : guests;
+    // Talojen miehet tulevat vartioon, kun hyökkäys maatilalle on ohi, päättyi se miten tahansa. Savutesti: `&raid=won|lost`.
+    const phase = !route.returnToMap && query.get("raid") || farmRaidPhase(campaign);
+    marketState.guards = phase === "won" || phase === "lost";
   }
   configureRaiderCamp(route.scene === "clearing" ? route.site : null, campaign);
   // Väijytys: siemen ja kulkusuunta tunnisteesta; polunsuiden karttasuunta kulkusuunnasta.
@@ -163,6 +167,7 @@ export function initScene3d(route: Extract<AppRoute, { mode: "scene" }>) {
   configureSceneItems();
   initEffects();
   spawnHero();
+  spawnMarketGuards();
   initXpHud();
   campaignStore().subscribe((next, previous) => {
     if (next.player.xp !== previous.player.xp || next.player.attributes !== previous.player.attributes

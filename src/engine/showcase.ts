@@ -28,7 +28,9 @@ export function setShowcase(on: boolean, allPose?: string, set: "all" | "pohja" 
     [{ character: "pohja", loadout: "sword" }, "strike"],
     [{ character: "pohja", loadout: "sword_shield" }, "guard"],
     [{ character: "pohja", loadout: "spear" }, "guard"],
-    [{ character: "pohja", loadout: "spear", leafSpear: true }, "guard"],
+    [{ character: "pohja", loadout: "sword_shield", leafSpear: true }, "guard"],
+    [{ character: "keihassoturi", loadout: "sword_shield", leafSpear: true, gloves: "brown", greaves: true, spearman: { outfit: "panssari", hair: "sidottu" } }, "guard"],
+    [{ character: "keihassoturi", loadout: "sword", leafSpear: true }, "guard"],
   ];
   row.forEach(([look, pose], i) => {
     const fighter = new Fighter(look);

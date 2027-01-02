@@ -1,9 +1,10 @@
 import { describe, expect, it } from "vitest";
 import { entrySpawn, sceneLayout, walkableDepth } from "./sceneLayout";
 import {
-  MARKET_FIRE, MARKET_GOODS, MARKET_GUEST_PEOPLE, MARKET_PEOPLE, MARKET_SQUARE, MARKET_STALLS, SHIP, SHIP_CARGO,
+  MARKET_FIRE, MARKET_GOODS, MARKET_GUARDS, MARKET_GUEST_PEOPLE, MARKET_PEOPLE, MARKET_SQUARE, MARKET_STALLS, SHIP, SHIP_CARGO,
   localPoint, marketShoreZ, shipGround, shipLocal, shipPoint, toLocalPoint,
 } from "./marketLayout";
+import { MARKET_TRAIL_BOULDER } from "./sceneTrails";
 
 const WATER_LEVEL = -0.42;
 const layout = sceneLayout("market");
@@ -73,6 +74,19 @@ describe("rantamarkkinoiden sijoittelu", () => {
     for (const p of MARKET_GUEST_PEOPLE) for (const s of p.spots) {
       for (const other of all) if (other.id !== p.id) expect(Math.hypot(s.x - other.x, s.z - other.z), `${p.id}.${s.key} / ${other.id}.${other.key}`).toBeGreaterThan(0.85);
       expect(Math.hypot(s.x - MARKET_FIRE.x, s.z - MARKET_FIRE.z)).toBeGreaterThan(1.4);
+    }
+  });
+
+  it("pitää vartijat polun laidoilla irti väestä, kojuista, tulesta ja lohkareesta", () => {
+    const all = [...MARKET_PEOPLE, ...MARKET_GUEST_PEOPLE].flatMap((p) => p.spots), spawn = entrySpawn(layout);
+    for (const guard of MARKET_GUARDS) {
+      const from = (p: { x: number; z: number }) => Math.hypot(guard.x - p.x, guard.z - p.z);
+      expect(walkableDepth(layout, guard.x, guard.z)).toBeGreaterThan(1);
+      for (const s of all) expect(from(s)).toBeGreaterThan(1.5);
+      for (const s of MARKET_STALLS) expect(from(s)).toBeGreaterThan(s.clear + 0.5);
+      expect(from(MARKET_FIRE)).toBeGreaterThan(2);
+      expect(from(MARKET_TRAIL_BOULDER)).toBeGreaterThan(3);
+      expect(from(spawn)).toBeGreaterThan(2); expect(from(spawn)).toBeLessThan(7);
     }
   });
 

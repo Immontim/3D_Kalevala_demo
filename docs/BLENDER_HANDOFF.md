@@ -6,11 +6,11 @@ Kanoninen Blender-mallien ja asset-putkien nykytila. Pidä tämä alle noin
 
 ## Nykytila
 
-2027-01-02 · pohja main `64ccb0b` · `claude/keihassoturi` · tarkista `git fetch origin` ja `git merge-base --is-ancestor HEAD origin/main`.
+2027-01-02 · pohja main `71f79dc` · `claude/yhden-kaden-keihas` · tarkista `git fetch origin` ja `git merge-base --is-ancestor HEAD origin/main`.
 
-- **Keihässoturi** malli valmis, ei pelissä, omistaja ei nähnyt. `keihassoturi.py` → `keihassoturi.glb` (5,3 Mt, 10 s). Solmut, vaihdettavat osat ja
+- **Keihässoturi** pelissä markkinavartijoina. `keihassoturi.py` → `keihassoturi.glb` (5,3 Mt, 10 s). Solmut, vaihdettavat osat ja
   värit skriptin alussa. 1,76 m, tunikassa 39 000 ja panssarissa 51 000 kolmiota. Tukan väri vaatii `K_hair`in **ja** `K_scalp`in. `hero_*.py`:n muutos voi
-  pysäyttää ajon. Kuvat `keihassoturi_preview.py`. Viat: miekan sivalluksessa käsivarsi painuu panssariin.
+  pysäyttää ajon. Kuvat `keihassoturi_preview.py`.
 - **Lehtikeihäs** `lehtikeihas.py` → `lehtikeihas.glb` (2 084 kolmiota): 1,74 m, ote lasketussa painopisteessä, kärki +1,035 m, perä −0,705 m, varsi Ø 23,6 mm.
 - **Väinämöinen** valmis, ei deployattu. `char_vainamoinen.py -- build` ja `-- verify movie` OK, 59 169 kolmiota. `assets-src/vainamoinen/` sisältää blendin ja hyväksytyt 2D-verrokit. Kantele solmuun `mount_kantele`, ilman soitinta vain `istuu`.
   Omistajan testi puuttuu.
@@ -209,6 +209,5 @@ nuoli (`src/hunt/models.ts`:n korvikkeet) odottavat.
 
 ## Ei vielä aloiteta
 
-- Keihässoturin yhden käden keihäsliikkeet tehdään omana työnään, kun omistaja on hyväksynyt mallin.
 - Kuvakortti-impostorit (useita kulmia) tai uudet LOD-tasot ennen kuin omistaja on mitannut FPS:n peliläppärillä.
 - Uudet kyläläisleikkeet ennen kuin ensimmäiset on kokeiltu pelissä (markkinat ja puhuteltu kyläläinen).

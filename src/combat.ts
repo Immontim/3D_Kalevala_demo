@@ -176,6 +176,8 @@ export const CHARACTERS: Record<string, CharacterDef> = {
   // Matkalaisparin mies on nuoren urhon tasoa (omistaja 2026-12-18); nainen on heikompi eikä taistele.
   matkamies: { hp: 70, stamina: 60, staminaRegen: 1, power: 14, moveSpeed: 2.6, turnSpeed: 160, reaction: 0 },
   matkanainen: { hp: 45, stamina: 50, staminaRegen: 1, power: 8, moveSpeed: 2.6, turnSpeed: 200, reaction: 0 },
+  // Talojen mies aseissa: samat arvot kuin nuorella urholla. Toistaiseksi vain markkinoiden vartiossa.
+  keihassoturi: { hp: 70, stamina: 60, staminaRegen: 1, power: 14, moveSpeed: 2.6, turnSpeed: 160, reaction: 0 },
 };
 
 /** Aaltojen vaikeutuminen ja pelaajan lepo aaltojen välissä. */
@@ -398,11 +400,12 @@ export const WEAPONS: Record<WeaponId, WeaponDef> = {
     id: "spear", name: t("weapon.spear"), damage: 0.9, reach: 1.0, lunge: 0.3, minRange: 1.3, slowness: 1.35,
     styles: { thrust: 1.3 }, blockArc: Math.PI / 4, shieldWear: 1, strikeStamina: 2,
   },
-  // Lehtikeihäs (lehtikeihas.glb): 1,74 m pitkä yhden käden keihäs, jonka ote on vastapainorenkaan ansiosta lähellä
-  // perää. Pistossa kärki on 1,67 m hahmon keskeltä (pitkä keihäs 2,15 m, miekka 1,26 m), ja isku on miekan nopeuksinen.
+  // Lehtikeihäs (lehtikeihas.glb): 1,74 m pitkä yhden käden keihäs, jota pistetään yläotteesta. Ote ei vaihdu iskussa, joten
+  // käsi ei suoristu: kärki on 1,67 m hahmon keskeltä (pitkä keihäs 2,15 m, miekka 1,26 m). Saattoaskel on lyhyt, ja isku on
+  // miekan nopeuksinen. Kantama on mitattu samalla pelivaralla kuin miekalla.
   // Vahinko on lähitaisteluaseiden pienin (omistaja 2027-01-02): etuna on ulottuma, ei voima.
   leaf_spear: {
-    id: "leaf_spear", name: t("weapon.leafSpear"), damage: 0.58, reach: 0.45, lunge: 0.15, minRange: 0.7, slowness: 1,
+    id: "leaf_spear", name: t("weapon.leafSpear"), damage: 0.58, reach: 0.22, lunge: -0.2, minRange: 0.7, slowness: 1,
     styles: { thrust: 1 }, blockArc: Math.PI / 4, shieldWear: 1, strikeStamina: 0,
   },
   // Taivaanrautamiekka: sama miekka (sama malli, iskut ja kantama), mutta taivaan raudasta takoen
@@ -474,11 +477,11 @@ export function recoveredShieldHp(hp: number, baseline: number): number {
 
 /**
  * Aseen määrittely varustuksesta. `skyIron` vaihtaa miekan taivaanrautamiekaksi ja `axe` kirveeksi.
- * Kirves on yhden käden ase kuten miekka, joten varustus on silloin "sword" tai "sword_shield". Keihään vaihtaa
- * vain `leaf`, joka tekee siitä lehtikeihään.
+ * Kirves ja lehtikeihäs (`leaf`) ovat yhden käden aseita kuten miekka, joten varustus on silloin "sword" tai "sword_shield".
  */
 export function weaponOf(loadout: Loadout, skyIron = false, axe = false, needle = false, leaf = false): WeaponDef {
-  if (loadout === "spear") return leaf ? WEAPONS.leaf_spear : WEAPONS.spear;
+  if (loadout === "spear") return WEAPONS.spear;
+  if (leaf) return WEAPONS.leaf_spear;
   if (axe) return WEAPONS.axe;
   if (needle) return WEAPONS.taatto_needle;
   return skyIron ? WEAPONS.sky_iron_sword : WEAPONS.sword;

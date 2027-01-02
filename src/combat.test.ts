@@ -266,8 +266,9 @@ describe("aseet ja iskut parametreina", () => {
   });
   it("lehtikeihäs: vain pisto, lyhyempi ja nopeampi kuin pitkä keihäs, pidempi kuin miekka ja aseista kevyin", () => {
     const leaf = WEAPONS.leaf_spear;
-    expect(weaponOf("spear", false, false, false, true)).toBe(leaf);
-    expect(weaponOf("sword", false, false, false, true)).toBe(sword);
+    expect(weaponOf("sword", false, false, false, true)).toBe(leaf);
+    expect(weaponOf("sword_shield", false, false, false, true)).toBe(leaf);
+    expect(weaponOf("spear", false, false, false, true)).toBe(spear);
     expect(styleFor(leaf, "slash")).toBe("thrust");
     for (const weight of ["light", "heavy"] as const) {
       const mine = makeAttack(leaf, "thrust", weight), long = makeAttack(spear, "thrust", weight), blade = makeAttack(sword, "thrust", weight);

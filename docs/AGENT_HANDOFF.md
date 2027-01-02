@@ -4,13 +4,13 @@ Pelikoodi ja integraatio. Mallit [Blender-handoffissa](BLENDER_HANDOFF.md).
 
 ## Nykytila
 
-2027-01-02 · pohja main `64ccb0b` · `claude/keihassoturi`, commit `git log -1 -- src/version.ts`.
+2027-01-02 · pohja main `71f79dc` · `claude/yhden-kaden-keihas`, commit `git log -1 -- src/version.ts`.
 Tarkista merge: `git merge-base --is-ancestor HEAD origin/main`.
 
-- **Lehtikeihäs v10.50.00.** Koodi valmis, ei deployattu, omistaja ei testannut. `FighterLook.leafSpear` + varustus "spear" → `WEAPONS.leaf_spear`.
-  Liikkeet ovat pitkän keihään kahden käden liikkeet. Ei reppuesinettä eikä kantajaa. Keihässoturia ei ladata. Jos ase tulee
-  kilven kanssa, `Loadout` tarvitsee uuden arvon. Kokeile `__game.addWarrior({ character: "pohja", loadout: "spear", leafSpear: true }, x, z)`.
-  Agentin selainkoe: vihollinen osuu, kevyt pisto 7 HP, 52 FPS, ei konsolivirheitä. Testit (1440), lint ja build OK.
+- **Yhden käden keihäs ja vartijat v10.51.00.** Koodi valmis, ei deployattu, omistaja ei testannut. [Liike ja mitat](HERO_2_HANDOFF.md#lehtikeihään-pisto).
+  `FighterLook.leafSpear` + "sword" tai "sword_shield". Esine `leaf_spear` vain saaliina, `LEAF_SPEAR_CHANCE` (`ambush.ts`, oma arvontavirta).
+  `engine/marketGuards.ts`, paikat `MARKET_GUARDS`. Maine ei vaikuta vartijoihin (omistajan rajaus). `?scene=market&guests=all&raid=won|lost`.
+  Vartijat +0,3 ms/ruutu. Testit, lint ja build OK. Kokeilematta: sankarin lyönnit hiirellä, saalis ja varustus kartalta, karhu, hiivintä.
 - **Kalmiston etsintä v10.49.00.** Koodi valmis, ei deployattu, omistaja ei testannut. [Juonipolku](QUEST_JOURNAL.md).
   `sage.advicePending` odottaa sankarin vastausta. `merchant.drumOnly` kertoo, että vain rummun sijainti tunnetaan,
   poistuu vangin leirivastauksella tai astuttaessa vanhalle kalmistolle. Vanhoja karttamerkkejä ei poisteta.
@@ -196,7 +196,7 @@ Omistajan hyväksyntää ei oleteta. Myös koko riimupolku sepältä pajaan on p
 
 ## Seuraava tehtävä
 
-Pelitestaa kahden haavoittuneen puhuttelu ja nuolen irrotus rinteessä kartalta alkaen.
+Pelitestaa lehtikeihäs sankarilla kartalta alkaen: saalis, varustus kilven kanssa ja taistelu. Sitten haavoittuneet rinteessä.
 
 ## Ei vielä aloiteta
 

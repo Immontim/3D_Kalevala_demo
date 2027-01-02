@@ -213,7 +213,8 @@ export function initDebug() {
     addWarrior(look: FighterLook, x: number, z: number, level = 1) {
       const shield = look.loadout === "sword_shield";
       const name = look.loadout === "spear" ? t("enemy.pohjaSpear")
-        : look.axe ? t(shield ? "enemy.pohjaAxeShield" : "enemy.pohjaAxe")
+        : look.leafSpear ? t(shield ? "enemy.pohjaLeafShield" : "enemy.pohjaLeaf")
+          : look.axe ? t(shield ? "enemy.pohjaAxeShield" : "enemy.pohjaAxe")
           : t(shield ? "enemy.pohjaShield" : "enemy.pohja");
       return addEnemy({ name, look, level }, new THREE.Vector3(x, groundHeight(x, z), z)).name;
     },

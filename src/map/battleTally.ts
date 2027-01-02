@@ -9,7 +9,7 @@ export const WEAPONS = ["sword", "spear", "axe", "bow"] as const;
 export type FoeStrength = (typeof STRENGTHS)[number];
 export type FoeWeapon = (typeof WEAPONS)[number];
 
-export interface Foe { rank: number; loadout: string; axe?: unknown; bowArrows?: number }
+export interface Foe { rank: number; loadout: string; axe?: unknown; leafSpear?: boolean; bowArrows?: number }
 
 /** Soturiluokat (ambush.ts WARRIOR_CLASSES): 0–1 heikkoja, 2–3 keskitasoa, 4–5 kovia. */
 export function foeStrength(rank: number): FoeStrength {
@@ -18,7 +18,7 @@ export function foeStrength(rank: number): FoeStrength {
 
 /** Jousimiehen varamiekkaa ei lasketa miekaksi, eikä kirvesmiehen kirvestä, vaikka varustus on "sword". */
 export function foeWeapon(foe: Foe): FoeWeapon {
-  return foe.bowArrows ? "bow" : foe.axe ? "axe" : foe.loadout === "spear" ? "spear" : "sword";
+  return foe.bowArrows ? "bow" : foe.axe ? "axe" : foe.loadout === "spear" || foe.leafSpear ? "spear" : "sword";
 }
 
 function add(state: CampaignState, amounts: Record<string, number>): CampaignState {

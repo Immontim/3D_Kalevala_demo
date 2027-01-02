@@ -526,6 +526,10 @@ body.mode-scene > #mapRoot { display: none !important; }
   background: url("../assets/map/taatto-needle.svg") center / contain no-repeat;
   image-rendering: auto;
 }
+.item-leaf_spear, .inventory-item-icon.item-leaf_spear {
+  background: url("../assets/map/leaf-spear.svg") center / contain no-repeat;
+  image-rendering: auto;
+}
 .item-dagger, .inventory-item-icon.item-dagger {
   background: url("../assets/map/dagger.svg") center / contain no-repeat;
 }

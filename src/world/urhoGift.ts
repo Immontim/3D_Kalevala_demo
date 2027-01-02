@@ -48,7 +48,7 @@ export function takeUrhoSword(state: CampaignState): CampaignState | null {
   const inventory = tryRemoveItem(state.player.inventory, "sword", 1);
   if (inventory) return { ...state, player: { ...state.player, inventory } };
   if (state.player.equipment.mainHand !== "sword" || state.player.mainHandRune) return null;
-  const replacement = (["sky_iron_sword", "taatto_needle", "spear", "sword"] as const).find((item) => itemCount(state.player.inventory, item) > 0);
+  const replacement = (["sky_iron_sword", "taatto_needle", "spear", "leaf_spear", "sword"] as const).find((item) => itemCount(state.player.inventory, item) > 0);
   if (!replacement) return null;
   const stripped = { ...state, player: { ...state.player, equipment: { ...state.player.equipment, mainHand: null } } };
   const equipped = tryEquipItem(stripped, replacement);

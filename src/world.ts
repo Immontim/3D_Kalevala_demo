@@ -95,7 +95,7 @@ import {
   SMITHY_WORK_LOCAL, smithyPoint,
 } from "./smithyLayout";
 import {
-  CRAFT_CLOTH, FISH_HANGERS, FOOD_TABLE, MARKET_DOG, MARKET_FIRE, MARKET_GOODS, MARKET_GUEST_PEOPLE, MARKET_HENS, MARKET_PEOPLE,
+  CRAFT_CLOTH, FISH_HANGERS, FOOD_TABLE, MARKET_DOG, MARKET_FIRE, MARKET_GOODS, MARKET_GUARDS, MARKET_GUEST_PEOPLE, MARKET_HENS, MARKET_PEOPLE,
   MARKET_SQUARE, MARKET_STALLS, SHIP, SHIP_CARGO, SHIP_PITCH, STALL_ARMS, TRADER_CLOTH,
   type MarketPerson,
   localPoint, marketShoreZ, shipGround, shipLocal, shipPoint,
@@ -211,8 +211,8 @@ export const yardState = { archerHealed: false, archerDead: false, archerWounded
   neighborHere: false };
 
 /** Tämän markkinan satunnaiset kävijät `scene3d.ts`:ltä (`map/marketSeason.ts`). */
-export const marketState: { guests: MarketGuests; urho: boolean } = {
-  urho: true,
+export const marketState: { guests: MarketGuests; urho: boolean; /** Talojen miehet vartiossa. */ guards: boolean } = {
+  urho: true, guards: false,
   guests: { peddlers: 0, apprentice: true, man: false, woman: false, lookSeed: 0 },
 };
 
@@ -4068,6 +4068,11 @@ export function setMarketDisplayStock(stock: typeof marketDisplayStock) {
  * puhuteltaessa. Koira makaa savustustulella, kanat nokkivat jyviä ruokakojun vieressä.
  */
 function populateMarketLife(scene: THREE.Scene, collision: CollisionWorld) {
+  // Vartijat seisovat paikallaan; hahmot itse ovat taistelijamalleja (engine/marketGuards.ts).
+  if (marketState.guards) for (const { id, x, z } of MARKET_GUARDS) {
+    collision.add({ id: `folk:${id}`, kind: "circle", x, z, radius: 0.42, blocksMovement: true, blocksMelee: false });
+    addTalkable({ id, x, z, name: folkName(id) });
+  }
   installFolkNav(collision, { minX: -24, maxX: 24, minZ: -21, maxZ: 12 });
   const urls = { marketfolk: marketfolkUrl, marketfolk_f: marketfolkFUrl, characters: charactersUrl,
     kulkukauppias: kulkukauppiasUrl, matkamies: matkamiesUrl, matkanainen: matkanainenUrl } as const;

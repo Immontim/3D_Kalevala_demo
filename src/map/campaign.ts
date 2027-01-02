@@ -46,6 +46,7 @@ export type EquipmentItemId =
   | "sky_iron_sword"
   | "taatto_needle"
   | "spear"
+  | "leaf_spear"
   | "round_shield";
 /** Metsästysjousi ja sen nuolet: jousi on pikavalinnan 5 ase, nuolet kuluvat ammuttaessa. */
 export type HuntingItemId = "bow" | "arrow";
@@ -177,6 +178,8 @@ export const ITEMS: Record<ItemId, ItemDefinition> = {
   // Muorin isän ase, jonka hän antaa kerran aseettomalle (`defeat.ts`). Kukaan ei osta sitä.
   taatto_needle: { id: "taatto_needle", nameKey: "map.item.taattoNeedle", stackMax: 1, equipmentSlot: "mainHand", essential: true, heirloom: true },
   spear: { id: "spear", nameKey: "map.item.spear", stackMax: 1, equipmentSlot: "mainHand" },
+  // Yhden käden lehtikeihäs: käy kilven kanssa kuten miekka (`combatLoadout`). Saadaan Pohjan sotureilta (`ambush.ts`).
+  leaf_spear: { id: "leaf_spear", nameKey: "map.item.leafSpear", stackMax: 1, equipmentSlot: "mainHand" },
   round_shield: { id: "round_shield", nameKey: "map.item.roundShield", stackMax: 1, equipmentSlot: "offHand", wears: true },
 };
 
@@ -223,7 +226,7 @@ export function inventoryCapacity(inventory: Pick<Inventory, "backpack">): numbe
 }
 
 /** Sankarin lähitaisteluaseet parhausjärjestyksessä: menetetyn tilalle otetaan ensimmäinen mukana oleva. */
-export const MAIN_HANDS = ["sky_iron_sword", "taatto_needle", "sword", "spear"] as const satisfies readonly EquipmentItemId[];
+export const MAIN_HANDS = ["sky_iron_sword", "taatto_needle", "sword", "spear", "leaf_spear"] as const satisfies readonly EquipmentItemId[];
 export type MainHandId = typeof MAIN_HANDS[number];
 export function isMainHand(item: unknown): item is MainHandId {
   return (MAIN_HANDS as readonly unknown[]).includes(item);
@@ -826,7 +829,8 @@ export function tryUnequipItem(state: CampaignState, slot: EquipmentSlot): Equip
   return { status: "unequipped", state: { ...state, player } };
 }
 
-function isSwordMain(item: Equipment["mainHand"]): boolean {
+/** Yhden käden ase: kaikki paitsi pitkä keihäs, jota pidetään kahdella kädellä. */
+function isOneHanded(item: Equipment["mainHand"]): boolean {
   return isMainHand(item) && item !== "spear";
 }
 
@@ -845,10 +849,16 @@ export function isNeedle(equipment: Pick<Equipment, "mainHand">): boolean {
   return equipment.mainHand === "taatto_needle";
 }
 
-/** Merkitsee hahmon ulkoasuun, mikä miekka pääkädessä on. */
-export function setSwordLook(look: { skyIron?: boolean; needle?: boolean }, equipment: Pick<Equipment, "mainHand">) {
+/** Onko pääkädessä yhden käden lehtikeihäs? */
+export function isLeafSpear(equipment: Pick<Equipment, "mainHand">): boolean {
+  return equipment.mainHand === "leaf_spear";
+}
+
+/** Merkitsee hahmon ulkoasuun, mikä yhden käden ase pääkädessä on. */
+export function setSwordLook(look: { skyIron?: boolean; needle?: boolean; leafSpear?: boolean }, equipment: Pick<Equipment, "mainHand">) {
   look.skyIron = isSkyIron(equipment);
   look.needle = isNeedle(equipment);
+  look.leafSpear = isLeafSpear(equipment);
 }
 
 /** Voiko pelaaja valita pääkätensä esineeksi (onko se kädessä tai tavaroissa)? */
@@ -878,8 +888,8 @@ export function activateWeaponQuickSlot(state: CampaignState, index: number): Eq
 /** Muuntaa vain nykyisen 3D-moottorin tukemat käsi-varusteyhdistelmät Loadoutiksi. */
 export function combatLoadout(equipment: Pick<Equipment, "mainHand" | "offHand">): Loadout | null {
   // Taivaanrautamiekka käyttää samaa miekan mallia ja otetta; ero on aseen arvoissa (`isSkyIron`).
-  if (isSwordMain(equipment.mainHand) && equipment.offHand === "round_shield") return "sword_shield";
-  if (isSwordMain(equipment.mainHand) && equipment.offHand === null) return "sword";
+  if (isOneHanded(equipment.mainHand) && equipment.offHand === "round_shield") return "sword_shield";
+  if (isOneHanded(equipment.mainHand) && equipment.offHand === null) return "sword";
   if (equipment.mainHand === "spear") return "spear";
   return null;
 }
