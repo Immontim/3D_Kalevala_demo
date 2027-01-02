@@ -258,6 +258,20 @@ const QUESTS: Readonly<Record<string, (context: QuestContext) => QuestStep | und
       siteId: knows(firstHouse) ? firstHouse : "@archerYard",
     };
   },
+  // Vihje voi tulla myös ennen noitakalua tai kesken uhriretken.
+  "cairn-tip": ({ has, knows }) => {
+    if (!knows(LOUHI_CAIRN_ID) || has("song.sleep.learned") || has("louhi.banished") || has("campaign.won")) return;
+    if (has("merchant.drumOnly")) return {
+      fi: "Kulkukauppias kuuli rummun vanhan kalmiston suunnalta. Käy katsomassa, kuka siellä rummuttaa.",
+      en: "A travelling merchant heard a drum from the old burial ground. Find out who is playing it.",
+      siteId: LOUHI_CAIRN_ID,
+    };
+    return {
+      fi: "Louhi taikoo vanhalla kalmistolla. Selvitä, miten hänet saa karkotettua.",
+      en: "Louhi works her magic at the old burial ground. Find out how to banish her.",
+      siteId: LOUHI_CAIRN_ID,
+    };
+  },
   "sleep-of-pohjola": ({ state, has, knows }) => {
     if (has("campaign.won")) return;
     if (has("camp.cleared")) return {
@@ -275,26 +289,49 @@ const QUESTS: Readonly<Record<string, (context: QuestContext) => QuestStep | und
       en: "Louhi has been banished and the raiders’ main camp is revealed. Two warriors guard its gate, and more wait in the lodges.",
       siteId: "camp",
     };
-    if (has("song.sleep.learned")) return {
-      fi: "Rannan tietäjän opettama Pohjolan uni tehoaa Louheen. Laula kalmistolla hänen kuuluvillaan.",
-      en: "The Sleep of Pohjola, taught by the lakeside sage, works on Louhi. Sing within her hearing at the burial ground.",
-      siteId: LOUHI_CAIRN_ID,
-    };
+    if (has("song.sleep.learned")) {
+      if (!knows(LOUHI_CAIRN_ID)) return {
+        fi: "Etsi Pohjolan loitsija. Kysele kulkukauppiailta tai antautuneilta vainolaisilta.",
+        en: "Find the spellcaster of Pohjola. Explore or ask travelling merchants and prisoners.",
+      };
+      if (has("merchant.drumOnly")) return {
+        fi: "Kulkukauppias kuuli synkän rummun vanhalta kalmistolta. Tutki paikka ja laula Pohjolan uni, jos löydät loitsijan.",
+        en: "A travelling merchant heard a deep drum at the old burial ground. Investigate and sing the Sleep of Pohjola if you find the spellcaster.",
+        siteId: LOUHI_CAIRN_ID,
+      };
+      return {
+        fi: "Louhi taikoo vanhalla kalmistolla. Karkota hänet laulamalla Pohjolan uni hänen kuuluvillaan.",
+        en: "Louhi weaves spells at the old burial ground. Banish her by singing the Sleep of Pohjola within her hearing.",
+        siteId: LOUHI_CAIRN_ID,
+      };
+    }
     if (has("offering.made")) return {
       fi: "Uhri on annettu. Palaa rannan tietäjän luo opettelemaan Pohjolan uni.",
       en: "The offering is made. Return to the lakeside sage to learn the Sleep of Pohjola.",
       siteId: SAGE_SITE_ID,
     };
     if (has("sage.offeringAsked")) return {
-      fi: "Tietäjä rannalla haluaa, että uhraan kaksi lihaa kuppikivelle Ukolle, Tapiolle ja Manalle menneille.",
-      en: "The lakeside sage wants me to offer two pieces of meat at the cup-marked stone to Ukko, Tapio and the dead.",
+      fi: "Tietäjä rannalla haluaa, että uhraan kaksi lihaa uhrikalmiston kuppikivelle Ukolle, Tapiolle ja Manalle menneille.",
+      en: "The lakeside sage wants me to offer two pieces of meat at the cup-marked stone on the offering ground to Ukko, Tapio and the dead.",
       siteId: OFFERING_CAIRN_ID,
     };
-    if (has("sage.charmSeen")) return {
-      fi: "Rannan tietäjä tunnisti noitakalun ja kertoi Pohjolan unesta. Pyydä häntä opettamaan laulu.",
-      en: "The lakeside sage recognised the charm and told me about the Sleep of Pohjola. Ask them to teach the song.",
-      siteId: SAGE_SITE_ID,
-    };
+    if (has("sage.charmSeen")) {
+      if (!has("sage.advicePending")) return {
+        fi: "Pyydä rannan tietäjää opettamaan Pohjolan uni.",
+        en: "Ask the lakeside sage to teach you the Sleep of Pohjola.",
+        siteId: SAGE_SITE_ID,
+      };
+      if (knows(LOUHI_CAIRN_ID) && !has("merchant.drumOnly")) return {
+        fi: "Kerro rannan tietäjälle, että tiedät kalmiston, jolla Louhi majailee.",
+        en: "Tell the lakeside sage you know the burial ground where Louhi dwells.",
+        siteId: SAGE_SITE_ID,
+      };
+      return {
+        fi: "Noitakalu on Pohjolan taikuutta. Kysy rannan tietäjältä, miten vainolaisten loitsun voisi murtaa.",
+        en: "The charm bears the magic of Pohjola. Ask the lakeside sage how to break the raiders’ spell.",
+        siteId: SAGE_SITE_ID,
+      };
+    }
     if (!itemCount(state.player.inventory, "pohja_charm")) {
       if (!homeCacheStacks(state).some(({ itemId }) => itemId === "pohja_charm")) return;
       return {

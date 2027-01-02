@@ -68,6 +68,7 @@ export type Condition =
   /** Sankari on heräämässä häviön jälkeen. Annettujen kenttien pitää täsmätä; `gear` = vietiinkö varusteita. */
   | { kind: "wake"; story?: WakeStory; robbed?: boolean; gear?: boolean; needle?: boolean; broth?: boolean }
   | { kind: "raiderTipAvailable"; npcId: "emanta" | "emanta_b" | "urho" }
+  | { kind: "merchantDrumTip" }
   | { kind: "merchantDirectionAvailable"; destination: MerchantDestination }
   /** Kartalla on metsästysapaja, jota pelaaja ei vielä tunne. */
   | { kind: "unknownHuntGround"; eskerChance?: number };

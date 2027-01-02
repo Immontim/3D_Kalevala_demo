@@ -1,5 +1,7 @@
 // Ehtojen arviointi. Jokainen tulos kertoo suomeksi, miksi ehto piti tai ei pitänyt,
 // jotta `__world.explain` voi näyttää epäonnistumisen syyn.
+import { rngStream } from "../map/placement";
+import { LOUHI_CAIRN_ID } from "../map/sites";
 import { hasPowerRune } from "./dreamQuest";
 import { takeUrhoSword } from "./urhoGift";
 import { taggedItemCount, type CampaignState, type ItemId } from "../map/campaign";
@@ -231,6 +233,13 @@ export function evaluate(cond: Condition, state: CampaignState, data: WorldData)
       const pass = raiderTipAvailable(state, cond.npcId);
       return { pass, reason: `${cond.npcId}: vainolaisleirin vihje ${pass ? "on" : "ei ole"} saatavilla` };
     }
+    case "merchantDrumTip": {
+      // Sama kulkija muistaa saman yön myös keskustelun uudelleen avattaessa.
+      const { worldSeed, x, y, worldMinutes, knownSiteIds, siteInstances } = state.world;
+      const available = !knownSiteIds.includes(LOUHI_CAIRN_ID) && siteInstances.some(s => s.id === LOUHI_CAIRN_ID);
+      const pass = available && rngStream(worldSeed, `drum-${x}-${y}-${worldMinutes}`)() < 0.5;
+      return { pass, reason: pass ? "kauppias kuuli rummun" : "ei uutta rumpuvihjettä" };
+    }
     case "merchantDirectionAvailable": {
       const site = merchantDestination(state, cond.destination);
       return { pass: site !== null, reason: site ? `kauppias voi neuvoa paikan ${site.id}` : "kauppiaalla ei ole paikkaa neuvottavaksi" };
@@ -297,6 +306,7 @@ export function conditionRefs(cond: Condition, out: { flags: string[]; counters:
     case "wake":
     case "siteKnown":
     case "siteExists":
+    case "merchantDrumTip":
     case "merchantDirectionAvailable":
     case "unknownHuntGround":
     case "raiderTipAvailable": break;

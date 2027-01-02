@@ -4,9 +4,15 @@ Pelikoodi ja integraatio. Mallit [Blender-handoffissa](BLENDER_HANDOFF.md).
 
 ## Nykytila
 
-2027-01-02 · pohja main `547b583` · `claude/maine` · tarkista `git fetch origin` ja `git merge-base --is-ancestor HEAD origin/main`.
+2027-01-02 · pohja main `61b92aa` · `codex/kalmistovihje`, commit `git log -1 -- src/version.ts`.
+Tarkista merge: `git merge-base --is-ancestor HEAD origin/main`.
 
-- **Maineet v10.48.00** [ohje](REPUTATION.md). Koodi valmis, ei deployattu, omistaja ei testannut. `bun run test --maxWorkers=4`, `bun run lint`, `bun run build` OK (kokovaroitus).
+- **Kalmiston etsintä v10.49.00.** Koodi valmis, ei deployattu, omistaja ei testannut. [Juonipolku](QUEST_JOURNAL.md).
+  `sage.advicePending` odottaa sankarin vastausta. `merchant.drumOnly` kertoo, että vain rummun sijainti tunnetaan,
+  poistuu vangin leirivastauksella tai astuttaessa vanhalle kalmistolle. Vanhoja karttamerkkejä ei poisteta.
+  Kokeile kauppiaan ja vangin vihjeet kartalta. Sisäinen selain rannalla 60 FPS, inventaario ja paluu OK.
+  Koko ketju hiirellä pelaamatta. `bun run test --maxWorkers=4` (1438), `bun run lint`, `bun run build` OK (kokovaroitus).
+- **Maine** [ohje](REPUTATION.md). Omistaja ei testannut, pisteet arvioita.
   Agentin selainkoe: tietäjän puhe, kieltäytyminen, kuppikiven uhri ja surman teksti suorilla kutsuilla. Kartalta alkaen pelaamatta, pisteet arvioita.
 - **Haavoittuneet** `woundCloth` riippuu mallien nimistä ja luupainoista. `woundGround` sovittaa yhden tason näkyviin kolmioihin, kumpareella voi jäädä
   senttien rako. `woundCover` painaa varvut kahden potilaan alta. Omistaja ei testannut.

@@ -6,7 +6,9 @@ import { HEALING_ESKER_ID, removeHuntGround } from "../map/huntGrounds";
 import { revealSiteOnMap } from "../map/reveal";
 import { atMarket } from "../map/marketTestKit";
 import { newCampaign } from "../map/storage";
-import { markRaiderCampVisited, removeFinishedRaiderCamps } from "../map/storySites";
+import {
+  identifyDrummer, markRaiderCampDefeated, markRaiderCampVisited, removeFinishedRaiderCamps, revealPrisonerTip,
+} from "../map/storySites";
 import { GAME_WORLD } from "./content";
 import { resolveSiteId } from "./instances";
 import { recordAmbushEncounter } from "./progress";
@@ -42,20 +44,114 @@ function journey(seed = 42) {
 }
 
 describe("tehtäväloki", () => {
+  it("opittu laulu ei paljasta nimeä eikä paikkaa ennen myöhemmin saatua kauppiaan vihjettä", () => {
+    const { store, entry, talk, choose } = journey();
+    store.update(s => ({ ...s, engine: withFlag(s.engine, "song.sleep.learned", true) }));
+    expect(entry("sleep-of-pohjola")?.site).toBeUndefined();
+    for (let minute = 0; minute < 32; minute++) {
+      store.update(s => ({ ...s, world: { ...s.world, worldMinutes: minute } }));
+      const trader = talk("ambush", "kulkukauppias")!;
+      if (!trader.view.choices.some(c => c.id === "ask-news-drum")) continue;
+      choose(trader, "ask-news-drum");
+      break;
+    }
+    expect(entry("sleep-of-pohjola")?.text).not.toContain("Louh");
+    expect(entry("sleep-of-pohjola")?.site?.id).toBe("cairnfield");
+  });
+
+  it("kävellen löytynyt kalmisto antaa sankarille tiedon jo ennen noitakalun näyttämistä", () => {
+    const { talk, choose, give, reveal, entry } = journey();
+    reveal("cairnfield");
+    give("pohja_charm");
+    const charm = choose(talk("lakeside", "tietaja"), "give-charm")!;
+    expect(charm.view.choices.map(c => c.id)).toContain("tell-louhi");
+    expect(charm.view.choices.map(c => c.id)).not.toContain("ask-spell");
+    expect(entry("sleep-of-pohjola")?.text).toContain("Louhi");
+    const advice = choose(charm, "tell-louhi")!;
+    expect(advice.view.nodeId).toBe("sleepLouhi");
+    expect(choose(advice, "ask-song")?.view.nodeId).toBe("offeringDemand");
+  });
+
+  it("vanki voi neuvoa jo ennen noitakalua", () => {
+    const { store, entry, talk, choose, give } = journey();
+    store.update(state => revealPrisonerTip(markRaiderCampDefeated(state))!);
+    expect(entry("cairn-tip")?.text).toContain("Louhi");
+    give("pohja_charm");
+    const charm = choose(talk("lakeside", "tietaja"), "give-charm")!;
+    expect(charm.view.choices.map(c => c.id)).toContain("tell-louhi");
+  });
+
+  it("rumpu neuvoo paikan ennen laulua, vanki tai käynti tunnistaa loitsijan myös tallennuksen jälkeen", () => {
+    const { store, world, talk, choose, entry, give } = journey();
+    const merchant = (place?: string) => talk("ambush", "kulkukauppias", place)!;
+    const news = () => merchant().view.choices.find(c => c.id.startsWith("ask-news"))!.id;
+    const replies = new Set<string>();
+    for (let minute = 0; minute < 32; minute++) {
+      store.update(s => ({ ...s, world: { ...s.world, worldMinutes: minute } }));
+      const reply = news();
+      replies.add(reply);
+      expect(news()).toBe(reply);
+      if (reply === "ask-news") {
+        expect(choose(merchant(), reply)?.view.nodeId).toBe("news");
+        expect(entry("cairn-tip")).toBeUndefined();
+      } else if (replies.size === 2) break;
+    }
+    expect(replies).toEqual(new Set(["ask-news", "ask-news-drum"]));
+    expect(merchant("empty").view.choices.map(c => c.id)).toContain("ask-news-drum");
+    expect(choose(merchant(), "ask-news-drum")?.view.nodeId).toBe("drum");
+    expect(news()).toBe("ask-news");
+    expect(entry("cairn-tip")?.site?.id).toBe("cairnfield");
+    expect(entry("cairn-tip")?.text).not.toContain("Louh");
+    expect(store.get().engine.flags["sage.charmSeen"]).toBeUndefined();
+    give("pohja_charm");
+    const charm = choose(talk("lakeside", "tietaja"), "give-charm")!;
+    expect(charm.view.choices.map(c => c.id)).not.toContain("tell-louhi");
+    choose(choose(charm, "ask-spell"), "ask-song");
+    give("hare_meat", 2);
+    choose(talk("cairnfield", "uhrikivi"), "offer");
+    world.post({ type: "song.performed", context: "lesson", success: true, hits: 8, sceneId: "lakeside", songId: "sleep" });
+    expect(entry("cairn-tip")).toBeUndefined();
+    expect(entry("sleep-of-pohjola")?.site?.id).toBe("cairnfield");
+    expect(talk("lakeside", "tietaja")?.view.nodeId).toBe("taughtDrum");
+    const saved = parseCampaign(serializeCampaign(store.get()))!;
+    const text = (s: typeof saved) => questJournalEntries(s, "fi").find(q => q.id === "sleep-of-pohjola")!.text;
+    expect(text(saved)).toContain("rummun");
+    expect(questJournalEntries(saved, "en").find(q => q.id === "sleep-of-pohjola")?.text).not.toContain("Louhi");
+    expect(text(saved)).not.toMatch(/Louh/);
+    expect(text(identifyDrummer(saved))).toContain("Louhi");
+    const roundTrip = parseCampaign(serializeCampaign(identifyDrummer(saved)))!;
+    expect(roundTrip.engine.flags["merchant.drumOnly"]).toBeUndefined();
+    expect(text(revealPrisonerTip(markRaiderCampDefeated(saved))!)).toContain("Louhi");
+  });
+
   it("päivittää uhripyynnön aidosta dialogista ja vanhasta tallenteesta ilman lokitietuetta", () => {
     const { store, world, talk, choose, give, reveal, entry } = journey();
     reveal("lakeside");
     give("pohja_charm");
     give("hare_meat", 2);
     expect(questJournalEntries(store.get(), "fi")).toEqual([]);
-    choose(choose(talk("lakeside", "tietaja"), "give-charm"), "ask-song");
+    const charm = choose(talk("lakeside", "tietaja"), "give-charm");
+    expect(charm?.view.choices.map(c => c.id)).not.toContain("ask-song");
+    expect(entry("sleep-of-pohjola")?.text).not.toMatch(/Louh|Pohjolan uni/);
+    const advice = choose(charm, "ask-spell");
+    expect(advice?.view.nodeId).toBe("sleepSpell");
+    expect(talk("lakeside", "tietaja")?.view.choices.map(c => c.id)).toContain("ask-song");
+    expect(entry("sleep-of-pohjola")?.text).toContain("Pohjolan uni");
+    choose(advice, "ask-song");
     expect(entry("sleep-of-pohjola")).toMatchObject({ text: expect.stringContaining("Manalle menneille"), site: { id: "cairn-b" } });
     const loaded = parseCampaign(serializeCampaign(store.get()))!;
     expect(questJournalEntries(loaded, "en")).toEqual([expect.objectContaining({ text: expect.stringContaining("lakeside sage"), site: { ...entry("sleep-of-pohjola")!.site } })]);
     choose(talk("cairnfield", "uhrikivi"), "offer");
     expect(entry("sleep-of-pohjola")?.site?.id).toBe("lakeside");
     world.post({ type: "song.performed", context: "lesson", success: true, hits: 8, sceneId: "lakeside", songId: "sleep" });
+    expect(entry("sleep-of-pohjola")?.text).toContain("Etsi Pohjolan");
+    expect(entry("sleep-of-pohjola")?.text).not.toMatch(/Louh|kalmisto/);
+    expect(entry("sleep-of-pohjola")?.site).toBeUndefined();
+    expect(talk("lakeside", "tietaja")?.view.nodeId).toBe("taught");
+    expect(store.get().world.knownSiteIds).not.toContain("cairnfield");
+    reveal("cairnfield");
     expect(entry("sleep-of-pohjola")?.site?.id).toBe("cairnfield");
+    expect(talk("lakeside", "tietaja")?.view.nodeId).toBe("taughtKnown");
     world.post({ type: "song.performed", context: "cast", success: true, hits: 8, sceneId: "cairnfield", songId: "sleep", nearNpcId: "louhi" });
     expect(entry("sleep-of-pohjola")?.site?.id).toBe("camp");
     expect(entry("fury-song")?.site?.id).toBe("lakeside");

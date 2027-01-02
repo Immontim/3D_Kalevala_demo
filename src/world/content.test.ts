@@ -209,7 +209,6 @@ describe("tietäjä ja tuohikontti", () => {
     expect(first.saved).toBe(true);
     expect(first.result.messages).toEqual([
       { text: "song.lesson.learned", sub: "song.lesson.learnedSub" },
-      { text: "world.siteRevealed", sub: "arena.cairnfield.name" },
     ]);
     expect(store.get().engine.flags["song.sleep.learned"]).toBe(true);
     // Toinen onnistuminen ei toista viestiä.
@@ -515,10 +514,10 @@ describe("jousineito, emäntä ja nuori urho (V6)", () => {
     expect(runtime.startDialogue("yard", "tietaja")).toBeNull();
   });
 
-  it("tietäjän opetus merkitsee kalmiston kartalle", () => {
+  it("opetuksen jälkeen loitsija on vielä etsittävä", () => {
     const { store, runtime } = setup(sleepReady);
     runtime.post({ type: "song.performed", songId: "sleep", context: "lesson", success: true, hits: 7, sceneId: "lakeside" });
-    expect(store.get().world.knownSiteIds).toContain("cairnfield");
+    expect(store.get().world.knownSiteIds).not.toContain("cairnfield");
   });
 });
 

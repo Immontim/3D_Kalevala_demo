@@ -121,9 +121,16 @@ export function prisonerTip(state: CampaignState) {
     : { siteId: firstFull ? OLD_RAIDER_CAMP_ID : FIRST_RAIDER_CAMP_ID, reply: "old" } as const;
 }
 
+/** Kauppias tiesi vain suunnan. Vanki tai oma käynti varmistaa, kuka rummuttaa. */
+export function identifyDrummer(state: CampaignState): CampaignState {
+  const engine = withFlag(state.engine, "merchant.drumOnly", false);
+  return engine === state.engine ? state : { ...state, engine };
+}
+
 export function revealPrisonerTip(state: CampaignState): CampaignState | null {
   const { siteId: id } = prisonerTip(state);
-  if (id === LOUHI_CAIRN_ID || raiderCampGiven(state, id)) return revealSiteOnMap(state, id);
+  if (id === LOUHI_CAIRN_ID) return revealSiteOnMap(identifyDrummer(state), id);
+  if (raiderCampGiven(state, id)) return revealSiteOnMap(state, id);
   const candidates = campCandidates(state, state.world);
   if (!candidates.length) return null;
   const rng = rngStream(state.world.worldSeed, `prisoner-${id}`);

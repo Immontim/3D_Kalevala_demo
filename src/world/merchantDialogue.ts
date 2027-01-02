@@ -1,4 +1,5 @@
 import type { TextKey } from "../i18n";
+import { LOUHI_CAIRN_ID } from "../map/sites";
 import { marketNewsIs, marketNewsNodes, marketQuestion } from "./marketNews";
 import { askRaiders, raidWarningNode } from "./raidWarning";
 import type { Condition, Dialogue, DialogueChoice } from "./types";
@@ -7,6 +8,7 @@ type MerchantLine = Extract<TextKey, `dialogue.merchant.${string}`>;
 type VariedLine = { [K in MerchantLine]: `${K}.3` extends MerchantLine ? K : never }[MerchantLine];
 const lines = (key: VariedLine): readonly TextKey[] => [key, `${key}.2`, `${key}.3`];
 
+const DRUM_TIP: Condition = { kind: "merchantDrumTip" };
 const LEAVE: DialogueChoice = { id: "leave", text: lines("dialogue.merchant.leave") };
 const BACK: DialogueChoice = { id: "back", text: lines("dialogue.merchant.back"), next: "topics" };
 const NEXT_TOPIC = [BACK, LEAVE];
@@ -36,14 +38,22 @@ function merchantDialogue(empty: boolean): Dialogue {
     sceneId: "ambush",
     npcId: "kulkukauppias",
     ...(empty && { place: "empty" }),
-    intent: "Kulkukauppias tervehtii ja tekee vaihtokauppaa. Hän voi neuvoa lähimmän maatilan tai rantamarkkinat, kun tieto niistä on kiirinyt. Lihasta saa etua markkinoilla.",
+    intent: "Kulkukauppias vaihtaa tavaraa ja saattaa kertoa vanhalta kalmistolta kuulemastaan rummusta. Hän voi neuvoa lähimmän maatilan tai rantamarkkinat, kun tieto niistä on kiirinyt. Lihasta saa etua markkinoilla.",
     entries: [{ node: "topics" }],
     nodes: {
       topics: {
         text: lines("dialogue.merchant.open"),
         choices: [
           { id: "greet", text: lines("dialogue.merchant.greet"), next: "greeting" },
-          { id: "ask-news", text: lines("dialogue.merchant.askNews"), next: "news" },
+          {
+            id: "ask-news-drum", text: lines("dialogue.merchant.askNews"), when: DRUM_TIP,
+            effects: [
+              { kind: "revealSite", siteId: LOUHI_CAIRN_ID },
+              { kind: "setFlag", flag: "merchant.drumOnly" },
+            ],
+            next: "drum",
+          },
+          { id: "ask-news", text: lines("dialogue.merchant.askNews"), when: { kind: "not", of: DRUM_TIP }, next: "news" },
           askRaiders(),
           {
             id: "ask-farm", text: lines("dialogue.merchant.askFarm"),
@@ -73,6 +83,7 @@ function merchantDialogue(empty: boolean): Dialogue {
         ],
       },
       greeting: { text: lines("dialogue.merchant.greeting"), choices: NEXT_TOPIC },
+      drum: { text: lines("dialogue.merchant.drum"), choices: NEXT_TOPIC },
       news: { text: lines("dialogue.merchant.news"), choices: NEXT_TOPIC },
       ...raidWarningNode("merchant", NEXT_TOPIC),
       farm: { text: lines("dialogue.merchant.farm"), choices: NEXT_TOPIC },

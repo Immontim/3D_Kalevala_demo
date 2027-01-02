@@ -1,6 +1,6 @@
 // Pelin varsinainen maailmadata: säännöt ja dialogit. Tyypitettyä dataa, ei skriptiä.
 // NPC:iden repliikeillä on vähintään kolme samaa tarkoittavaa muunnelmaa (`lines`), joista näytetään yksi.
-import { LAKE_FARM_SITE_ID } from "../map/sites";
+import { LAKE_FARM_SITE_ID, LOUHI_CAIRN_ID } from "../map/sites";
 import { ASK_DREAM, SAGE_RUNE_NODES, SMITH_RUNE_NODES, SMITH_RUNES } from "./dreamDialogue";
 import { withWake } from "./wakeDialogue";
 import { HOME_DIALOGUES, HOME_RULES } from "./homeDialogue";
@@ -211,7 +211,7 @@ export const RULES: Rule[] = [
   },
   {
     id: "sage.song-learned",
-    intent: "Kun pelaaja laulaa tietäjän opettaman laulun onnistuneesti harjoituksessa, hän oppii sen: laulu ilmestyy laulupaikkaan ja kalmisto, jossa Louhi seisoo, merkitään kartalle.",
+    intent: "Uhrin jälkeen harjoitus opettaa Pohjolan unen. Loitsijan paikka on selvitettävä erikseen.",
     on: { type: "song.performed", songId: "sleep", context: "lesson", success: true, sceneId: "lakeside" },
     when: {
       kind: "all", of: [
@@ -222,7 +222,6 @@ export const RULES: Rule[] = [
     },
     then: [
       { kind: "setFlag", flag: "song.sleep.learned" },
-      { kind: "revealSite", siteId: "cairnfield" },
       { kind: "message", text: "song.lesson.learned", sub: "song.lesson.learnedSub" },
     ],
   },
@@ -366,20 +365,41 @@ export const RULES: Rule[] = [
 
 /** Uhrikalmiston kuppikivelle vietävä lihamäärä (omistaja 2026-11-22). */
 export const OFFERING_MEAT = 2;
-const NOT_LEARNED: Condition = { kind: "flag", flag: "song.sleep.learned", value: false };
+const SLEEP_LEARNED: Condition = { kind: "flag", flag: "song.sleep.learned" };
+const NOT_LEARNED: Condition = { kind: "not", of: SLEEP_LEARNED };
 const OFFERING_MADE: Condition = { kind: "flag", flag: "offering.made" };
 const OFFERING_ASKED: Condition = { kind: "flag", flag: "sage.offeringAsked" };
 const CHARM_SEEN: Condition = { kind: "flag", flag: "sage.charmSeen" };
 const HAS_ANTLERS: Condition = { kind: "hasItem", itemId: "moose_antlers", quantity: 1 };
-/**
- * Laulun pyyntö (V4 + uhri 2026-11-22). Ennen uhria tietäjä vaatii uhrin Ukolle, Tapiolle ja Manalle
- * menneille ja kertoo toisesta kalmistosta (paljastuu kartalle). Kun uhri on tehty, hän opettaa laulun.
- */
+const CAIRN_KNOWN: Condition = { kind: "siteKnown", siteId: LOUHI_CAIRN_ID };
+const KNOWS_LOUHI: Condition = {
+  kind: "all", of: [CAIRN_KNOWN, { kind: "flag", flag: "merchant.drumOnly", value: false }],
+};
+// Vanhassa tallennuksessa noitakalun näyttänyt kuuli jo laulun nimen.
+const BEFORE_OFFERING: Condition = { kind: "all", of: [
+  CHARM_SEEN, NOT_LEARNED, { kind: "not", of: OFFERING_ASKED }, { kind: "not", of: OFFERING_MADE },
+] };
+const NEEDS_ADVICE: Condition = { kind: "flag", flag: "sage.advicePending" };
+const ASK_ADVICE: DialogueChoice[] = [
+  {
+    id: "tell-louhi", text: lines("dialogue.sage.tellLouhi"),
+    when: { kind: "all", of: [BEFORE_OFFERING, NEEDS_ADVICE, KNOWS_LOUHI] },
+    effects: [{ kind: "setFlag", flag: "sage.advicePending", value: false }],
+    next: "sleepLouhi",
+  },
+  {
+    id: "ask-spell", text: lines("dialogue.sage.askSpell"),
+    when: { kind: "all", of: [BEFORE_OFFERING, NEEDS_ADVICE, { kind: "not", of: KNOWS_LOUHI }] },
+    effects: [{ kind: "setFlag", flag: "sage.advicePending", value: false }],
+    next: "sleepSpell",
+  },
+];
+// Uhripaikka on eri kalmisto kuin loitsijan asuinpaikka.
 const ASK_SONG: DialogueChoice[] = [
   {
     id: "ask-song",
     text: "dialogue.sage.askSong",
-    when: { kind: "all", of: [CHARM_SEEN, NOT_LEARNED, { kind: "not", of: OFFERING_ASKED }, { kind: "not", of: OFFERING_MADE }] },
+    when: { kind: "all", of: [BEFORE_OFFERING, { kind: "not", of: NEEDS_ADVICE }] },
     effects: [
       { kind: "setFlag", flag: "sage.offeringAsked" },
       { kind: "revealSite", siteId: "cairn-b" },
@@ -394,6 +414,7 @@ const GIVE_CHARM: DialogueChoice = {
   effects: [
     { kind: "takeItem", itemId: "pohja_charm", quantity: 1 },
     { kind: "setFlag", flag: "sage.charmSeen" },
+    { kind: "setFlag", flag: "sage.advicePending" },
   ],
   next: "charm",
 };
@@ -446,7 +467,7 @@ function healingNodes(home = false): Record<string, DialogueNode> {
 }
 /** Tietäjältä pyydettävä apu: parannuslaulu ja kirouksen poisto. */
 const ASK_HELP = [ASK_DREAM, ...healingChoices(), ...CURSE_CHOICES_LAKESIDE];
-const SAGE_QUEST_CHOICES = [GIVE_CHARM, ...ASK_SONG, ...ASK_HELP];
+const SAGE_QUEST_CHOICES = [GIVE_CHARM, ...ASK_ADVICE, ...ASK_SONG, ...ASK_HELP];
 const LEAVE: DialogueChoice = { id: "leave", text: "dialogue.sage.leave" };
 const LESSON_CHOICES: DialogueChoice[] = [
   { id: "ready", text: "dialogue.sage.ready", effects: [{ kind: "startSongLesson", songId: "sleep" }] },
@@ -466,6 +487,8 @@ const ASK_PACK: DialogueChoice = {
   next: "granted",
 };
 
+const AFTER_SLEEP = [ASK_PACK, GIVE_CHARM, ...ASK_HELP, LEAVE];
+
 export const SAGE_DIALOGUE: Dialogue = {
   id: "sage.lakeside",
   sceneId: "lakeside",
@@ -474,8 +497,10 @@ export const SAGE_DIALOGUE: Dialogue = {
   entries: [
     { when: { kind: "flag", flag: "sage.robbed" }, node: "robbed" },
     BLOOD_ENTRY,
-    { when: { kind: "all", of: [LOUHI_GONE, { kind: "flag", flag: "song.sleep.learned" }] }, node: "louhiGone" },
-    { when: { kind: "flag", flag: "song.sleep.learned" }, node: "taught" },
+    { when: { kind: "all", of: [LOUHI_GONE, SLEEP_LEARNED] }, node: "louhiGone" },
+    { when: { kind: "all", of: [SLEEP_LEARNED, KNOWS_LOUHI] }, node: "taughtKnown" },
+    { when: { kind: "all", of: [SLEEP_LEARNED, CAIRN_KNOWN] }, node: "taughtDrum" },
+    { when: SLEEP_LEARNED, node: "taught" },
     {
       when: { kind: "all", of: [CHARM_SEEN, { kind: "flag", flag: "sage.offeringAwaited" }, { kind: "flag", flag: "sage.offeringConfirmed", value: false }] },
       node: "askOffering",
@@ -496,6 +521,8 @@ export const SAGE_DIALOGUE: Dialogue = {
     granted: { text: lines("dialogue.sage.granted"), choices: [...SAGE_QUEST_CHOICES, { id: "thanks", text: "dialogue.sage.thanks" }] },
     welcome: { text: lines("dialogue.sage.welcome"), choices: [...SAGE_QUEST_CHOICES, LEAVE] },
     charm: { text: lines("dialogue.sage.charm"), choices: [...SAGE_QUEST_CHOICES, LEAVE] },
+    sleepLouhi: { text: lines("dialogue.sage.sleepLouhi"), choices: [...ASK_SONG, LEAVE] },
+    sleepSpell: { text: lines("dialogue.sage.sleepSpell"), choices: [...ASK_SONG, LEAVE] },
     ...SAGE_RUNE_NODES,
     ...healingNodes(),
     ...curseNodesLakeside(LEAVE),
@@ -521,15 +548,9 @@ export const SAGE_DIALOGUE: Dialogue = {
     },
     offeringThanks: { text: lines("dialogue.sage.offeringThanks"), choices: LESSON_CHOICES },
     offeringPending: { text: lines("dialogue.sage.offeringPending"), choices: [...ASK_HELP, LEAVE] },
-    taught: {
-      text: lines("dialogue.sage.taught"),
-      choices: [
-        ASK_PACK,
-        GIVE_CHARM,
-        ...ASK_HELP,
-        { id: "leave", text: "dialogue.sage.leave" },
-      ],
-    },
+    taught: { text: lines("dialogue.sage.taught"), choices: AFTER_SLEEP },
+    taughtDrum: { text: lines("dialogue.sage.taughtDrum"), choices: AFTER_SLEEP },
+    taughtKnown: { text: lines("dialogue.sage.taughtKnown"), choices: AFTER_SLEEP },
     louhiGone: {
       text: lines("dialogue.sage.louhiGone"),
       choices: [
