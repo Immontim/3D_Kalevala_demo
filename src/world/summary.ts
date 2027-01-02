@@ -5,6 +5,7 @@ import { ITEMS } from "../map/campaign";
 import { LONG_EFFECTS } from "../map/longEffects";
 import { itemLabel, moonPhaseNames } from "./conditions";
 import { choiceVariants, nodeVariants } from "./dialogue";
+import { DEEDS, REPUTATION, type Reputation } from "./reputation";
 import type { Condition, Dialogue, Effect, EventPattern, Rule, WorldData } from "./types";
 
 export type TextLookup = (key: TextKey) => string;
@@ -80,6 +81,8 @@ export function describeEffect(effect: Effect, data: WorldData, text: TextLookup
       const label = data.counters[effect.counter]?.label ?? effect.counter;
       return `${effect.amount >= 0 ? "kasvatetaan" : "vähennetään"} laskuria "${label}" ${Math.abs(effect.amount)}:llä`;
     }
+    case "recordDeed": return Object.entries(DEEDS[effect.deed]).map(([of, amount]) =>
+      `${data.counters[REPUTATION[of as Reputation]].label} ${amount < 0 ? "vähenee" : "kasvaa"} ${Math.abs(amount)}`).join(", ");
     case "giveItem": return `pelaaja saa: ${itemName(effect.itemId, text)} ×${effect.quantity}`;
     case "drinkDarkDream": return "sankari saa sienijuomakirouksen ja vaipuu Kalevalan uneen";
     case "forgePowerRune": return "pääkädessä olevaan aseeseen taotaan voimariimu";

@@ -5,6 +5,7 @@ import {
 } from "./map/campaign";
 import { rngStream } from "./map/placement";
 import type { MerchantTrade } from "./merchantTrade";
+import { haggleBonus } from "./world/reputation";
 import { withFlag } from "./world/state";
 import {
   CHANGE_ITEMS, MARKET_CATALOGUE, MAX_HAGGLE_REFUSALS, sellerBargaining, sellerStock, stockCycle, stockItems,
@@ -117,6 +118,9 @@ function sellWorn(inventory: Inventory, itemId: ItemId, quantity: number, price:
   };
 }
 
+/** Varmaa kauppaa tinkimällä ei saa, vaikka kaikki hyvät teot olisi tehty. */
+const MAX_HAGGLE_CHANCE = 0.95;
+
 /** Reilu alitarjous saa uuden arvonnan vain, kun edellinen yritys on tallennettu. */
 export function haggleAcceptanceChance(state: CampaignState, spread: () => number, buying = true): number {
   const flags = state.engine.flags;
@@ -126,7 +130,7 @@ export function haggleAcceptanceChance(state: CampaignState, spread: () => numbe
   if (flags["offering.made"]) chance += 0.05 + 0.05 * spread();
   if (buying && flags["merchant.meatGift"]) chance += 0.05;
   if (flags["travellers.goodwill"]) chance += 0.05;
-  return chance;
+  return Math.min(MAX_HAGGLE_CHANCE, chance + haggleBonus(state));
 }
 
 /** Hinnoittelu ja uusi tila samasta kampanjakopiosta. Arvonta tehdään vain lähetetylle ehdotukselle. */

@@ -8,6 +8,7 @@ import type { WakeStory } from "../map/wake";
 import type { MarketNews, MarketNewsSource } from "../map/marketSeason";
 import type { MerchantDestination } from "./merchantAdvice";
 import type { CounterDef, FlagDef } from "./registry";
+import type { Deed } from "./reputation";
 
 // ---------- Ehdot ----------
 
@@ -79,12 +80,14 @@ export type Effect =
   | { kind: "giveUrhoSword" }
   | { kind: "setFlag"; flag: string; value?: boolean }
   | { kind: "addCounter"; counter: string; amount: number }
+  /** Kirjaa maineteon (`reputation.ts`). */
+  | { kind: "recordDeed"; deed: Deed }
   | { kind: "giveItem"; itemId: ItemId; quantity: number }
   | { kind: "takeItem"; itemId: ItemId; quantity: number }
   /** Ottaa pelaajalta `quantity` kappaletta tämän tyypin esineitä (esim. kaksi lihaa uhriksi), lajista riippumatta. */
   | { kind: "takeTagged"; tag: ItemTag; quantity: number }
-  /** Ottaa pelaajalta pronssia täyden rannerenkaan verran ja kirjaa laskuriin annettujen palojen määrän (1–4). */
-  | { kind: "takeBronzeRing"; counter: string }
+  /** Ottaa pelaajalta pronssia täyden rannerenkaan verran ja kirjaa halutessa laskuriin annettujen palojen määrän (1–4). */
+  | { kind: "takeBronzeRing"; counter?: string }
   /** Ottaa pronssia puolen renkaan verran; ehyestä renkaasta toinen puolikas jää pelaajalle. */
   | { kind: "takeHalfBronzeRing" }
   /** Poistaa kaikki kiroukset ja pyytää 3D:tä näyttämään tietäjän eleen. */

@@ -35,7 +35,7 @@ export const CARE_FI = {
   "care.help": "En tunne veren sanoja. Koetan hakea apua.",
   "care.topics": "Kysyisin vielä erästä asiaa.",
   "care.leave": "Lopeta keskustelu.",
-  "care.reward": "Parannuksesta +5 XP · Tietäjän maine +10",
+  "care.reward": "Parannuksesta +5 XP",
   "care.hint": "Tyrehdytä vuoto osumalla vähintään kuuteen riimuun kahdeksasta.",
   "care.last": "Viimeinen yritys. Jos laulu epäonnistuu, haavoittunut kuolee.",
 } as const;
@@ -76,7 +76,7 @@ export const CARE_EN: Record<keyof typeof CARE_FI, string> = {
   "care.help": "I don't know the song. I'll try to find help.",
   "care.topics": "There's something else I'd like to ask.",
   "care.leave": "End conversation.",
-  "care.reward": "Healing +5 XP · Sage reputation +10",
+  "care.reward": "Healing +5 XP",
   "care.hint": "Hit at least six of the eight runes to stop the bleeding.",
   "care.last": "Last attempt. If the song fails, the wounded one will die.",
 };

@@ -125,6 +125,7 @@ export const FLAGS: Record<string, FlagDef> = {
   "sage.offeringAsked": { label: "tietäjä on vaatinut uhrin ennen laulun opettamista ja kertonut toisesta kalmistosta" },
   "sage.offeringAwaited": { label: "pelaaja on lähtenyt rannalta uhripyynnön jälkeen: tietäjä kysyy seuraavalla käynnillä uhreista" },
   "sage.offeringConfirmed": { label: "pelaaja on kertonut tietäjälle, että uhrit on toimitettu" },
+  "blood.atonementAsked": { label: "tietäjä on neuvonut sovitusuhrin surmatuille antautujille, eikä uhria ole vielä annettu" },
   "offering.made": { label: "pelaaja on uhrannut kaksi lihaa toisen kalmiston kuppikivelle Ukolle ja Manalle menneille" },
   "louhi.banished": { label: "Louhi on karkotettu kalmistolta ja vainolaisten leiri on paljastunut" },
   "rumor.heard": { label: "jompikumpi emäntä on kertonut huhun vainolaisista" },
@@ -155,9 +156,10 @@ export const FLAGS: Record<string, FlagDef> = {
 export const COUNTERS: Record<string, CounterDef> = {
   "riimuseppo.praise": { label: "riimusepon maine", max: 999_999 },
   "dream.drinks": { label: "tumman unen liemen juontikerrat", max: 999_999 },
-  "healer.praise": { label: "parannettujen antama tietäjämaine", max: 999_999 },
-  "warrior.praise": { label: "soturimaine", max: 999_999 },
-  "bloodthirst.praise": { label: "Verenhimoinen", max: 999_999 },
+  "healer.praise": { label: "laupeus", max: 100 },
+  "warrior.praise": { label: "soturimaine", max: 100 },
+  "bloodthirst.praise": { label: "verenhimo", max: 100 },
+  "hunter.praise": { label: "erämaine", max: 100 },
   "ambush.encounters": { label: "kohdatut satunnaiset polkuväijytykset", max: 3 },
   /** Ruudun indeksi + 1 (0 = ei vielä poistunut), jotta toinen leiri ei tule samaan paikkaan. */
   "raiders.emptyCell": { label: "karttaruutu, josta tyhjä vainolaisleiri poistui", max: 99_999 },

@@ -1,4 +1,5 @@
 import { gainXp } from "../progression";
+import { recordDeed } from "../world/reputation";
 // Hirvet apajoilla: mallit ja leikkeet (assets/animals/hirvi_naaras.glb ja hirvi_uros.glb),
 // lauman arvonta, osumapallot mallin luista, verijälki ja ruhon poiminta. Käytös on puhtaassa
 // moduulissa src/hunt/moose.ts; tämä tiedosto kytkee sen 3D-maailmaan (kuten boars.ts villisian).
@@ -382,7 +383,7 @@ export function moosePickables(
           taken = plan?.taken ?? [];
           if (!plan || !taken.length) return state;
           const next = { ...state, player: { ...state.player, inventory: plan.inventory } };
-          return !isCampaignVisit() || rewardedCarcasses.has(m) ? next : gainXp(next, m.sex === "bull" ? 50 : 40);
+          return !isCampaignVisit() || rewardedCarcasses.has(m) ? next : recordDeed(gainXp(next, m.sex === "bull" ? 50 : 40), "mooseHunted");
         });
         if (!update.ok) { showMsg(t("interact.saveFailed"), "", 1.6); return false; }
         if (!taken.length) return false;

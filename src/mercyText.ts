@@ -1,7 +1,7 @@
 export const MERCY_FI = {
   "mercy.plea": "Vainolainen anoo armoa!",
   "mercy.hint": "Laske ase samalla numerolla (1–5) ja puhu, tai jatka hyökkäystä.",
-  "mercy.blood": "Verenhimoinen +10",
+  "mercy.blood": "Kostit julmasti",
   "mercy.loot": "Vangin varusteet",
   "mercy.dropped": "Varusteet jäivät maahan",
   "mercy.lootHint": "Tee tilaa tai nouda varusteet ennen lähtöä.",
@@ -51,7 +51,7 @@ export const MERCY_FI = {
 export const MERCY_EN: Record<keyof typeof MERCY_FI, string> = {
   "mercy.plea": "The raider begs for mercy!",
   "mercy.hint": "Press the same number (1–5) to put your weapon away and talk, or strike.",
-  "mercy.blood": "Bloodthirsty +10",
+  "mercy.blood": "You took cruel vengeance",
   "mercy.loot": "Prisoner’s gear",
   "mercy.dropped": "The gear was left on the ground",
   "mercy.lootHint": "Make room or collect the gear before leaving.",

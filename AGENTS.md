@@ -74,6 +74,11 @@ omistajalle ennen jatkamista.
 - **Suorituskykybudjetti:** tavoite 60 FPS tavallisella pelikoneella.
   Raportoi FPS muutoksen yhteydessä, jos muutos vaikuttaa renderöintiin.
 
+## Teot ja maineet
+
+Uusi kohtaus, tehtävä tai hahmo ottaa sankarin maineen huomioon oletuksena. Kirjaa teot ja lue maineet vain
+moduulin `src/world/reputation.ts` kautta. Ohje ja muistilista: `docs/REPUTATION.md`.
+
 ## Versiokäytäntö
 
 Aina kun koodi muuttuu, nostetaan versionumeroa (muoto `vNN.NN.NN`, näkyy

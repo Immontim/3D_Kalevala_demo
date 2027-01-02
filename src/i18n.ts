@@ -17,6 +17,7 @@ import { BURIAL_EN, BURIAL_FI } from "./burialText";
 import { HOME_EN, HOME_FI } from "./homeText";
 import { WAKE_EN, WAKE_FI } from "./wakeText";
 import { CURSE_EN, CURSE_FI } from "./curseText";
+import { REPUTATION_EN, REPUTATION_FI } from "./reputationText";
 import { FINAL_EN, FINAL_FI } from "./finalCampText";
 import { LAKE_FARM_EN, LAKE_FARM_FI } from "./lakeFarmText";
 import { MARKET_NEWS_EN, MARKET_NEWS_FI } from "./marketNewsText";
@@ -36,7 +37,7 @@ const FI = {
   ...FARM_RAID_FI,
   ...BACKGROUND_FI,
   ...HERB_FI,
-  ...HOME_FI, ...BROTH_FI, ...DREAM_QUEST_FI, ...BURIAL_FI, ...WAKE_FI, ...CURSE_FI, ...FINAL_FI,
+  ...HOME_FI, ...BROTH_FI, ...DREAM_QUEST_FI, ...BURIAL_FI, ...WAKE_FI, ...CURSE_FI, ...REPUTATION_FI, ...FINAL_FI,
   ...LAKE_FARM_FI,
   ...MARKET_NEWS_FI,
   "map.item.pohjaCharm": "Pohjan noitakalu",
@@ -1133,7 +1134,7 @@ const EN = {
   ...FARM_RAID_EN,
   ...BACKGROUND_EN,
   ...HERB_EN,
-  ...HOME_EN, ...BROTH_EN, ...DREAM_QUEST_EN, ...BURIAL_EN, ...WAKE_EN, ...CURSE_EN, ...FINAL_EN,
+  ...HOME_EN, ...BROTH_EN, ...DREAM_QUEST_EN, ...BURIAL_EN, ...WAKE_EN, ...CURSE_EN, ...REPUTATION_EN, ...FINAL_EN,
   ...LAKE_FARM_EN,
   ...MARKET_NEWS_EN,
   "map.item.pohjaCharm": "Pohjola charm",

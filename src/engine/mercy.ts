@@ -8,8 +8,7 @@ import { considerMercy } from "../morale";
 import { NavGrid, type Point } from "../navGrid";
 import { nearestExit, walkableDepth } from "../sceneLayout";
 import { ARENA, LAYOUT } from "../world";
-import { COUNTERS } from "../world/registry";
-import { withCounterAdded } from "../world/state";
+import { recordDeed, surrenderBonus } from "../world/reputation";
 import { removeActor, setState, type Actor } from "./actor";
 import { talkToPrisoner } from "./dialogue";
 import { currentBand } from "./enemies";
@@ -25,8 +24,7 @@ export function checkMorale(roll = Math.random) {
   if (g.enemies.length !== 1 || g.prisoner || g.gameOver || g.encounter.bystander) return;
   const a = g.enemies[0];
   if (a.fighter.look.build === "kouranen" || a.state === "dead") return;
-  const fame = campaignStore().get().engine.counters["warrior.praise"] ?? 0;
-  if (!considerMercy(currentBand(), a.hp, a.base.maxHp, fame, roll)) return;
+  if (!considerMercy(currentBand(), a.hp, a.base.maxHp, surrenderBonus(campaignStore().get()), roll)) return;
   // Ei enää tekoälyn, laulujen tai liittolaisten kohde. Pelastus ratkeaa nyt,
   // mutta seuraava aalto saa alkaa vasta valan tai surman jälkeen.
   const bow = a.ai?.bow;
@@ -54,6 +52,7 @@ export function approachPrisoner(from: Point & { yaw: number }) {
     g.departing.push(a);
     routes.set(a, escapeRoute(a));
     if (g.encounter.waitForMercy) g.encounter.onEnemyDown(a);
+    if (!campaignStore().update(state => recordDeed(state, "prisonerSpared")).ok) console.warn("Armahduksen tallennus epäonnistui");
     grantPrisonerLoot(a);
   });
   return m.captured;
@@ -61,10 +60,7 @@ export function approachPrisoner(from: Point & { yaw: number }) {
 
 export function executed(a: Actor) {
   registerExecutionLoot(a);
-  const id = "bloodthirst.praise";
-  const result = campaignStore().update(state => ({
-    ...state, engine: withCounterAdded(state.engine, id, 10, COUNTERS[id].max),
-  }));
+  const result = campaignStore().update(state => recordDeed(state, "prisonerExecuted"));
   showMsg(t(result.ok ? "mercy.blood" : "interact.saveFailed"), "", 2);
 }
 

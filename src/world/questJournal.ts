@@ -441,6 +441,13 @@ const QUESTS: Readonly<Record<string, (context: QuestContext) => QuestStep | und
       siteId: "market",
     };
   },
+  "blood-atonement": ({ has }) => {
+    if (has("blood.atonementAsked")) return {
+      fi: "Surmasin armoa anoneita. Tietäjä neuvoi viemään kalmiston kuppikivelle pronssia renkaan verran ja kaksi lihaa.",
+      en: "I killed those who begged for mercy. The sage told me to take a ring’s worth of bronze and two portions of meat to the cup stone at the burial ground.",
+      siteId: OFFERING_CAIRN_ID,
+    };
+  },
   "birch-shore-amends": ({ has }) => {
     if (has("lakefarm.robbed")) return {
       fi: "Koivurannan emäntä haluaa lihapalan hyvitykseksi pöydältä viedystä ruoasta.",
