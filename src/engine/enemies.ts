@@ -84,6 +84,7 @@ export function enemyDown(e: Actor) {
     }
   }
   const bow = e.ai?.bow;
+  if (bow) e.archerAtFall = bow.active ? "bow" : "sword";
   if (bow && e.mercy?.weapon !== "bow") {
     bow.dispose();
     e.ai!.bow = null;

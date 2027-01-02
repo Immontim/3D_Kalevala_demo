@@ -4,14 +4,10 @@
 import * as THREE from "three";
 import {
   ambushExitDir,
-  ambushLoot,
-  lootAfterFall,
   ambushRoster,
   ambushSpawns,
-  ambushWeaponKind,
   fallenTraderLoot,
   FALLEN_TRADER_LOOT_INDEX,
-  type FallenTraderLoot,
   rescueLootRoll,
   rescueXp,
   warriorXp,
@@ -27,6 +23,7 @@ import { gainXp, heroLevel } from "../progression";
 import type { MapDir, SceneExit } from "../sceneLayout";
 import { t } from "../i18n";
 import { groundHeight } from "../world";
+import { warriorLoot } from "./warriorLoot";
 import type { Actor } from "./actor";
 import { $ } from "./dom";
 import { addEnemy } from "./enemies";
@@ -34,7 +31,7 @@ import type { Encounter } from "./encounter";
 import { showMsg } from "./hud";
 import type { Pickable } from "./sceneItems";
 import { g } from "./state";
-import { FALLEN_MAN_LOOT_INDEX, FALLEN_WOMAN_LOOT_INDEX, fallenManLootFromRoll, fallenWomanLootFromRoll, type CoupleLoot } from "../coupleCombat";
+import { FALLEN_MAN_LOOT_INDEX, FALLEN_WOMAN_LOOT_INDEX, fallenManLootFromRoll, fallenWomanLootFromRoll } from "../coupleCombat";
 import { configureCouple, coupleCast, coupleActive, coupleCanThank, coupleSurvivors, coupleWomanAlive, setCoupleWarriorWake, startCouple, updateCouple } from "./couple";
 import { rescueSceneFor, rescueWarriorSpots } from "./rescueScene";
 import { campaignStore, isCampaignVisit } from "./store";
@@ -79,32 +76,34 @@ export function ambushExitMapDir(exit: SceneExit): MapDir | null {
 
 
 /** Väijyjän saalis tai kaatuneen kauppiaan kontin tavara. */
-type RolledAmbushLoot = ReturnType<typeof ambushLoot> | FallenTraderLoot | CoupleLoot | null;
+type RolledAmbushLoot = ItemStack[] | ItemStack | null;
 
 interface AmbushCorpse {
   actor: Actor;
   xp: number;
   spawnIndex: number;
-  loot: RolledAmbushLoot | ItemStack;
+  loot: RolledAmbushLoot;
   /** Sankarilta aiemmin viety varuste, jota soturi kantaa. */
   stolen: ItemStack | null;
   fallen: boolean;
   resolved: boolean;
 }
 
-/** Modaali saa ruumiskohtaisen, jo spawnissa arvotun saaliin. `resolve` poistaa ruumiin kohdistuksesta. */
+/** Modaali saa ruumiskohtaisen, kaatumishetkellä arvotun saaliin. `resolve` poistaa ruumiin kohdistuksesta. */
 export interface AmbushCorpseLootInteraction {
   corpseKey: string;
   corpseName: string;
   spawnIndex: number;
-  loot: RolledAmbushLoot | ItemStack;
+  loot: RolledAmbushLoot;
   stolen: ItemStack | null;
-  /** Tuttu varuste kerrotaan heti. */
-  source?: string;
   resolve(): void;
 }
 
 let corpses = new Map<Actor, AmbushCorpse>();
+export function prisonerStolenGear(actor: Actor) {
+  return corpses.get(actor)?.stolen ?? null;
+}
+
 let openCorpseLoot: (interaction: AmbushCorpseLootInteraction) => void = () => {};
 
 /** Kytkee ruumiin käyttöeleen saalisikkunaan ilman DOM-riippuvuutta. */
@@ -138,7 +137,6 @@ export function ambushCorpsePickables(): Pickable[] {
         spawnIndex: corpse.spawnIndex,
         loot: corpse.loot,
         stolen: corpse.stolen,
-        ...(corpse.stolen && { source: t("loot.ownGear") }),
         resolve: () => {
           if (corpses.get(corpse.actor) === corpse) corpse.resolved = true;
         },
@@ -166,13 +164,11 @@ function spawnRoster() {
     const { bowArrows, rank, ...look } = member;
     const { x, z } = world.collision.depenetrateDisc(spots[i].x, spots[i].z, 0.6);
     const actor = addEnemy({ name: t(warriorNameKey(member)), look, level: 0, rank, bowArrows }, new THREE.Vector3(x, groundHeight(x, z), z));
-    // Jousimiehen oma saalisase on varamiekka.
     // Pitkällä polulla väijyjät odottavat kohtaamispisteessä, kunnes sankari tulee lähelle.
     if (rescue && actor.ai) actor.ai.lurk = RESCUE_HOLD;
     else if (wide && actor.ai) actor.ai.lurk = WIDE_LURK_RADIUS;
     const stolen = isCampaignVisit() ? carriedStolenGear(campaignStore().get(), i) : null;
-    const loot = stolen ?? ambushLoot(ambushState.seed, i, ambushWeaponKind(look), look.loadout === "sword_shield", look);
-    corpses.set(actor, { actor, xp: isCampaignVisit() ? warriorXp(member) : 0, spawnIndex: i, loot, stolen, fallen: false, resolved: false });
+    corpses.set(actor, { actor, xp: isCampaignVisit() ? warriorXp(member) : 0, spawnIndex: i, loot: null, stolen, fallen: false, resolved: false });
   });
   return roster.length;
 }
@@ -201,7 +197,9 @@ export const ambush: Encounter = {
     const corpse = corpses.get(enemy);
     if (corpse && !corpse.fallen) {
       corpse.fallen = true;
-      if (!corpse.stolen) corpse.loot = lootAfterFall(corpse.loot, !!enemy.shield);
+      const loot: ItemStack[] = warriorLoot(enemy, ambushState.seed, corpse.spawnIndex);
+      if (corpse.stolen) loot.unshift(corpse.stolen);
+      corpse.loot = loot.length ? loot : null;
       if (corpse.xp && (!rescue || g.playerEngaged)) {
         const won = !g.enemies.length && g.player.hp > 0;
         const saved = !!rescue && won;

@@ -32,7 +32,7 @@ const FOOD_VALUES = { hare_meat: 8, boar_meat: 10, moose_meat: 10, dried_fish: 5
 const SMITH_VALUES = {
   ...BRONZE_VALUES, ...FOOD_VALUES, bronze_spiral_clasp: 55, salt_pouch: 50,
   // Matkamiehen tikari on vähän miekkaa halvempi (omistaja 2026-12-18).
-  sword: 60, dagger: 50, broken_sword: 35, axe: 80, broken_axe: 40, spear: 45, leaf_spear: 40, broken_spear: 20, round_shield: 45,
+  bow: 2 * FOOD_VALUES.moose_meat, sword: 60, dagger: 50, broken_sword: 35, axe: 80, broken_axe: 40, spear: 45, leaf_spear: 40, broken_spear: 20, round_shield: 45,
   // Sarvi kahvoiksi ja nahka palkeisiin ja hihnoihin.
   ...HUNT_TROPHY_VALUES, moose_antlers: 30,
 };
@@ -65,12 +65,22 @@ function tradeable(stack: ItemStack): boolean {
   return !stack.rune && (!ITEMS[stack.itemId].wears || itemCondition(stack) >= TRADE_MIN_CONDITION);
 }
 
+// Pikavalinnan jousi on repussa myös silloin, kun sitä pidetään kädessä.
+function spareBows(inventory: Inventory): number {
+  return Math.max(0, itemCount(inventory, "bow") - 1);
+}
+
 export function offerableItems(state: CampaignState, seller?: TradeSeller | MerchantTrade): ItemStack[] {
   const items = seller === "smith" || seller === "trader" ? BUY_VALUES.smith : SMITH_VALUES;
   const quantities = new Map<ItemId, number>();
   for (const stack of state.player.inventory.stacks) {
     const { itemId, quantity } = stack;
     if (Object.hasOwn(items, itemId) && tradeable(stack)) quantities.set(itemId, (quantities.get(itemId) ?? 0) + quantity);
+  }
+  if (quantities.has("bow")) {
+    const spare = spareBows(state.player.inventory);
+    if (spare) quantities.set("bow", spare);
+    else quantities.delete("bow");
   }
   return Array.from(quantities, ([itemId, quantity]) => ({ itemId, quantity }));
 }
@@ -181,6 +191,7 @@ export function evaluateTrade(state: CampaignState, seller: TradeSeller | Mercha
       value += sold.value;
       continue;
     }
+    if (itemId === "bow" && quantity > spareBows(inventory)) return { ok: false, reason: "missing" };
     const next = tryRemoveItem(inventory, itemId, quantity);
     if (!next) return { ok: false, reason: "missing" };
     inventory = next;

@@ -1,4 +1,6 @@
-import { ambushLoot, ambushWeaponKind, lootAfterFall } from "../ambush";
+import { ARCHER_LOOT_ARROWS } from "../ambush";
+import { reclaimStolenGear } from "../map/defeat";
+import { warriorLoot } from "./warriorLoot";
 import type { CampGroup } from "../finalCamp";
 import { t } from "../i18n";
 import { ITEMS, tryTakeSceneItem, type ItemStack, type SceneItemDefinition, type TakeSceneItemResult } from "../map/campaign";
@@ -6,7 +8,7 @@ import { lootItemDefinitions } from "../map/lootItems";
 import { ARENA } from "../world";
 import type { DroppedProp } from "../fighter";
 import type { Actor } from "./actor";
-import { ambush, ambushState } from "./ambush";
+import { ambush, ambushState, prisonerStolenGear } from "./ambush";
 import { pressedFoliage } from "./foliageFade";
 import { showMsg } from "./hud";
 import { openAmbushLoot, type CorpseLootInteraction } from "./loot";
@@ -85,20 +87,25 @@ export function grantPrisonerLoot(actor: Actor) {
   if (actor.shield && actor.shieldHp > 0) {
     loot.push({ itemId: "round_shield", quantity: 1, condition: actor.shieldHp / actor.shield.durability });
   }
+  if (actor.mercy.weapon === "bow" || actor.ai?.bow) loot.push({ itemId: "arrow", quantity: ARCHER_LOOT_ARROWS });
+  const stolen = g.encounter === ambush ? prisonerStolenGear(actor) : null;
+  if (stolen) loot.push(stolen);
   const items = lootItemDefinitions(key, loot);
   if (items.some(isTaken)) return;
   // Soturi juoksee pois: ilman heitettyä mallia esine jää siihen, missä hän polvistui.
   const knelt = actor.pos.clone();
   const interaction: CorpseLootInteraction = {
-    corpseKey: key, corpseName: actor.name, loot,
+    corpseKey: key, corpseName: actor.name, loot, stolen,
     title: t("mercy.loot"), source: actor.name, hint: t("mercy.lootHint"),
     resolve() {},
   };
-  for (const item of items) {
-    const prop = actor.fighter.thrownGear.find(p => p.isShield === (item.itemId === "round_shield"));
+  for (const [index, item] of items.entries()) {
+    const own = loot[index] === stolen;
+    const prop = own || item.itemId === "arrow" ? undefined : actor.fighter.thrownGear.find(p => p.isShield === (item.itemId === "round_shield"));
     if (prop) prop.keep = true;
     const pos = prop?.group.position ?? knelt;
-    const label = t(ITEMS[item.itemId].nameKey);
+    const name = t(ITEMS[item.itemId].nameKey);
+    const label = own ? `${t("loot.ownGear")} – ${name}` : item.quantity > 1 ? `${name} ×${item.quantity}` : name;
     pending.set(item.instanceId, {
       id: item.instanceId, label, radius: 0.6,
       get x() { return pos.x; }, get y() { return pos.y + 0.1; }, get z() { return pos.z; },
@@ -110,16 +117,16 @@ export function grantPrisonerLoot(actor: Actor) {
         const update = campaignStore().update(state => {
           const result = tryTakeSceneItem(state, item);
           status = result.status;
-          return result.state;
+          return own && result.status === "taken" ? reclaimStolenGear(result.state, loot[index]) : result.state;
         });
         if (status === "inventory-full") { openAmbushLoot(interaction); return true; }
         if (!update.ok) { showMsg(t("interact.saveFailed"), "", 1.6); return false; }
-        showMsg(t("interact.taken", { item: label }), "", 1.6);
+        showMsg(t(own ? "loot.reclaimed" : "interact.taken", { item: name }), "", 1.6);
         return true;
       },
     });
   }
-  showMsg(t("mercy.dropped"), items.map(item => t(ITEMS[item.itemId].nameKey)).join(" · "), 3);
+  showMsg(t("mercy.dropped"), items.map(item => pending.get(item.instanceId)?.label).join(" · "), 3);
 }
 
 /** Väijytyksen ja vihjeleirin ruumiit tutkitaan kohtausten omilla säännöillä. */
@@ -128,11 +135,10 @@ export function registerExecutionLoot(actor: Actor) {
   const key = lootKey(actor);
   const world = campaignStore().get().world;
   if (world.sceneItems.takenInstanceIds.includes(`${key}:loot:0`)) return;
-  const look = actor.fighter.look;
   const seed = [...key].reduce((n, c) => (Math.imul(n, 31) + c.charCodeAt(0)) >>> 0, world.worldSeed);
-  const loot = lootAfterFall(ambushLoot(seed, 0, ambushWeaponKind(look), look.loadout === "sword_shield", look), !!actor.shield);
+  const loot = warriorLoot(actor, seed, 0);
   const interaction: CorpseLootInteraction = {
-    corpseKey: key, corpseName: actor.name, loot: loot ? [loot] : null,
+    corpseKey: key, corpseName: actor.name, loot,
     resolve() { pending.delete(key); },
   };
   // Ruumis voi vielä kaatua, joten paikka luetaan hahmosta.
@@ -144,7 +150,7 @@ export function registerExecutionLoot(actor: Actor) {
     room: () => true, fullText: "",
     take() {
       openAmbushLoot(interaction);
-      if (!loot) interaction.resolve();
+      if (!loot.length) interaction.resolve();
       return true;
     },
   });

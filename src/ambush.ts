@@ -108,63 +108,65 @@ export function ambushWeaponKind(look: Pick<FighterLook, "loadout" | "axe" | "le
   return look.axe ? "axe" : "sword";
 }
 
-/** Ehjä ase: miekka ja keihäs ovat sankarin tavallisia aseita, kirves vielä pelkkä esine (omistaja 2026-11-29). */
-const INTACT_WEAPON: Record<AmbushWeaponKind, AmbushLoot["itemId"]> = { sword: "sword", axe: "axe", spear: "spear", leaf_spear: "leaf_spear" };
 const BROKEN_WEAPON: Record<AmbushWeaponKind, SalvageItemId> = {
   sword: "broken_sword",
   axe: "broken_axe",
   spear: "broken_spear",
   leaf_spear: "broken_spear",
 };
-/** Osuus nostetuista aseista, jotka ovat rikki. */
-export const AMBUSH_BROKEN_WEAPON_CHANCE = 1 / 3;
+/** Osuus pudonneista lähitaisteluaseista, jotka ovat rikki. */
+export const AMBUSH_BROKEN_WEAPON_CHANCE = 2 / 3;
+export const ARCHER_LOOT_ARROWS = 5;
+const ARCHER_ARROW_CHANCE = 0.2;
 /** Kaatuneen kilpi on aina selvästi käytetty (omistaja 2026-12-12). */
 export const LOOTED_SHIELD_CONDITION = 0.75;
 
 export interface AmbushLoot {
-  itemId: TreasureItemId | SalvageItemId | "dried_fish" | "sword" | "spear" | "leaf_spear" | "round_shield"
+  itemId: TreasureItemId | SalvageItemId | "dried_fish" | AmbushWeaponKind | "bow" | "arrow" | "round_shield"
     | "iron_helmet" | "leather_gloves" | "leather_gloves_black" | "iron_greaves" | "ring_mail";
-  quantity: 1 | 2;
+  quantity: 1 | 2 | typeof ARCHER_LOOT_ARROWS;
   /** Kuluvan esineen kunto 0–1 (kilpi). */
   condition?: number;
 }
 
-/**
- * Väijytyksen yhden ruumiin saalis kahdesta yksikkövälille 0..1 kuuluvasta arvosta.
- * Ensimmäinen arvo valitsee täsmälleen 10/10/10/20/10/40-prosenttisen pääluokan (kokonainen pronssiesine,
- * puolikas, neljännes, kala, soturin oma ase, tyhjä). Toinen jakaa kokonaisen pronssiesineen rengas/solki-
- * ja kalan 1/2-kappaleen vaihtoehdot tasan, ja aseesta kolmannes on rikki. Kilpimiehen tyhjästä osuudesta
- * 10 % (sama kuin aseella) on hänen kilpensä 75 %:n kunnossa; muiden saaliiden osuudet eivät muutu.
- */
-export function ambushLootFromRolls(primaryRoll: number, detailRoll: number, weapon: AmbushWeaponKind, shield = false, look?: FighterLook): AmbushLoot | null {
-  if (primaryRoll < 0.1) {
-    return {
-      itemId: detailRoll < 0.5 ? "bronze_ring" : "bronze_spiral_clasp",
-      quantity: 1,
-    };
-  }
-  if (primaryRoll < 0.2) return { itemId: "broken_bronze_ring_half", quantity: 1 };
-  if (primaryRoll < 0.3) return { itemId: "broken_bronze_ring_quarter", quantity: 1 };
-  if (primaryRoll < 0.5) return { itemId: "dried_fish", quantity: detailRoll < 0.5 ? 1 : 2 };
-  if (primaryRoll < 0.6) {
-    const broken = detailRoll < AMBUSH_BROKEN_WEAPON_CHANCE;
-    return { itemId: (broken ? BROKEN_WEAPON : INTACT_WEAPON)[weapon], quantity: 1 };
-  }
-  if (shield && primaryRoll < 0.7) return { itemId: "round_shield", quantity: 1, condition: LOOTED_SHIELD_CONDITION };
-  if (!look) return null;
-  // Suojat otetaan tyhjästä osuudesta. Täydessä varustuksessa osuudet sovitetaan kilven jättämään tilaan.
-  const armour: [AmbushLoot["itemId"], number][] = [];
-  if (look.helmet) armour.push(["iron_helmet", 12]);
-  if (look.gloves) armour.push([look.gloves === "black" ? "leather_gloves_black" : "leather_gloves", 12]);
-  if (look.greaves) armour.push(["iron_greaves", 8]);
-  if (look.ringMail) armour.push(["ring_mail", 5]);
-  const total = armour.reduce((sum, [, chance]) => sum + chance, 0);
-  let roll = detailRoll * Math.max(shield ? 30 : 40, total);
-  for (const [itemId, chance] of armour) {
-    if (roll < chance) return { itemId, quantity: 1 };
-    roll -= chance;
-  }
+interface LootRolls {
+  fish: number;
+  bronze: number;
+  weapon: number;
+  damage: number;
+  armour: number;
+  arrows: number;
+}
+
+/** Kullakin suojalla on oma kiinteä väli. Puuttuvan tai hajonneen varusteen osuus jää tyhjäksi. */
+function armourLoot(roll: number, shieldIntact: boolean, look: FighterLook): AmbushLoot | null {
+  if (roll < 0.10) return shieldIntact && look.loadout === "sword_shield"
+    ? { itemId: "round_shield", quantity: 1, condition: LOOTED_SHIELD_CONDITION } : null;
+  if (roll < 0.22) return look.helmet ? { itemId: "iron_helmet", quantity: 1 } : null;
+  if (roll < 0.34) return look.gloves
+    ? { itemId: look.gloves === "black" ? "leather_gloves_black" : "leather_gloves", quantity: 1 } : null;
+  if (roll < 0.42) return look.greaves ? { itemId: "iron_greaves", quantity: 1 } : null;
+  if (roll < 0.47) return look.ringMail ? { itemId: "ring_mail", quantity: 1 } : null;
   return null;
+}
+
+/** Kala, pronssi, viimeksi käytetty ase, yksi suoja ja alun jousimiehen nuolet arvotaan erikseen. */
+export function ambushLootFromRolls(
+  rolls: LootRolls, weapon: AmbushWeaponKind | "bow", shieldIntact: boolean, look: FighterLook, startedWithBow: boolean,
+): AmbushLoot[] {
+  const loot: AmbushLoot[] = [];
+  if (rolls.fish < 0.2) loot.push({ itemId: "dried_fish", quantity: rolls.fish < 0.1 ? 1 : 2 });
+  if (rolls.bronze < 0.1) loot.push({ itemId: rolls.bronze < 0.05 ? "bronze_ring" : "bronze_spiral_clasp", quantity: 1 });
+  else if (rolls.bronze < 0.2) loot.push({ itemId: "broken_bronze_ring_half", quantity: 1 });
+  else if (rolls.bronze < 0.3) loot.push({ itemId: "broken_bronze_ring_quarter", quantity: 1 });
+  if (rolls.weapon < 0.1) {
+    const itemId = weapon !== "bow" && rolls.damage < AMBUSH_BROKEN_WEAPON_CHANCE ? BROKEN_WEAPON[weapon] : weapon;
+    loot.push({ itemId, quantity: 1 });
+  }
+  const armour = armourLoot(rolls.armour, shieldIntact, look);
+  if (armour) loot.push(armour);
+  if (startedWithBow && rolls.arrows < ARCHER_ARROW_CHANCE) loot.push({ itemId: "arrow", quantity: ARCHER_LOOT_ARROWS });
+  return loot;
 }
 
 /** Erottaa saaliin arvontakanavan joukon ja syntypaikkojen arvonnasta. */
@@ -179,10 +181,12 @@ function ambushLootSeed(seed: number, spawnIndex: number): number {
  * Deterministinen saalis syntyjärjestyksen indeksille. Sama väijytyssiemen ja indeksi antavat aina
  * saman tuloksen riippumatta kaatojärjestyksestä tai rosteriarvonnan kuluttamien lukujen määrästä.
  */
-export function ambushLoot(seed: number, spawnIndex: number, weapon: AmbushWeaponKind, shield = false, look?: FighterLook): AmbushLoot | null {
+export function ambushLoot(seed: number, spawnIndex: number, weapon: AmbushWeaponKind | "bow", shieldIntact: boolean, look: FighterLook, startedWithBow: boolean): AmbushLoot[] {
   if (!Number.isSafeInteger(spawnIndex) || spawnIndex < 0) throw new RangeError("spawnIndex must be a non-negative integer");
   const random = seededRandom(ambushLootSeed(seed >>> 0, spawnIndex));
-  return ambushLootFromRolls(random(), random(), weapon, shield, look);
+  return ambushLootFromRolls({
+    fish: random(), bronze: random(), weapon: random(), damage: random(), armour: random(), arrows: random(),
+  }, weapon, shieldIntact, look, startedWithBow);
 }
 
 /** Kaatuneen kulkukauppiaan kontista löytyy jotain kolmasosassa kohtaamisista (omistaja 2026-12-18). */
@@ -214,11 +218,6 @@ export function rescueLootRoll(seed: number, index: number): number {
 export function fallenTraderLoot(seed: number): FallenTraderLoot | null {
   const random = seededRandom(ambushLootSeed(seed >>> 0, FALLEN_TRADER_LOOT_INDEX));
   return fallenTraderLootFromRolls(random(), random());
-}
-
-/** Taistelussa hajonnutta kilpeä ei voi ryöstää: saaliiksi arvottu kilpi muuttuu tyhjäksi. */
-export function lootAfterFall<T extends { itemId: string }>(loot: T | null, shieldIntact: boolean): T | null {
-  return loot?.itemId === "round_shield" && !shieldIntact ? null : loot;
 }
 
 export function ambushSize(roll: number, level: number): number {

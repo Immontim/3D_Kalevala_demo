@@ -13,7 +13,8 @@ export const WAKE_FI = {
   "wake.needleGivenSub": "Kapea teräsmiekka. Vahinko +15 %. Sitä ei voi myydä eikä ryöstää.",
   "exit.escapeHint": "Polunsuusta pääsee pakoon.",
   "pause.fleeOnly": "Pakoon vain polunsuusta",
-  "loot.ownGear": "Tunnistat tavaran. Se on sinun.",
+  "loot.ownGear": "Sinulta ryöstetty",
+  "loot.reclaimed": "Sait takaisin oman varusteesi – {item}.",
 
   "dialogue.wake.stranger": "Vanha nainen istuu vieressäsi. »Älä säiky. Äitisi äiti oli minun siskoni, joten olet omassa väessä. Kolme päivää olen odottanut, että avaat silmäsi.»",
   "dialogue.wake.stranger.2": "»Sinulla on siskoni silmät. Nyt kun ne ovat auki, näen sen itsekin.» Vanha nainen nyökkää. »Olen äitisi täti. Täällä sinua ei lyö kukaan.»",
@@ -118,7 +119,8 @@ export const WAKE_EN: Record<keyof typeof WAKE_FI, string> = {
   "wake.needleGivenSub": "A narrow steel sword. Damage +15%. It cannot be sold or stolen.",
   "exit.escapeHint": "You can escape along the path.",
   "pause.fleeOnly": "Escape only along the path",
-  "loot.ownGear": "You know this piece. It is yours.",
+  "loot.ownGear": "Stolen from you",
+  "loot.reclaimed": "You recovered your own gear – {item}.",
 
   "dialogue.wake.stranger": "An old woman sits beside you. \"Do not startle. Your mother's mother was my sister, so you are among your own. Three days I have waited for you to open your eyes.\"",
   "dialogue.wake.stranger.2": "\"You have my sister's eyes. Now that they are open, I can see it.\" The old woman nods. \"I am your mother's aunt. No one will strike you here.\"",

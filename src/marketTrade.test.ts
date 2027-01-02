@@ -19,6 +19,25 @@ describe("market barter", () => {
     if (result.ok) expect(result.state.player.inventory.stacks).toContainEqual({ itemId: "sword", quantity: 1, rune: "power" });
     expect(evaluateTrade(state, "smith", { offer: [{ itemId: "sword", quantity: 2 }], request }).ok).toBe(false);
   });
+  it.each(["smith", "forge"] as const)("%s ostaa ylimääräisen jousen kahden hirvenlihan arvosta", (seller) => {
+    const state = createCampaign();
+    const bow = { itemId: "bow", quantity: 1 } as const;
+    const quarter = { itemId: "broken_bronze_ring_quarter", quantity: 1 } as const;
+    const request = [{ itemId: "arrow", quantity: 15 }] as const;
+    state.player.inventory.stacks.push(quarter);
+    expect(offerableItems(state, seller)).not.toContainEqual(bow);
+    expect(evaluateTrade(state, seller, { offer: [bow, quarter], request })).toEqual({ ok: false, reason: "missing" });
+    state.player.inventory.stacks.push(bow);
+    expect(offerableItems(state, seller)).toContainEqual(bow);
+    expect(evaluateTrade(state, seller, { offer: [{ ...bow, quantity: 2 }, quarter], request }))
+      .toEqual({ ok: false, reason: "missing" });
+    const result = evaluateTrade(state, seller, { offer: [bow, quarter], request });
+    if (!result.ok) throw new Error(result.reason);
+    expect(result.overpay).toBe(false); // 20 + 25 = 15 nuolta
+    expect(itemCount(result.state.player.inventory, "bow")).toBe(1);
+    expect(itemCount(result.state.player.inventory, "arrow")).toBe(30);
+  });
+
   it("sells a helmet once and rewards only the first trade", () => {
     const state = createCampaign();
     state.player.inventory.stacks.push({ itemId: "bronze_ring", quantity: 1 }, { itemId: "bronze_ring", quantity: 1 });

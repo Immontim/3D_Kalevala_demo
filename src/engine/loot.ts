@@ -1,6 +1,6 @@
 // Väijytyksen ruumissaalis: pysäyttävä DOM-ikkuna, atominen otto ja tilaa vapauttava inventaario.
 // Varsinainen arvonta ja ruumiiden elinkaari kuuluvat ambush-moduuleille; tämä kerros vain näyttää
-// yhden jo arvotun löydön ja tallentaa sen kampanjan normaalia esineenottopolku pitkin.
+// jo arvotut löydöt ja tallentaa sen kampanjan normaalia esineenottopolku pitkin.
 import bronzeLootAtlasUrl from "../../assets/map/bronze-loot-atlas.png?url";
 import inventoryAtlasUrl from "../../assets/map/inventory-atlas.png?url";
 import weaponLootAtlasUrl from "../../assets/map/weapon-loot-atlas.png?url";
@@ -31,7 +31,7 @@ export interface CorpseLootInteraction {
   persistent?: boolean;
   /** Ruumiilta löytyvä sankarin oma varuste: ottaminen poistaa sen ryöstäjien tavaroista. */
   stolen?: ItemStack | null;
-  /** Yksi löytö (ruumis) tai useampi (kätkö). Useamman esineen tunnisteet ovat `<avain>:loot:<i>`. */
+  /** Yksi löytö tai useampi. Useamman esineen tunnisteet ovat `<avain>:loot:<i>`. */
   loot: LootEntry | readonly LootEntry[] | null;
   /** Otsikko, löydön kuvaus, vihje ja tyhjän löydön teksti, jos ne eivät ole kaatuneen ruumiin. */
   title?: string;
@@ -107,10 +107,12 @@ function renderLoot() {
     return;
   }
 
-  // Kätkössä näkyvät kaikki jäljellä olevat esineet; "Ota" ottaa ensimmäisen.
-  for (const { entry } of left) {
+  // Kortista voi valita minkä tahansa esineen. Ota-painike ottaa ensimmäisen.
+  for (const { entry, definition: item } of left) {
     const definition = ITEMS[entry.itemId];
-    const card = document.createElement("div");
+    const card = document.createElement("button");
+    card.type = "button";
+    card.addEventListener("click", () => takeLoot(item.instanceId));
     card.className = "loot-card";
     const name = document.createElement("span");
     name.textContent = t(definition.nameKey);
@@ -118,6 +120,11 @@ function renderLoot() {
     // Kuluvasta esineestä (kaatuneen kilpi) näytetään kunto määrän sijaan.
     count.textContent = entry.condition !== undefined ? `${Math.round(entry.condition * 100)} %` : `×${entry.quantity}`;
     card.append(itemIcon(entry.itemId), name, count);
+    if (entry === active.stolen) {
+      const own = document.createElement("b");
+      own.textContent = t("loot.ownGear");
+      card.prepend(own);
+    }
     itemRoot.append(card);
   }
 
@@ -171,14 +178,16 @@ function moveStored(move: (state: CampaignState, index: number) => CampaignState
   inventoryView?.render();
 }
 
-function takeLoot() {
+function takeLoot(instanceId?: string) {
   if (!active) return;
-  const definition = untaken(active)[0]?.definition;
-  if (!definition) return;
+  const pick = untaken(active).find(p => !instanceId || p.definition.instanceId === instanceId);
+  if (!pick) return;
+  const { definition, entry } = pick;
+  const own = entry === active.stolen;
   let result!: TakeSceneItemResult;
   const update = campaignStore().update((state) => {
     result = tryTakeSceneItem(state, definition);
-    return result.status === "taken" && active?.stolen ? reclaimStolenGear(result.state, active.stolen) : result.state;
+    return result.status === "taken" && own ? reclaimStolenGear(result.state, entry) : result.state;
   });
   if (result.status === "inventory-full") {
     setStatus(t("loot.inventoryFull"));
@@ -191,6 +200,7 @@ function takeLoot() {
   if (result.status === "taken" || result.status === "already-taken") {
     inventoryView?.render();
     renderLoot();
+    if (own && result.status === "taken") setStatus(t("loot.reclaimed", { item: t(ITEMS[entry.itemId].nameKey) }));
   }
 }
 
@@ -245,6 +255,6 @@ export function initLoot() {
       if (change === "discard") setStatus(t("loot.discarded"));
     },
   });
-  $("lootTake").addEventListener("click", takeLoot);
+  $("lootTake").addEventListener("click", () => takeLoot());
   $("lootClose").addEventListener("click", () => closeLoot());
 }
